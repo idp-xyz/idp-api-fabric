@@ -130,7 +130,7 @@ export function auditPanel({ product, signal }) {
   wrap.append(records);
   const next = button("加载更多", "secondary more");
   next.hidden = true;
-  const listCard = card("审计记录", {
+  const listCard = card("查询结果", {
     level: "h2", iconName: "history", className: "audit-list",
     actions: [node("p", "最新的在前，时间按本机时区显示", "hint")],
   });

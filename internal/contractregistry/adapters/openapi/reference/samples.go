@@ -1,4 +1,4 @@
-package main
+package reference
 
 import (
 	"bytes"
@@ -23,7 +23,8 @@ const (
 )
 
 type sample struct {
-	Language, Code string
+	Language string `json:"language"`
+	Code     string `json:"code"`
 }
 
 // Every string in a request comes from the contract and is quoted for the

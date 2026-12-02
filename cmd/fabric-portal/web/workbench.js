@@ -19,12 +19,20 @@ export function badge(state, label = statuses[state] || state) {
   return item;
 }
 
+// methodTag names an HTTP method; its colour only repeats the name.
+export function methodTag(method) {
+  const item = node("span", method, "reference-method");
+  item.dataset.method = method;
+  return item;
+}
+
 const icons = {
   refresh: ["M20 11.5A8 8 0 0 0 5.6 7.2L4 9", "M4 4.5V9h4.5", "M4 12.5a8 8 0 0 0 14.4 4.3L20 15", "M20 19.5V15h-4.5"],
   back: ["M19 12H5", "m11 18-6-6 6-6"],
   open: ["m9 6 6 6-6 6"],
   search: ["M10.8 18.1a7.3 7.3 0 1 0 0-14.6 7.3 7.3 0 0 0 0 14.6Z", "m20.5 20.5-4.4-4.4"],
   done: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "m8.2 12.4 2.6 2.6 5-5.4"],
+  tick: ["m5 12 4.5 4.5L19 7"],
   alert: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 7.5v5.5", "M12 16.5h.01"],
   pending: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 7v5l3.2 2"],
   asset: ["M12 3 3.5 7.5 12 12l8.5-4.5L12 3Z", "M3.5 7.5v9L12 21l8.5-4.5v-9", "M12 12v9"],
@@ -39,6 +47,12 @@ const icons = {
   filter: ["M3.5 5h17l-6.5 8v6l-4 1.5V13L3.5 5Z"],
   file: ["M14 3.5H6.5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V8L14 3.5Z", "M14 3.5V8h4.5"],
   folder: ["M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V6.5Z"],
+  folderOpen: ["M3.5 18.5v-12a1 1 0 0 1 1-1h5l2 2.5h7a1 1 0 0 1 1 1V11",
+    "M3.5 18.5 5.8 11.7a1 1 0 0 1 .95-.7H20.6a.9.9 0 0 1 .85 1.2l-2.2 6.6a1 1 0 0 1-.95.7H4.4a.9.9 0 0 1-.9-1Z"],
+  copy: ["M9.5 8.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z", "M15.5 8.5v-3a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"],
+  send: ["M20.5 3.5 10 14", "m20.5 3.5-6.5 17-4-6.5-6.5-4 17-6.5Z"],
+  plus: ["M12 5v14", "M5 12h14"],
+  close: ["m6 6 12 12", "M18 6 6 18"],
 };
 
 // icon draws one of a few line icons. It is decoration only: the text next
@@ -65,6 +79,80 @@ export function button(text, className = "", iconName = "") {
   if (iconName) item.append(icon(iconName));
   if (text) item.append(node("span", text));
   return item;
+}
+
+// disclosure has a button open and close the box it controls, and say which
+// of the two it will do: while the box is open the button offers to close
+// it, and no longer stands out as the thing to do next. opened is called
+// each time the button opens the box. The function returned opens or closes
+// the box from elsewhere.
+export function disclosure(control, box, opened = () => {}) {
+  const label = control.querySelector("span");
+  const closedLabel = label.textContent;
+  const closedIcon = control.querySelector("svg");
+  const openIcon = icon("close");
+  const prominent = control.classList.contains("primary");
+  control.setAttribute("aria-controls", box.id);
+  function set(open) {
+    box.hidden = !open;
+    control.setAttribute("aria-expanded", String(open));
+    control.classList.toggle("primary", prominent && !open);
+    label.textContent = open ? "收起" : closedLabel;
+    // Replacing an icon that is not in the button does nothing.
+    if (closedIcon) (open ? closedIcon : openIcon).replaceWith(open ? openIcon : closedIcon);
+  }
+  control.onclick = () => {
+    set(box.hidden);
+    if (!box.hidden) opened();
+  };
+  set(!box.hidden);
+  return set;
+}
+
+// switcher is a group of buttons of which one is pressed. select presses the
+// button of an option and hands the option to show.
+export function switcher(label, options, show, className) {
+  const group = node("div", "", className);
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", label);
+  const controls = options.map(option => {
+    const control = button(option.label);
+    if (option.name) control.setAttribute("aria-label", option.name);
+    if (option.code) control.dataset.code = option.code;
+    control.onclick = () => select(option);
+    group.append(control);
+    return control;
+  });
+  function select(option) {
+    controls.forEach((control, index) => control.setAttribute("aria-pressed", String(options[index] === option)));
+    show(option);
+  }
+  return { group, select };
+}
+
+// copyButton copies what read returns. Where the page may not write to the
+// clipboard it selects the text of fallback, to be copied by hand.
+export function copyButton(label, read, fallback) {
+  const control = button(label, "small ghost copy", "copy");
+  const text = control.querySelector("span");
+  text.setAttribute("aria-live", "polite");
+  let restore;
+  control.onclick = async () => {
+    clearTimeout(restore);
+    try {
+      await navigator.clipboard.writeText(read());
+      text.textContent = "已复制";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(fallback);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      text.textContent = "已选中，可手动复制";
+    }
+    restore = setTimeout(() => { text.textContent = label; }, 2000);
+  };
+  return control;
 }
 
 // facts lists label and value pairs. A value may be text or a node.
@@ -118,9 +206,19 @@ function describeError(status, code, trace) {
     SECURITY_REVIEWER_NOT_INDEPENDENT: "请由另一位安全评审人解除。",
     PUBLICATION_BLOCKED: "访问阻断覆盖此发布操作。",
     RELEASE_NOT_IN_SLOT_HISTORY: "该 Release 从未在此槽位生效，无法恢复。",
-    PRECONDITION_FAILED: "槽位代数已变化，请核对当前状态。",
+    PRECONDITION_FAILED: "服务上的数据已变化，请刷新后重新提交。",
+    PRECONDITION_REQUIRED: "更新前需要重新读取当前版本。",
+    UNSUPPORTED_SPEC_VERSION: "契约规范与资产类型或支持的版本不匹配。",
+    RELEASE_ACCESS_BLOCKED: "此 Release 的制品受到访问阻断。",
     PRODUCT_NOT_ACTIVE: "产品已暂停，暂不接受新的操作。",
     FABRIC_UNAVAILABLE: "Fabric API 暂不可用，请稍后重试。",
+    CONTRACT_REFERENCE_UNAVAILABLE: "接口文档暂时无法读取，可切换查看契约原文。",
+    DEBUG_TARGET_UNKNOWN: "所选调试环境没有为此产品登记。",
+    DEBUG_OPERATION_UNKNOWN: "此修订的契约没有这个接口，不能调试。",
+    DEBUG_REQUEST_INVALID: "调试请求没有发出：路径参数须逐个填写，且不能带连接类或转发类请求头。",
+    DEBUG_TARGET_UNREACHABLE: "连接不上所选调试环境。",
+    DEBUG_TARGET_TIMEOUT: "所选调试环境没有在 20 秒内返回。",
+    DEBUG_BUSY: "门户正在发送的调试请求已到上限，请稍后重试。",
   };
   let text = messages[code];
   if (!text && status === 401) text = "登录已失效或尚未登录。请从内部登录入口进入。";
@@ -129,20 +227,30 @@ function describeError(status, code, trace) {
     (trace ? " · 请求 " + trace : "");
 }
 
-// With withStatus the answer is { status, body }, for an operation whose 200
-// and 201 say different things.
-export async function api(path, { signal, data, idempotencyKey, post = Boolean(data), withStatus = false } = {}) {
-  const options = { signal, headers: { Accept: "application/json" }, cache: "no-store" };
-  if (post) options.method = "POST";
+// withStatus also returns the status and ETag for conditional updates.
+export async function api(path, {
+  signal, data, idempotencyKey, post = Boolean(data), method = post ? "POST" : "GET",
+  ifMatch, withStatus = false, artifact = false,
+} = {}) {
+  const accept = artifact ? "application/octet-stream, application/problem+json" : "application/json";
+  const options = { method, signal, headers: { Accept: accept }, cache: "no-store" };
   if (data) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(data);
   }
   if (idempotencyKey) options.headers["Idempotency-Key"] = idempotencyKey;
+  if (ifMatch) options.headers["If-Match"] = ifMatch;
   const response = await fetch("/api" + path, options).catch(error => {
     if (signal?.aborted) throw error;
     throw new Error("请求中断，请重试。", { cause: error });
   });
+  if (artifact && response.ok) {
+    if (response.headers.get("Content-Type")?.split(";")[0] !== "application/octet-stream") {
+      throw new Error("Fabric API 未返回制品文件。");
+    }
+    return response.blob();
+  }
+  if (response.status === 204) return withStatus ? { status: 204, body: null, etag: null } : null;
   const body = await response.json().catch(error => {
     if (signal?.aborted) throw error;
     return null;
@@ -153,11 +261,12 @@ export async function api(path, { signal, data, idempotencyKey, post = Boolean(d
     throw error;
   }
   if (!body) throw new Error("Fabric API 返回了无法读取的结果。");
-  return withStatus ? { status: response.status, body } : body;
+  return withStatus ? { status: response.status, body, etag: response.headers.get("ETag") } : body;
 }
 
 export const segment = value => encodeURIComponent(value);
 export const productPath = id => "/v1/products/" + segment(id);
+export const workspacePath = (product, workspace) => productPath(product) + "/workspaces/" + segment(workspace);
 export const assetPath = (product, asset) => productPath(product) + "/assets/" + segment(asset);
 export const revisionPath = (product, asset, revision) => assetPath(product, asset) + "/revisions/" + segment(revision);
 export const timestamp = value => dateFormat.format(new Date(value));

@@ -1,9 +1,11 @@
 import {
-  api, assetPath, badge, button, card, empty, facts, field, fill, icon, list, loading, node, page, productPath, revisionPath,
-  segment, statuses, timestamp,
+  api, assetPath, badge, button, card, disclosure, empty, facts, field, fill, icon, list, loading, methodTag, node, page,
+  productPath, revisionPath, segment, statuses, timestamp, workspacePath,
 } from "./workbench.js";
-import { checkDetail } from "./checks.js";
+import { assetProgress } from "./asset-progress.js";
+import { checkBadge, checkDetail, checkReading } from "./checks.js";
 import { compareSection } from "./compare.js";
+import { readDetails, readsEvidence, releaseEvidence, reviewDetails, revisionSource } from "./evidence.js";
 import { assetForm, importForm } from "./imports.js";
 import { publicationPanel } from "./publication.js";
 import { releaseForm } from "./releases.js";
@@ -65,23 +67,41 @@ function waiversOf(release) {
   return lines;
 }
 
-function releaseTable(items) {
-  return table("Release", ["版本", "状态", "制品摘要", "准备时间", "豁免"], items.map(item => [
-    node("strong", item.version, "version"), badge(item.status, releaseStates[item.status] || item.status), code(item.artifact_digest),
-    timestamp(item.prepared_at), waiversOf(item)]));
+function releaseTable(items, { product, asset, evidence, signal }) {
+  const content = node("div", "", "evidence-grid");
+  const selected = node("div");
+  selected.id = "selected-release";
+  const rows = items.map(item => {
+    const open = button("查看", "small secondary");
+    open.setAttribute("aria-label", "查看 Release " + item.version);
+    open.setAttribute("aria-controls", selected.id);
+    open.onclick = () => {
+      const detail = releaseEvidence(product, asset, item, evidence, signal);
+      selected.replaceChildren(detail);
+      detail.open = true;
+      detail.querySelector("summary").focus({ preventScroll: true });
+    };
+    return [node("strong", item.version, "version"), badge(item.status, releaseStates[item.status] || item.status),
+      code(item.artifact_digest), timestamp(item.prepared_at), waiversOf(item), open];
+  });
+  content.append(table("Release", ["版本", "状态", "制品摘要", "准备时间", "豁免", "详情"], rows), selected);
+  return content;
 }
 
 // catalogPanel lists the API assets of one workspace with the filters the
-// server applies before paging, and opens an asset in their place: its
-// revisions, a revision's checks, releases and past reviews, and where the
-// asset is published. A maintainer registers assets; there an author imports
+// server applies before paging, and opens an asset in their place: the
+// operations it holds, its revisions, a revision's checks, releases and past
+// reviews, and where the asset is published. A maintainer registers assets; there an author imports
 // revisions and runs checks, and a publisher prepares releases and publishes
 // them. onDetail hears the name of the open asset,
-// or nothing once the list is back.
-export function catalogPanel({ product, productName, workspace, roles, signal, onDetail = () => {} }) {
+// or nothing once the list is back. onReference, where the caller may read
+// contracts, opens the interface documentation of a revision of an asset,
+// on the operation named when there is one.
+export function catalogPanel({ product, productName, workspace, roles, owner, signal, onDetail = () => {}, onReference }) {
   const author = roles.includes("internal_author");
   const publisher = roles.includes("internal_publisher");
   const maintainer = roles.includes("workspace_maintainer");
+  const evidence = readsEvidence(roles, owner);
   const element = node("div", "", "catalog");
 
   const query = node("input");
@@ -89,12 +109,20 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
   query.maxLength = 120;
   query.autocomplete = "off";
   query.placeholder = "名称、键或领域";
+  const domain = node("input");
+  domain.maxLength = 63;
+  domain.autocomplete = "off";
+  domain.placeholder = "如 transport";
   const kind = node("select");
   kind.add(new Option("全部", ""));
   for (const [value, label] of Object.entries(kinds)) kind.add(new Option(label, value));
   const check = node("select");
   check.add(new Option("不限", ""));
-  for (const value of ["PASS", "WARN", "FAIL", "UNKNOWN"]) check.add(new Option(statuses[value], value));
+  // The server filters by the status Fabric concludes. What it concludes
+  // UNKNOWN the cards read as without failures or without a conclusion.
+  for (const value of ["PASS", "WARN", "FAIL", "UNKNOWN"]) {
+    check.add(new Option(value === "UNKNOWN" ? "未知（无失败或无结论）" : statuses[value], value));
+  }
   const pending = node("input");
   pending.type = "checkbox";
   pending.id = "catalog-pending";
@@ -110,52 +138,46 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
   search.append(icon("search", "icon field-icon"));
   const actions = node("div", "", "filter-actions");
   actions.append(apply, clear);
-  const form = node("form", "", "card filter-bar");
+  const form = node("form", "", "filter-bar");
   form.setAttribute("role", "search");
   form.setAttribute("aria-label", "筛选 API 资产");
-  form.append(search, field("类型", kind, "catalog-kind"), field("最近检查", check, "catalog-check"), pendingLabel, actions);
+  form.append(search, field("领域键", domain, "catalog-domain"), field("类型", kind, "catalog-kind"),
+    field("最近检查", check, "catalog-check"), pendingLabel, actions);
 
   const status = node("p");
   status.setAttribute("role", "status");
-  const rows = node("tbody");
-  const head = node("tr");
-  for (const label of ["API 资产", "领域", "类型", "生命周期", "最新修订", "最近检查", "最新 Release"]) {
-    const cell = node("th", label);
-    cell.scope = "col";
-    head.append(cell);
-  }
-  const header = node("thead");
-  header.append(head);
-  const assets = node("table", "", "data assets");
-  assets.append(node("caption", "API 资产"), header, rows);
-  const wrap = node("div", "", "table-wrap");
-  wrap.hidden = true;
-  wrap.append(assets);
+  // An API asset is a group of operations that are versioned, checked and
+  // published together, and the list shows each as a card of its own.
+  const rows = node("ul", "", "asset-groups");
+  rows.setAttribute("aria-label", "API 资产");
+  rows.hidden = true;
   const more = button("加载更多", "secondary more");
   more.hidden = true;
-  const register = maintainer ? button("登记 API 资产", "secondary", "asset") : null;
+  const register = maintainer ? button("登记 API 资产", "primary", "asset") : null;
   const listCard = card("API 资产", { level: "h2", iconName: "asset", className: "asset-list", actions: register ? [register] : [] });
   const listHeading = listCard.querySelector(".card-title");
   listHeading.id = "catalog-title";
   listHeading.tabIndex = -1;
   listCard.setAttribute("aria-labelledby", listHeading.id);
+  listCard.append(form);
+  let showRegistration;
   if (register) {
     const box = node("div", "", "tool-box");
     box.id = "asset-register";
     box.hidden = true;
     box.append(assetForm({ product, workspace, signal, onRegistered: registered }));
-    register.setAttribute("aria-controls", box.id);
-    register.setAttribute("aria-expanded", "false");
-    register.onclick = () => {
-      box.hidden = !box.hidden;
-      register.setAttribute("aria-expanded", String(!box.hidden));
-      if (!box.hidden) box.querySelector("input").focus();
-    };
+    showRegistration = disclosure(register, box, () => box.querySelector("input").focus());
     listCard.append(box);
   }
-  listCard.append(wrap, status, more);
+  listCard.append(rows, status, more);
   const listView = node("div", "", "catalog-list");
-  listView.append(form, listCard);
+  listView.append(listCard);
+  if (evidence) {
+    listView.append(readDetails("工作区历史评审", current => list(workspacePath(product, workspace) + "/reviews", current),
+      (items, current) => items.length ? table("工作区历史评审", ["资产 ID", "状态", "提交时间", "详情"], items.map(item => [
+        code(item.api_asset_id), badge(item.status), timestamp(item.requested_at), reviewDetails(product, item, current),
+      ])) : empty("此工作区没有历史评审。"), signal));
+  }
   const detail = node("div", "", "asset-detail");
   detail.hidden = true;
   element.append(listView, detail);
@@ -166,6 +188,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
   let next = "";
   let filters;
   let opened = "";
+  const rowReads = new WeakMap();
 
   function say(kind, text = "") {
     status.className = { loading: "loading", empty: "empty", error: "notice error" }[kind] || "";
@@ -176,6 +199,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     const params = new URLSearchParams({ workspace_id: workspace });
     const text = query.value.trim();
     if (text) params.set("q", text);
+    if (domain.value.trim()) params.set("domain_key", domain.value.trim());
     if (kind.value) params.set("api_kind", kind.value);
     if (check.value) params.set("check_status", check.value);
     if (pending.checked) params.set("release_pending", "true");
@@ -196,7 +220,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
       closeAsset();
     }
     more.hidden = true;
-    wrap.hidden = !rows.children.length;
+    rows.hidden = !rows.children.length;
     say("loading", "正在加载资产…");
     try {
       const result = await page(productPath(product) + "/assets?" + filters, 20, next, current);
@@ -210,11 +234,64 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     } finally {
       if (!current.aborted) {
         more.hidden = !next;
-        wrap.hidden = !rows.children.length;
+        rows.hidden = !rows.children.length;
       }
     }
   }
 
+  // What the cards read beside the list, no more than four at a time.
+  const queued = [];
+  let reading = 0;
+  function pooled(read) {
+    return new Promise((resolve, reject) => {
+      const run = () => {
+        reading++;
+        read().then(resolve, reject).finally(() => {
+          reading--;
+          queued.shift()?.();
+        });
+      };
+      if (reading < 4) run();
+      else queued.push(run);
+    });
+  }
+
+  // A revision is read once for its operations.
+  const operationCounts = new Map();
+  function operationCount(asset, revision) {
+    if (!operationCounts.has(revision.revision_id)) {
+      operationCounts.set(revision.revision_id,
+        pooled(() => api(revisionPath(product, asset.api_asset_id, revision.revision_id) + "/reference", { signal }))
+          .then(contract => (contract.operations || []).length));
+    }
+    return operationCounts.get(revision.revision_id);
+  }
+
+  // The list says of the latest check only what Fabric concluded. A check
+  // concluded UNKNOWN is read once more, among the checks of its revision,
+  // for the count of its rules that tells what kind of UNKNOWN it is.
+  const checkRuns = new Map();
+  function checkRun(asset, revision, latest) {
+    if (!checkRuns.has(latest.check_run_id)) {
+      checkRuns.set(latest.check_run_id,
+        pooled(() => page(revisionPath(product, asset.api_asset_id, revision.revision_id) + "/check-runs", 100, "", signal))
+          .then(result => result.items.find(item => item.check_run_id === latest.check_run_id)));
+    }
+    return checkRuns.get(latest.check_run_id);
+  }
+
+  // latestCheckCell is what a card says of the latest check of its asset.
+  function latestCheckCell(asset, revision, latest) {
+    if (latest.status !== "UNKNOWN" || !evidence || !revision) return checkBadge(latest);
+    const cell = node("span", "正在读取…", "muted");
+    checkRun(asset, revision, latest).then(run => run || latest, () => latest).then(run => {
+      if (!signal.aborted) cell.replaceWith(checkBadge(run));
+    });
+    return cell;
+  }
+
+  // assetRow is the card of an asset: what it is, how many operations its
+  // newest revision holds, and where it stands. The whole card opens it.
   function assetRow(asset) {
     const overview = asset.overview;
     const open = node("button", asset.display_name, "row-link");
@@ -224,8 +301,26 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     open.onclick = () => showAsset(asset);
     const name = node("div", "", "asset-name");
     name.append(open, node("small", asset.asset_key, "muted"));
+    const mark = node("span", "", "asset-list-mark");
+    mark.append(icon("asset"));
+    const head = node("div", "", "asset-group-head");
+    head.append(mark, name);
+    const tags = node("div", "", "inline");
+    tags.append(badge(asset.api_kind, kinds[asset.api_kind] || asset.api_kind), lifecycle(asset.lifecycle));
     const revision = overview?.latest_revision;
     const latestCheck = overview?.latest_check;
+    const holds = node("p", "", "asset-group-holds");
+    if (asset.api_kind !== "HTTP") holds.textContent = "事件契约";
+    else if (!revision) holds.textContent = overview ? "还没有导入契约" : "";
+    else if (evidence) {
+      const where = " · 最新修订 #" + revision.revision_sequence;
+      holds.textContent = "正在读取接口" + where;
+      operationCount(asset, revision).then(total => {
+        holds.replaceChildren(node("strong", String(total)), " 个接口", node("span", where, "muted"));
+      }, () => {
+        if (!signal.aborted) holds.textContent = "没有读到接口数" + where;
+      });
+    }
     let revisionCell = overview ? "暂无修订" : null;
     if (revision) {
       revisionCell = node("span", "", "inline");
@@ -234,78 +329,63 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     const release = node("span", "", "inline");
     if (overview?.latest_release) release.append(node("span", overview.latest_release.version, "version"));
     if (overview?.release_pending) release.append(badge("RELEASE_PENDING", "待准备"));
-    const cells = [
-      name, asset.domain_key, kinds[asset.api_kind] || asset.api_kind, lifecycle(asset.lifecycle),
-      revisionCell, latestCheck ? badge(latestCheck.status) : null, release.childNodes.length ? release : null,
-    ];
-    const row = node("tr");
-    for (const value of cells) {
-      const cell = node("td");
-      cell.append(value ?? "—");
-      row.append(cell);
-    }
+    const row = node("li", "", "asset-group");
+    row.append(head, tags, holds, facts([
+      ["领域", asset.domain_key], ["最新修订", revisionCell],
+      ["最近检查", latestCheck ? latestCheckCell(asset, revision, latestCheck) : null],
+      ["最新 Release", release.childNodes.length ? release : null],
+    ], "facts asset-group-facts"));
     return row;
   }
 
-  // refresh brings an asset's row up to date with what was just done to it,
-  // as listAssets would answer now.
-  function refresh(asset, change) {
-    const overview = asset.overview;
-    const row = rows.querySelector("button[data-asset=\"" + CSS.escape(asset.api_asset_id) + "\"]")?.closest("tr");
-    if (!overview || !row) return;
-    asset.overview = change(overview);
-    const replacement = assetRow(asset);
-    replacement.querySelector("button[data-asset]").setAttribute("aria-pressed", String(opened === asset.api_asset_id));
-    row.replaceWith(replacement);
+  function assetButton(id) {
+    return rows.querySelector("button[data-asset=\"" + CSS.escape(id) + "\"]");
   }
 
-  // A release just prepared is the latest, and the latest revision waits for
-  // none once it is prepared from that revision.
-  function releasedFrom(asset, release) {
-    refresh(asset, overview => ({
-      ...overview,
-      latest_release: { release_id: release.release_id, revision_id: release.revision_id, version: release.version, prepared_at: release.prepared_at },
-      release_pending: overview.release_pending && overview.latest_revision?.revision_id !== release.revision_id,
-    }));
-  }
-
-  // A revision just imported is the latest, and has no check yet.
-  function importedTo(asset, revision) {
-    refresh(asset, ({ latest_check: _, ...overview }) => ({
-      ...overview,
-      latest_revision: {
-        revision_id: revision.revision_id, revision_sequence: revision.revision_sequence, status: revision.status, created_at: revision.created_at,
-      },
-      release_pending: false,
-    }));
+  // Re-read the row as it stands after working on the asset and keep focus
+  // on the same link if the caller has already returned to the list.
+  async function refreshRow(link) {
+    const id = link.dataset.asset;
+    const read = settle(api(assetPath(product, id), { signal }));
+    rowReads.set(link, read);
+    const result = await read;
+    if (signal.aborted || !link.isConnected || rowReads.get(link) !== read) return;
+    if (result.error) {
+      say("error", result.error.message);
+      return;
+    }
+    const replacedFocus = document.activeElement === link;
+    const row = assetRow(result.value);
+    const nextLink = row.querySelector("button[data-asset]");
+    nextLink.setAttribute("aria-pressed", String(opened === id));
+    link.closest("li").replaceWith(row);
+    if (replacedFocus) nextLink.focus({ preventScroll: true });
   }
 
   // An asset just registered is opened, and the list read again to hold it.
   async function registered(asset) {
-    const box = element.querySelector("#asset-register");
-    box.hidden = true;
-    register.setAttribute("aria-expanded", "false");
+    showRegistration(false);
     await load(true);
     if (signal.aborted) return;
-    showAsset(asset, { note: "已登记 " + asset.display_name + "。" + (author && asset.api_kind === "HTTP" ? "可以在下方导入第一个修订。" : "") });
+    showAsset(asset, { note: "已登记 " + asset.display_name + "。" + (author ? "可以在下方导入第一个修订。" : "") });
   }
 
   // closeAsset leaves the asset and brings the list back as it was.
   function closeAsset() {
     detailRequest?.abort();
+    const previous = opened ? assetButton(opened) : null;
     opened = "";
     detail.hidden = true;
     detail.replaceChildren();
     listView.hidden = false;
     for (const item of rows.querySelectorAll("button[data-asset]")) item.setAttribute("aria-pressed", "false");
     onDetail("");
+    if (previous) refreshRow(previous);
+    return previous;
   }
 
   function back() {
-    const left = opened;
-    closeAsset();
-    const row = rows.querySelector("button[data-asset=\"" + CSS.escape(left) + "\"]");
-    (row || listHeading).focus();
+    (closeAsset() || listHeading).focus();
   }
 
   function section(text, iconName, outcome, render) {
@@ -340,11 +420,13 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     top.append(mark, naming, tags);
     const hero = node("section", "", "card asset-hero");
     hero.setAttribute("aria-label", asset.display_name);
+    const metadata = node("details", "", "technical-details");
+    metadata.append(node("summary", "资产标识"), facts([
+      ["资产 ID", code(asset.api_asset_id)],
+    ], "facts compact"));
     hero.append(top, facts([
-      ["键", asset.asset_key], ["领域", asset.domain_key],
-      ["类型", kinds[asset.api_kind] || asset.api_kind], ["生命周期", lifecycles[asset.lifecycle] || asset.lifecycle],
-      ["资产 ID", code(asset.api_asset_id)], ["登记时间", timestamp(asset.created_at)],
-    ], "facts grid"));
+      ["领域", asset.domain_key], ["登记时间", timestamp(asset.created_at)],
+    ], "facts asset-facts"), metadata);
     const reading = loading("正在读取修订和发布…");
     reading.setAttribute("role", "status");
     detail.replaceChildren(leave, hero, reading);
@@ -363,8 +445,16 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     let releaseList = releases.value || [];
     let releaseError = releases.error;
     let revisionRequest;
+    let checkRead;
+    let publicationRead;
     const revisionBox = node("div", "", "revision-panel");
+    const revisionSummary = node("div");
+    const releaseBox = node("div");
+    const reviewHistory = node("div");
+    // What the group holds comes before how it is governed.
+    const operationsBox = evidence && asset.api_kind === "HTTP" ? node("div") : null;
     const ordered = (revisions.value || []).toSorted((a, b) => b.revision_sequence - a.revision_sequence);
+    let selected = ordered.find(item => item.revision_id === revisionId) || ordered[0];
     const sequenceOf = id => ordered.find(item => item.revision_id === id)?.revision_sequence;
     const revisionSection = section("修订", "revision", revisions, () => {
       if (!ordered.length) return empty("此资产还没有修订。");
@@ -378,28 +468,24 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
           code(short(item.source_digest)), code(short(item.ref_closure_digest)), timestamp(item.created_at)];
       }));
     });
+    revisionSection.id = "asset-revisions";
     if (ordered.length) revisionSection.firstChild.append(node("span", "从新到旧 · 选择修订查看检查和 Release", "hint"));
-    if (author && asset.api_kind === "HTTP" && !revisions.error) {
+    if (author && !revisions.error) {
       const box = node("div", "", "tool-box");
       box.id = "revision-import";
       box.hidden = ordered.length > 0;
       box.append(importForm({
-        path: base + "/revisions", signal: current,
+        path: base + "/revisions", kind: asset.api_kind, signal: current,
         onImported: (revision, created) => {
-          if (created) importedTo(asset, revision);
           showAsset(asset, {
             revisionId: revision.revision_id,
             note: created ? "已导入为修订 #" + revision.revision_sequence + "。" : "这组文件已经导入过，即修订 #" + revision.revision_sequence + "。",
           });
         },
       }));
-      const toggle = button("导入修订", "secondary small", "publish");
-      toggle.setAttribute("aria-controls", box.id);
-      toggle.setAttribute("aria-expanded", String(!box.hidden));
-      toggle.onclick = () => {
-        box.hidden = !box.hidden;
-        toggle.setAttribute("aria-expanded", String(!box.hidden));
-      };
+      const toggle = button("导入修订", "primary", "publish");
+      // The pickers themselves are hidden behind the buttons that open them.
+      disclosure(toggle, box, () => box.querySelector("button").focus());
       revisionSection.firstChild.append(toggle);
       revisionSection.firstChild.after(box);
     }
@@ -411,24 +497,134 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
     const publication = publicationPanel({
       product, productName, asset, releases: releases.value, publisher, signal: current,
       describe: item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : ""),
+      onSlotsChanged: snapshot => {
+        publicationRead = snapshot;
+        showProgress();
+      },
+      onReleasesRefreshed: items => {
+        releaseList = items;
+        releaseError = undefined;
+        showReleases();
+      },
     });
-    reading.remove();
-    detail.append(revisionSection, revisionBox);
+    publication.element.id = "asset-publication";
+    const checkStage = node("section", "", "revision-stage");
+    checkStage.id = "asset-checks";
+    const releaseStage = node("section", "", "revision-stage");
+    releaseStage.id = "asset-releases";
     // A caller may read the releases of an asset without its revisions.
-    if (revisions.error && releaseList.length) detail.append(section("Release", "release", releases, releaseTable));
+    const canReadReleases = ordered.length || (revisions.error && releaseList.length);
+    const progress = assetProgress({
+      revisionStage: revisionSection,
+      checkStage: selected ? checkStage : null,
+      releaseStage: canReadReleases ? releaseStage : null,
+      publicationStage: publication.element,
+    });
+    showProgress();
+    reading.remove();
+    detail.append(...operationsBox ? [operationsBox] : [], progress.element, revisionSection, revisionBox);
+    if (canReadReleases && !selected) {
+      const section = card("Release", { iconName: "release" });
+      section.append(releaseBox);
+      releaseStage.append(section);
+      revisionBox.append(releaseStage);
+      showReleases();
+    }
     detail.append(publication.element);
-    if (ordered.length) await showRevision(ordered.find(item => item.revision_id === revisionId) || ordered[0]);
+    if (selected) {
+      revisionBox.append(revisionSummary, checkStage, releaseStage, reviewHistory);
+      await showRevision(selected);
+    } else if (operationsBox) showOperations();
+
+    // showOperations lists what the group holds in the revision on show:
+    // its operations, each a way into its documentation. It returns them,
+    // or nothing when they could not be read.
+    async function showOperations(revision, path, shown) {
+      const section = card("接口", { iconName: "file", className: "asset-operations" });
+      section.id = "asset-operations";
+      const heading = section.querySelector(".card-title span");
+      operationsBox.replaceChildren(section);
+      if (!revision) {
+        section.append(empty("导入修订后，这里列出这组 API 的全部接口。"));
+        return;
+      }
+      heading.textContent = "接口 · 修订 #" + revision.revision_sequence;
+      if (onReference) {
+        const read = button("接口文档与调试", "small secondary", "file");
+        read.onclick = () => onReference(asset, revision.revision_id);
+        section.firstChild.append(read);
+      }
+      const pending = loading("正在读取修订 #" + revision.revision_sequence + " 的接口…");
+      pending.setAttribute("role", "status");
+      section.append(pending);
+      const contract = await settle(api(path + "/reference", { signal: shown }));
+      if (shown.aborted) return;
+      if (contract.error) {
+        pending.replaceWith(node("p", contract.error.message, "notice"));
+        return;
+      }
+      const operations = contract.value.operations || [];
+      operationCounts.set(revision.revision_id, Promise.resolve(operations.length));
+      heading.textContent += " · " + operations.length + " 个";
+      if (!operations.length) {
+        pending.replaceWith(empty("这个修订的契约没有定义接口。"));
+        return operations;
+      }
+      const listed = node("ul", "", "asset-operation-list");
+      for (const operation of operations) {
+        const name = operation.summary || operation.path;
+        const open = button("", "asset-operation");
+        open.append(methodTag(operation.method), node("span", name, "asset-operation-name"), node("code", operation.path), icon("open"));
+        open.setAttribute("aria-label", "查看 " + operation.method + " " + name + " 的接口文档");
+        open.onclick = () => onReference?.(asset, revision.revision_id, { method: operation.method, path: operation.path });
+        const line = node("li");
+        line.append(open);
+        listed.append(line);
+      }
+      pending.replaceWith(listed);
+      return operations;
+    }
+
+    function showProgress() {
+      progress.update({
+        revision: selected, revisionError: revisions.error, checkRead,
+        releases: releaseList, releaseError, publicationRead,
+      });
+    }
+
+    function showReleases() {
+      const prepared = selected ? releaseList.filter(item => item.revision_id === selected.revision_id) : releaseList;
+      if (prepared.length) {
+        const releaseSignal = revisionRequest ? AbortSignal.any([revisionRequest.signal, current]) : current;
+        releaseBox.replaceChildren(releaseTable(prepared, { product, asset, evidence, signal: releaseSignal }));
+      }
+      else if (releaseError) releaseBox.replaceChildren(node("p", releaseError.message, "notice"));
+      else releaseBox.replaceChildren(empty("此修订还没有准备 Release。"));
+      showProgress();
+    }
 
     async function showRevision(revision) {
       revisionRequest?.abort();
       const controller = new AbortController();
       revisionRequest = controller;
       const shown = AbortSignal.any([controller.signal, current]);
+      selected = revision;
+      checkRead = undefined;
+      showProgress();
       for (const item of revisionSection.querySelectorAll("button[data-revision]")) {
         item.setAttribute("aria-pressed", String(item.dataset.revision === revision.revision_id));
       }
       const path = revisionPath(product, revision.api_asset_id, revision.revision_id);
-      revisionBox.replaceChildren(loading("正在读取修订 #" + revision.revision_sequence + "…"));
+      // What a check found is said of an operation by its name, where the
+      // operations of the revision can be read.
+      const names = operationsBox ? showOperations(revision, path, shown).then(operations =>
+        new Map((operations || []).map(operation => [operation.method + " " + operation.path, operation.summary]))) : undefined;
+      const reading = loading("正在读取修订 #" + revision.revision_sequence + "…");
+      reading.setAttribute("role", "status");
+      revisionSummary.replaceChildren(reading);
+      checkStage.replaceChildren();
+      releaseStage.replaceChildren();
+      reviewHistory.replaceChildren();
       const [checks, reviews] = await Promise.all([
         settle(list(path + "/check-runs", shown)),
         settle(list(path + "/reviews", shown)),
@@ -442,11 +638,15 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
           sources[revision.source_kind] || revision.source_kind],
         ["规范版本", specificationLabel(revision)],
         ["导入时间", timestamp(revision.created_at)],
-        ["修订 ID", code(revision.revision_id)],
-        ["入口文件", code(revision.entrypoint)],
-        ["源文件摘要", code(revision.source_digest)],
-        ["引用闭包摘要", code(revision.ref_closure_digest)],
       ], "facts grid"));
+      const technical = readDetails("文件与摘要", signal => api(path, { signal }), item => facts([
+        ["修订 ID", code(item.revision_id)],
+        ["入口文件", code(item.entrypoint)],
+        ["源文件摘要", code(item.source_digest)],
+        ["引用闭包摘要", code(item.ref_closure_digest)],
+      ], "facts compact"), shown);
+      summary.append(technical);
+      if (evidence) summary.append(revisionSource(path, shown));
 
       let checkItems = checks.value || [];
       const checkList = node("div");
@@ -454,34 +654,35 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
       const checkSection = card("检查", { iconName: "check" });
       if (author) checkSection.append(checkRunForm());
       checkSection.append(checkList, checkBox);
-      const pair = node("div", "", "split");
-      pair.append(compareSection({
+      const comparison = compareSection({
         path, revision, others: ordered.filter(item => item.revision_id !== revision.revision_id), signal: shown,
-      }));
+      });
+      checkStage.replaceChildren(checkSection, comparison);
       // Preparing needs the list of the revision's checks to choose from.
       const preparation = publisher && !checks.error ? releaseForm({
-        productName, asset, revision, path, releasePath: base + "/releases", sequenceOf, signal: shown, onPrepared: prepared,
+        productName, asset, revision, path, releasePath: base + "/releases", sequenceOf, signal: shown, onPrepared: prepared, names,
       }) : null;
+      if (checks.error) {
+        checkRead = checks;
+        checkList.replaceChildren(node("p", checks.error.message, "notice"));
+      } else showChecks(checkItems);
+
+      const releaseSection = card("已准备的 Release", { iconName: "release" });
+      releaseSection.append(releaseBox);
+      releaseStage.replaceChildren(releaseSection);
       if (preparation) {
         const preparing = card("准备 Release", { iconName: "release" });
         preparing.append(preparation.element);
-        pair.append(preparing);
+        releaseStage.prepend(preparing);
       }
-      if (checks.error) checkList.replaceChildren(node("p", checks.error.message, "notice"));
-      else showChecks(checkItems);
-
-      const releaseBox = node("div");
-      const releaseSection = card("Release", { iconName: "release" });
-      releaseSection.append(releaseBox);
-      const parts = [summary, checkSection, pair, releaseSection];
       showReleases();
       if (reviews.error || reviews.value.length) {
-        parts.push(section("历史评审", "history", reviews, items => table("历史评审", ["状态", "提交人", "提交时间", "审批范围", "批准有效期"],
+        reviewHistory.append(section("历史评审", "history", reviews, items => table("历史评审", ["状态", "提交人", "提交时间", "审批范围", "批准有效期", "详情"],
           items.map(item => [badge(item.status), item.requested_by.subject, timestamp(item.requested_at),
             item.scope.map(scope => scope.audience + " / " + scope.environment).join("，"),
-            item.conclusion?.valid_until ? timestamp(item.conclusion.valid_until) : null]))));
+            item.conclusion?.valid_until ? timestamp(item.conclusion.valid_until) : null, reviewDetails(product, item, shown)]))));
       }
-      revisionBox.replaceChildren(...parts);
+      revisionSummary.replaceChildren(summary);
 
       async function openCheck(item, view) {
         for (const other of checkList.querySelectorAll("button[data-check]")) {
@@ -490,7 +691,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
         checkBox.replaceChildren(loading("正在读取检查…"));
         try {
           const result = await api(path + "/check-runs/" + segment(item.check_run_id), { signal: shown });
-          if (!shown.aborted && view.getAttribute("aria-pressed") === "true") checkBox.replaceChildren(checkDetail(result));
+          if (!shown.aborted && view.getAttribute("aria-pressed") === "true") checkBox.replaceChildren(checkDetail(result, names));
         } catch (error) {
           if (!shown.aborted) checkBox.replaceChildren(node("p", error.message, "notice"));
         }
@@ -500,6 +701,8 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
       // and offered for a release.
       function showChecks(items, opened) {
         checkItems = items.toSorted(newestFirst);
+        checkRead = { value: checkItems };
+        showProgress();
         checkList.replaceChildren(checkItems.length ? table("检查", ["结论", "完成时间", "策略摘要", "兼容性对比", "详情"],
           checkItems.map(item => {
             const view = node("button", "查看", "small secondary toggle");
@@ -507,11 +710,11 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
             view.dataset.check = item.check_run_id;
             view.setAttribute("aria-pressed", String(item.check_run_id === opened?.check_run.check_run_id));
             view.onclick = () => openCheck(item, view);
-            return [badge(item.status), timestamp(item.completed_at), code(short(item.policy_digest)),
+            return [checkBadge(item), timestamp(item.completed_at), code(short(item.policy_digest)),
               item.compatibility ? "对比 #" + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "未对比", view];
           }))
           : empty("此修订还没有检查。"));
-        if (opened) checkBox.replaceChildren(checkDetail(opened));
+        if (opened) checkBox.replaceChildren(checkDetail(opened, names));
         preparation?.setChecks(checkItems, opened?.check_run.check_run_id);
       }
 
@@ -541,7 +744,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
             const run = body.check_run;
             showChecks(listed.value || [...checkItems.filter(item => item.check_run_id !== run.check_run_id), run], body);
             status.textContent = (answered === 201 ? "检查已记录。" : "相同输入、基线、策略和工具的检查已有记录。") +
-              "结论：" + statuses[run.status] + "。";
+              "结论：" + checkReading(run).label + "。";
           } catch (error) {
             if (shown.aborted) return;
             status.textContent = error.message;
@@ -553,16 +756,9 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
         return box;
       }
 
-      function showReleases() {
-        const prepared = releaseList.filter(item => item.revision_id === revision.revision_id);
-        if (releaseError) releaseBox.replaceChildren(node("p", releaseError.message, "notice"));
-        else releaseBox.replaceChildren(prepared.length ? releaseTable(prepared) : empty("此修订还没有准备 Release。"));
-      }
-
       // Should the releases not be read again, the one just prepared is
       // still shown and offered for publication.
       async function prepared(release) {
-        releasedFrom(asset, release);
         const listed = await settle(list(base + "/releases", current));
         if (current.aborted) return;
         releaseList = listed.value || [...releaseList.filter(item => item.release_id !== release.release_id), release];
@@ -592,9 +788,12 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
   return {
     element,
     start,
-    open(asset) {
+    showList() {
+      if (opened) closeAsset();
+    },
+    open(asset, revisionId = "") {
       start();
-      showAsset(asset);
+      showAsset(asset, { revisionId });
     },
   };
 }

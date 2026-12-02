@@ -1,14 +1,18 @@
 import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timestamp } from "./workbench.js";
+import { artifactDownload } from "./evidence.js";
 
 const actions = { ACTIVATE: "发布", WITHDRAW: "撤销", RESTORE: "恢复" };
 const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤销" };
-const targetName = target => target.portal_key + " / " + target.audience + " / " + target.environment;
+export const targetName = target => target.portal_key + " / " + target.audience + " / " + target.environment;
 
 // publicationPanel shows where one API asset stands on each internal
 // publication target of its product and lets a publisher activate, withdraw
 // or restore its releases there. Slots on other targets are only listed.
 // Without the asset's releases it reads them itself.
-export function publicationPanel({ product, productName, asset, releases: known, publisher, signal, describe = item => item.version }) {
+export function publicationPanel({
+  product, productName, asset, releases: known, publisher, signal, describe = item => item.version,
+  onSlotsChanged = () => {}, onReleasesRefreshed = () => {},
+}) {
   const root = productPath(product);
   const releasePath = assetPath(product, asset.api_asset_id) + "/releases";
   const element = node("section", "", "publication");
@@ -24,6 +28,17 @@ export function publicationPanel({ product, productName, asset, releases: known,
 
   let releases = known || [];
   const panels = [];
+  const slotsByTarget = new Map();
+  let slotsListed = false;
+
+  function reportSlots() {
+    onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed });
+  }
+
+  function remember(slot) {
+    slotsByTarget.set(slot.publication_target_id, slot);
+    reportSlots();
+  }
 
   function versionOf(id) {
     return releases.find(item => item.release_id === id)?.version || id;
@@ -31,6 +46,8 @@ export function publicationPanel({ product, productName, asset, releases: known,
 
   async function relist() {
     releases = await list(releasePath, signal);
+    if (signal.aborted) return;
+    onReleasesRefreshed(releases);
     for (const panel of panels) panel.refill();
   }
 
@@ -48,20 +65,28 @@ export function publicationPanel({ product, productName, asset, releases: known,
     const apply = node("button", "执行发布操作", "primary");
     apply.type = "submit";
     const slotDetails = node("div");
+    const slotPath = root + "/publication-targets/" + segment(target.publication_target_id) +
+      "/assets/" + segment(asset.api_asset_id);
+    const download = artifactDownload("下载当前发布制品", slotPath + "/artifact", asset.asset_key + "-" + target.portal_key + ".json", signal);
+    download.hidden = true;
     const history = node("div", "", "history");
+    const operationsList = node("ol", "", "timeline");
+    const older = button("加载更早的操作", "secondary small");
+    older.hidden = true;
+    history.hidden = true;
+    history.append(node("h5", "发布历史"), operationsList, older);
     const releaseField = field("Release", release, "publication-release" + suffix);
     const reasonField = field("操作理由", reason, "publication-reason" + suffix);
     reasonField.classList.add("wide");
     const operationForm = node("form", "", "form operation-form");
     operationForm.append(field("操作", action, "publication-action" + suffix), releaseField, reasonField, apply);
     operationForm.hidden = !publisher;
-    box.append(status, slotDetails, operationForm, history);
+    box.append(status, slotDetails, download, operationForm, history);
 
     let working = false;
     let slot = null;
     let pending;
-    const slotPath = root + "/publication-targets/" + segment(target.publication_target_id) +
-      "/assets/" + segment(asset.api_asset_id);
+    let before = 0;
 
     function note(text, error = false) {
       status.textContent = text;
@@ -71,6 +96,7 @@ export function publicationPanel({ product, productName, asset, releases: known,
     function sync() {
       const withdrawing = action.value === "WITHDRAW";
       refresh.disabled = working;
+      older.disabled = working;
       action.disabled = working || !slot;
       reason.disabled = working || !slot;
       reason.required = action.value !== "ACTIVATE";
@@ -103,6 +129,7 @@ export function publicationPanel({ product, productName, asset, releases: known,
 
     function showSlot() {
       slotDetails.replaceChildren();
+      download.hidden = slot?.visibility !== "ACTIVE" || slot.blocked;
       if (!slot) return;
       slotDetails.append(facts([
         ["槽位状态", badge(slot.visibility, visibility[slot.visibility] || slot.visibility)],
@@ -116,25 +143,43 @@ export function publicationPanel({ product, productName, asset, releases: known,
     async function readSlot() {
       slot = null;
       showSlot();
-      history.replaceChildren();
+      history.hidden = true;
+      operationsList.replaceChildren();
       const current = await api(slotPath, { signal });
+      if (signal.aborted) return;
+      remember(current);
       if (current.active_release_id && !releases.some(item => item.release_id === current.active_release_id)) await relist();
+      if (signal.aborted) return;
       slot = current;
       showSlot();
       if (!Number.isSafeInteger(slot.generation) || slot.generation === 0) return;
-      const after = Math.max(0, slot.generation - 10);
-      const operations = await api(slotPath + "/operations?after_generation=" + after + "&page_size=10", { signal });
-      const rows = node("ol", "", "timeline");
-      for (const op of [...operations.items].reverse()) {
+      const operations = await readOperations(slot.generation);
+      if (signal.aborted) return;
+      const withdrawal = operations.find(op => op.generation === current.generation && op.action === "WITHDRAW");
+      if (current.visibility === "WITHDRAWN" && withdrawal) {
+        remember({ ...current, withdrawnReleaseId: withdrawal.previous_release_id });
+      }
+    }
+
+    // Each window ends at a known generation. New operations may arrive
+    // while browsing and belong to the next refresh, not to older pages.
+    async function readOperations(end) {
+      const after = Math.max(0, end - 10);
+      const { items } = await api(slotPath + "/operations?after_generation=" + after + "&page_size=" + (end - after), { signal });
+      if (signal.aborted) return [];
+      for (const op of items.toReversed()) {
         const entry = node("li");
         entry.dataset.action = op.action;
         const name = op.release_id || op.previous_release_id;
         entry.append(node("strong", "#" + op.generation + " · " + actions[op.action] + (name ? " " + versionOf(name) : "")),
           node("small", op.performed_by.subject + " · " + timestamp(op.occurred_at), "muted"));
         if (op.reason) entry.append(node("small", op.reason, "reason"));
-        rows.append(entry);
+        operationsList.append(entry);
       }
-      if (rows.childElementCount) history.append(node("h5", "最近操作"), rows);
+      before = after;
+      older.hidden = before === 0;
+      history.hidden = !operationsList.childElementCount;
+      return items;
     }
 
     // A refresh also rereads the releases, which may have been prepared
@@ -199,6 +244,10 @@ export function publicationPanel({ product, productName, asset, releases: known,
     };
 
     refresh.onclick = () => read(true);
+    older.onclick = () => run(async () => {
+      note("");
+      await readOperations(before);
+    });
     for (const control of [action, release]) control.onchange = sync;
     refill();
     return { element: box, read, refill };
@@ -230,12 +279,13 @@ export function publicationPanel({ product, productName, asset, releases: known,
     try {
       const [targets, slots] = await Promise.all([
         list(root + "/publication-targets", signal),
-        // Only the other targets are read from this list. Each internal
-        // target reads its own slot and says so when it cannot.
-        list(assetPath(product, asset.api_asset_id) + "/publications", signal).catch(() => []),
+        list(assetPath(product, asset.api_asset_id) + "/publications", signal).catch(() => null),
         known ? null : relist().catch(() => {}),
       ]);
       if (signal.aborted) return;
+      slotsListed = slots !== null;
+      for (const slot of slots || []) slotsByTarget.set(slot.publication_target_id, slot);
+      reportSlots();
       const internal = targets.filter(item => item.audience === "internal");
       for (const target of internal) {
         const panel = targetPanel(target);
@@ -243,11 +293,12 @@ export function publicationPanel({ product, productName, asset, releases: known,
         targetBoxes.append(panel.element);
         panel.read();
       }
-      listOthers(slots, targets);
+      listOthers(slots || [], targets);
       message.className = "empty";
       message.textContent = internal.length ? "" : "此产品尚未登记内部发布目标。";
     } catch (error) {
       if (!signal.aborted) {
+        reportSlots();
         message.className = "notice";
         message.textContent = error.message;
       }
