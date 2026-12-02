@@ -698,6 +698,25 @@ a.asset-step:hover .asset-step-name { color: var(--accent-strong); text-decorati
 .debug-row .hint:empty { display: none; }
 .debug-remove { width: 30px; padding: 0; }
 .debug-add { color: var(--accent-strong); }
+/* The request in tabs, after Postman: rows under a header, a bulk edit, body modes. */
+.debug-tabs { margin-top: 2px; }
+.debug-tab-content, .debug-pane { display: grid; gap: 14px; min-width: 0; }
+.debug-tab-content > .debug-pane > :is(.hint, .notice, .muted) { margin: 0; }
+.debug-row-head { color: var(--muted); font-size: 12px; font-weight: 700; }
+.debug-rows:has(> .debug-row-list:empty) > .debug-row-head { display: none; }
+.debug-row-tools { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.debug-bulk, .debug-add { color: var(--accent-strong); }
+.debug-bulk-text {
+  width: 100%; min-height: 8rem; padding: 10px 12px; border: 1px solid #cbdad2; border-radius: 8px;
+  background: #fff; font: 12.5px/1.55 var(--mono); tab-size: 2; resize: vertical;
+}
+.debug-bulk-note { margin: 0; color: #a12c3a; font-size: 12.5px; }
+.debug-bulk-note:empty { display: none; }
+.debug-body-modes { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.debug-body-modes label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-family: var(--mono); }
+.debug-body-note { font-size: 12.5px; color: var(--muted); }
+.debug-body-note[data-state="ok"] { color: #176f60; }
+.debug-body-note[data-state="error"] { color: #a12c3a; }
 .debug-body-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .debug-body-tools select { min-height: 30px; padding: 2px 8px; font-size: 12.5px; }
 .debug-body-tools .inline-check { min-height: 30px; }
