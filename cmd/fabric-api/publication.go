@@ -68,9 +68,19 @@ func (s releaseAuthority) Check(ctx context.Context, revision registrydomain.Rev
 // the baseline if there is one.
 func (s releaseAuthority) check(ctx context.Context, revision registrydomain.Revision, checkRunID string,
 	waivers []checkdomain.ReleaseWaiver, preparing bool, baseline *checkdomain.ComparisonBaseline) (checks.VerifiedCheck, error) {
+	var provider string
+	if preparing {
+		// A release is gated on the policy of today of its asset, which
+		// the provider of the asset decides.
+		asset, err := s.catalog.AssetInProduct(ctx, catalogdomain.ProductID(revision.Asset.ProductID), catalogdomain.AssetID(revision.Asset.AssetID))
+		if err != nil {
+			return checks.VerifiedCheck{}, err
+		}
+		provider = string(asset.ProviderID)
+	}
 	return s.checks.VerifyReleaseCheck(ctx, checks.ReleaseCheck{
 		Revision: checkRevision(revision), CheckRunID: checkRunID, InputDigest: revision.RefClosureDigest,
-		Waivers: waivers, Preparing: preparing, Baseline: baseline,
+		Waivers: waivers, Preparing: preparing, Baseline: baseline, ProviderID: provider,
 	})
 }
 
