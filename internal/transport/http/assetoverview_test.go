@@ -266,7 +266,7 @@ func newAssetService(t *testing.T, fake APICatalog) *service {
 func assetOfTheCatalog(id string) catalogdomain.Asset {
 	return catalogdomain.Asset{
 		ID: catalogdomain.AssetID(id), ProductID: productID, WorkspaceID: workspaceID, Key: "payments", DisplayName: "Payments",
-		DomainKey: "payments", Kind: catalogdomain.KindHTTP, Lifecycle: catalogdomain.Experimental, Version: 1,
+		DomainKey: "payments", Kind: catalogdomain.KindHTTP, Origin: catalogdomain.OriginIDPOwned, Lifecycle: catalogdomain.Experimental, Version: 1,
 		CreatedAt: createdAt, CreatedBy: catalogdomain.Principal(alice),
 	}
 }
@@ -274,7 +274,7 @@ func assetOfTheCatalog(id string) catalogdomain.Asset {
 func assetBody(id string, overview map[string]any) map[string]any {
 	body := map[string]any{
 		"api_asset_id": id, "product_id": productID, "workspace_id": workspaceID, "asset_key": "payments",
-		"display_name": "Payments", "domain_key": "payments", "api_kind": "HTTP", "lifecycle": "EXPERIMENTAL",
+		"display_name": "Payments", "domain_key": "payments", "api_kind": "HTTP", "origin": "IDP_OWNED", "lifecycle": "EXPERIMENTAL",
 		"created_at": stamp(0),
 	}
 	if overview != nil {

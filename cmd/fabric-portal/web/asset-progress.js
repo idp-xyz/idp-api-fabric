@@ -49,20 +49,27 @@ function checkStatus(revision, revisionError, checkRead, prepared) {
   return { text: revision && !checkRead ? "读取中" : "待检查" };
 }
 
-function publicationStatus(prepared, publicationRead, releaseError) {
+// An external provider API is also published as routes on the egress
+// gateway (gatewayRead): its slot counts once all its routes are active.
+function publicationStatus(prepared, publicationRead, gatewayRead, releaseError) {
   if (!prepared.length) return { text: releaseError ? "状态未确认" : "待发布" };
   const ids = new Set(prepared.map(item => item.release_id));
   const slots = publicationRead?.slots || [];
   const active = slots.filter(slot => slot.visibility === "ACTIVE" && ids.has(slot.active_release_id));
   if (active.some(slot => !slot.blocked)) return { text: "已发布", done: true };
+  const routed = (gatewayRead?.slots || []).filter(slot => ids.has(slot.active_release_id));
+  if (routed.some(slot => slot.route_summary === "ALL_ACTIVE" && !slot.blocked)) return { text: "路由已生效", done: true };
   if (active.length) return { text: "访问受阻", tone: "warn" };
+  if (routed.some(slot => slot.paused || slot.route_summary === "NEEDS_ATTENTION")) return { text: "路由需处理", tone: "warn" };
+  if (routed.some(slot => slot.route_summary === "IN_PROGRESS")) return { text: "路由生效中" };
   if (slots.some(slot => ids.has(slot.withdrawnReleaseId))) return { text: "已撤销", tone: "warn" };
   if (!publicationRead) return { text: "读取中" };
   return { text: publicationRead.listed ? "待发布" : "状态未确认" };
 }
 
 // The progress follows the selected revision. Publication counts when
-// one visible, unblocked slot serves a Release of that revision.
+// one visible, unblocked slot serves a Release of that revision, or the
+// routes of one on the gateway are all active.
 export function assetProgress({ revisionStage, checkStage, releaseStage, publicationStage }) {
   const element = node("nav", "", "asset-steps");
   element.setAttribute("aria-label", "资产工作流程");
@@ -78,13 +85,13 @@ export function assetProgress({ revisionStage, checkStage, releaseStage, publica
   element.append(list);
   return {
     element,
-    update({ revision, revisionError, checkRead, releases, releaseError, publicationRead }) {
+    update({ revision, revisionError, checkRead, releases, releaseError, publicationRead, gatewayRead }) {
       const prepared = releases.filter(item => item.status === "READY" && (!revision || item.revision_id === revision.revision_id));
       const states = [
         { text: revision ? "已导入 #" + revision.revision_sequence : revisionError ? "状态未确认" : "待导入", done: Boolean(revision) },
         checkStatus(revision, revisionError, checkRead, prepared),
         { text: prepared.length ? "已准备" : releaseError ? "状态未确认" : "待准备", done: prepared.length > 0 },
-        publicationStatus(prepared, publicationRead, releaseError),
+        publicationStatus(prepared, publicationRead, gatewayRead, releaseError),
       ];
       const next = states.findIndex(state => !state.done);
       const completed = next === -1 ? states.length : next;

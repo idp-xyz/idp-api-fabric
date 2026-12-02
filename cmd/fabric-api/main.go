@@ -375,6 +375,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	}
 	publications, err := publication.New(publication.Dependencies{
 		Transactions: transactions, Store: publicationStore,
+		Gateway: publicationdb.NewGatewayStore(database.Framework), GatewayAuthority: authority,
 		Authority: authority, Partner: partnerAccess,
 		Audit: audit.recordPublication, Enqueue: publicationoutbox.NewEvents(outbox, identifiers).Enqueue,
 		Clock: clock, IDs: identifiers,

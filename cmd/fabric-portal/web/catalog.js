@@ -8,12 +8,17 @@ import { compareSection } from "./compare.js";
 import { readDetails, readsEvidence, releaseEvidence, reviewDetails, revisionSource } from "./evidence.js";
 import { assetForm, importForm } from "./imports.js";
 import { publicationPanel } from "./publication.js";
+import { gatewayPanel } from "./gateway.js";
 import { releaseForm } from "./releases.js";
 
 const kinds = { HTTP: "HTTP", EVENT: "事件" };
 const lifecycles = { EXPERIMENTAL: "试验", STABLE: "稳定", DEPRECATED: "已弃用", RETIRED: "已退役" };
 const sources = { UPLOAD: "上传", GIT: "Git" };
 const releaseStates = { READY: "可发布" };
+
+// An external provider API is documented for IDP's engineers only and
+// reaches IDP workloads through the egress gateway (ADR-0009 §1).
+const providerBadge = asset => badge("EXTERNAL_PROVIDER", "外部提供方 · " + asset.provider_id);
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const short = digest => digest.length > 19 ? digest.slice(0, 19) + "…" : digest;
@@ -307,6 +312,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     head.append(mark, name);
     const tags = node("div", "", "inline");
     tags.append(badge(asset.api_kind, kinds[asset.api_kind] || asset.api_kind), lifecycle(asset.lifecycle));
+    if (asset.origin === "EXTERNAL_PROVIDER") tags.append(providerBadge(asset));
     const revision = overview?.latest_revision;
     const latestCheck = overview?.latest_check;
     const holds = node("p", "", "asset-group-holds");
@@ -416,6 +422,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     naming.append(title, node("p", asset.asset_key, "muted"));
     const tags = node("div", "", "inline");
     tags.append(badge(asset.api_kind, kinds[asset.api_kind] || asset.api_kind), lifecycle(asset.lifecycle));
+    if (asset.origin === "EXTERNAL_PROVIDER") tags.append(providerBadge(asset));
     const top = node("div", "", "asset-hero-head");
     top.append(mark, naming, tags);
     const hero = node("section", "", "card asset-hero");
@@ -425,7 +432,9 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       ["资产 ID", code(asset.api_asset_id)],
     ], "facts compact"));
     hero.append(top, facts([
-      ["领域", asset.domain_key], ["登记时间", timestamp(asset.created_at)],
+      ["领域", asset.domain_key],
+      ["来源", asset.origin === "EXTERNAL_PROVIDER" ? "外部提供方 " + asset.provider_id : "IDP 自有"],
+      ["登记时间", timestamp(asset.created_at)],
     ], "facts asset-facts"), metadata);
     const reading = loading("正在读取修订和发布…");
     reading.setAttribute("role", "status");
@@ -447,6 +456,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     let revisionRequest;
     let checkRead;
     let publicationRead;
+    let gatewayRead;
     const revisionBox = node("div", "", "revision-panel");
     const revisionSummary = node("div");
     const releaseBox = node("div");
@@ -494,9 +504,10 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       said.setAttribute("role", "status");
       revisionSection.firstChild.after(said);
     }
+    const describe = item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : "");
     const publication = publicationPanel({
       product, productName, asset, releases: releases.value, publisher, signal: current,
-      describe: item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : ""),
+      describe,
       onSlotsChanged: snapshot => {
         publicationRead = snapshot;
         showProgress();
@@ -508,6 +519,18 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       },
     });
     publication.element.id = "asset-publication";
+    // An external provider API also publishes its routes to the egress
+    // gateway (ADR-0009).
+    const routes = asset.origin === "EXTERNAL_PROVIDER"
+      ? gatewayPanel({
+        product, productName, asset, releases: releases.value, publisher, owner, signal: current, describe,
+        onSlotsChanged: snapshot => {
+          gatewayRead = snapshot;
+          showProgress();
+        },
+      })
+      : null;
+    if (routes) routes.element.id = "asset-gateway-routes";
     const checkStage = node("section", "", "revision-stage");
     checkStage.id = "asset-checks";
     const releaseStage = node("section", "", "revision-stage");
@@ -531,6 +554,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       showReleases();
     }
     detail.append(publication.element);
+    if (routes) detail.append(routes.element);
     if (selected) {
       revisionBox.append(revisionSummary, checkStage, releaseStage, reviewHistory);
       await showRevision(selected);
@@ -588,7 +612,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     function showProgress() {
       progress.update({
         revision: selected, revisionError: revisions.error, checkRead,
-        releases: releaseList, releaseError, publicationRead,
+        releases: releaseList, releaseError, publicationRead, gatewayRead,
       });
     }
 
@@ -765,6 +789,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
         if (listed.value) releaseError = undefined;
         showReleases();
         publication.setReleases(releaseList);
+        routes?.setReleases(releaseList);
       }
     }
   }

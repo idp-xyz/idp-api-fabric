@@ -522,6 +522,43 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 
 功能回归见 `cmd/fabric-api/releasedownload_test.go`（任一目标上的 Release 阻断拒绝下载，包括这个 Release 没有生效过的目标，解除后恢复；资产和目标的阻断、产品暂停不挡；拒绝的记录；另一个目标上正在放置这个 Release 的阻断时，下载等待，阻断提交后被拒绝）、`internal/publication/adapters/postgres/releaseblocks_test.go`（哪些阻断算数，读阻断时持有产品的全部目标）、`internal/contractregistry/application/releases_test.go`（先判权、后问阻断，拒绝的记录）和 `internal/transport/http/releaseevidence_test.go`（契约声明的 409 和应答）。SEC-01…36 的正式安全验收状态为 NOT_RUN。
 
+### 6.16 外部提供方 API 的登记与发布范围（ADR-0009，0.40.0）
+
+本节记录管理 API 0.40.0 的权限，方案见 [ADR-0009](../decisions/ADR-0009.md) 第 1 条。接口见 F04 §11.12，数据见 F03 §5.16。
+
+- **登记。** 登记外部提供方 API 与登记 IDP 自有资产相同：当前 Workspace 维护人，AC-11，审计动作 `asset.create`。来源和提供方随资产一起写入同一条审计，登记后不能修改。
+- **发布范围。** 外部提供方 API 只在受众为 `internal` 的门户目标上激活和恢复；在 `partner`、`public` 目标上答 409 `ASSET_ORIGIN_MISMATCH`。它与目标不可用、产品暂停一样是状态冲突，调用人本有发布权限，所以不记拒绝审计。这条限制落实 F01 非目标 7、FR-034 和 NFR-02：外部提供方的接口说明不经 Fabric 对外公开。它不是运行时授权：哪个工作负载能以哪个账户调用提供方，归 Gatekeeper。
+- **矩阵。** 没有新增条目，仍是 54 行。
+
+### 6.17 网关路由目标的权限（ADR-0009，0.41.0）
+
+本节记录管理 API 0.41.0 的权限，方案见 [ADR-0009](../decisions/ADR-0009.md) 第 3、5、8 条。接口见 F04 §11.13，数据见 F03 §5.17。
+
+| 操作 | 允许 | 审计 |
+|---|---|---|
+| 登记、改配置、恢复网关路由目标 | 产品负责人，产品处于活动状态（恢复不要求活动） | `publication.gateway_target.create`、`.configure`、`.resume`，AC-09，资源类型 `PublicationTarget` |
+| 读目标、目标列表 | 与门户目标相同：知道这个产品的人 | 拒绝记 `publication.target.read` |
+| 读槽位、槽位历史 | 能读这个资产槽位的人，与门户目标相同 | 拒绝记 `publication.read`、`publication.history` |
+| 激活、恢复、重提 | 资产所属 Workspace 的 `internal_publisher`，与门户目标相同 | `publication.activate`、`.restore`、`.resubmit`，AC-04 |
+| 放置、解除阻断 | 与门户目标相同（AC-06、AC-07），解除仍须另一位安全评审人；网关路由目标不要求先撤回 | 不变 |
+
+- **批准。** 按 CR-0003 决定 4，网关路由不另设确认：同一个人可以导入、检查、准备 Release 并发布到网关路由目标。发出的意图里 `approval_ref` 指向 Release 和它依据的检查（ADR-0009 第 5 条）。网关负责人（由项目开发负责人兼任）2026-12-01 接受，剩余风险一并接受（ADR-0009“网关负责人的答复”）。
+- **阻断不停流量。** 访问阻断只让 Fabric 不再提交；已经在网关生效的路由照常服务。网关上的紧急停止是撤销账户和按操作封禁，由网关认可的撤销者执行，Fabric 不持有这个身份。
+- **端点只在部署配置里。** 目标只记端点的名字，网址、服务端证书名和 CA 在 worker 的部署配置里，产品负责人不能把 Fabric 指向任意主机。
+- **矩阵和威胁登记册。** 矩阵没有新增条目，沿用 AC-09 和 AC-04，仍是 54 行。ADR-0009 提出的一条威胁尚未写进登记册，待 F05 负责人确认：Fabric 或 worker 被攻破后，攻击者可以在已配置的网关上启用目录里已有的路由，或换它的版本，但不能新增上游和凭证，也不能撤销账户；网关目录是这条威胁的边界。
+
+### 6.18 Worker 与网关之间的连接（ADR-0009 第 6 条，0.41.0 之后的构建）
+
+- **身份。** `fabric-worker` 以一张工作负载证书做 mTLS 客户端，subjectAltName 里唯一的 URI 是网关 `--fabric-identity` 认的身份。所有 Worker 副本用同一个身份。证书和私钥以文件挂给 Worker，私钥 0600，不进数据库、日志和 `fabric-api`。每次新建连接都重读文件，换证书不必重启。TEST 由网关项目自己的测试 CA 签发，URI 为 `spiffe://idp.test/fabric/publisher`，叶子有效期 30 天，第 20 天轮换；叶子泄露时网关换 `--fabric-identity` 的 URI 并签新叶子，CA 泄露才换 CA；生产 CA 留到网关阶段 2（ADR-0009 问题 11 的答复）。P0 用的是网关回环套件按次签发的测试 CA。
+- **服务端。** 只按部署配置里这个端点的 CA 和名字验证，不信系统根证书，只用 TLS 1.3。不走代理，不跟随重定向。端点地址只在部署配置里，库里只有键，所以产品负责人登记目标时不能把 Worker 指向任意主机。
+- **网络。** 出站只需放行到配置里的 `gateway-fabric` 端点（F05 §12 的出站限制）。
+- **网关拒绝 Fabric 的身份时。** 401 让目标暂停为 `IDENTITY_REJECTED`，不再发送，直到产品负责人恢复。不撤销、不重签证书。
+- **证书泄露时。** 网关不查 CRL 和 OCSP（网关 ADR-0021）。网关负责人已定：叶子泄露改 `--fabric-identity` 的 URI 并签新叶子，CA 泄露才换 CA（问题 11 的答复）。Fabric 这边换掉 Worker 挂的证书文件即可，不必重启。
+
+### 6.19 外部提供方 API 契约里的凭证（ADR-0009 第 2 条）
+
+外部提供方 API 的契约只说网关以什么方式调用提供方（`x-idp-provider-auth`），不带凭证。F04-GOV-032 是 `SECURITY_MANDATORY`，不可豁免：网关拒收的九个敏感键在文档任何位置带字面值时，不能准备 Release。凭证形式的内容仍由 F04-GOV-004 扫描。哪个工作负载以哪个账户、用哪份凭证调用提供方，归 Gatekeeper 和网关的凭证绑定，不经过 Fabric。
+
 ## 7. 授权策略表达与执行边界
 
 本阶段提供 `governance/policies/F05_Authorization_Policy_DRAFT.json`，是**可机器解析的策略结构样例**，包含 `deny_overrides`、资源关系、显式 Allow 条件及关键禁止项；这不是运行中的 PDP，不可由 CI “JSON 通过”就宣称安全实现完成。

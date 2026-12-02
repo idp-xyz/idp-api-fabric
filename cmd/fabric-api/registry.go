@@ -30,7 +30,7 @@ func (s revisionScopes) Asset(ctx context.Context, query registryports.ScopeQuer
 	}
 	return registryports.AssetScope{
 		Asset: registrydomain.AssetRef{ProductID: string(asset.ProductID), WorkspaceID: string(asset.WorkspaceID), AssetID: string(asset.ID)},
-		HTTP:  asset.Kind == catalogdomain.KindHTTP,
+		HTTP:  asset.Kind == catalogdomain.KindHTTP, ProviderID: string(asset.ProviderID),
 	}, nil
 }
 

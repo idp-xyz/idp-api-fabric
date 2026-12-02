@@ -172,10 +172,12 @@ func TestRunUpgradesTheReviewBuildForPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	publicationSteps := []string{"contractregistry/004_immutable_release", "productgovernance/008_publication_roles", "publication/001_targets_and_slots"}
+	// Gateway route targets came after 0.19.0 and build on publication.
+	gatewayRoutes := []string{"publication/002_gateway_route_targets"}
 	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool {
-		return slices.Contains(publicationSteps, step.ID) || slices.Contains(checkRelease, step.ID)
+		return slices.Contains(publicationSteps, step.ID) || slices.Contains(checkRelease, step.ID) || slices.Contains(gatewayRoutes, step.ID)
 	})
-	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease) {
+	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes) {
 		t.Fatal("the plan is missing a publication migration")
 	}
 	if err := migrate.Apply(t.Context(), conn, quiet, before); err != nil {

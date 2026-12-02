@@ -17,6 +17,9 @@ type ScopeQuery struct {
 type AssetScope struct {
 	Asset domain.AssetRef
 	HTTP  bool
+	// ProviderID names the external provider whose API the asset is. It is
+	// empty for an API of IDP.
+	ProviderID string
 }
 
 type Scopes interface {

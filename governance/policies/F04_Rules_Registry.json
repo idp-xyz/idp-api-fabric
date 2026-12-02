@@ -368,6 +368,58 @@
       "evaluator": "units_semantics",
       "verification_mode": "MANUAL_REVIEW",
       "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+    },
+    {
+      "rule_id": "F04-GOV-029",
+      "description": "Operations of an external provider API carry an operationId the egress gateway accepts",
+      "category": "QUALITY",
+      "severity": "BLOCK",
+      "waivable": true,
+      "owner_role": "ContractGovernanceOwner",
+      "scope": "EXTERNAL_PROVIDER_API",
+      "stage": "V1",
+      "evaluator": "provider_operation_id",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0009 §2 and CR-0003; forms of IDP Gateway commit 2d86c43"
+    },
+    {
+      "rule_id": "F04-GOV-030",
+      "description": "Paths of an external provider API lie under /providers/{provider_id}/ of the egress gateway",
+      "category": "INTEGRITY_MANDATORY",
+      "severity": "BLOCK",
+      "waivable": false,
+      "owner_role": "PlatformArchitectureOwner",
+      "scope": "EXTERNAL_PROVIDER_API",
+      "stage": "V1",
+      "evaluator": "provider_path_prefix",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0009 §2 and CR-0003; forms of IDP Gateway commit 2d86c43"
+    },
+    {
+      "rule_id": "F04-GOV-031",
+      "description": "x-idp-provider-auth states the provider credential scheme with registered keys only",
+      "category": "QUALITY",
+      "severity": "BLOCK",
+      "waivable": true,
+      "owner_role": "ContractGovernanceOwner",
+      "scope": "EXTERNAL_PROVIDER_API",
+      "stage": "V1",
+      "evaluator": "provider_auth_extension",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0009 §2 and CR-0003; forms of IDP Gateway commit 2d86c43"
+    },
+    {
+      "rule_id": "F04-GOV-032",
+      "description": "No key the egress gateway refuses as sensitive carries a literal value anywhere in the document",
+      "category": "SECURITY_MANDATORY",
+      "severity": "BLOCK",
+      "waivable": false,
+      "owner_role": "SecurityOwner",
+      "scope": "EXTERNAL_PROVIDER_API",
+      "stage": "V1",
+      "evaluator": "provider_sensitive_values",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0009 §2 and CR-0003; forms of IDP Gateway commit 2d86c43"
     }
   ]
 }

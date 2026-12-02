@@ -21,8 +21,8 @@ func NewAssets(database *bentopostgres.DB) *Assets { return &Assets{database: da
 const addAsset = `
 INSERT INTO apicatalog.api_asset (
     api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key,
-    api_kind, lifecycle, aggregate_version, created_at, created_by_issuer, created_by_subject
-) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+    api_kind, origin, provider_id, lifecycle, aggregate_version, created_at, created_by_issuer, created_by_subject
+) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9, ''),$10,$11,$12,$13,$14)
 ON CONFLICT (product_id, asset_key) DO NOTHING`
 
 func (s *Assets) Add(ctx context.Context, asset domain.Asset) error {
@@ -32,7 +32,7 @@ func (s *Assets) Add(ctx context.Context, asset domain.Asset) error {
 	}
 	written, err := writer.Exec(ctx, addAsset,
 		string(asset.ID), string(asset.ProductID), string(asset.WorkspaceID), asset.Key, asset.DisplayName, asset.DomainKey,
-		string(asset.Kind), string(asset.Lifecycle), asset.Version, asset.CreatedAt, asset.CreatedBy.Issuer, asset.CreatedBy.Subject)
+		string(asset.Kind), string(asset.Origin), string(asset.ProviderID), string(asset.Lifecycle), asset.Version, asset.CreatedAt, asset.CreatedBy.Issuer, asset.CreatedBy.Subject)
 	if err != nil {
 		return fmt.Errorf("store an API asset: %w", err)
 	}
@@ -44,19 +44,20 @@ func (s *Assets) Add(ctx context.Context, asset domain.Asset) error {
 
 const selectAsset = `
 SELECT api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key,
-       api_kind, lifecycle, aggregate_version, created_at, created_by_issuer, created_by_subject
+       api_kind, origin, coalesce(provider_id, ''), lifecycle, aggregate_version, created_at, created_by_issuer, created_by_subject
 FROM apicatalog.api_asset
 WHERE product_id = $1`
 
 func scanAsset(row pgx.CollectableRow) (domain.Asset, error) {
 	var asset domain.Asset
-	var id, product, workspace, kind, lifecycle string
-	if err := row.Scan(&id, &product, &workspace, &asset.Key, &asset.DisplayName, &asset.DomainKey, &kind, &lifecycle,
+	var id, product, workspace, kind, origin, provider, lifecycle string
+	if err := row.Scan(&id, &product, &workspace, &asset.Key, &asset.DisplayName, &asset.DomainKey, &kind, &origin, &provider, &lifecycle,
 		&asset.Version, &asset.CreatedAt, &asset.CreatedBy.Issuer, &asset.CreatedBy.Subject); err != nil {
 		return domain.Asset{}, err
 	}
 	asset.ID, asset.ProductID, asset.WorkspaceID = domain.AssetID(id), domain.ProductID(product), domain.WorkspaceID(workspace)
 	asset.Kind, asset.Lifecycle = domain.Kind(kind), domain.Lifecycle(lifecycle)
+	asset.Origin, asset.ProviderID = domain.Origin(origin), domain.ProviderID(provider)
 	return asset, nil
 }
 

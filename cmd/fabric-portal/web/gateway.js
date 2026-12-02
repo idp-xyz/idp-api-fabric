@@ -1,0 +1,395 @@
+import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timestamp } from "./workbench.js";
+
+// Fabric's words for how far a route was handed to the gateway. The
+// gateway's own words for what it did with the route are shown as they are,
+// never translated (ADR-0009 §7).
+const submitted = {
+  PENDING: "未提交", SUBMITTED: "已提交", REJECTED: "网关拒收", UNSENT_SUPERSEDED: "未提交即被取代", STOPPED: "停住",
+};
+const summaries = {
+  NOT_PUBLISHED: "未发布", ALL_ACTIVE: "全部生效", IN_PROGRESS: "进行中", NEEDS_ATTENTION: "需要处理",
+};
+const pauses = {
+  GENERATION_CONFLICT: "网关的代次与 Fabric 记的不同",
+  GENERATION_UNCERTAIN: "网关正在对账一条路由，代次未定",
+  IDENTITY_REJECTED: "网关不认 Fabric 的身份",
+};
+const actions = { ACTIVATE: "发布", RESTORE: "恢复", RESUBMIT: "重提" };
+const short = digest => digest ? digest.replace(/^sha256:/, "").slice(0, 12) : "—";
+
+// routesFromPoolBase reads what a gateway route target copies from the
+// read-only catalog (pool-base) of its gateway-fabric process: the pool, the
+// provider, the credential binding, the upstream and the routes.
+function routesFromPoolBase(text) {
+  const base = JSON.parse(text);
+  const routes = base?.routes;
+  if (!base?.pool?.name || !base?.provider?.provider_id || !Array.isArray(routes) || routes.length === 0) {
+    throw new Error("这不是网关的 pool-base：需要 pool、provider 和 routes。");
+  }
+  return {
+    pool: base.pool.name, environment: base.pool.environment, provider: base.provider.provider_id,
+    configuration: {
+      credential_binding_ref: base.provider.credential_binding_ref, upstream_hostname: base.provider.upstream_host,
+      upstream_port: base.provider.upstream_port, upstream_tls: routes[0].upstream_tls,
+      routes: routes.map(route => ({
+        operation_id: route.operation_id, method: route.method, intent_id: route.intent_id, logical_path: route.logical_path,
+        authz_profile: route.authz_profile, policy_bundle_ref: route.policy_bundle_ref,
+      })),
+    },
+  };
+}
+
+// poolBaseForm reads the pool-base an owner pastes and submits what a target
+// takes of it: to register a target for the asset, or to replace the
+// configuration of one on the version read.
+function poolBaseForm({ title, existing, submit, signal }) {
+  const box = node("form", "", "form gateway-form");
+  const text = node("textarea");
+  text.rows = 8;
+  text.required = true;
+  text.spellcheck = false;
+  text.placeholder = "粘贴网关提供的 pool-base JSON";
+  const key = node("input");
+  key.required = true;
+  key.pattern = "[a-z0-9][a-z0-9\\-]{0,62}";
+  key.placeholder = "如 egress-test-wanb";
+  key.title = "部署配置里网关端点的名字";
+  const generation = node("input");
+  generation.type = "number";
+  generation.min = "0";
+  generation.value = "0";
+  const environment = node("select");
+  environment.add(new Option("沙箱 sandbox", "sandbox"));
+  environment.add(new Option("生产 production", "production"));
+  const fields = node("div", "", "form operation-form");
+  const textField = field("pool-base", text, "gateway-pool-base");
+  textField.classList.add("wide");
+  fields.append(textField);
+  if (!existing) {
+    fields.append(field("网关端点", key, "gateway-key"), field("Fabric 环境", environment, "gateway-environment"),
+      field("网关确认的代次", generation, "gateway-generation"));
+  }
+  const preview = node("div");
+  const status = node("p", "", "status-line");
+  status.setAttribute("role", "status");
+  const send = node("button", title, "primary");
+  send.type = "submit";
+  box.append(fields, node("p", existing
+    ? "路由按意图保留行号，新路由排在最后；路由不能删除，网关没有撤回。"
+    : "池、提供方、凭证绑定、上游和路由表都抄自 pool-base，网关逐项核对。端点地址、证书名和 CA 只在 Worker 的部署配置里。", "hint"),
+  preview, send, status);
+  let parsed = null;
+  text.oninput = () => {
+    preview.replaceChildren();
+    parsed = null;
+    if (!text.value.trim()) return;
+    try {
+      parsed = routesFromPoolBase(text.value);
+      preview.append(facts([
+        ["池", parsed.pool + " / " + parsed.environment], ["提供方", parsed.provider],
+        ["凭证绑定", parsed.configuration.credential_binding_ref],
+        ["上游", parsed.configuration.upstream_hostname + ":" + parsed.configuration.upstream_port + " · " + parsed.configuration.upstream_tls],
+        ["路由", parsed.configuration.routes.map(route => route.method + " " + route.operation_id).join("，")],
+      ], "facts grid"));
+      status.textContent = "";
+    } catch (error) {
+      status.textContent = error instanceof SyntaxError ? "不是合法的 JSON。" : error.message;
+    }
+  };
+  box.onsubmit = async event => {
+    event.preventDefault();
+    if (!parsed) {
+      status.textContent = "请先粘贴网关的 pool-base。";
+      return;
+    }
+    send.disabled = true;
+    status.textContent = "正在提交…";
+    try {
+      await submit(parsed, { key: key.value, environment: environment.value, generation: Number(generation.value) });
+      if (!signal.aborted) status.textContent = "";
+    } catch (error) {
+      if (!signal.aborted) status.textContent = error.message;
+    } finally {
+      if (!signal.aborted) send.disabled = false;
+    }
+  };
+  return box;
+}
+
+// gatewayPanel shows the gateway route targets of an external provider API:
+// for each, the slot, what Fabric decided the pool serves, and each route
+// as the gateway was last read to hold it. A publisher activates, restores
+// or resubmits a release there; the product owner registers the target,
+// replaces its configuration and resumes it when it is paused. A gateway
+// route target is never withdrawn: the gateway cannot withdraw a route.
+// onSlotsChanged hears the slots read so far, as the publication panel's.
+export function gatewayPanel({
+  product, productName, asset, releases: known, publisher, owner, signal, describe = item => item.version,
+  onSlotsChanged = () => {},
+}) {
+  const root = productPath(product);
+  const element = node("section", "", "publication gateway-routes");
+  const heading = node("h3", "", "section-title");
+  heading.append(icon("publish"), node("span", "网关路由"));
+  heading.id = "gateway-title";
+  element.setAttribute("aria-labelledby", heading.id);
+  const message = loading("正在读取网关路由目标…");
+  message.setAttribute("role", "status");
+  const boxes = node("div", "", "targets");
+  element.append(heading, message, boxes);
+  let releases = known || [];
+  const refills = [];
+  const slotsByTarget = new Map();
+  let slotsListed = false;
+  const reportSlots = () => onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed });
+  const versionOf = id => releases.find(item => item.release_id === id)?.version || id;
+
+  function targetPanel(target) {
+    const suffix = "-" + target.gateway_route_target_id;
+    const targetPath = root + "/gateway-route-targets/" + segment(target.gateway_route_target_id);
+    const slotPath = targetPath + "/assets/" + segment(asset.api_asset_id);
+    const refresh = button("刷新", "small ghost", "refresh");
+    const box = card(target.gateway_pool + " / " + target.gateway_key, { level: "h4", className: "publication-target", actions: [refresh] });
+    const status = node("p", "", "status-line");
+    status.setAttribute("role", "status");
+    const about = node("div");
+    const routes = node("div");
+    const action = node("select");
+    for (const [value, label] of Object.entries(actions)) action.add(new Option(label, value));
+    const release = node("select");
+    const reason = node("input");
+    reason.maxLength = 500;
+    const apply = node("button", "执行", "primary");
+    apply.type = "submit";
+    const releaseField = field("Release", release, "gateway-release" + suffix);
+    const reasonField = field("理由", reason, "gateway-reason" + suffix);
+    reasonField.classList.add("wide");
+    const operationForm = node("form", "", "form operation-form");
+    operationForm.append(field("操作", action, "gateway-action" + suffix), releaseField, reasonField, apply);
+    operationForm.hidden = !publisher;
+    const ownerTools = node("div");
+    box.append(status, about, routes, operationForm, node("p",
+      "网关路由目标不能撤回：网关没有撤回路由的接口。访问阻断只让 Fabric 不再提交，不停止网关上的流量；要停流量，找网关的撤销和封禁。", "hint"), ownerTools);
+    let slot = null;
+    let working = false;
+    let pending;
+
+    function note(text, error = false) {
+      status.textContent = text;
+      status.classList.toggle("publication-error", error);
+    }
+
+    function sync() {
+      const resubmitting = action.value === "RESUBMIT";
+      releaseField.hidden = resubmitting;
+      reason.required = action.value !== "ACTIVATE";
+      release.disabled = working || resubmitting || releases.length === 0;
+      const chosen = resubmitting ? Boolean(slot?.active_release_id) : release.value && release.value !== slot?.active_release_id;
+      apply.disabled = working || !slot || Boolean(slot.paused) || !chosen;
+      refresh.disabled = working;
+    }
+
+    function show() {
+      about.replaceChildren(facts([
+        ["汇总", badge(slot.route_summary, summaries[slot.route_summary] || slot.route_summary)],
+        ["当前 Release", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
+        ["槽位代数", String(slot.generation)],
+        ["Fabric 记的池代次", String(target.gateway_generation)],
+        ["暂停", slot.paused ? badge("PAUSED", pauses[slot.paused] || slot.paused) : "否"],
+        ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],
+        ["目标引用", node("code", target.gateway_target_ref)],
+      ], "facts grid"));
+      const table = node("table", "", "data gateway-route-table");
+      const head = node("tr");
+      for (const title of ["行", "操作", "提交", "网关状态", "摘要", "读取时间", "生效的 Release"]) head.append(node("th", title));
+      table.append(node("thead"), node("tbody"));
+      table.tHead.append(head);
+      for (const route of slot.routes) {
+        const latest = route.latest_submission;
+        const row = node("tr");
+        const operation = node("div", "", "asset-name");
+        operation.append(node("strong", route.method + " " + route.operation_id), node("small", route.intent_id, "muted"));
+        const submission = node("div", "", "inline");
+        if (latest) {
+          submission.append(badge(latest.status, submitted[latest.status] || latest.status));
+          if (latest.last_error) submission.append(node("small", latest.last_error, "muted"));
+        }
+        const cells = [
+          String(route.line), operation, latest ? submission : "—",
+          latest?.gateway_state ? badge(latest.gateway_state, latest.gateway_state) : "—",
+          latest?.desired_digest ? short(latest.desired_digest) + (latest.desired_digest === latest.observed_digest ? " = " : " ≠ ") + short(latest.observed_digest) : "—",
+          latest?.read_at ? timestamp(latest.read_at) : "—",
+          route.in_effect_release_id ? versionOf(route.in_effect_release_id) : "—",
+        ];
+        for (const value of cells) {
+          const cell = node("td");
+          cell.append(value);
+          row.append(cell);
+        }
+        table.tBodies[0].append(row);
+      }
+      const wrap = node("div", "", "table-wrap");
+      wrap.append(table);
+      routes.replaceChildren(wrap);
+      ownerTools.replaceChildren();
+      if (!owner) return;
+      if (slot.paused) {
+        const generation = node("input");
+        generation.type = "number";
+        generation.min = "0";
+        generation.required = true;
+        const why = node("input");
+        why.required = true;
+        why.maxLength = 500;
+        const resume = node("button", "恢复目标", "secondary");
+        resume.type = "submit";
+        const form = node("form", "", "form operation-form");
+        form.append(field("网关确认的代次", generation, "gateway-resume-generation" + suffix), field("理由", why, "gateway-resume-reason" + suffix), resume);
+        form.onsubmit = event => {
+          event.preventDefault();
+          run(async () => {
+            target = await api(targetPath + "/resumption", { signal, data: { gateway_generation: Number(generation.value), reason: why.value.trim() } });
+            await read();
+            note("已按代次 " + target.gateway_generation + " 恢复目标。");
+          });
+        };
+        ownerTools.append(node("h5", "恢复目标"), node("p", "向网关负责人核实池当前的代次后填写；之后 Worker 按这个代次重新生成被拒的那一条。", "hint"), form);
+      }
+      const details = node("details");
+      details.append(node("summary", "更新路由表（配置版本 " + target.configuration_version + "）"), poolBaseForm({
+        title: "更新配置", existing: target, signal,
+        submit: async parsed => {
+          target = await api(targetPath + "/configuration", {
+            signal, method: "PUT", data: { expected_configuration_version: target.configuration_version, configuration: parsed.configuration },
+          });
+          await read();
+          note("配置已更新为版本 " + target.configuration_version + "。被拒收的路由可以重提。");
+        },
+      }));
+      ownerTools.append(details);
+    }
+
+    async function read() {
+      slot = await api(slotPath, { signal });
+      slotsByTarget.set(target.gateway_route_target_id, slot);
+      reportSlots();
+      show();
+      sync();
+    }
+
+    async function run(task) {
+      if (working || signal.aborted) return;
+      working = true;
+      sync();
+      try {
+        await task();
+      } catch (error) {
+        if (!signal.aborted) note(error.message, true);
+      } finally {
+        working = false;
+        if (!signal.aborted) sync();
+      }
+    }
+
+    operationForm.onsubmit = event => {
+      event.preventDefault();
+      if (apply.disabled) return;
+      run(async () => {
+        const change = { action: action.value, expected_generation: slot.generation };
+        if (change.action !== "RESUBMIT") change.release_id = release.value;
+        if (reason.value.trim()) change.reason = reason.value.trim();
+        if (change.action !== "ACTIVATE" && !change.reason) {
+          note("请填写恢复或重提的理由。", true);
+          return;
+        }
+        const verb = actions[change.action];
+        if (!(await confirmChange("确认" + verb, [
+          ["产品", productName], ["网关路由目标", target.gateway_pool + " / " + target.gateway_key], ["API 资产", asset.display_name],
+          ["Release", versionOf(change.release_id || slot.active_release_id)], ["预期槽位代数", String(change.expected_generation)],
+          ["路由", slot.routes.length + " 条，由 Worker 逐条提交给网关"],
+        ], "确认" + verb, signal))) return;
+        const path = slotPath + "/operations";
+        const request = path + JSON.stringify(change);
+        if (pending?.request !== request) pending = { request, key: crypto.randomUUID() };
+        try {
+          await api(path, { signal, data: change, idempotencyKey: pending.key });
+        } catch (error) {
+          if (error.status !== 412) throw error;
+          pending = undefined;
+          await read();
+          note("槽位已被更新，已刷新当前代数。请核对后重新提交。", true);
+          return;
+        }
+        pending = undefined;
+        reason.value = "";
+        await read();
+        note(verb + "已记录，路由已排队，Worker 会逐条提交。点刷新查看网关的状态。");
+      });
+    };
+    refresh.onclick = () => run(async () => {
+      target = await api(targetPath, { signal });
+      releases = await list(root + "/assets/" + segment(asset.api_asset_id) + "/releases", signal);
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      await read();
+      note("");
+    });
+    action.onchange = sync;
+    release.onchange = sync;
+    const refill = () => {
+      const chosen = release.value;
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      if (releases.some(item => item.release_id === chosen)) release.value = chosen;
+      sync();
+    };
+    refills.push(refill);
+    refill();
+    run(read);
+    return box;
+  }
+
+  async function start() {
+    try {
+      const targets = (await list(root + "/gateway-route-targets", signal)).filter(item => item.api_asset_id === asset.api_asset_id);
+      if (!known) releases = await list(root + "/assets/" + segment(asset.api_asset_id) + "/releases", signal);
+      if (signal.aborted) return;
+      for (const target of targets) boxes.append(targetPanel(target));
+      slotsListed = true;
+      reportSlots();
+      message.className = "empty";
+      message.textContent = targets.length ? "" : "这个外部提供方 API 还没有网关路由目标。";
+      if (owner && targets.length === 0) {
+        const details = node("details");
+        details.append(node("summary", "登记网关路由目标"), poolBaseForm({
+          title: "登记", signal,
+          submit: async (parsed, given) => {
+            if (parsed.provider !== asset.provider_id) throw new Error("pool-base 的提供方是 " + parsed.provider + "，资产的是 " + asset.provider_id + "。");
+            const target = await api(root + "/gateway-route-targets", {
+              signal, data: {
+                api_asset_id: asset.api_asset_id, gateway_key: given.key, gateway_pool: parsed.pool, gateway_environment: parsed.environment,
+                environment: given.environment, provider_id: parsed.provider, gateway_generation: given.generation, configuration: parsed.configuration,
+              },
+            });
+            details.remove();
+            message.textContent = "";
+            boxes.append(targetPanel(target));
+          },
+        }));
+        element.append(details);
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        message.className = "notice";
+        message.textContent = error.message;
+      }
+    }
+  }
+
+  start();
+  return {
+    element,
+    setReleases(items) {
+      releases = items;
+      for (const refill of refills) refill();
+    },
+  };
+}

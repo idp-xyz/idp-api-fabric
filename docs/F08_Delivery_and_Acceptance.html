@@ -50,7 +50,7 @@
 @media(max-width:780px){.doc .table-scroll table{display:table;width:max-content}.doc .fig-grid.cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.doc .fig-grid.cols-3{grid-template-columns:1fr}.doc .architecture-figure{padding:12px 9px}}
 @media print{.doc .table-scroll{overflow:visible}.doc .table-scroll table{min-width:0;width:100%;font-size:7.5pt}}
-</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">正式文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><a href="F06_Developer_Experience.html" class="">F06 · Dual Portal Experience</a><a href="F07_Engineering_and_Quality.html" class="">F07 · Engineering & Quality</a><a href="F08_Delivery_and_Acceptance.html" class="active">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F08 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与实施裁决</a><a href="#section-1" style="">1. 交付边界、输入权威与变更控制</a><a href="#section-1-1" style="padding-left:24px">1.1 不可改变的设计边界</a><a href="#section-1-2" style="padding-left:24px">1.2 范围变更协议</a><a href="#section-1-3" style="padding-left:24px">1.3 当前上游成熟度</a><a href="#section-2" style="">2. 实施策略与可交付纵切</a><a href="#section-3" style="">3. 工作分解结构 WBS 与实施顺序</a><a href="#section-4" style="">4. 阶段、里程碑与完成定义</a><a href="#section-4-1" style="padding-left:24px">4.1 里程碑定义</a><a href="#section-4-2" style="padding-left:24px">4.2 各里程碑通用完成标准</a><a href="#section-5" style="">5. 上位标准六道门禁：精确语义与裁决</a><a href="#section-6" style="">6. 责任治理：RACI、职责分离与签收权限</a><a href="#section-6-1" style="padding-left:24px">6.1 正式基线冻结所需的具名批准（非执行事实）</a><a href="#section-7" style="">7. 证据等级、可重现性与证据契约</a><a href="#section-8" style="">8. 验收矩阵：最小纵切与正式适用性</a><a href="#section-9" style="">9. 测试执行计划与环境分层</a><a href="#section-9-1" style="padding-left:24px">9.1 环境不串用</a><a href="#section-9-2" style="padding-left:24px">9.2 测试层顺序</a><a href="#section-9-3" style="padding-left:24px">9.3 缺少外部适配时的处理</a><a href="#section-10" style="">10. 安全负向与失效恢复的不可省略验收</a><a href="#section-11" style="">11. 运维指标、容量、资源和成本估算方法</a><a href="#section-11-1" style="padding-left:24px">11.1 先量测后锁定指标</a><a href="#section-11-2" style="padding-left:24px">11.2 估算模型与容量压力</a><a href="#section-12" style="">12. CI/CD、制品与发布链的证据要求</a><a href="#section-13" style="">13. 回滚、撤销、数据库恢复与事故响应</a><a href="#section-14" style="">14. Go / No-Go 决策模型与例外处理</a><a href="#section-15" style="">15. 运营交接与发布后观察</a><a href="#section-16" style="">16. 采购、合规和第三方软件前置清单</a><a href="#section-17" style="">17. 风险台账与待决策项</a><a href="#section-18" style="">18. 89 项需求追溯和所有验证计划的保存约束</a><a href="#section-19" style="">19. 文档版本、归档与后续开发交接</a><a href="#section-20" style="">20. F08 文档完成判据与设计审查自检</a><a href="#section-21" style="">21. 参考与附录来源</a></nav><div class="side-foot">V1.0 · 交付与验收设计候选<br>工程/安全/运营真实验收 NOT_RUN；批准人员 TBD。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　工程设计基线　/　F08</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F08_Delivery_and_Acceptance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F08 · Delivery Roadmap & Acceptance</div><h1>IDP API Fabric<br>实施路线图与验收规范</h1><p>有序交付 · 业务纵切 · MVP / V1 · STD-CP1–CP6 · 真实证据与发布责任</p><div class="hero-meta"><span>V1.0 · 设计候选</span><span>2026.11.09</span><span>继承 F01–F07</span><span>运行态验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>12</b><span>实施工作包</span></div><div class="metric"><b>10</b><span>验收里程碑</span></div><div class="metric"><b>24</b><span>首批关键验收场景</span></div><div class="metric"><b>9</b><span>工程与交付示意图</span></div></div><article class="doc">
+</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">正式文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><a href="F06_Developer_Experience.html" class="">F06 · Dual Portal Experience</a><a href="F07_Engineering_and_Quality.html" class="">F07 · Engineering & Quality</a><a href="F08_Delivery_and_Acceptance.html" class="active">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F08 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与实施裁决</a><a href="#section-1" style="">1. 交付边界、输入权威与变更控制</a><a href="#section-1-1" style="padding-left:24px">1.1 不可改变的设计边界</a><a href="#section-1-2" style="padding-left:24px">1.2 范围变更协议</a><a href="#section-1-3" style="padding-left:24px">1.3 当前上游成熟度</a><a href="#section-2" style="">2. 实施策略与可交付纵切</a><a href="#section-3" style="">3. 工作分解结构 WBS 与实施顺序</a><a href="#section-4" style="">4. 阶段、里程碑与完成定义</a><a href="#section-4-1" style="padding-left:24px">4.1 里程碑定义</a><a href="#section-4-2" style="padding-left:24px">4.2 各里程碑通用完成标准</a><a href="#section-5" style="">5. 上位标准六道门禁：精确语义与裁决</a><a href="#section-6" style="">6. 责任治理：RACI、职责分离与签收权限</a><a href="#section-6-1" style="padding-left:24px">6.1 正式基线冻结所需的具名批准（非执行事实）</a><a href="#section-7" style="">7. 证据等级、可重现性与证据契约</a><a href="#section-8" style="">8. 验收矩阵：最小纵切与正式适用性</a><a href="#section-9" style="">9. 测试执行计划与环境分层</a><a href="#section-9-1" style="padding-left:24px">9.1 环境不串用</a><a href="#section-9-2" style="padding-left:24px">9.2 测试层顺序</a><a href="#section-9-3" style="padding-left:24px">9.3 缺少外部适配时的处理</a><a href="#section-9-4" style="padding-left:24px">9.4 真实验收准备清单（2026-12-01）</a><a href="#section-10" style="">10. 安全负向与失效恢复的不可省略验收</a><a href="#section-11" style="">11. 运维指标、容量、资源和成本估算方法</a><a href="#section-11-1" style="padding-left:24px">11.1 先量测后锁定指标</a><a href="#section-11-2" style="padding-left:24px">11.2 估算模型与容量压力</a><a href="#section-12" style="">12. CI/CD、制品与发布链的证据要求</a><a href="#section-13" style="">13. 回滚、撤销、数据库恢复与事故响应</a><a href="#section-14" style="">14. Go / No-Go 决策模型与例外处理</a><a href="#section-15" style="">15. 运营交接与发布后观察</a><a href="#section-16" style="">16. 采购、合规和第三方软件前置清单</a><a href="#section-17" style="">17. 风险台账与待决策项</a><a href="#section-18" style="">18. 89 项需求追溯和所有验证计划的保存约束</a><a href="#section-19" style="">19. 文档版本、归档与后续开发交接</a><a href="#section-20" style="">20. F08 文档完成判据与设计审查自检</a><a href="#section-21" style="">21. 参考与附录来源</a></nav><div class="side-foot">V1.0 · 交付与验收设计候选<br>工程/安全/运营真实验收 NOT_RUN；批准人员 TBD。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　工程设计基线　/　F08</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F08_Delivery_and_Acceptance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F08 · Delivery Roadmap & Acceptance</div><h1>IDP API Fabric<br>实施路线图与验收规范</h1><p>有序交付 · 业务纵切 · MVP / V1 · STD-CP1–CP6 · 真实证据与发布责任</p><div class="hero-meta"><span>V1.0 · 设计候选</span><span>2026.11.09</span><span>继承 F01–F07</span><span>运行态验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>12</b><span>实施工作包</span></div><div class="metric"><b>10</b><span>验收里程碑</span></div><div class="metric"><b>24</b><span>首批关键验收场景</span></div><div class="metric"><b>9</b><span>工程与交付示意图</span></div></div><article class="doc">
 <p><strong>正式路径</strong>：<code>docs/F08_Delivery_and_Acceptance.md</code>　<strong>版本</strong>：V1.0（原工程设计基线，不新增版本）　<strong>日期</strong>：2026-11-09<br/>
 <strong>文件状态</strong>：完整的<strong>交付与验收设计候选稿</strong>；项目尚未具名批准、尚未执行生产验收；不是上线授权、工期承诺或系统完工证明。<br/>
 <strong>唯一上游</strong>：F01–F07 Markdown 权威正文、ADR-0001–0007（全部 <code>Proposed</code>）、项目 Manifest 草案、F02 AI-01–07、F03 INV-01–13、F04 28 治理规则、F05 35 授权规则与 29 STRIDE 风险、F06 两套 LOCAL_MOCK 门户及 F07 30 工程控制。<br/>
@@ -133,15 +133,16 @@
 </tr>
 <tr>
 <td><a href="../decisions/CR-0003.md">CR-0003</a> Fabric 向网关发布出站路由</td>
-<td>接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变；外部提供方 API 单设一个平台产品，每家提供方一个 Workspace；网关路由沿用 CR-0001，不另设确认，待网关负责人书面接受；方案见 ADR-0009（Proposed）</td>
-<td>项目开发负责人，2026-11-26</td>
-<td>只改文档，管理 API、数据库和 F01–F08 其余正文不变；实现前先与网关负责人对齐 ADR-0009 的问题，正文随实现同步。重跑集：F01–F08 校验、一致性校验和 MANIFEST；实现时按 CR-0003“证据重跑集”</td>
+<td>接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变；外部提供方 API 单设一个平台产品，每家提供方一个 Workspace；网关路由沿用 CR-0001，不另设确认，网关一侧 2026-12-01 接受；方案见 ADR-0009（Accepted）</td>
+<td>项目开发负责人，2026-11-26；决定 4 的网关一侧由兼任网关负责人的项目开发负责人接受，2026-12-01</td>
+<td>只改文档，管理 API、数据库和 F01–F08 其余正文不变；实现不等网关负责人的答复（决定 5，2026-12-01），管理 API 0.40.0 起分批实现，正文随实现同步。重跑集：F01–F08 校验、一致性校验和 MANIFEST；实现时按 CR-0003“证据重跑集”</td>
 </tr>
 </tbody>
 </table></div>
 <p>依赖独立评审或批准的工作包、里程碑和验收用例按 CR-0001 标为已取代或部分取代，编号和 <code>NOT_RUN</code> 状态保留：WP-05、WP-07，MS-03、MS-05，AC-04、AC-05、AC-15、AC-19，DC-013、DC-016、DC-023、DC-024、DC-032、DC-033。检查门禁的验收按 CR-0001 的重跑集另行记录；新的验收编号由 F08 责任人分配。历史验收记录不改。</p>
 <h3 id="section-1-3">1.3 当前上游成熟度</h3>
 <p>现有 71 项 FR + 18 项 NFR 可追溯至设计资产；F04 自定义规则子集、F06 本地 Mock 和 Markdown/HTML/ZIP 结构验证曾实际执行，但 <strong>Go 后端、真实 PostgreSQL、IAM、Object Store、CDN、Gateway、真实用户、性能与 DR 均尚未执行验收</strong>。F08 中所有真实运行项初始化 <code>NOT_RUN</code>，不得写为 PASS。</p>
+<p>2026-12-01 起，工作包另记实现状态（§3 末）：Go 后端、管理 API、内部门户和 Worker 已在 main 上实现，开发环境用真实 PostgreSQL 跑自动化测试，部分流程在本机做过浏览器联调。这些都是实现证据，不是验收：里程碑、AC、DC 和需求追溯的执行状态仍是 <code>NOT_RUN</code>，真实验收所需的环境、账号和证据见 §9.4。</p>
 <h2 id="section-2">2. 实施策略与可交付纵切</h2>
 <p>不按页面、数据库表或七个语义上下文单独“做完一片”后再尝试集成；采用<strong>从最低可验证纵切逐步扩展</strong>的路径。每一批都产出同一 Source/Revision/Release/Slot/Block 语义的真实接口、测试和证据，逐层引入产品及外部适配器。首批设计及实现使用真实可解析的 <strong>DESIGN_EXAMPLE CargoPai 契约</strong>；如尚无真正的 CargoPai 生产 API，必须在证据中标示 <code>synthetic_contract=true</code>、环境为非生产，不得冒充真实客户运营事实。</p>
 <figure class="architecture-figure"><div class="fig-label">FIGURE 02 · 单一 CargoPai 纵向主线与必须并行的反例</div><div class="fig-stack"><div class="fig-grid cols-3"><div class="fig-box"><b>1 · Source</b><small>Git / 受控上传 · digest</small></div><div class="fig-box"><b>2 · Governance</b><small>Parse → Diff → Scan → Gate</small></div><div class="fig-box"><b>3 · Release</b><small>Immutable artifact / manifest</small></div></div><div class="fig-arrow">↓ 同一 APIAsset、同一 Target×Asset Slot、generation CAS</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>4 · Publish</b><small>审计 / Outbox / 可对账</small></div><div class="fig-box tone-green"><b>5 · Portal Read</b><small>Role / Product / Grant / Block</small></div><div class="fig-box fig-primary"><b>6 · Revoke</b><small>源站拒绝 → 缓存传播状态</small></div></div><div class="fig-separator">同步负向验证：Parcel 越权拒绝 · CAS 冲突 · 审批/Policy 过期 · Poison Ref · Worker 重投 · Storage/CDN UNKNOWN</div></div><figcaption>整条纵切由 F01/F03/F04/F05/F07 承接；任何一步 FAIL 都不能因为 UI 看起来完整而跳过。</figcaption></figure>
@@ -244,6 +245,79 @@
 </tr>
 </tbody>
 </table></div>
+<p><strong>实现状态</strong>（2026-12-01，main 提交 <code>ac12942</code>，管理 API 0.39.0）。<code>F08_delivery_work_packages.csv</code> 的 <code>delivery_status</code> 只说代码到了哪一步，取值 <code>NOT_IMPLEMENTED</code>、<code>PARTIAL</code>、<code>IMPLEMENTED</code>；后两种必须在 <code>implementation_evidence_uri</code> 里写明代码和说明所在的路径，由 <code>scripts/validate_f08.py</code> 检查路径存在。它不说验收：验收只看里程碑、AC 和 DC 的执行状态，现在都是 <code>NOT_RUN</code>。</p>
+<div aria-label="可横向滚动的 F08 实施与验收表格" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>工作包</th>
+<th>实现状态</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WP-01</td>
+<td><code>NOT_IMPLEMENTED</code></td>
+<td>Project Manifest 仍是 DRAFT，ADR 未具名批准</td>
+</tr>
+<tr>
+<td>WP-02</td>
+<td><code>IMPLEMENTED</code></td>
+<td>CI、<code>make check</code>、OpenAPI 代码生成和可复现构建</td>
+</tr>
+<tr>
+<td>WP-03</td>
+<td><code>IMPLEMENTED</code></td>
+<td>产品、Workspace、成员与角色、服务端授权、审计和审计读取</td>
+</tr>
+<tr>
+<td>WP-04</td>
+<td><code>IMPLEMENTED</code></td>
+<td>上传和 Git 来源导入、闭包摘要、修订、原文读取、<code>fabric-import</code></td>
+</tr>
+<tr>
+<td>WP-05</td>
+<td><code>PARTIAL</code></td>
+<td>检查、兼容性比较和 Release 门禁已实现；基线 23 条中 10 条没有工具，记为 <code>NOT_RUN</code>（F04 §11.4）</td>
+</tr>
+<tr>
+<td>WP-06</td>
+<td><code>IMPLEMENTED</code></td>
+<td>不可变 Release、槽位 CAS、访问阻断、Outbox 投递；边缘传播没有适配，<code>delivery_status</code> 为 <code>UNKNOWN</code></td>
+</tr>
+<tr>
+<td>WP-07</td>
+<td><code>IMPLEMENTED</code></td>
+<td>IN-01–IN-08；企业 IdP 登录代理未接入，联调用开发签发器</td>
+</tr>
+<tr>
+<td>WP-08</td>
+<td><code>PARTIAL</code></td>
+<td>合作方源站和授权读取已实现；EX-03 部分实现，EX-01、EX-02、EX-04 只有原型</td>
+</tr>
+<tr>
+<td>WP-09</td>
+<td><code>NOT_IMPLEMENTED</code></td>
+<td>真实环境的集成、安全、恢复和验收没有执行</td>
+</tr>
+<tr>
+<td>WP-10</td>
+<td><code>NOT_IMPLEMENTED</code></td>
+<td>Consumer 接入没有开始；CR-0003 的网关路由发布在 PR #87–#91，合并后另记</td>
+</tr>
+<tr>
+<td>WP-11</td>
+<td><code>PARTIAL</code></td>
+<td>AsyncAPI 3.1.0 事件契约（0.39.0）；漂移和公告没有实现</td>
+</tr>
+<tr>
+<td>WP-12</td>
+<td><code>NOT_IMPLEMENTED</code></td>
+<td>生产准入的各项没有开始</td>
+</tr>
+</tbody>
+</table></div>
+<p>需求追溯（<code>F08_delivery_trace.csv</code>）的 <code>delivery_status</code> 仍是设计期的 <code>NOT_IMPLEMENTED</code>，逐条核对后再改；在那之前，实现进度以本表为准。</p>
 <blockquote>
 <p><strong>先验限制</strong>：WP-01 至 WP-09 允许在隔离的非生产环境完成 MVP 验收；计划生产运行时，WP-12 的相关安全/备份/值守和批准前提不可豁免。V1 的真实 Sandbox 首调、Developer Application 管理不作为 MVP 已实现能力。</p>
 </blockquote>
@@ -554,6 +628,162 @@
 </ol>
 <h3 id="section-9-3">9.3 缺少外部适配时的处理</h3>
 <p>IAM/Gateway/CDN 未提供测试接口时，记录 <code>BLOCKED</code> + 依赖 Owner + 替代证据范围；可以推进不依赖该项的隔离任务，但<strong>不得通过相关端到端门禁</strong>。不允许用 Mock 测试覆盖真实依赖被禁用的问题。</p>
+<h3 id="section-9-4">9.4 真实验收准备清单（2026-12-01）</h3>
+<p>本节列出每一项核心验收要跑起来还缺什么。依据是 main 提交 <code>ac12942</code> 的实现和 §3 末的实现状态。它不改变任何执行状态：下面没有一项已经执行。DC 用例按所属的 AC 和工作包使用同一套环境与账号。</p>
+<p><strong>共同前提</strong>（缺一项，相应的验收就是 <code>BLOCKED</code>，§9.3）：</p>
+<ol>
+<li><strong>具名人员。</strong> 每一项 AC 和 DC 的 <code>named_owner</code> 都是 <code>TBD</code>；执行人、独立复核人和 §6.1 的签收人要先指派。</li>
+<li><strong>环境。</strong>
+<ul>
+<li>INT：真实 PostgreSQL 15 及以上，部署 <code>fabric-api</code>、<code>fabric-portal</code>、<code>fabric-worker</code>，执行 <code>fabric-migrate -apply -grant-to</code>。</li>
+<li>STAGE：在 INT 之外再加多副本 API 和 Worker、生产式的出站网络限制和故障注入手段。</li>
+<li>本机开发环境的结果只是实现证据，不能当作 E2。</li>
+</ul>
+</li>
+<li><strong>企业身份。</strong>
+<ul>
+<li><code>fabric-api</code> 要用的 OIDC 签发方、受众和 JWKS 地址；</li>
+<li>内部门户前面的 OIDC 登录代理，由它在服务端附上 Bearer；</li>
+<li>两个产品（CargoPai、Parcel）各一套测试账号，覆盖产品负责人、Workspace 维护人、作者、发布人、内部读者、安全管理员、安全评审人和审计员，另有一个不属于任何产品的账号；</li>
+<li>平台管理员名单写进部署配置（CR-0002）。</li>
+</ul>
+</li>
+<li><strong>测试数据。</strong> 用合成契约，并标明 <code>synthetic_contract=true</code>，不借用生产凭证。</li>
+<li><strong>证据存放。</strong> 按 <code>F08_evidence_record_TEMPLATE.json</code> 逐次新建不可变记录，要有存放位置和保留期。</li>
+</ol>
+<div aria-label="可横向滚动的 F08 实施与验收表格" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>验收</th>
+<th>等级</th>
+<th>现状（实现证据）</th>
+<th>还缺什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AC-01 来源与闭包摘要</td>
+<td>E2</td>
+<td>上传和 Git 来源导入、闭包摘要、<code>fabric-import</code> 已实现，有 PostgreSQL 测试</td>
+<td>INT；一个真实契约仓库和 CI 调用 <code>importRevision</code> 用的服务身份</td>
+</tr>
+<tr>
+<td>AC-02 外部引用、循环、超限</td>
+<td>E3</td>
+<td>导入时拒绝远程引用、包外路径、循环和超限，有测试</td>
+<td>STAGE 的出站网络限制和观测，证明处理过程中没有发起外连</td>
+</tr>
+<tr>
+<td>AC-03 OAS 3.1 解析、比较、Go 输出</td>
+<td>E2</td>
+<td>官方 Schema 校验、兼容性比较、代码生成样例已实现</td>
+<td>INT 运行记录</td>
+</tr>
+<tr>
+<td>AC-04、AC-05、AC-15、AC-19</td>
+<td>—</td>
+<td>按 CR-0001 取代：检查门禁、导入→检查→准备 Release→发布的旅程、破坏性变更逐条豁免，均已实现</td>
+<td>F08 责任人按 CR-0001 分配新的验收编号和判据（§1.2）</td>
+</tr>
+<tr>
+<td>AC-06 Release 不可变</td>
+<td>E2</td>
+<td>制品按 SHA-256 寻址，表只增不改，读取时核对摘要</td>
+<td>INT</td>
+</tr>
+<tr>
+<td>AC-07 CAS 并发、AC-08 幂等</td>
+<td>E3</td>
+<td>槽位比较交换、幂等键已实现，有并发测试</td>
+<td>STAGE 多副本加并发负载</td>
+</tr>
+<tr>
+<td>AC-09 Outbox 原子性</td>
+<td>E3</td>
+<td>槽位、审计和 Outbox 同一事务；Worker 投递和重试已实现</td>
+<td>事件接收方：<code>IDP_FABRIC_OUTBOX_URL</code> 指向谁、由谁维护，还没有定；STAGE</td>
+</tr>
+<tr>
+<td>AC-10 产品隔离</td>
+<td>E3</td>
+<td>服务端按产品和 Workspace 判权，有负向测试</td>
+<td>两个产品的真实测试账号；STAGE</td>
+</tr>
+<tr>
+<td>AC-11 紧急阻断</td>
+<td>E3</td>
+<td>服务端拒绝已实现；边缘传播没有适配，显示 <code>UNKNOWN</code>，与判据一致</td>
+<td>安全管理员和另一位安全评审人账号；STAGE</td>
+</tr>
+<tr>
+<td>AC-12 回退</td>
+<td>E3</td>
+<td><code>RESTORE</code> 按 CAS 回到历史 Release，有审计</td>
+<td>STAGE</td>
+</tr>
+<tr>
+<td>AC-13 制品失败补偿</td>
+<td>E3</td>
+<td>现在制品存在 PostgreSQL 的 <code>release_artifact</code> 表，与元数据同一事务，没有对象存储</td>
+<td>F08 责任人按现在的实现改写判据，或者先裁决是否引入对象存储</td>
+</tr>
+<tr>
+<td>AC-14 Worker 防护</td>
+<td>E3</td>
+<td>Outbox 的租约和防护令牌已实现，有测试</td>
+<td>STAGE 两个以上 Worker 副本，投递中途杀进程的故障注入</td>
+</tr>
+<tr>
+<td>AC-16 外部门户隔离</td>
+<td>E3</td>
+<td>合作方源站和授权读取已实现；外部门户只做了 EX-03 的一部分</td>
+<td>合作方登录代理、真实的授权服务、CargoPai 测试账号；EX-01、EX-02、EX-04 未做（按 2026-12-01 的安排暂缓）</td>
+</tr>
+<tr>
+<td>AC-17 门户可用性</td>
+<td>E2</td>
+<td>内部门户本机 Chromium 检查过桌面和 390px</td>
+<td>有代表性的内部用户，键盘和读屏测试，接入企业登录</td>
+</tr>
+<tr>
+<td>AC-18 CI 来源</td>
+<td>E2</td>
+<td>CI 跑 <code>make check</code>，含 PostgreSQL 测试和代码生成一致性</td>
+<td>SBOM、依赖漏洞扫描、构建产物的不可变存放（镜像或二进制仓库），CI 里都还没有</td>
+</tr>
+<tr>
+<td>AC-20 开发者应用、AC-21 沙箱首调</td>
+<td>E3</td>
+<td>没有实现（WP-10）</td>
+<td>真实 IAM 与网关沙箱，以及 V1 的实现</td>
+</tr>
+<tr>
+<td>AC-22 AsyncAPI</td>
+<td>E2</td>
+<td>AsyncAPI 3.1.0 导入、检查、Release 已实现（0.39.0）</td>
+<td>真实的 Broker、生产方和消费方</td>
+</tr>
+<tr>
+<td>网关路由发布（CR-0003，V1，编号待分配）</td>
+<td>E3</td>
+<td>PR #87–#89、#95–#98 实现；ADR-0009 已接受，网关负责人由项目开发负责人兼任；P0 在本机对网关 <code>2d86c43</code> 20/20，含 <code>UNKNOWN</code> 和 422 演练。Fabric 与网关的对接以 P0 为准</td>
+<td>只剩网关到提供方这一段，属于网关的上线检查：测试主机和万邦沙箱凭证，在内部工作负载真要调用万邦时准备（ADR-0009“网关负责人的答复”）</td>
+</tr>
+<tr>
+<td>AC-23 恢复与容量</td>
+<td>E3</td>
+<td>没有开始</td>
+<td>批准的 SLO、RPO、RTO，带时间点恢复的托管 PostgreSQL，演练窗口</td>
+</tr>
+<tr>
+<td>AC-24 生产交接</td>
+<td>E4</td>
+<td>没有开始</td>
+<td>UAT、安全评审、发布授权人、上线后观察</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>先做什么。</strong> MVP 签收（MS-06）以 AC-01–AC-19 为门槛。阻塞最多的是共同前提的第 1–3 项：具名人员、INT 和 STAGE 环境、企业身份。AC-13 和 AC-04 等四项要先由 F08 责任人改写判据。AC-16 依赖暂缓的外部门户，MVP 签收的范围需要相应裁决。</p>
 <h2 id="section-10">10. 安全负向与失效恢复的不可省略验收</h2>
 <ul>
 <li>跨产品：Parcel 用户查询 CargoPai APIAsset、Revision、Release、直链 Blob、审计/搜索索引都必须被服务器拒绝且不能泄露私有元数据。</li>

@@ -188,6 +188,12 @@ export const loading = text => node("p", text, "loading");
 function describeError(status, code, trace) {
   const messages = {
     FORBIDDEN: "当前身份没有所需权限。",
+    ASSET_ORIGIN_MISMATCH: "资产的来源与目标不符：外部提供方 API 只发布到内部门户和为它登记的网关路由目标。",
+    GATEWAY_KEY_TAKEN: "已有网关路由目标使用这个网关端点。",
+    GATEWAY_TARGET_PAUSED: "网关路由目标已暂停，产品负责人核实代次并恢复后才能操作。",
+    GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复或重提。",
+    GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
+    ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个 Release 的操作。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
     CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1.2，引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
@@ -210,6 +216,7 @@ function describeError(status, code, trace) {
     PRECONDITION_REQUIRED: "更新前需要重新读取当前版本。",
     UNSUPPORTED_SPEC_VERSION: "契约规范与资产类型或支持的版本不匹配。",
     RELEASE_ACCESS_BLOCKED: "此 Release 的制品受到访问阻断。",
+    RELEASE_ALREADY_ACTIVE: "这个 Release 已经生效，没有要提交的内容。",
     PRODUCT_NOT_ACTIVE: "产品已暂停，暂不接受新的操作。",
     FABRIC_UNAVAILABLE: "Fabric API 暂不可用，请稍后重试。",
     CONTRACT_REFERENCE_UNAVAILABLE: "接口文档暂时无法读取，可切换查看契约原文。",

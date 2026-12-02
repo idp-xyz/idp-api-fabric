@@ -6,6 +6,8 @@ const maxBytes = 40960;
 const sourcePath = /^[a-zA-Z0-9._-]+(\/[a-zA-Z0-9._-]+)*$/;
 const contractFile = /\.(ya?ml|json)$/i;
 const keyPattern = "[a-z][a-z0-9\\-]{0,61}[a-z0-9]";
+// The provider names the gateway takes (ADR-0009 §1).
+const providerPattern = "[a-z][a-z0-9\\-]{1,63}";
 
 const size = bytes => bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
 
@@ -34,7 +36,9 @@ function say(status, text, error = false) {
 
 // assetForm registers an API asset in a workspace, for the maintainers of
 // the workspace. The workspace owns the asset, and the server gives it its
-// identifier and the lifecycle it starts in.
+// identifier and the lifecycle it starts in. An asset is IDP's own API or
+// the HTTP API of an external provider, named as the egress gateway names
+// it; neither changes after registration.
 export function assetForm({ product, workspace, signal, onRegistered }) {
   const name = textInput(120, "如 Shipments API");
   const key = textInput(63, "如 shipments-api");
@@ -46,6 +50,21 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
   const kind = node("select");
   kind.add(new Option("HTTP", "HTTP"));
   kind.add(new Option("事件", "EVENT"));
+  const origin = node("select");
+  origin.add(new Option("IDP 自有", "IDP_OWNED"));
+  origin.add(new Option("外部提供方", "EXTERNAL_PROVIDER"));
+  const provider = textInput(64, "如 wanbexpress");
+  provider.pattern = providerPattern;
+  provider.title = "与网关一致的提供方名：小写字母、数字和连字符，2–64 个字符，以字母开头";
+  const providerField = field("提供方", provider, "asset-provider");
+  const external = () => origin.value === "EXTERNAL_PROVIDER";
+  const showOrigin = () => {
+    providerField.hidden = !external();
+    provider.required = provider.disabled = !external();
+    if (external()) kind.value = "HTTP";
+    kind.disabled = external();
+  };
+  origin.onchange = showOrigin;
   const submit = node("button", "", "primary");
   submit.type = "submit";
   submit.append(icon("asset"), node("span", "登记资产"));
@@ -53,9 +72,11 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
   status.setAttribute("role", "status");
   const fields = node("div", "", "form operation-form import-fields");
   fields.append(field("名称", name, "asset-name"), field("资产键", key, "asset-key"), field("领域键", domain, "asset-domain"),
-    field("类型", kind, "asset-kind"));
+    field("类型", kind, "asset-kind"), field("来源", origin, "asset-origin"), providerField);
+  showOrigin();
   const form = node("form", "", "form import-form");
-  form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。", "hint"), submit, status);
+  form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。" +
+    "外部提供方 API 是 IDP 工作负载经出站网关调用的提供方接口，只能是 HTTP，只发布到内部门户；来源和提供方登记后不能修改。", "hint"), submit, status);
   form.onsubmit = async event => {
     event.preventDefault();
     submit.disabled = true;
@@ -63,10 +84,14 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
     try {
       const asset = await api(productPath(product) + "/assets", {
         signal,
-        data: { workspace_id: workspace, asset_key: key.value, display_name: name.value.trim(), domain_key: domain.value, api_kind: kind.value },
+        data: {
+          workspace_id: workspace, asset_key: key.value, display_name: name.value.trim(), domain_key: domain.value, api_kind: kind.value,
+          origin: origin.value, ...(external() ? { provider_id: provider.value } : {}),
+        },
       });
       if (signal.aborted) return;
       form.reset();
+      showOrigin();
       say(status, "");
       onRegistered(asset);
     } catch (error) {

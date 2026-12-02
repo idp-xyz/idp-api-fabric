@@ -27,8 +27,10 @@ for i in range(20):
  if f'## {i}. ' not in md:errs.append('Missing architecture chapter '+str(i))
 if len(soup.select('table'))<18:errs.append('Unexpectedly sparse architecture document')
 for f in (ROOT/'decisions').glob('ADR-*.md'):
- if 'Proposed' not in f.read_text('utf8'):
-  errs.append('ADR not clearly proposed: '+f.name)
+ status=next((l for l in f.read_text('utf8').splitlines() if '状态' in l),'')
+ accepted=re.search(r'Accepted（[^）]*\d{4}-\d{2}-\d{2}[^）]*）',status) and '**决定人**' in f.read_text('utf8')
+ if 'Proposed' not in status and not accepted:
+  errs.append('ADR neither proposed nor accepted on a named decision: '+f.name)
 for i in range(1,7):
  if not (ROOT/'decisions'/f'ADR-{i:04d}.md').is_file():errs.append(f'Missing ADR-{i:04d}')
 for loc in ['docs/F01_Product_Requirements.html','docs/F02_System_Architecture.html','docs/F01_Product_Requirements.md','docs/F02_System_Architecture.md']:

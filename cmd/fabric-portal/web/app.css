@@ -122,19 +122,19 @@ input::placeholder { color: #697e73; }
 }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
 .badge:is([data-state="PASS"], [data-state="APPROVED"], [data-state="COMPATIBLE"], [data-state="READY"],
-  [data-state="ACTIVE"], [data-state="CLEARED"], [data-state="STABLE"], [data-state="SUCCEEDED"]) {
+  [data-state="ACTIVE"], [data-state="ALL_ACTIVE"], [data-state="CLEARED"], [data-state="STABLE"], [data-state="SUCCEEDED"]) {
   border-color: #c9e4d9; background: var(--teal-soft); color: #176f60;
 }
 .badge:is([data-state="FAIL"], [data-state="REJECTED"], [data-state="BREAKING"], [data-state="BLOCK_ACTIVE"], [data-state="BLOCKED"],
-  [data-state="DENIED"]) {
+  [data-state="DENIED"], [data-state="FAILED"], [data-state="STOPPED"], [data-state="NEEDS_ATTENTION"], [data-state="PAUSED"]) {
   border-color: #edcdd0; background: var(--danger-soft); color: #a12c3a;
 }
 .badge:is([data-state="WARN"], [data-state="UNKNOWN"], [data-state="RISKY"], [data-state="IN_REVIEW"],
-  [data-state="RELEASE_PENDING"], [data-state="DEPRECATED"]) {
+  [data-state="RELEASE_PENDING"], [data-state="DEPRECATED"], [data-state="PARTIAL"], [data-state="IN_PROGRESS"], [data-state="PENDING"]) {
   border-color: #f1dfaf; background: var(--amber-soft); color: #8b5d0b;
 }
 .badge:is([data-state="NOT_RUN"], [data-state="DRAFT"], [data-state="WITHDRAWN"], [data-state="EMPTY"],
-  [data-state="RETIRED"], [data-state="LEGACY"]) {
+  [data-state="RETIRED"], [data-state="LEGACY"], [data-state="NOT_PUBLISHED"], [data-state="UNSENT_SUPERSEDED"], [data-state="SUPERSEDED"]) {
   border-color: #dde3e8; background: #f3f5f7; color: #5b6875;
 }
 
@@ -954,3 +954,10 @@ a.asset-step:hover .asset-step-name { color: var(--accent-strong); text-decorati
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation: none !important; transition: none !important; }
 }
+
+/* Gateway routes: a route table beside the slot of an external provider API. */
+.gateway-routes { margin-top: 24px; }
+.gateway-form textarea { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.gateway-route-table td .inline { flex-wrap: wrap; gap: 6px; }
+.gateway-routes details { margin-top: 12px; }
+.gateway-routes details > summary { cursor: pointer; font-weight: 600; }

@@ -33,6 +33,7 @@ func (o operations) RegisterAsset(ctx context.Context, request RegisterAssetRequ
 		Request: base, WorkspaceID: domain.WorkspaceID(request.Body.WorkspaceID),
 		Key: request.Body.AssetKey, DisplayName: request.Body.DisplayName,
 		DomainKey: request.Body.DomainKey, Kind: domain.Kind(request.Body.APIKind),
+		Origin: domain.Origin(valueOf(request.Body.Origin)), ProviderID: domain.ProviderID(valueOf(request.Body.ProviderID)),
 	})
 	if err != nil {
 		return nil, err
@@ -106,14 +107,14 @@ func valueOf[T ~string](value *T) T {
 }
 
 func assetOf(asset domain.Asset) (APIAsset, error) {
-	kind, lifecycle := AssetKind(asset.Kind), APIAssetLifecycle(asset.Lifecycle)
-	if !kind.Valid() || !lifecycle.Valid() {
-		return APIAsset{}, errors.New("the API asset kind or lifecycle is absent from the contract")
+	kind, origin, lifecycle := AssetKind(asset.Kind), AssetOrigin(asset.Origin), APIAssetLifecycle(asset.Lifecycle)
+	if !kind.Valid() || !origin.Valid() || !lifecycle.Valid() {
+		return APIAsset{}, errors.New("the API asset kind, origin or lifecycle is absent from the contract")
 	}
 	return APIAsset{
 		APIAssetID: string(asset.ID), ProductID: string(asset.ProductID), WorkspaceID: string(asset.WorkspaceID),
 		AssetKey: asset.Key, DisplayName: asset.DisplayName, DomainKey: asset.DomainKey,
-		APIKind: kind, Lifecycle: lifecycle, CreatedAt: asset.CreatedAt,
+		APIKind: kind, Origin: origin, ProviderID: optionalString(string(asset.ProviderID)), Lifecycle: lifecycle, CreatedAt: asset.CreatedAt,
 	}, nil
 }
 

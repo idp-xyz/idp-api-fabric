@@ -94,7 +94,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", staticFile("index.html"))
 	for _, name := range []string{
 		"app.js", "app.css", "workbench.js", "publication.js", "access-blocks.js", "catalog.js", "asset-progress.js",
-		"dashboard.js", "checks.js", "releases.js", "compare.js", "audit.js", "imports.js",
+		"dashboard.js", "checks.js", "releases.js", "compare.js", "audit.js", "imports.js", "gateway.js",
 		"evidence.js", "documentation.js", "revision-reference.js", "reference-debug.js",
 		"management.js", "management-fields.js", "management-roles.js", "management-targets.js",
 	} {
@@ -115,6 +115,8 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	const target = product + "/publication-targets/{target}"
 	const slot = target + "/assets/{asset}"
 	const blocks = target + "/access-blocks"
+	const gateway = product + "/gateway-route-targets/{target}"
+	const route = gateway + "/assets/{asset}"
 	for _, path := range []string{
 		"/api/healthz",
 		"/api/version",
@@ -153,6 +155,10 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		blocks,
 		blocks + "/{block}",
 		product + "/audit-records",
+		product + "/gateway-route-targets",
+		gateway,
+		route,
+		route + "/operations",
 	} {
 		mux.Handle("GET "+path, proxy)
 	}
@@ -181,6 +187,10 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.Handle("POST "+slot+"/operations", proxy)
 	mux.Handle("POST "+blocks, proxy)
 	mux.Handle("POST "+blocks+"/{block}/clearance", proxy)
+	mux.Handle("POST "+product+"/gateway-route-targets", proxy)
+	mux.Handle("PUT "+gateway+"/configuration", proxy)
+	mux.Handle("POST "+gateway+"/resumption", proxy)
+	mux.Handle("POST "+route+"/operations", proxy)
 
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

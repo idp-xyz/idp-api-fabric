@@ -40,7 +40,7 @@ func newRegistrar(t *testing.T) registrar {
 func (r registrar) register(product domain.ProductID, workspace domain.WorkspaceID, key string) ports.AssetPlace {
 	r.t.Helper()
 
-	asset, err := domain.Register(domain.AssetID(ids.NewUUID()), product, workspace, key, "API "+key, "payments", domain.KindHTTP,
+	asset, err := domain.Register(domain.AssetID(ids.NewUUID()), product, workspace, key, "API "+key, "payments", domain.KindHTTP, domain.OriginIDPOwned, "",
 		domain.Principal{Issuer: "https://issuer.example", Subject: "maintainer"}, time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC))
 	if err != nil {
 		r.t.Fatalf("make the asset %s: %v", key, err)
