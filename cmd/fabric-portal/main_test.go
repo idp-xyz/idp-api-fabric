@@ -390,3 +390,51 @@ func TestPortalForwardsOnlyTheCatalogAndDashboardReads(t *testing.T) {
 		t.Errorf("upstream received %d requests, want only the five catalog and dashboard reads and the audit read", got)
 	}
 }
+
+// The portal forwards what the gateway routes of an external provider API
+// take: the owner registers, configures and resumes a target, a publisher
+// changes its slot. A route is never withdrawn, and nothing else of the
+// gateway route targets is forwarded.
+func TestPortalForwardsTheGatewayRouteChangesOfTheWorkflow(t *testing.T) {
+	const target = "/v1/products/p/gateway-route-targets/t"
+	var forwarded []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		forwarded = append(forwarded, r.Method+" "+r.URL.Path+" "+r.Header.Get("Idempotency-Key"))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, "{}")
+	}))
+	defer upstream.Close()
+	handler, err := newPortal(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/v1/products/p/gateway-route-targets", http.StatusOK},
+		{http.MethodPost, "/v1/products/p/gateway-route-targets", http.StatusOK},
+		{http.MethodGet, target, http.StatusOK},
+		{http.MethodPut, target + "/configuration", http.StatusOK},
+		{http.MethodPost, target + "/resumption", http.StatusOK},
+		{http.MethodGet, target + "/assets/a", http.StatusOK},
+		{http.MethodGet, target + "/assets/a/operations", http.StatusOK},
+		{http.MethodPost, target + "/assets/a/operations", http.StatusOK},
+		{http.MethodDelete, target, http.StatusMethodNotAllowed},
+		{http.MethodPost, target + "/assets/a/withdrawal", http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(c.method, "/api"+c.path, strings.NewReader("{}"))
+		req.Header.Set("Authorization", "Bearer example-access-token")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "gateway-retry")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		got := httptest.NewRecorder()
+		handler.ServeHTTP(got, req)
+		if got.Code != c.want {
+			t.Errorf("%s %s returned %d, want %d", c.method, c.path, got.Code, c.want)
+		}
+	}
+	if len(forwarded) != 8 || forwarded[7] != "POST "+target+"/assets/a/operations gateway-retry" {
+		t.Errorf("forwarded %v", forwarded)
+	}
+}
