@@ -18,18 +18,22 @@ var (
 	ErrBlocked           = errors.New("an access block denies publication to the target")
 	ErrNoVisibleArtifact = errors.New("no active artifact can be served for this target and asset")
 	ErrRefusalNotAudited = errors.New("a publication refusal could not be audited")
-	ErrOriginMismatch    = errors.New("an external provider API is published to internal portals only")
+	ErrOriginMismatch    = errors.New("the origin of the asset does not fit the target")
 )
 
 type Dependencies struct {
 	Transactions ports.Transactions
 	Store        ports.Store
 	Authority    ports.Authority
-	Partner      *PartnerAccess
-	Audit        func(context.Context, ports.AuditEntry) error
-	Enqueue      func(context.Context, domain.Request, ports.Event) error
-	Clock        ports.Clock
-	IDs          ports.Identifiers
+	// Gateway and GatewayAuthority serve gateway route targets. Without
+	// them, a gateway route target is neither registered nor published.
+	Gateway          ports.GatewayStore
+	GatewayAuthority ports.GatewayAuthority
+	Partner          *PartnerAccess
+	Audit            func(context.Context, ports.AuditEntry) error
+	Enqueue          func(context.Context, domain.Request, ports.Event) error
+	Clock            ports.Clock
+	IDs              ports.Identifiers
 }
 
 type Publication struct{ deps Dependencies }
@@ -139,8 +143,8 @@ func (s *Publication) GetSlot(ctx context.Context, request domain.Request) (doma
 }
 
 func (s *Publication) ChangeSlot(ctx context.Context, request domain.Request, change domain.Change) (domain.Operation, error) {
-	if err := change.Validate(); err != nil {
-		return domain.Operation{}, err
+	if err := change.Validate(); err != nil || change.Action == domain.Resubmit {
+		return domain.Operation{}, domain.ErrInvalid
 	}
 	var result domain.Operation
 	action, rule, event := operationNames(change.Action)
@@ -256,6 +260,15 @@ type OperationPage struct {
 }
 
 func (s *Publication) ListOperations(ctx context.Context, request domain.Request, after int64, limit int) (OperationPage, error) {
+	return s.operations(ctx, request, after, limit, func(tx context.Context) error {
+		_, err := s.target(tx, request, ports.Unlocked)
+		return err
+	})
+}
+
+// operations is a page of the history of a slot, on a target the caller's
+// targetOf finds of the kind it asks for.
+func (s *Publication) operations(ctx context.Context, request domain.Request, after int64, limit int, targetOf func(context.Context) error) (OperationPage, error) {
 	if after < 0 || limit < 1 || limit > 100 {
 		return OperationPage{}, domain.ErrInvalid
 	}
@@ -264,7 +277,7 @@ func (s *Publication) ListOperations(ctx context.Context, request domain.Request
 		if _, err := s.asset(tx, request, false); err != nil {
 			return err
 		}
-		if _, err := s.target(tx, request, ports.Unlocked); err != nil {
+		if err := targetOf(tx); err != nil {
 			return err
 		}
 		slot, err := s.slot(tx, request, false)
@@ -363,7 +376,19 @@ func (s *Publication) asset(ctx context.Context, request domain.Request, publish
 	return access, nil
 }
 
+// target is a portal target of the product. The paths of portal targets
+// know no gateway route target.
 func (s *Publication) target(ctx context.Context, request domain.Request, lock ports.TargetLock) (domain.Target, error) {
+	target, err := s.anyTarget(ctx, request, lock)
+	if err == nil && target.Kind == domain.KindGatewayRoute {
+		err = ErrTargetNotFound
+	}
+	return target, err
+}
+
+// anyTarget is a target of the product of either kind, for what both kinds
+// take alike: access blocks.
+func (s *Publication) anyTarget(ctx context.Context, request domain.Request, lock ports.TargetLock) (domain.Target, error) {
 	target, found, err := s.deps.Store.Target(ctx, request.ProductID, request.TargetID, lock)
 	if err == nil && !found {
 		err = ErrTargetNotFound
@@ -385,6 +410,8 @@ func operationNames(action domain.Action) (audit, rule, event string) {
 		return "publication.withdraw", "AC-05", "slot.withdrawn"
 	case domain.Restore:
 		return "publication.restore", "AC-04", "slot.restored"
+	case domain.Resubmit:
+		return "publication.resubmit", "AC-04", "slot.resubmitted"
 	default:
 		return "publication.activate", "AC-04", "slot.activated"
 	}

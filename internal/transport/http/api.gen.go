@@ -375,6 +375,282 @@ func (e Environment) Valid() bool {
 	}
 }
 
+// Defines values for GatewayEnvironment.
+const (
+	GatewayEnvironmentDEV  GatewayEnvironment = "DEV"
+	GatewayEnvironmentPROD GatewayEnvironment = "PROD"
+	GatewayEnvironmentTEST GatewayEnvironment = "TEST"
+)
+
+// Valid indicates whether the value is a known member of the GatewayEnvironment enum.
+func (e GatewayEnvironment) Valid() bool {
+	switch e {
+	case GatewayEnvironmentDEV:
+		return true
+	case GatewayEnvironmentPROD:
+		return true
+	case GatewayEnvironmentTEST:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayPause.
+const (
+	GatewayPauseGENERATIONCONFLICT  GatewayPause = "GENERATION_CONFLICT"
+	GatewayPauseGENERATIONUNCERTAIN GatewayPause = "GENERATION_UNCERTAIN"
+	GatewayPauseIDENTITYREJECTED    GatewayPause = "IDENTITY_REJECTED"
+)
+
+// Valid indicates whether the value is a known member of the GatewayPause enum.
+func (e GatewayPause) Valid() bool {
+	switch e {
+	case GatewayPauseGENERATIONCONFLICT:
+		return true
+	case GatewayPauseGENERATIONUNCERTAIN:
+		return true
+	case GatewayPauseIDENTITYREJECTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayReleaseState.
+const (
+	GatewayReleaseStateACTIVE            GatewayReleaseState = "ACTIVE"
+	GatewayReleaseStateAPPLYING          GatewayReleaseState = "APPLYING"
+	GatewayReleaseStateAPPROVED          GatewayReleaseState = "APPROVED"
+	GatewayReleaseStateCANCELED          GatewayReleaseState = "CANCELED"
+	GatewayReleaseStateDRAFT             GatewayReleaseState = "DRAFT"
+	GatewayReleaseStateFAILED            GatewayReleaseState = "FAILED"
+	GatewayReleaseStateOBSERVING         GatewayReleaseState = "OBSERVING"
+	GatewayReleaseStatePARTIAL           GatewayReleaseState = "PARTIAL"
+	GatewayReleaseStateREJECTED          GatewayReleaseState = "REJECTED"
+	GatewayReleaseStateREVOKED           GatewayReleaseState = "REVOKED"
+	GatewayReleaseStateREVOKING          GatewayReleaseState = "REVOKING"
+	GatewayReleaseStateSTAGED            GatewayReleaseState = "STAGED"
+	GatewayReleaseStateSUPERSEDED        GatewayReleaseState = "SUPERSEDED"
+	GatewayReleaseStateUNKNOWN           GatewayReleaseState = "UNKNOWN"
+	GatewayReleaseStateVALIDATED         GatewayReleaseState = "VALIDATED"
+	GatewayReleaseStateWITHDRAWREQUESTED GatewayReleaseState = "WITHDRAW_REQUESTED"
+)
+
+// Valid indicates whether the value is a known member of the GatewayReleaseState enum.
+func (e GatewayReleaseState) Valid() bool {
+	switch e {
+	case GatewayReleaseStateACTIVE:
+		return true
+	case GatewayReleaseStateAPPLYING:
+		return true
+	case GatewayReleaseStateAPPROVED:
+		return true
+	case GatewayReleaseStateCANCELED:
+		return true
+	case GatewayReleaseStateDRAFT:
+		return true
+	case GatewayReleaseStateFAILED:
+		return true
+	case GatewayReleaseStateOBSERVING:
+		return true
+	case GatewayReleaseStatePARTIAL:
+		return true
+	case GatewayReleaseStateREJECTED:
+		return true
+	case GatewayReleaseStateREVOKED:
+		return true
+	case GatewayReleaseStateREVOKING:
+		return true
+	case GatewayReleaseStateSTAGED:
+		return true
+	case GatewayReleaseStateSUPERSEDED:
+		return true
+	case GatewayReleaseStateUNKNOWN:
+		return true
+	case GatewayReleaseStateVALIDATED:
+		return true
+	case GatewayReleaseStateWITHDRAWREQUESTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteMethod.
+const (
+	GatewayRouteMethodDELETE  GatewayRouteMethod = "DELETE"
+	GatewayRouteMethodGET     GatewayRouteMethod = "GET"
+	GatewayRouteMethodHEAD    GatewayRouteMethod = "HEAD"
+	GatewayRouteMethodOPTIONS GatewayRouteMethod = "OPTIONS"
+	GatewayRouteMethodPATCH   GatewayRouteMethod = "PATCH"
+	GatewayRouteMethodPOST    GatewayRouteMethod = "POST"
+	GatewayRouteMethodPUT     GatewayRouteMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteMethod enum.
+func (e GatewayRouteMethod) Valid() bool {
+	switch e {
+	case GatewayRouteMethodDELETE:
+		return true
+	case GatewayRouteMethodGET:
+		return true
+	case GatewayRouteMethodHEAD:
+		return true
+	case GatewayRouteMethodOPTIONS:
+		return true
+	case GatewayRouteMethodPATCH:
+		return true
+	case GatewayRouteMethodPOST:
+		return true
+	case GatewayRouteMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteConfigurationUpstreamTLS.
+const (
+	GatewayRouteConfigurationUpstreamTLSPLAINHTTPSANDBOXEXCEPTION GatewayRouteConfigurationUpstreamTLS = "PLAIN_HTTP_SANDBOX_EXCEPTION"
+	GatewayRouteConfigurationUpstreamTLSVERIFYREQUIRED            GatewayRouteConfigurationUpstreamTLS = "VERIFY_REQUIRED"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteConfigurationUpstreamTLS enum.
+func (e GatewayRouteConfigurationUpstreamTLS) Valid() bool {
+	switch e {
+	case GatewayRouteConfigurationUpstreamTLSPLAINHTTPSANDBOXEXCEPTION:
+		return true
+	case GatewayRouteConfigurationUpstreamTLSVERIFYREQUIRED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteInputMethod.
+const (
+	GatewayRouteInputMethodDELETE  GatewayRouteInputMethod = "DELETE"
+	GatewayRouteInputMethodGET     GatewayRouteInputMethod = "GET"
+	GatewayRouteInputMethodHEAD    GatewayRouteInputMethod = "HEAD"
+	GatewayRouteInputMethodOPTIONS GatewayRouteInputMethod = "OPTIONS"
+	GatewayRouteInputMethodPATCH   GatewayRouteInputMethod = "PATCH"
+	GatewayRouteInputMethodPOST    GatewayRouteInputMethod = "POST"
+	GatewayRouteInputMethodPUT     GatewayRouteInputMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteInputMethod enum.
+func (e GatewayRouteInputMethod) Valid() bool {
+	switch e {
+	case GatewayRouteInputMethodDELETE:
+		return true
+	case GatewayRouteInputMethodGET:
+		return true
+	case GatewayRouteInputMethodHEAD:
+		return true
+	case GatewayRouteInputMethodOPTIONS:
+		return true
+	case GatewayRouteInputMethodPATCH:
+		return true
+	case GatewayRouteInputMethodPOST:
+		return true
+	case GatewayRouteInputMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteSlotRouteSummary.
+const (
+	GatewayRouteSlotRouteSummaryALLACTIVE      GatewayRouteSlotRouteSummary = "ALL_ACTIVE"
+	GatewayRouteSlotRouteSummaryINPROGRESS     GatewayRouteSlotRouteSummary = "IN_PROGRESS"
+	GatewayRouteSlotRouteSummaryNEEDSATTENTION GatewayRouteSlotRouteSummary = "NEEDS_ATTENTION"
+	GatewayRouteSlotRouteSummaryNOTPUBLISHED   GatewayRouteSlotRouteSummary = "NOT_PUBLISHED"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteSlotRouteSummary enum.
+func (e GatewayRouteSlotRouteSummary) Valid() bool {
+	switch e {
+	case GatewayRouteSlotRouteSummaryALLACTIVE:
+		return true
+	case GatewayRouteSlotRouteSummaryINPROGRESS:
+		return true
+	case GatewayRouteSlotRouteSummaryNEEDSATTENTION:
+		return true
+	case GatewayRouteSlotRouteSummaryNOTPUBLISHED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteSlotVisibility.
+const (
+	GatewayRouteSlotVisibilityACTIVE    GatewayRouteSlotVisibility = "ACTIVE"
+	GatewayRouteSlotVisibilityEMPTY     GatewayRouteSlotVisibility = "EMPTY"
+	GatewayRouteSlotVisibilityWITHDRAWN GatewayRouteSlotVisibility = "WITHDRAWN"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteSlotVisibility enum.
+func (e GatewayRouteSlotVisibility) Valid() bool {
+	switch e {
+	case GatewayRouteSlotVisibilityACTIVE:
+		return true
+	case GatewayRouteSlotVisibilityEMPTY:
+		return true
+	case GatewayRouteSlotVisibilityWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewayRouteTargetConfigurationUpstreamTLS.
+const (
+	GatewayRouteTargetConfigurationUpstreamTLSPLAINHTTPSANDBOXEXCEPTION GatewayRouteTargetConfigurationUpstreamTLS = "PLAIN_HTTP_SANDBOX_EXCEPTION"
+	GatewayRouteTargetConfigurationUpstreamTLSVERIFYREQUIRED            GatewayRouteTargetConfigurationUpstreamTLS = "VERIFY_REQUIRED"
+)
+
+// Valid indicates whether the value is a known member of the GatewayRouteTargetConfigurationUpstreamTLS enum.
+func (e GatewayRouteTargetConfigurationUpstreamTLS) Valid() bool {
+	switch e {
+	case GatewayRouteTargetConfigurationUpstreamTLSPLAINHTTPSANDBOXEXCEPTION:
+		return true
+	case GatewayRouteTargetConfigurationUpstreamTLSVERIFYREQUIRED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GatewaySubmissionStatus.
+const (
+	GatewaySubmissionStatusPENDING          GatewaySubmissionStatus = "PENDING"
+	GatewaySubmissionStatusREJECTED         GatewaySubmissionStatus = "REJECTED"
+	GatewaySubmissionStatusSTOPPED          GatewaySubmissionStatus = "STOPPED"
+	GatewaySubmissionStatusSUBMITTED        GatewaySubmissionStatus = "SUBMITTED"
+	GatewaySubmissionStatusUNSENTSUPERSEDED GatewaySubmissionStatus = "UNSENT_SUPERSEDED"
+)
+
+// Valid indicates whether the value is a known member of the GatewaySubmissionStatus enum.
+func (e GatewaySubmissionStatus) Valid() bool {
+	switch e {
+	case GatewaySubmissionStatusPENDING:
+		return true
+	case GatewaySubmissionStatusREJECTED:
+		return true
+	case GatewaySubmissionStatusSTOPPED:
+		return true
+	case GatewaySubmissionStatusSUBMITTED:
+		return true
+	case GatewaySubmissionStatusUNSENTSUPERSEDED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusOk HealthStatus = "ok"
@@ -463,6 +739,7 @@ func (e ProductRole) Valid() bool {
 const (
 	PublicationActionACTIVATE PublicationAction = "ACTIVATE"
 	PublicationActionRESTORE  PublicationAction = "RESTORE"
+	PublicationActionRESUBMIT PublicationAction = "RESUBMIT"
 	PublicationActionWITHDRAW PublicationAction = "WITHDRAW"
 )
 
@@ -472,6 +749,8 @@ func (e PublicationAction) Valid() bool {
 	case PublicationActionACTIVATE:
 		return true
 	case PublicationActionRESTORE:
+		return true
+	case PublicationActionRESUBMIT:
 		return true
 	case PublicationActionWITHDRAW:
 		return true
@@ -1257,6 +1536,227 @@ type EntityTag = string
 // Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
 type Environment string
 
+// GatewayEnvironment The environment of an egress pool, as the gateway names it
+type GatewayEnvironment string
+
+// GatewayPause defines model for GatewayPause.
+type GatewayPause string
+
+// GatewayReleaseState The gateway's own word for a route, as it was read. Fabric does not translate it.
+type GatewayReleaseState string
+
+// GatewayRoute defines model for GatewayRoute.
+type GatewayRoute struct {
+	AuthzProfile string `json:"authz_profile"`
+
+	// IntentID The intent of the catalog row; it names the route for good.
+	IntentID string `json:"intent_id"`
+	Line     int    `json:"line"`
+
+	// LogicalPath The path of the catalog row, under /providers/{provider_id}/.
+	LogicalPath     string             `json:"logical_path"`
+	Method          GatewayRouteMethod `json:"method"`
+	OperationID     string             `json:"operation_id"`
+	PolicyBundleRef string             `json:"policy_bundle_ref"`
+}
+
+// GatewayRouteMethod defines model for GatewayRoute.Method.
+type GatewayRouteMethod string
+
+// GatewayRouteConfiguration What of a gateway route target follows the gateway catalog.
+type GatewayRouteConfiguration struct {
+	CredentialBindingRef string              `json:"credential_binding_ref"`
+	Routes               []GatewayRouteInput `json:"routes"`
+	UpstreamHostname     string              `json:"upstream_hostname"`
+	UpstreamPort         int                 `json:"upstream_port"`
+
+	// UpstreamTLS PLAIN_HTTP_SANDBOX_EXCEPTION never stands on a PROD pool.
+	UpstreamTLS GatewayRouteConfigurationUpstreamTLS `json:"upstream_tls"`
+}
+
+// GatewayRouteConfigurationUpstreamTLS PLAIN_HTTP_SANDBOX_EXCEPTION never stands on a PROD pool.
+type GatewayRouteConfigurationUpstreamTLS string
+
+// GatewayRouteConfigurationChange defines model for GatewayRouteConfigurationChange.
+type GatewayRouteConfigurationChange struct {
+	// Configuration What of a gateway route target follows the gateway catalog.
+	Configuration                GatewayRouteConfiguration `json:"configuration"`
+	ExpectedConfigurationVersion int64                     `json:"expected_configuration_version"`
+}
+
+// GatewayRouteInput A line of the route table: an operation of the external provider API and the catalog row of the gateway it is published as, copied from that row.
+type GatewayRouteInput struct {
+	AuthzProfile string `json:"authz_profile"`
+
+	// IntentID The intent of the catalog row; it names the route for good.
+	IntentID string `json:"intent_id"`
+
+	// LogicalPath The path of the catalog row, under /providers/{provider_id}/.
+	LogicalPath     string                  `json:"logical_path"`
+	Method          GatewayRouteInputMethod `json:"method"`
+	OperationID     string                  `json:"operation_id"`
+	PolicyBundleRef string                  `json:"policy_bundle_ref"`
+}
+
+// GatewayRouteInputMethod defines model for GatewayRouteInput.Method.
+type GatewayRouteInputMethod string
+
+// GatewayRouteResumption defines model for GatewayRouteResumption.
+type GatewayRouteResumption struct {
+	GatewayGeneration int64  `json:"gateway_generation"`
+	Reason            string `json:"reason"`
+}
+
+// GatewayRouteSlot defines model for GatewayRouteSlot.
+type GatewayRouteSlot struct {
+	// ActiveReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ActiveReleaseID *Identifier `json:"active_release_id,omitempty"`
+
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID Identifier `json:"api_asset_id"`
+
+	// Blocked An access block covers what the slot points at. It stops Fabric handing it over; it does not stop traffic on the gateway, which only the gateway's revocation and blocking do.
+	Blocked bool `json:"blocked"`
+
+	// GatewayRouteTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	GatewayRouteTargetID Identifier                   `json:"gateway_route_target_id"`
+	Generation           int64                        `json:"generation"`
+	Paused               *GatewayPause                `json:"paused,omitempty"`
+	RouteSummary         GatewayRouteSlotRouteSummary `json:"route_summary"`
+	Routes               []GatewayRouteState          `json:"routes"`
+
+	// SlotID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	SlotID     *Identifier                `json:"slot_id,omitempty"`
+	Visibility GatewayRouteSlotVisibility `json:"visibility"`
+}
+
+// GatewayRouteSlotRouteSummary defines model for GatewayRouteSlot.RouteSummary.
+type GatewayRouteSlotRouteSummary string
+
+// GatewayRouteSlotVisibility defines model for GatewayRouteSlot.Visibility.
+type GatewayRouteSlotVisibility string
+
+// GatewayRouteState defines model for GatewayRouteState.
+type GatewayRouteState struct {
+	// InEffectReleaseID The release the gateway was last read to hold the route ACTIVE with
+	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
+	IntentID          string      `json:"intent_id"`
+
+	// LatestSubmission The latest submission of a route: how far it was handed to the gateway (status, Fabric's word) and what the gateway said of it when last read.
+	LatestSubmission *GatewaySubmission `json:"latest_submission,omitempty"`
+	Line             int                `json:"line"`
+	Method           string             `json:"method"`
+	OperationID      string             `json:"operation_id"`
+}
+
+// GatewayRouteTarget defines model for GatewayRouteTarget.
+type GatewayRouteTarget struct {
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID      Identifier `json:"api_asset_id"`
+	BlockGeneration int64      `json:"block_generation"`
+	Configuration   struct {
+		CredentialBindingRef string                                     `json:"credential_binding_ref"`
+		Routes               []GatewayRoute                             `json:"routes"`
+		UpstreamHostname     string                                     `json:"upstream_hostname"`
+		UpstreamPort         int                                        `json:"upstream_port"`
+		UpstreamTLS          GatewayRouteTargetConfigurationUpstreamTLS `json:"upstream_tls"`
+	} `json:"configuration"`
+	ConfigurationVersion int64     `json:"configuration_version"`
+	CreatedAt            time.Time `json:"created_at"`
+
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment `json:"environment"`
+
+	// GatewayEnvironment The environment of an egress pool, as the gateway names it
+	GatewayEnvironment GatewayEnvironment `json:"gateway_environment"`
+
+	// GatewayGeneration The generation Fabric knows the pool holds
+	GatewayGeneration int64  `json:"gateway_generation"`
+	GatewayKey        string `json:"gateway_key"`
+	GatewayPool       string `json:"gateway_pool"`
+
+	// GatewayRouteTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	GatewayRouteTargetID Identifier `json:"gateway_route_target_id"`
+
+	// GatewayTargetRef The target_id of every envelope sent for the target, fabric-target:{gateway_route_target_id}. The gateway-fabric process is started with it.
+	GatewayTargetRef string `json:"gateway_target_ref"`
+
+	// Paused Why the target sends nothing, when it does not
+	Paused *GatewayPause `json:"paused,omitempty"`
+
+	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ProductID Identifier `json:"product_id"`
+
+	// ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
+	ProviderID ProviderID `json:"provider_id"`
+}
+
+// GatewayRouteTargetConfigurationUpstreamTLS defines model for GatewayRouteTarget.Configuration.UpstreamTLS.
+type GatewayRouteTargetConfigurationUpstreamTLS string
+
+// GatewayRouteTargetList defines model for GatewayRouteTargetList.
+type GatewayRouteTargetList struct {
+	Items []GatewayRouteTarget `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// GatewayRouteTargetRegistration defines model for GatewayRouteTargetRegistration.
+type GatewayRouteTargetRegistration struct {
+	// APIAssetID The external provider API the target publishes the routes of
+	APIAssetID Identifier `json:"api_asset_id"`
+
+	// Configuration What of a gateway route target follows the gateway catalog.
+	Configuration GatewayRouteConfiguration `json:"configuration"`
+
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment `json:"environment"`
+
+	// GatewayEnvironment The environment of an egress pool, as the gateway names it
+	GatewayEnvironment GatewayEnvironment `json:"gateway_environment"`
+
+	// GatewayGeneration The generation of the pool, as confirmed with the gateway
+	GatewayGeneration int64 `json:"gateway_generation"`
+
+	// GatewayKey The gateway endpoint in the worker's deployment configuration
+	GatewayKey  string `json:"gateway_key"`
+	GatewayPool string `json:"gateway_pool"`
+
+	// ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
+	ProviderID ProviderID `json:"provider_id"`
+}
+
+// GatewaySubmission The latest submission of a route: how far it was handed to the gateway (status, Fabric's word) and what the gateway said of it when last read.
+type GatewaySubmission struct {
+	Attempts      int        `json:"attempts"`
+	ConcludedAt   *time.Time `json:"concluded_at,omitempty"`
+	DesiredDigest *string    `json:"desired_digest,omitempty"`
+
+	// GatewayState The gateway's own word for a route, as it was read. Fabric does not translate it.
+	GatewayState   *GatewayReleaseState `json:"gateway_state,omitempty"`
+	IdempotencyKey string               `json:"idempotency_key"`
+
+	// LastError The gateway's reason for a refusal, or what went wrong with the last attempt
+	LastError      *string `json:"last_error,omitempty"`
+	ObservedDigest *string `json:"observed_digest,omitempty"`
+
+	// OperationID The slot operation that queued it
+	OperationID Identifier `json:"operation_id"`
+	QueuedAt    time.Time  `json:"queued_at"`
+	ReadAt      *time.Time `json:"read_at,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID Identifier              `json:"release_id"`
+	Status    GatewaySubmissionStatus `json:"status"`
+
+	// SubmissionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	SubmissionID Identifier `json:"submission_id"`
+}
+
+// GatewaySubmissionStatus defines model for GatewaySubmission.Status.
+type GatewaySubmissionStatus string
+
 // GitCommit The full name of a commit: 40 hexadecimal digits for SHA-1 or 64 for SHA-256, in lower case. An abbreviation, a branch and a tag are refused: each of them can name another commit tomorrow.
 type GitCommit = string
 
@@ -1487,11 +1987,12 @@ type ProductRoleGrant struct {
 // ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
 type ProviderID = string
 
-// PublicationAction defines model for PublicationAction.
+// PublicationAction RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
 type PublicationAction string
 
 // PublicationChange defines model for PublicationChange.
 type PublicationChange struct {
+	// Action RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
 	Action             PublicationAction `json:"action"`
 	ExpectedGeneration int64             `json:"expected_generation"`
 	Reason             *string           `json:"reason,omitempty"`
@@ -1502,6 +2003,7 @@ type PublicationChange struct {
 
 // PublicationOperation defines model for PublicationOperation.
 type PublicationOperation struct {
+	// Action RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
 	Action     PublicationAction `json:"action"`
 	Generation int64             `json:"generation"`
 	OccurredAt time.Time         `json:"occurred_at"`
@@ -1862,6 +2364,9 @@ type CheckRevisionID = Identifier
 // ContractReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 type ContractReleaseID = Identifier
 
+// GatewayRouteTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+type GatewayRouteTargetID = Identifier
+
 // IfMatch A version as an entity tag (RFC 9110): its number, in double quotes. The caller sends it back as it was given.
 type IfMatch = EntityTag
 
@@ -2030,6 +2535,30 @@ type ChangeProductBrandParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// ListGatewayRouteTargetsParams defines parameters for ListGatewayRouteTargets.
+type ListGatewayRouteTargetsParams struct {
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListGatewayRouteOperationsParams defines parameters for ListGatewayRouteOperations.
+type ListGatewayRouteOperationsParams struct {
+	// AfterGeneration The last generation from the previous page, or zero for the first page.
+	AfterGeneration *AfterGeneration `form:"after_generation,omitempty" json:"after_generation,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// ChangeGatewayRouteSlotParams defines parameters for ChangeGatewayRouteSlot.
+type ChangeGatewayRouteSlotParams struct {
+	// IdempotencyKey A stable retry key scoped to the slot. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // ListPublicationTargetsParams defines parameters for ListPublicationTargets.
 type ListPublicationTargetsParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -2140,6 +2669,18 @@ type ChangeAudienceConfigJSONRequestBody = AudienceConfigChange
 
 // ChangeProductBrandJSONRequestBody defines body for ChangeProductBrand for application/json ContentType.
 type ChangeProductBrandJSONRequestBody = BrandChange
+
+// RegisterGatewayRouteTargetJSONRequestBody defines body for RegisterGatewayRouteTarget for application/json ContentType.
+type RegisterGatewayRouteTargetJSONRequestBody = GatewayRouteTargetRegistration
+
+// ChangeGatewayRouteSlotJSONRequestBody defines body for ChangeGatewayRouteSlot for application/json ContentType.
+type ChangeGatewayRouteSlotJSONRequestBody = PublicationChange
+
+// ConfigureGatewayRouteTargetJSONRequestBody defines body for ConfigureGatewayRouteTarget for application/json ContentType.
+type ConfigureGatewayRouteTargetJSONRequestBody = GatewayRouteConfigurationChange
+
+// ResumeGatewayRouteTargetJSONRequestBody defines body for ResumeGatewayRouteTarget for application/json ContentType.
+type ResumeGatewayRouteTargetJSONRequestBody = GatewayRouteResumption
 
 // RegisterPublicationTargetJSONRequestBody defines body for RegisterPublicationTarget for application/json ContentType.
 type RegisterPublicationTargetJSONRequestBody = PublicationTargetRegistration
@@ -2260,6 +2801,30 @@ type ServerInterface interface {
 	// GetCallerInProduct Read what the caller holds in a product
 	// (GET /v1/products/{product_id}/caller)
 	GetCallerInProduct(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// ListGatewayRouteTargets List a product's gateway route targets
+	// (GET /v1/products/{product_id}/gateway-route-targets)
+	ListGatewayRouteTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListGatewayRouteTargetsParams)
+	// RegisterGatewayRouteTarget Register a gateway route target for an external provider API
+	// (POST /v1/products/{product_id}/gateway-route-targets)
+	RegisterGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// GetGatewayRouteTarget Read a gateway route target with its route table
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id})
+	GetGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID)
+	// GetGatewayRouteSlot Read a slot of a gateway route target with the state of each route
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id})
+	GetGatewayRouteSlot(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID)
+	// ListGatewayRouteOperations Read a page of the operations of a gateway route slot in generation order
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
+	ListGatewayRouteOperations(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ListGatewayRouteOperationsParams)
+	// ChangeGatewayRouteSlot Activate, restore or resubmit the routes of a release on a gateway route target
+	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
+	ChangeGatewayRouteSlot(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ChangeGatewayRouteSlotParams)
+	// ConfigureGatewayRouteTarget Replace what of a gateway route target follows the gateway catalog
+	// (PUT /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/configuration)
+	ConfigureGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID)
+	// ResumeGatewayRouteTarget Record the generation of the pool and let the target send again
+	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption)
+	ResumeGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID)
 	// ListPublicationTargets List a product's publication targets
 	// (GET /v1/products/{product_id}/publication-targets)
 	ListPublicationTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListPublicationTargetsParams)
@@ -3966,6 +4531,381 @@ func (siw *ServerInterfaceWrapper) GetCallerInProduct(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListGatewayRouteTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListGatewayRouteTargets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGatewayRouteTargetsParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGatewayRouteTargets(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterGatewayRouteTarget operation middleware
+func (siw *ServerInterfaceWrapper) RegisterGatewayRouteTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterGatewayRouteTarget(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGatewayRouteTarget operation middleware
+func (siw *ServerInterfaceWrapper) GetGatewayRouteTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGatewayRouteTarget(w, r, productID, gatewayRouteTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGatewayRouteSlot operation middleware
+func (siw *ServerInterfaceWrapper) GetGatewayRouteSlot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGatewayRouteSlot(w, r, productID, gatewayRouteTargetID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGatewayRouteOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListGatewayRouteOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGatewayRouteOperationsParams
+
+	// ------------- Optional query parameter "after_generation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_generation", r.URL.Query(), &params.AfterGeneration, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_generation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_generation", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGatewayRouteOperations(w, r, productID, gatewayRouteTargetID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeGatewayRouteSlot operation middleware
+func (siw *ServerInterfaceWrapper) ChangeGatewayRouteSlot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeGatewayRouteSlotParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeGatewayRouteSlot(w, r, productID, gatewayRouteTargetID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfigureGatewayRouteTarget operation middleware
+func (siw *ServerInterfaceWrapper) ConfigureGatewayRouteTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfigureGatewayRouteTarget(w, r, productID, gatewayRouteTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeGatewayRouteTarget operation middleware
+func (siw *ServerInterfaceWrapper) ResumeGatewayRouteTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "gateway_route_target_id" -------------
+	var gatewayRouteTargetID GatewayRouteTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "gateway_route_target_id", r.PathValue("gateway_route_target_id"), &gatewayRouteTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "gateway_route_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeGatewayRouteTarget(w, r, productID, gatewayRouteTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPublicationTargets operation middleware
 func (siw *ServerInterfaceWrapper) ListPublicationTargets(w http.ResponseWriter, r *http.Request) {
 
@@ -5327,6 +6267,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/publication-targets/{publication_target_id}/access-blocks", wrapper.BlockPublicationAccess)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/publication-targets/{publication_target_id}/access-blocks/{access_block_id}", wrapper.GetAccessBlock)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/publication-targets/{publication_target_id}/access-blocks/{access_block_id}/clearance", wrapper.ClearPublicationAccessBlock)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets", wrapper.ListGatewayRouteTargets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets", wrapper.RegisterGatewayRouteTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}", wrapper.GetGatewayRouteTarget)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/configuration", wrapper.ConfigureGatewayRouteTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption", wrapper.ResumeGatewayRouteTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}", wrapper.GetGatewayRouteSlot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ListGatewayRouteOperations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ChangeGatewayRouteSlot)
 
 	return m
 }
@@ -9336,6 +10284,1036 @@ func (response GetCallerInProductdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListGatewayRouteTargetsRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    ListGatewayRouteTargetsParams
+}
+
+type ListGatewayRouteTargetsResponseObject interface {
+	VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error
+}
+
+type ListGatewayRouteTargets200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListGatewayRouteTargets200JSONResponse struct {
+	Body    GatewayRouteTargetList
+	Headers ListGatewayRouteTargets200ResponseHeaders
+}
+
+func (response ListGatewayRouteTargets200JSONResponse) VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteTargets400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListGatewayRouteTargets400ApplicationProblemPlusJSONResponse) VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteTargets401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListGatewayRouteTargets401ApplicationProblemPlusJSONResponse) VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteTargets404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListGatewayRouteTargets404ApplicationProblemPlusJSONResponse) VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteTargetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListGatewayRouteTargetsdefaultApplicationProblemPlusJSONResponse) VisitListGatewayRouteTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTargetRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Body      *RegisterGatewayRouteTargetJSONRequestBody
+}
+
+type RegisterGatewayRouteTargetResponseObject interface {
+	VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error
+}
+
+type RegisterGatewayRouteTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type RegisterGatewayRouteTarget200JSONResponse struct {
+	Body    GatewayRouteTarget
+	Headers RegisterGatewayRouteTarget200ResponseHeaders
+}
+
+func (response RegisterGatewayRouteTarget200JSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget201ResponseHeaders struct {
+	CacheControl string
+	Location     string
+}
+
+type RegisterGatewayRouteTarget201JSONResponse struct {
+	Body    GatewayRouteTarget
+	Headers RegisterGatewayRouteTarget201ResponseHeaders
+}
+
+func (response RegisterGatewayRouteTarget201JSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterGatewayRouteTarget400ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterGatewayRouteTarget401ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterGatewayRouteTarget403ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterGatewayRouteTarget404ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget409ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterGatewayRouteTarget409ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterGatewayRouteTarget422ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterGatewayRouteTarget503ApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse) VisitRegisterGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteTargetRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+}
+
+type GetGatewayRouteTargetResponseObject interface {
+	VisitGetGatewayRouteTargetResponse(w http.ResponseWriter) error
+}
+
+type GetGatewayRouteTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetGatewayRouteTarget200JSONResponse struct {
+	Body    GatewayRouteTarget
+	Headers GetGatewayRouteTarget200ResponseHeaders
+}
+
+func (response GetGatewayRouteTarget200JSONResponse) VisitGetGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetGatewayRouteTarget401ApplicationProblemPlusJSONResponse) VisitGetGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteTarget404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetGatewayRouteTarget404ApplicationProblemPlusJSONResponse) VisitGetGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse) VisitGetGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteSlotRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+	APIAssetID           CheckAssetID         `json:"api_asset_id"`
+}
+
+type GetGatewayRouteSlotResponseObject interface {
+	VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error
+}
+
+type GetGatewayRouteSlot200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetGatewayRouteSlot200JSONResponse struct {
+	Body    GatewayRouteSlot
+	Headers GetGatewayRouteSlot200ResponseHeaders
+}
+
+func (response GetGatewayRouteSlot200JSONResponse) VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteSlot401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetGatewayRouteSlot401ApplicationProblemPlusJSONResponse) VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteSlot403ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetGatewayRouteSlot403ApplicationProblemPlusJSONResponse) VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteSlot404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetGatewayRouteSlot404ApplicationProblemPlusJSONResponse) VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGatewayRouteSlotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetGatewayRouteSlotdefaultApplicationProblemPlusJSONResponse) VisitGetGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperationsRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+	APIAssetID           CheckAssetID         `json:"api_asset_id"`
+	Params               ListGatewayRouteOperationsParams
+}
+
+type ListGatewayRouteOperationsResponseObject interface {
+	VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error
+}
+
+type ListGatewayRouteOperations200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListGatewayRouteOperations200JSONResponse struct {
+	Body    PublicationOperationList
+	Headers ListGatewayRouteOperations200ResponseHeaders
+}
+
+func (response ListGatewayRouteOperations200JSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperations400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListGatewayRouteOperations400ApplicationProblemPlusJSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperations401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListGatewayRouteOperations401ApplicationProblemPlusJSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperations403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListGatewayRouteOperations403ApplicationProblemPlusJSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperations404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListGatewayRouteOperations404ApplicationProblemPlusJSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGatewayRouteOperationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListGatewayRouteOperationsdefaultApplicationProblemPlusJSONResponse) VisitListGatewayRouteOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlotRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+	APIAssetID           CheckAssetID         `json:"api_asset_id"`
+	Params               ChangeGatewayRouteSlotParams
+	Body                 *ChangeGatewayRouteSlotJSONRequestBody
+}
+
+type ChangeGatewayRouteSlotResponseObject interface {
+	VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error
+}
+
+type ChangeGatewayRouteSlot200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ChangeGatewayRouteSlot200JSONResponse struct {
+	Body    PublicationOperation
+	Headers ChangeGatewayRouteSlot200ResponseHeaders
+}
+
+func (response ChangeGatewayRouteSlot200JSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeGatewayRouteSlot400ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeGatewayRouteSlot401ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot403ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot403ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot404ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot409ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot412ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot412ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot422ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlot503ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeGatewayRouteSlot503ApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeGatewayRouteSlotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeGatewayRouteSlotdefaultApplicationProblemPlusJSONResponse) VisitChangeGatewayRouteSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTargetRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+	Body                 *ConfigureGatewayRouteTargetJSONRequestBody
+}
+
+type ConfigureGatewayRouteTargetResponseObject interface {
+	VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error
+}
+
+type ConfigureGatewayRouteTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ConfigureGatewayRouteTarget200JSONResponse struct {
+	Body    GatewayRouteTarget
+	Headers ConfigureGatewayRouteTarget200ResponseHeaders
+}
+
+func (response ConfigureGatewayRouteTarget200JSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ConfigureGatewayRouteTarget400ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfigureGatewayRouteTarget401ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget403ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget404ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget409ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget409ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget412ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget412ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget422ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureGatewayRouteTarget503ApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfigureGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse) VisitConfigureGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTargetRequestObject struct {
+	ProductID            ProductID            `json:"product_id"`
+	GatewayRouteTargetID GatewayRouteTargetID `json:"gateway_route_target_id"`
+	Body                 *ResumeGatewayRouteTargetJSONRequestBody
+}
+
+type ResumeGatewayRouteTargetResponseObject interface {
+	VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error
+}
+
+type ResumeGatewayRouteTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResumeGatewayRouteTarget200JSONResponse struct {
+	Body    GatewayRouteTarget
+	Headers ResumeGatewayRouteTarget200ResponseHeaders
+}
+
+func (response ResumeGatewayRouteTarget200JSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResumeGatewayRouteTarget400ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ResumeGatewayRouteTarget401ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeGatewayRouteTarget403ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeGatewayRouteTarget404ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeGatewayRouteTarget422ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeGatewayRouteTarget503ApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResumeGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse) VisitResumeGatewayRouteTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPublicationTargetsRequestObject struct {
 	ProductID ProductID `json:"product_id"`
 	Params    ListPublicationTargetsParams
@@ -12538,6 +14516,30 @@ type StrictServerInterface interface {
 	// GetCallerInProduct Read what the caller holds in a product
 	// (GET /v1/products/{product_id}/caller)
 	GetCallerInProduct(ctx context.Context, request GetCallerInProductRequestObject) (GetCallerInProductResponseObject, error)
+	// ListGatewayRouteTargets List a product's gateway route targets
+	// (GET /v1/products/{product_id}/gateway-route-targets)
+	ListGatewayRouteTargets(ctx context.Context, request ListGatewayRouteTargetsRequestObject) (ListGatewayRouteTargetsResponseObject, error)
+	// RegisterGatewayRouteTarget Register a gateway route target for an external provider API
+	// (POST /v1/products/{product_id}/gateway-route-targets)
+	RegisterGatewayRouteTarget(ctx context.Context, request RegisterGatewayRouteTargetRequestObject) (RegisterGatewayRouteTargetResponseObject, error)
+	// GetGatewayRouteTarget Read a gateway route target with its route table
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id})
+	GetGatewayRouteTarget(ctx context.Context, request GetGatewayRouteTargetRequestObject) (GetGatewayRouteTargetResponseObject, error)
+	// GetGatewayRouteSlot Read a slot of a gateway route target with the state of each route
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id})
+	GetGatewayRouteSlot(ctx context.Context, request GetGatewayRouteSlotRequestObject) (GetGatewayRouteSlotResponseObject, error)
+	// ListGatewayRouteOperations Read a page of the operations of a gateway route slot in generation order
+	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
+	ListGatewayRouteOperations(ctx context.Context, request ListGatewayRouteOperationsRequestObject) (ListGatewayRouteOperationsResponseObject, error)
+	// ChangeGatewayRouteSlot Activate, restore or resubmit the routes of a release on a gateway route target
+	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
+	ChangeGatewayRouteSlot(ctx context.Context, request ChangeGatewayRouteSlotRequestObject) (ChangeGatewayRouteSlotResponseObject, error)
+	// ConfigureGatewayRouteTarget Replace what of a gateway route target follows the gateway catalog
+	// (PUT /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/configuration)
+	ConfigureGatewayRouteTarget(ctx context.Context, request ConfigureGatewayRouteTargetRequestObject) (ConfigureGatewayRouteTargetResponseObject, error)
+	// ResumeGatewayRouteTarget Record the generation of the pool and let the target send again
+	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption)
+	ResumeGatewayRouteTarget(ctx context.Context, request ResumeGatewayRouteTargetRequestObject) (ResumeGatewayRouteTargetResponseObject, error)
 	// ListPublicationTargets List a product's publication targets
 	// (GET /v1/products/{product_id}/publication-targets)
 	ListPublicationTargets(ctx context.Context, request ListPublicationTargetsRequestObject) (ListPublicationTargetsResponseObject, error)
@@ -13567,6 +15569,254 @@ func (sh *strictHandler) GetCallerInProduct(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetCallerInProductResponseObject); ok {
 		if err := validResponse.VisitGetCallerInProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGatewayRouteTargets operation middleware
+func (sh *strictHandler) ListGatewayRouteTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListGatewayRouteTargetsParams) {
+	var request ListGatewayRouteTargetsRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListGatewayRouteTargets(ctx, request.(ListGatewayRouteTargetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGatewayRouteTargets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGatewayRouteTargetsResponseObject); ok {
+		if err := validResponse.VisitListGatewayRouteTargetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterGatewayRouteTarget operation middleware
+func (sh *strictHandler) RegisterGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID) {
+	var request RegisterGatewayRouteTargetRequestObject
+
+	request.ProductID = productID
+
+	var body RegisterGatewayRouteTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterGatewayRouteTarget(ctx, request.(RegisterGatewayRouteTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterGatewayRouteTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterGatewayRouteTargetResponseObject); ok {
+		if err := validResponse.VisitRegisterGatewayRouteTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGatewayRouteTarget operation middleware
+func (sh *strictHandler) GetGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID) {
+	var request GetGatewayRouteTargetRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetGatewayRouteTarget(ctx, request.(GetGatewayRouteTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGatewayRouteTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGatewayRouteTargetResponseObject); ok {
+		if err := validResponse.VisitGetGatewayRouteTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGatewayRouteSlot operation middleware
+func (sh *strictHandler) GetGatewayRouteSlot(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID) {
+	var request GetGatewayRouteSlotRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+	request.APIAssetID = apiAssetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetGatewayRouteSlot(ctx, request.(GetGatewayRouteSlotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGatewayRouteSlot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGatewayRouteSlotResponseObject); ok {
+		if err := validResponse.VisitGetGatewayRouteSlotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGatewayRouteOperations operation middleware
+func (sh *strictHandler) ListGatewayRouteOperations(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ListGatewayRouteOperationsParams) {
+	var request ListGatewayRouteOperationsRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListGatewayRouteOperations(ctx, request.(ListGatewayRouteOperationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGatewayRouteOperations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGatewayRouteOperationsResponseObject); ok {
+		if err := validResponse.VisitListGatewayRouteOperationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeGatewayRouteSlot operation middleware
+func (sh *strictHandler) ChangeGatewayRouteSlot(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ChangeGatewayRouteSlotParams) {
+	var request ChangeGatewayRouteSlotRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body ChangeGatewayRouteSlotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeGatewayRouteSlot(ctx, request.(ChangeGatewayRouteSlotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeGatewayRouteSlot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeGatewayRouteSlotResponseObject); ok {
+		if err := validResponse.VisitChangeGatewayRouteSlotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfigureGatewayRouteTarget operation middleware
+func (sh *strictHandler) ConfigureGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID) {
+	var request ConfigureGatewayRouteTargetRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+
+	var body ConfigureGatewayRouteTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfigureGatewayRouteTarget(ctx, request.(ConfigureGatewayRouteTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfigureGatewayRouteTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfigureGatewayRouteTargetResponseObject); ok {
+		if err := validResponse.VisitConfigureGatewayRouteTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeGatewayRouteTarget operation middleware
+func (sh *strictHandler) ResumeGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID) {
+	var request ResumeGatewayRouteTargetRequestObject
+
+	request.ProductID = productID
+	request.GatewayRouteTargetID = gatewayRouteTargetID
+
+	var body ResumeGatewayRouteTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResumeGatewayRouteTarget(ctx, request.(ResumeGatewayRouteTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeGatewayRouteTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeGatewayRouteTargetResponseObject); ok {
+		if err := validResponse.VisitResumeGatewayRouteTargetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

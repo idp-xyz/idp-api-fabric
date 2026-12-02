@@ -8,6 +8,7 @@ import (
 	registrydomain "go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
 	publication "go.idp.xyz/idp-api-fabric/internal/publication/application"
 	"go.idp.xyz/idp-api-fabric/internal/publication/domain"
+	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
 
 func publicationProblem(err error) (Problem, bool) {
@@ -24,8 +25,22 @@ func publicationProblem(err error) (Problem, bool) {
 		return problem(http.StatusNotFound, "PUBLISHED_ARTIFACT_NOT_FOUND", ""), true
 	case errors.Is(err, publication.ErrUnavailableTarget):
 		return problem(http.StatusConflict, "PUBLICATION_TARGET_UNAVAILABLE", "The target has no configured authorized origin."), true
+	case errors.Is(err, ports.ErrGatewayKeyTaken):
+		return problem(http.StatusConflict, "GATEWAY_KEY_TAKEN", "Another gateway route target sends to this gateway endpoint."), true
+	case errors.Is(err, publication.ErrTargetPaused):
+		return problem(http.StatusConflict, "GATEWAY_TARGET_PAUSED", "The target sends nothing until the generation of its pool is settled."), true
+	case errors.Is(err, publication.ErrAssetNotFound):
+		return problem(http.StatusNotFound, "API_ASSET_NOT_FOUND", ""), true
+	case errors.Is(err, domain.ErrWithdrawUnavailable):
+		return problem(http.StatusConflict, "GATEWAY_WITHDRAW_UNAVAILABLE", "The gateway cannot withdraw a route; restore or resubmit instead."), true
+	case errors.Is(err, domain.ErrRouteRemoval):
+		return problem(http.StatusConflict, "GATEWAY_ROUTE_REMOVAL_UNAVAILABLE", "The gateway cannot withdraw a route, so no route leaves the table."), true
+	case errors.Is(err, domain.ErrRouteNotInRelease):
+		return problem(http.StatusConflict, "ROUTE_NOT_IN_RELEASE", "A route of the table is not an operation of the release."), true
+	case errors.Is(err, domain.ErrConfiguration):
+		return problem(http.StatusPreconditionFailed, CodePreconditionFailed, "Read the target's current configuration version before trying again."), true
 	case errors.Is(err, publication.ErrOriginMismatch):
-		return problem(http.StatusConflict, "ASSET_ORIGIN_MISMATCH", "An external provider API is published to internal portals only."), true
+		return problem(http.StatusConflict, "ASSET_ORIGIN_MISMATCH", "The origin of the asset does not fit the target: an external provider API goes to internal portals and to the gateway route target registered for it."), true
 	case errors.Is(err, publication.ErrProductSuspended):
 		return problem(http.StatusConflict, CodeProductNotActive, "The product is suspended and takes no new work."), true
 	case errors.Is(err, publication.ErrForbidden):

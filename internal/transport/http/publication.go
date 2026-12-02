@@ -24,6 +24,7 @@ type Publications interface {
 	GetBlock(context.Context, domain.Request, string) (domain.AccessBlock, error)
 	ClearBlock(context.Context, domain.Request, string, string) (domain.AccessBlock, error)
 	ListBlocks(context.Context, domain.Request, int64, int) (publication.BlockPage, error)
+	GatewayPublications
 }
 
 func publicationRequest(ctx context.Context, product, target, asset string) (domain.Request, error) {

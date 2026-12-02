@@ -732,6 +732,26 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 - 升级先执行 `fabric-migrate -apply`，应用 `apicatalog/002_asset_origin`，不需要重新授权；再更换全部 API 进程。旧进程在迁移后的库上照常登记 IDP 自有资产，但读不出来源，所以全部换完之前不要登记外部提供方 API。管理操作仍是 57 个。
 - 外部提供方 API 的四条检查规则、`x-idp-provider-auth` 扩展（ADR-0009 第 2 条）和网关路由目标（第 3–8 条）尚未实现。
 
+### 11.13 网关路由目标（ADR-0009，0.41.0）
+
+新增 8 个操作，管理操作从 57 个增加到 65 个。路径以 `/v1/products/{product_id}/gateway-route-targets` 开头：
+
+| 操作 | 路径 | 说明 |
+|---|---|---|
+| `registerGatewayRouteTarget` | `POST` | 产品负责人为一个外部提供方 API 登记目标；重复登记同一端点、资产、池和提供方答 200 |
+| `listGatewayRouteTargets`、`getGatewayRouteTarget` | `GET`、`GET /{t}` | 读目标及路由表；`listPublicationTargets` 只列门户目标 |
+| `configureGatewayRouteTarget` | `PUT /{t}/configuration` | 按读到的 `configuration_version` 替换凭证绑定、上游和路由表 |
+| `resumeGatewayRouteTarget` | `POST /{t}/resumption` | 写入核实过的代次，解除暂停 |
+| `getGatewayRouteSlot` | `GET /{t}/assets/{a}` | 槽位、每条路由的状态和汇总 |
+| `listGatewayRouteOperations`、`changeGatewayRouteSlot` | `GET`、`POST /{t}/assets/{a}/operations` | 槽位历史；激活、恢复、重提 |
+
+- 目标的 `gateway_target_ref` 为 `fabric-target:{gateway_route_target_id}`，是之后每份发布意图的 `target_id`，`gateway-fabric` 以它启动。
+- `PublicationAction` 增加 `RESUBMIT`，对把动作当作封闭集合的客户端属于 `RISKY`（§5.1）。`changePublicationSlot` 收到 `RESUBMIT` 答 422。
+- 新错误码：`GATEWAY_KEY_TAKEN`、`GATEWAY_TARGET_PAUSED`、`GATEWAY_WITHDRAW_UNAVAILABLE`、`GATEWAY_ROUTE_REMOVAL_UNAVAILABLE`、`ROUTE_NOT_IN_RELEASE`，都是 409。配置版本不对答 412 `PRECONDITION_FAILED`；登记时资产不在产品里答 404 `API_ASSET_NOT_FOUND`；资产不是外部提供方 API、提供方不同、或者不是这个目标登记的资产，答 409 `ASSET_ORIGIN_MISMATCH`。
+- 提交条目状态和网关状态是两个枚举：`GatewaySubmission.status` 是 Fabric 的五个词，`gateway_state` 是网关的 16 个词，原样给出。
+- 本版本只把路由排进队列，worker 还不向网关提交；提交和回读（ADR-0009 第 6、7 条）在下一版本。
+- 升级先执行 `fabric-migrate -apply` 应用 `publication/002_gateway_route_targets`，再执行 `fabric-migrate -apply -grant-to <application_role>` 授予五张新表的权限，然后更换全部 API 进程。缺少迁移或权限时新进程拒绝启动。旧进程把所有目标都当门户目标读，读到网关路由目标会出错，所以全部进程换完以后再登记网关路由目标。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。
