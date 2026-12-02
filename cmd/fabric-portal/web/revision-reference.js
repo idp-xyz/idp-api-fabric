@@ -271,7 +271,12 @@ function operationView(operation, context) {
   const route = node("div", "", "reference-route");
   const path = node("code", operation.path);
   route.append(methodTag(operation.method), path, copyButton("复制路径", () => operation.path, path));
-  head.append(node("h3", operation.summary || operation.path), route);
+  // Without a summary the route below already names the operation; the
+  // heading is then left to assistive technology.
+  const title = operation.summary
+    ? node("h3", operation.summary)
+    : node("h3", operation.method + " " + operation.path, "visually-hidden");
+  head.append(title, route);
   const content = node("div", "", "reference-operation-content");
   const reading = documentation(operation);
   let debugging;
