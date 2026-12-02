@@ -263,8 +263,9 @@ function declaredResponse(operation, status) {
 
 // answerView shows an answer. For an external provider API, a status the
 // egress gateway answers itself is explained, and a refusal of its
-// authorization service is named by its reason.
-function answerView(answer, operation, target, gateway) {
+// authorization service is named by its reason. unsigned says the request
+// carried no Authorization, which the gateway refuses before anything else.
+function answerView(answer, operation, target, gateway, unsigned) {
   const view = node("div", "", "debug-answer");
   const bytes = decoded(answer.body_base64);
   const head = node("div", "", "debug-result-head");
@@ -284,7 +285,9 @@ function answerView(answer, operation, target, gateway) {
     } catch { /* not text */ }
   }
   const contract = declared ? "契约声明了这个状态码" + (declared.description ? "：" + declared.description + "。" : "。") : "";
-  let said = reason ? contract + "IDP 出站网关的授权服务拒绝了这次调用（reason_code " + reason + "），请求没有到达提供方。" :
+  let said = fromGateway && answer.status === 401 && unsigned ?
+    "这次请求没有带令牌，IDP 出站网关拒绝了它，请求没有到达提供方。在「认证」里填上调用方令牌再发送。" :
+    reason ? contract + "IDP 出站网关的授权服务拒绝了这次调用（reason_code " + reason + "），请求没有到达提供方。" :
     declared ? contract + (fromGateway ? "IDP 出站网关也会返回这个状态码：" + fromGateway.meaning : "") :
     fromGateway ? "这是 IDP 出站网关会返回的状态码：" + fromGateway.meaning : "契约没有声明状态码 " + answer.status + "。";
   const match = node("p", said, declared || fromGateway ? "hint" : "notice");
@@ -614,7 +617,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     }
     result.replaceChildren(
       node("p", clock.format(restore.at) + " 发送的请求和它当时的结果。再次发送会重新调用所选环境。", "hint"),
-      restore.answer ? answerView(restore.answer, operation, { label: restore.target }, gateway) : node("p", restore.failure, "notice error"));
+      restore.answer ? answerView(restore.answer, operation, { label: restore.target }, gateway, restore.unsigned) : node("p", restore.failure, "notice error"));
   }
 
   let request;
@@ -648,11 +651,13 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     result.replaceChildren(pending);
     send.disabled = true;
     cancel.hidden = false;
-    const account = { at: new Date(), form: typed(), target: target.label };
+    const data = call();
+    const unsigned = !data.headers.some(header => header.name.toLowerCase() === "authorization");
+    const account = { at: new Date(), form: typed(), target: target.label, unsigned };
     try {
-      const answer = await api(path + "/debug-requests", { data: call(), signal: current });
+      const answer = await api(path + "/debug-requests", { data, signal: current });
       if (current.aborted) return;
-      result.replaceChildren(answerView(answer, operation, target, gateway));
+      result.replaceChildren(answerView(answer, operation, target, gateway, unsigned));
       onSent?.({ ...account, answer: { ...answer, url: discreetAddress(answer.url) } });
     } catch (error) {
       if (signal.aborted) return;
