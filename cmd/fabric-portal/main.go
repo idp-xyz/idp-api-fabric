@@ -94,7 +94,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.HandleFunc("GET /{$}", staticFile("index.html"))
 	for _, name := range []string{
 		"app.js", "app.css", "workbench.js", "publication.js", "access-blocks.js", "catalog.js", "asset-progress.js",
-		"dashboard.js", "checks.js", "releases.js", "compare.js", "audit.js", "imports.js", "gateway.js",
+		"dashboard.js", "checks.js", "releases.js", "compare.js", "audit.js", "imports.js", "gateway.js", "gateway-responses.js",
 		"evidence.js", "documentation.js", "revision-reference.js", "reference-debug.js",
 		"management.js", "management-fields.js", "management-roles.js", "management-targets.js",
 	} {

@@ -1,5 +1,5 @@
 import {
-  api, assetPath, badge, button, card, empty, field, icon, list, loading, methodTag, node, page, productPath, revisionPath,
+  api, assetPath, badge, button, card, empty, field, icon, list, loading, methodTag, node, page, productPath, revisionPath, segment,
 } from "./workbench.js";
 import { targetName } from "./publication.js";
 import { clock } from "./reference-debug.js";
@@ -10,21 +10,31 @@ const settle = promise => promise.then(value => ({ value }), error => ({ error }
 // versionsOf lists what of an asset can be read, the newest first: its
 // releases, each with the publication targets it is in effect on, and then
 // the revisions no release was prepared on. slots is null when the caller
-// may not read where the asset is published.
-function versionsOf(revisions, releases, slots, targets) {
+// may not read where the asset is published. routed holds the slots of an
+// external provider API on the egress gateway, each with its target, and
+// is null when they could not be read: a release is in effect there once
+// all its routes are active.
+function versionsOf(revisions, releases, slots, targets, routed) {
   const sequences = new Map(revisions.map(item => [item.revision_id, item.revision_sequence]));
   const named = slot => {
     const target = targets.find(item => item.publication_target_id === slot.publication_target_id);
     return target ? targetName(target) : slot.publication_target_id;
   };
+  const gateway = ({ target }) => "网关 " + target.gateway_pool + " / " + target.gateway_key;
   const versions = releases.toSorted((a, b) => Date.parse(b.prepared_at) - Date.parse(a.prepared_at)).map(release => {
     const active = (slots || []).filter(slot => slot.visibility === "ACTIVE" && slot.active_release_id === release.release_id);
+    const routes = (routed || []).filter(({ slot }) => slot.active_release_id === release.release_id);
     // A blocked slot hands its release to nobody, so the release is not in effect there.
-    const effective = active.filter(slot => !slot.blocked).map(named);
+    const effective = [
+      ...active.filter(slot => !slot.blocked).map(named),
+      ...routes.filter(({ slot }) => !slot.blocked && slot.route_summary === "ALL_ACTIVE").map(gateway),
+    ];
     return {
       key: "release:" + release.release_id, revisionId: release.revision_id, sequence: sequences.get(release.revision_id),
-      release: release.version, effective, blocked: active.filter(slot => slot.blocked).map(named),
-      state: effective.length ? "EFFECTIVE" : slots ? "PREPARED" : "UNKNOWN",
+      release: release.version, effective,
+      blocked: [...active.filter(slot => slot.blocked).map(named), ...routes.filter(({ slot }) => slot.blocked).map(gateway)],
+      unsettled: routes.filter(({ slot }) => !slot.blocked && slot.route_summary !== "ALL_ACTIVE").map(gateway),
+      state: effective.length ? "EFFECTIVE" : slots && routed ? "PREPARED" : "UNKNOWN",
     };
   });
   const released = new Set(releases.map(item => item.revision_id));
@@ -32,7 +42,7 @@ function versionsOf(revisions, releases, slots, targets) {
     if (!released.has(revision.revision_id)) {
       versions.push({
         key: "revision:" + revision.revision_id, revisionId: revision.revision_id, sequence: revision.revision_sequence,
-        effective: [], blocked: [], state: "REVISION",
+        effective: [], blocked: [], unsettled: [], state: "REVISION",
       });
     }
   }
@@ -48,7 +58,8 @@ function versionLabel(version) {
 // Only a release in effect is the documentation of the API. Anything else
 // says so above what it shows.
 function standingView(version) {
-  const blocked = version.blocked.length ? "在 " + version.blocked.join("、") + " 的发布被访问阻断。" : "";
+  const blocked = (version.blocked.length ? "在 " + version.blocked.join("、") + " 的发布被访问阻断。" : "") +
+    (version.unsettled.length ? "在 " + version.unsettled.join("、") + " 的路由还没有全部生效。" : "");
   if (version.state === "EFFECTIVE") {
     return [badge("ACTIVE", "已生效"), node("span", "生效于 " + version.effective.join("、") + (blocked ? "；" + blocked : ""), "muted")];
   }
@@ -130,15 +141,28 @@ export function documentationPanel({ product, workspace, signal, openAsset, show
     status.textContent = text;
   }
 
+  // routesOf reads the slot of an external provider API on each of its
+  // gateway route targets (ADR-0009). An asset of IDP's own has none.
+  async function routesOf(asset) {
+    if (asset.origin !== "EXTERNAL_PROVIDER") return [];
+    const root = productPath(product) + "/gateway-route-targets";
+    const targets = (await list(root, signal)).filter(item => item.api_asset_id === asset.api_asset_id);
+    return Promise.all(targets.map(async target => ({
+      target,
+      slot: await api(root + "/" + segment(target.gateway_route_target_id) + "/assets/" + segment(asset.api_asset_id), { signal }),
+    })));
+  }
+
   // gather reads what there is to show of an asset: its versions, the one to
   // open on, and the contract of that one.
   async function gather(asset, revisionId) {
     const base = assetPath(product, asset.api_asset_id);
-    const [revisions, releases, slots, targets] = await Promise.all([
+    const [revisions, releases, slots, targets, routed] = await Promise.all([
       settle(list(base + "/revisions", signal)), settle(list(base + "/releases", signal)),
       settle(list(base + "/publications", signal)), settle(list(productPath(product) + "/publication-targets", signal)),
+      settle(routesOf(asset)),
     ]);
-    const versions = versionsOf(revisions.value || [], releases.value || [], slots.value || null, targets.value || []);
+    const versions = versionsOf(revisions.value || [], releases.value || [], slots.value || null, targets.value || [], routed.value || null);
     const version = versions.filter(item => item.revisionId === revisionId).sort((a, b) => b.effective.length - a.effective.length)[0] ||
       versions.find(item => item.state === "EFFECTIVE") || versions[0];
     if (!version) return { versions, failed: revisions.error || releases.error };
@@ -340,6 +364,7 @@ export function documentationPanel({ product, workspace, signal, openAsset, show
         shown.operation = operations.includes(chosen) ? chosen : operations[0];
         shown.reference = revisionReference(read.contract, {
           path: read.path, session, signal: AbortSignal.any([request.signal, current]), operation: shown.operation, restore,
+          gateway: entry.asset.origin === "EXTERNAL_PROVIDER",
           onSent: (sentFor, sent) => remember(entry, read, sentFor, sent),
         });
         body.replaceChildren(shown.reference.element);

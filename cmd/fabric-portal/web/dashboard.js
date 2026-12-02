@@ -1,4 +1,4 @@
-import { button, card, empty, icon, list, node, page, productPath, segment, statuses, timestamp } from "./workbench.js";
+import { api, button, card, empty, icon, list, node, page, productPath, segment, statuses, timestamp } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const limit = 10;
@@ -132,7 +132,9 @@ export function dashboardPanel({ product, workspace, signal, openAsset }) {
   }
 
   // Slots carry no workspace, so the slots of every target are read and only
-  // those of this workspace's assets are kept.
+  // those of this workspace's assets are kept. A gateway route target holds
+  // one asset; its slot is a problem when blocked, paused or needing
+  // attention (ADR-0009).
   async function slotProblems(names, current) {
     const targets = await list(productPath(product) + "/publication-targets", current);
     const found = [];
@@ -140,8 +142,15 @@ export function dashboardPanel({ product, workspace, signal, openAsset }) {
       const slots = await list(productPath(product) + "/publication-targets/" + segment(target.publication_target_id) +
         "/assets", current);
       for (const slot of slots) {
-        if (names.has(slot.api_asset_id) && slot.blocked) found.push({ slot, target });
+        if (names.has(slot.api_asset_id) && slot.blocked) found.push({ slot, where: target.audience + " / " + target.environment, why: "已阻断" });
       }
+    }
+    const gateways = (await list(productPath(product) + "/gateway-route-targets", current)).filter(item => names.has(item.api_asset_id));
+    for (const target of gateways) {
+      const slot = await api(productPath(product) + "/gateway-route-targets/" + segment(target.gateway_route_target_id) +
+        "/assets/" + segment(target.api_asset_id), { signal: current });
+      const why = slot.blocked ? "已阻断" : slot.paused ? "已暂停" : slot.route_summary === "NEEDS_ATTENTION" ? "路由需要处理" : "";
+      if (why) found.push({ slot, where: "网关 " + target.gateway_pool + " / " + target.gateway_key, why });
     }
     return { items: found.slice(0, limit), more: found.length > limit };
   }
@@ -177,8 +186,8 @@ export function dashboardPanel({ product, workspace, signal, openAsset }) {
           latest(asset, timestamp(asset.overview?.latest_check?.completed_at ?? asset.created_at)), () => openAsset(asset))),
         group("pending", "待准备 Release", pending, "暂无等待准备 Release 的修订。", asset => action(asset.display_name,
           latest(asset, "检查" + (statuses[asset.overview?.latest_check?.status] || "")), () => openAsset(asset))),
-        group("problems", "发布受阻", problems, "暂无被阻断的发布。", ({ slot, target }) => action(nameOf(slot.api_asset_id),
-          target.audience + " / " + target.environment + " · 已阻断", () => openAsset(names.get(slot.api_asset_id)))),
+        group("problems", "发布受阻", problems, "暂无受阻的发布。", ({ slot, where, why }) => action(nameOf(slot.api_asset_id),
+          where + " · " + why, () => openAsset(names.get(slot.api_asset_id)))),
       );
       showRecent(names);
       status.textContent = "";

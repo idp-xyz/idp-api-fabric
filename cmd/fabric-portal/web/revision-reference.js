@@ -1,5 +1,6 @@
 import { button, copyButton, empty, methodTag, node, switcher } from "./workbench.js";
 import { debugConsole } from "./reference-debug.js";
+import { gatewayResponses } from "./gateway-responses.js";
 
 const locations = [["path", "Path 参数"], ["query", "Query 参数"], ["header", "Header 参数"], ["cookie", "Cookie 参数"]];
 const shown = value => typeof value === "string" ? value : JSON.stringify(value);
@@ -229,8 +230,37 @@ function samplesView(samples) {
   return section;
 }
 
-function responsesView(responses) {
+// gatewayView lists what the egress gateway itself may answer a call to an
+// external provider API: the contract of the provider declares none of it.
+function gatewayView(responses) {
+  const box = node("div", "", "reference-gateway");
+  const declared = new Set(responses.map(response => response.code));
+  const table = node("table", "", "data reference-gateway-codes");
+  table.append(node("caption", "IDP 出站网关可能返回的状态码"), node("thead"), node("tbody"));
+  const head = node("tr");
+  for (const title of ["状态码", "什么时候", "请求到达提供方了吗"]) head.append(node("th", title));
+  table.tHead.append(head);
+  for (const item of gatewayResponses) {
+    const row = node("tr");
+    const code = node("td");
+    code.append(node("code", item.code));
+    row.append(code, node("td", item.meaning + (declared.has(item.code) ? "契约也声明了这个状态码，也可能是提供方返回的。" : "")), node("td", item.reached));
+    table.tBodies[0].append(row);
+  }
+  const wrap = node("div", "", "table-wrap");
+  wrap.append(table);
+  box.append(node("h5", "经 IDP 出站网关调用时，还可能收到"), wrap, node("p",
+    "这些状态码由网关返回，各外部提供方相同，所以不写在提供方契约里（ADR-0009）。网关授权服务的拒绝是 JSON，带 reason_code 写明原因；" +
+    "提供方自己返回的状态码会原样转给调用方。", "hint"));
+  return box;
+}
+
+function responsesView(responses, gateway) {
   const section = node("section", "", "reference-section");
+  if (!responses.length) {
+    section.append(node("h4", "返回响应"), gatewayView(responses));
+    return section;
+  }
   const content = node("div", "", "reference-response");
   const options = responses.map(response => ({ label: response.code, name: "HTTP " + response.code, code: response.code, response }));
   const codes = switcher("响应状态", options, ({ response }) => {
@@ -245,11 +275,12 @@ function responsesView(responses) {
     }
   }, "reference-tabs reference-codes");
   section.append(node("h4", "返回响应"), codes.group, content);
+  if (gateway) section.append(gatewayView(responses));
   codes.select(options.find(option => /^2/.test(option.code)) || options[0]);
   return section;
 }
 
-function documentation(operation) {
+function documentation(operation, gateway) {
   const pane = node("div", "", "reference-pane");
   if (operation.description) {
     const section = node("section", "", "reference-section");
@@ -258,7 +289,7 @@ function documentation(operation) {
   }
   pane.append(requestView(operation));
   if (operation.samples?.length) pane.append(samplesView(operation.samples));
-  if (operation.responses?.length) pane.append(responsesView(operation.responses));
+  if (operation.responses?.length || gateway) pane.append(responsesView(operation.responses || [], gateway));
   return pane;
 }
 
@@ -271,9 +302,14 @@ function operationView(operation, context) {
   const route = node("div", "", "reference-route");
   const path = node("code", operation.path);
   route.append(methodTag(operation.method), path, copyButton("复制路径", () => operation.path, path));
-  head.append(node("h3", operation.summary || operation.path), route);
+  // Without a summary the route below already names the operation; the
+  // heading is then left to assistive technology.
+  const title = operation.summary
+    ? node("h3", operation.summary)
+    : node("h3", operation.method + " " + operation.path, "visually-hidden");
+  head.append(title, route);
   const content = node("div", "", "reference-operation-content");
-  const reading = documentation(operation);
+  const reading = documentation(operation, context.gateway);
   let debugging;
   const views = [
     { label: "文档", debug: false, show: () => reading },
@@ -297,7 +333,7 @@ function operationView(operation, context) {
 // the page. onSent hears of each debug request with the operation it was
 // for, and restore, or the second argument of show, is such a request to
 // show again in the operation's console.
-export function revisionReference(contract, { path, signal, session, operation, onSent, restore }) {
+export function revisionReference(contract, { path, signal, session, operation, onSent, restore, gateway = false }) {
   const element = node("div", "", "contract-reference");
   const overview = node("header", "", "reference-heading");
   const title = node("div", "", "reference-title");
@@ -328,7 +364,7 @@ export function revisionReference(contract, { path, signal, session, operation, 
     viewing?.abort();
     viewing = new AbortController();
     detail.replaceChildren(operationView(chosen, {
-      path, session, targets: contract.debug_targets || [], signal: AbortSignal.any([viewing.signal, signal]),
+      path, session, gateway, targets: contract.debug_targets || [], signal: AbortSignal.any([viewing.signal, signal]),
       onSent: sent => onSent?.(chosen, sent), restore: past,
     }));
   }
