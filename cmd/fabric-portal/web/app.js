@@ -221,7 +221,7 @@ function chooseWorkspace(product, callerInProduct) {
   const assets = list(assetsPath, signal).then(items => new Map(items.map(item => [item.api_asset_id, item])));
   assets.catch(() => {});
   selection.catalog = catalogPanel({
-    product, productName, workspace, roles, signal,
+    product, productName, workspace, roles, owner: callerInProduct.roles.includes("product_owner"), signal,
     onDetail: name => {
       detailName = name;
       trail();

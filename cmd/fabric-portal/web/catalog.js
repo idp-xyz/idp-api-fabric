@@ -6,6 +6,7 @@ import { checkDetail } from "./checks.js";
 import { compareSection } from "./compare.js";
 import { assetForm, importForm } from "./imports.js";
 import { publicationPanel } from "./publication.js";
+import { gatewayPanel } from "./gateway.js";
 import { releaseForm } from "./releases.js";
 
 const kinds = { HTTP: "HTTP", EVENT: "事件" };
@@ -82,7 +83,7 @@ function releaseTable(items) {
 // revisions and runs checks, and a publisher prepares releases and publishes
 // them. onDetail hears the name of the open asset,
 // or nothing once the list is back.
-export function catalogPanel({ product, productName, workspace, roles, signal, onDetail = () => {} }) {
+export function catalogPanel({ product, productName, workspace, roles, owner = false, signal, onDetail = () => {} }) {
   const author = roles.includes("internal_author");
   const publisher = roles.includes("internal_publisher");
   const maintainer = roles.includes("workspace_maintainer");
@@ -415,15 +416,19 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
       said.setAttribute("role", "status");
       revisionSection.firstChild.after(said);
     }
-    const publication = publicationPanel({
-      product, productName, asset, releases: releases.value, publisher, signal: current,
-      describe: item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : ""),
-    });
+    const describe = item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : "");
+    const publication = publicationPanel({ product, productName, asset, releases: releases.value, publisher, signal: current, describe });
+    // An external provider API also publishes its routes to the egress
+    // gateway (ADR-0009).
+    const routes = asset.origin === "EXTERNAL_PROVIDER"
+      ? gatewayPanel({ product, productName, asset, releases: releases.value, publisher, owner, signal: current, describe })
+      : null;
     reading.remove();
     detail.append(revisionSection, revisionBox);
     // A caller may read the releases of an asset without its revisions.
     if (revisions.error && releaseList.length) detail.append(section("Release", "release", releases, releaseTable));
     detail.append(publication.element);
+    if (routes) detail.append(routes.element);
     if (ordered.length) await showRevision(ordered.find(item => item.revision_id === revisionId) || ordered[0]);
 
     async function showRevision(revision) {
@@ -576,6 +581,7 @@ export function catalogPanel({ product, productName, workspace, roles, signal, o
         if (listed.value) releaseError = undefined;
         showReleases();
         publication.setReleases(releaseList);
+        routes?.setReleases(releaseList);
       }
     }
   }
