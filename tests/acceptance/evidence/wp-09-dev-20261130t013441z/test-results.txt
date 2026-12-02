@@ -1,0 +1,143 @@
+F08 WP-09 | wp-09-dev-20261130t013441z
+Source ac12942f998e3e0c17481d6542ab797e32bb16c4 plus local inputs in run.json
+Candidate 0.39.0-wp09.dev / go1.26.11 / postgres:16.14
+
+QUALITY | CI=true, real PostgreSQL, make fmt-check vet test, exit 0
+go vet ./...
+cd tests/contract/oas31 && go vet ./...
+go test -race -count=1 ./...
+?   	go.idp.xyz/idp-api-fabric/api	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-api	102.510s
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-developer-portal	1.082s
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-devidp	1.117s
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-import	1.171s
+?   	go.idp.xyz/idp-api-fabric/cmd/fabric-migrate	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-portal	1.067s
+ok  	go.idp.xyz/idp-api-fabric/cmd/fabric-worker	2.348s
+?   	go.idp.xyz/idp-api-fabric/internal/apicatalog/adapters	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/apicatalog/adapters/outbox	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/apicatalog/adapters/postgres	1.925s
+ok  	go.idp.xyz/idp-api-fabric/internal/apicatalog/application	4.294s
+?   	go.idp.xyz/idp-api-fabric/internal/apicatalog/domain	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/apicatalog/ports	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/architecture	1.224s
+?   	go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi	1.020s
+?   	go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/outbox	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/postgres	6.321s
+ok  	go.idp.xyz/idp-api-fabric/internal/contractregistry/application	1.028s
+ok  	go.idp.xyz/idp-api-fabric/internal/contractregistry/domain	1.036s
+?   	go.idp.xyz/idp-api-fabric/internal/contractregistry/ports	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/developeraccess/adapters	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/developeraccess/application	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/developeraccess/domain	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/developeraccess/ports	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/platform/artifacts	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/platform/buildinfo	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/platform/db	6.960s
+ok  	go.idp.xyz/idp-api-fabric/internal/platform/db/migrate	7.308s
+?   	go.idp.xyz/idp-api-fabric/internal/platform/db/pgtest	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/platform/identity	1.285s
+ok  	go.idp.xyz/idp-api-fabric/internal/platform/identity/devissuer	1.218s
+ok  	go.idp.xyz/idp-api-fabric/internal/platform/ids	1.018s
+?   	go.idp.xyz/idp-api-fabric/internal/platform/telemetry	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/platform/workers	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/platformoperations/adapters	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/platformoperations/adapters/postgres	4.151s
+ok  	go.idp.xyz/idp-api-fabric/internal/platformoperations/application	1.015s
+ok  	go.idp.xyz/idp-api-fabric/internal/platformoperations/domain	1.017s
+?   	go.idp.xyz/idp-api-fabric/internal/platformoperations/ports	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/policyreview/adapters	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/policyreview/adapters/openapi	2.279s
+?   	go.idp.xyz/idp-api-fabric/internal/policyreview/adapters/outbox	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/policyreview/adapters/postgres	10.034s
+ok  	go.idp.xyz/idp-api-fabric/internal/policyreview/application	1.145s
+ok  	go.idp.xyz/idp-api-fabric/internal/policyreview/domain	1.074s
+?   	go.idp.xyz/idp-api-fabric/internal/policyreview/ports	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/productgovernance/adapters	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/productgovernance/adapters/outbox	2.186s
+ok  	go.idp.xyz/idp-api-fabric/internal/productgovernance/adapters/postgres	15.749s
+ok  	go.idp.xyz/idp-api-fabric/internal/productgovernance/adapters/static	1.013s
+ok  	go.idp.xyz/idp-api-fabric/internal/productgovernance/application	1.156s
+ok  	go.idp.xyz/idp-api-fabric/internal/productgovernance/domain	1.041s
+?   	go.idp.xyz/idp-api-fabric/internal/productgovernance/ports	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/publication/adapters	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/publication/adapters/outbox	[no test files]
+?   	go.idp.xyz/idp-api-fabric/internal/publication/adapters/partnergrant	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/publication/adapters/postgres	4.933s
+ok  	go.idp.xyz/idp-api-fabric/internal/publication/application	1.021s
+ok  	go.idp.xyz/idp-api-fabric/internal/publication/domain	1.012s
+?   	go.idp.xyz/idp-api-fabric/internal/publication/ports	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/internal/transport/http	239.578s
+?   	go.idp.xyz/idp-api-fabric/migrations	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/bentocontract	4.182s
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/codegen	4.929s
+cd tests/contract/oas31 && go test -race -count=1 ./...
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/anyof	1.037s
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/composition	1.095s
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/httpsemantics	1.082s
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/nullability	1.058s
+?   	go.idp.xyz/idp-api-fabric/tests/contract/oas31/oastest	[no test files]
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/parsing	1.250s
+ok  	go.idp.xyz/idp-api-fabric/tests/contract/oas31/security	1.045s
+
+SCOPED INTEGRATION AND BROWSER TESTS | go test -json -race -count=1 (with development overlays), exit 0
+PASS TestTheCatalogRegistersAndReadsScopedAssets [0.66s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestARevisionIsImportedWithTheGitOriginItsSubmitterDeclares [0.56s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestWorkerRecoversLeaseAndRetriesBeforeDeliveringNextEvent [1.30s] (go.idp.xyz/idp-api-fabric/cmd/fabric-worker)
+PASS TestPublicationStageRejectsMissingEvidenceAndRollsBackAnOutboxFailure [0.72s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAPublisherPreparesAnImmutableReleaseOfACheckedRevision [0.75s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAReleaseRestsOnACurrentCheckWithEveryRuleThatDidNotPassWaived [0.77s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAReleaseIsRecordedWhollyOrNotAtAll [0.55s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestASlotTakesWhatWasComparedWithItsLastReleaseAndReturnsToWhatItServed [0.91s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestDevPortalTMSWorkflow [6.25s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestDevPortalManagement [3.16s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestFabricPilotImportsTMSContract [0.44s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestWP09LiveFailureRecovery [2.49s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+
+MEASUREMENTS | development candidate
+CLI and Chromium imports used the input with digest sha256:ca3717119dad6d3621da52835e33c8d8ab3ec8062fae0a3ab9eddff13e1ef0e5
+Contract validation of HTTP responses captured on 2026-11-27: {200: 2, 400: 2, 403: 1}
+Fresh TMS c0f49b9e81b0832a71e6e0f10f0a4780e2d210b8 HTTP responses, 2026-11-30: {200: 2, 400: 2, 403: 1}
+Fresh TMS check: isolated PostgreSQL, local identity and policy fixture, filtered tenant results, ungranted account denied.
+PASS TestFabricPilotImportsTMSContract with fresh TMS responses: schema validation, CLI import and replay, Fabric publication and download.
+F04-GOV-011, F04-GOV-012 PASS; F04-GOV-007 WARN; aggregate check UNKNOWN.
+Browser publication, withdrawal and restore: artifact HTTP 200, 404, 200 with digest verified.
+Concurrent ACTIVATE: HTTP 200 and 412, one winner. Exact replay returns 200 and same operation. Changed replay returns 409.
+Outbox receiver injected 503; failure persisted. Worker replacement delivered the same event on its second attempt and recorded PUBLISHED.
+Outside product: catalog, asset, source, artifact, audit HTTP 404. Engineering operator audit HTTP 403.
+AccessBlock: slot HTTP 404 and by-release download HTTP 409. Edge status UNKNOWN.
+API restart 115 ms. Snapshot restore command 140 ms.
+Restored generation 3, artifact sha256:e10634c4492a34ac0beb3d273785e14e20ef05d5f5f9bebb1818d3c72058befd, 1 catalog match, 30 matching audit records, denial trace correlation.
+
+FOCUSED REGRESSIONS | go test -json -race -count=1, retry exit 0
+First attempt blocked because the default sandbox denied local TCP connect and listen. Retried with approved loopback access.
+PASS TestCaptureKeepsOriginalBytesAndAStableReferenceClosure [0.00s] (go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi)
+PASS TestCaptureRefusesUnsafeOrAmbiguousSources [0.00s] (go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi)
+PASS TestCaptureBoundsSharedReferenceChains [0.00s] (go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi)
+PASS TestFilesThatDifferFromTheCommitAreRefused [0.04s] (go.idp.xyz/idp-api-fabric/cmd/fabric-import)
+PASS TestTheApplicationRoleHoldsNoPrivilegeAProcessHasNoStatementFor [0.22s] (go.idp.xyz/idp-api-fabric/internal/productgovernance/adapters/postgres)
+PASS TestAuditRecordsHoldNoTokenAndNoRequestBody [0.55s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestGeneratedCodeIsWhatTheContractsProduce [0.62s] (go.idp.xyz/idp-api-fabric/tests/contract/codegen)
+PASS TestCheckRunsKeepTheChosenBaselineAndItsCompatibilityEvidence [0.62s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAReleaseIsDownloadedByItsIdentifierAsTheBytesItRecorded [0.56s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestTheProvenanceOfAReleaseStaysWhenTheRevisionIsCheckedAgain [0.55s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAMembershipLetsItsMemberInUntilItIsRevoked [0.48s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestOnlyATokenOfTheTrustedIssuerForThisDeploymentIsAccepted [0.44s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAnotherProductsTargetOrAssetIsAsMissingAsOneThatIsNot [0.76s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+PASS TestAPublicationTargetIsRegisteredByAnOwnerOverAnAudienceConfiguration [0.64s] (go.idp.xyz/idp-api-fabric/cmd/fabric-api)
+
+SUPPLY CHAIN
+PASS seven candidate binaries: two independent builds using the same inputs yielded the same SHA-256 hashes
+PASS CycloneDX 1.5 schema: 7 executable components, 22 library components including Go stdlib
+govulncheck v1.1.4, database https://vuln.go.dev, snapshot 2026-11-24T15:56:00Z
+fabric-api: 25 baseline advisories, 0 candidate advisories
+fabric-worker: 25 baseline advisories, 0 candidate advisories
+fabric-migrate: 25 baseline advisories, 0 candidate advisories
+fabric-portal: 22 baseline advisories, 0 candidate advisories
+fabric-import: 22 baseline advisories, 0 candidate advisories
+
+F08 DESIGN VALIDATION | structural checks
+PASS F08 design/static: chapters=22 figures=9 WP=12 MS=10 core_AC=24 detailed_DC=51 directly_linked=89 decisions=10; runtime tests NOT_RUN.
+PASS consistency-design-only: 9 ADR Proposed, Manifest DRAFT, core_AC=24, detail_DC=51, direct_requirements=89, all runtime NOT_RUN.
+PASS: 117 file hashes matched; this is file integrity verification only.

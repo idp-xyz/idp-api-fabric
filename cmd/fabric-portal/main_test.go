@@ -57,8 +57,8 @@ func TestPortalForwardsASameOriginReleasePreparationWithCaller(t *testing.T) {
 	if got := request(http.MethodPost, path, "cross-site"); got.Code != http.StatusForbidden {
 		t.Errorf("a cross-site release preparation returned %d", got.Code)
 	}
-	if got := request(http.MethodPost, "/api/v1/products/p/role-assignments", "same-origin"); got.Code != http.StatusNotFound {
-		t.Errorf("a role grant through the portal returned %d", got.Code)
+	if got := request(http.MethodPost, "/api/v1/products/p/role-assignments", "cross-site"); got.Code != http.StatusForbidden {
+		t.Errorf("a cross-site role grant returned %d", got.Code)
 	}
 	if got := request(http.MethodPost, path, "same-origin"); got.Code != http.StatusCreated || got.Header().Get("Cache-Control") != "no-store" ||
 		got.Header().Get("Set-Cookie") != "" || got.Header().Get("Location") != "" {
@@ -92,10 +92,10 @@ func TestPortalForwardsNoReviewChange(t *testing.T) {
 		{http.MethodPost, revision + "/reviews", http.StatusMethodNotAllowed},
 		{http.MethodPost, revision + "/reviews/x/withdrawal", http.StatusNotFound},
 		{http.MethodPost, revision + "/reviews/x/decision", http.StatusNotFound},
-		{http.MethodPost, revision + "/reviews/x", http.StatusNotFound},
+		{http.MethodPost, revision + "/reviews/x", http.StatusMethodNotAllowed},
 		{http.MethodGet, revision + "/reviews?page_size=100", http.StatusOK},
-		{http.MethodGet, revision + "/reviews/x", http.StatusNotFound},
-		{http.MethodGet, "/v1/products/p/workspaces/w/reviews?status=WITHDRAWN", http.StatusNotFound},
+		{http.MethodGet, revision + "/reviews/x", http.StatusOK},
+		{http.MethodGet, "/v1/products/p/workspaces/w/reviews?status=WITHDRAWN", http.StatusOK},
 	} {
 		req := httptest.NewRequest(c.method, "/api"+c.path, strings.NewReader("{}"))
 		req.Header.Set("Authorization", "Bearer example-access-token")
@@ -113,8 +113,8 @@ func TestPortalForwardsNoReviewChange(t *testing.T) {
 			}
 		}
 	}
-	if got := forwarded.Load(); got != 1 {
-		t.Errorf("upstream received %d requests, want only the read of a revision's past reviews", got)
+	if got := forwarded.Load(); got != 3 {
+		t.Errorf("upstream received %d requests, want the three read-only review requests", got)
 	}
 }
 
@@ -343,7 +343,7 @@ func TestPortalServesTheWorkbenchAndRefusesAnHTMLAPIResponse(t *testing.T) {
 	}
 }
 
-func TestPortalForwardsOnlyTheCatalogAndDashboardReads(t *testing.T) {
+func TestPortalForwardsExplicitManagementRoutes(t *testing.T) {
 	const asset = "/v1/products/p/assets/a"
 	var forwarded atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -368,8 +368,10 @@ func TestPortalForwardsOnlyTheCatalogAndDashboardReads(t *testing.T) {
 		{http.MethodGet, asset + "/revisions/r/compatibility?baseline_revision_id=b", http.StatusOK},
 		{http.MethodGet, "/v1/products/p/audit-records?action=release.prepare&outcome=DENIED&recorded_since=2026-11-26T00%3A00%3A00.000Z&page_size=50", http.StatusOK},
 		{http.MethodPost, "/v1/products/p/audit-records", http.StatusMethodNotAllowed},
-		{http.MethodGet, asset + "/revisions/r/source", http.StatusNotFound},
-		{http.MethodPost, "/v1/products/p/workspaces", http.StatusMethodNotAllowed},
+		{http.MethodGet, asset + "/revisions/r/source", http.StatusOK},
+		{http.MethodPost, "/v1/products/p/workspaces", http.StatusOK},
+		{http.MethodDelete, "/v1/products/p/workspaces/w", http.StatusMethodNotAllowed},
+		{http.MethodGet, asset + "/unregistered", http.StatusNotFound},
 	} {
 		req := httptest.NewRequest(c.method, "/api"+c.path, nil)
 		req.Header.Set("Authorization", "Bearer example-access-token")
@@ -386,8 +388,72 @@ func TestPortalForwardsOnlyTheCatalogAndDashboardReads(t *testing.T) {
 			}
 		}
 	}
-	if got := forwarded.Load(); got != 6 {
-		t.Errorf("upstream received %d requests, want only the five catalog and dashboard reads and the audit read", got)
+	if got := forwarded.Load(); got != 8 {
+		t.Errorf("upstream received %d requests, want the eight explicitly registered requests", got)
+	}
+}
+
+func TestPortalPreservesConditionalUpdatesAndLimitsBinaryResponsesToArtifactRoutes(t *testing.T) {
+	const brand = "/v1/products/p/brand"
+	const audience = "/v1/products/p/audience-configs/c"
+	const release = "/v1/products/p/assets/a/releases/r"
+	const slot = "/v1/products/p/publication-targets/t/assets/a"
+	const current = `"current"`
+	var writes atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPut:
+			writes.Add(1)
+			if r.Header.Get("If-Match") != current {
+				t.Error("conditional update lost If-Match")
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("ETag", `"updated"`)
+			_, _ = io.WriteString(w, "{}")
+		case http.MethodDelete:
+			writes.Add(1)
+			w.WriteHeader(http.StatusNoContent)
+		case http.MethodGet:
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("X-Artifact-Digest", "sha256:fixture")
+			_, _ = io.WriteString(w, "original bytes")
+		}
+	}))
+	defer upstream.Close()
+	handler, err := newPortal(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		method, path, site string
+		want               int
+	}{
+		{http.MethodPut, brand, "same-origin", http.StatusOK},
+		{http.MethodPut, brand, "cross-site", http.StatusForbidden},
+		{http.MethodDelete, audience, "same-origin", http.StatusNoContent},
+		{http.MethodGet, release + "/artifact", "same-origin", http.StatusOK},
+		{http.MethodGet, slot + "/artifact", "same-origin", http.StatusOK},
+		{http.MethodGet, release, "same-origin", http.StatusBadGateway},
+	} {
+		req := httptest.NewRequest(c.method, "/api"+c.path, nil)
+		req.Header.Set("Sec-Fetch-Site", c.site)
+		req.Header.Set("If-Match", current)
+		got := httptest.NewRecorder()
+		handler.ServeHTTP(got, req)
+		if got.Code != c.want {
+			t.Errorf("%s %s (%s) returned %d, want %d", c.method, c.path, c.site, got.Code, c.want)
+		}
+		if c.method == http.MethodPut && c.want == http.StatusOK && got.Header().Get("ETag") != `"updated"` {
+			t.Error("conditional update lost new ETag")
+		}
+		if c.method == http.MethodGet && c.want == http.StatusOK &&
+			(got.Body.String() != "original bytes" || got.Header().Get("Content-Disposition") == "" ||
+				got.Header().Get("X-Artifact-Digest") != "sha256:fixture" || got.Header().Get("Cache-Control") != "no-store") {
+			t.Errorf("download returned %q with headers %v", got.Body.String(), got.Header())
+		}
+	}
+	if writes.Load() != 2 {
+		t.Errorf("proxied %d writes, want the two same-origin writes", writes.Load())
 	}
 }
 

@@ -30,11 +30,24 @@
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3.5 7.5 12 12l8.5-4.5L12 3Z"/><path d="M3.5 7.5v9L12 21l8.5-4.5v-9"/><path d="M12 12v9"/></svg>
               <span>API 目录</span>
             </button></li>
+            <li><button type="button" class="nav-item" id="nav-reference">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-1.8-1.3-4.3-2-7.5-2v13c3.2 0 5.7.7 7.5 2 1.8-1.3 4.3-2 7.5-2v-13c-3.2 0-5.7.7-7.5 2Z"/><path d="M12 6.5v13"/></svg>
+              <span>接口文档</span>
+            </button></li>
+            <li><button type="button" class="nav-item" id="nav-history">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+              <span>请求历史</span>
+              <span class="nav-count" id="nav-history-count"></span>
+            </button></li>
           </ul>
         </div>
         <div id="nav-product" class="nav-group" hidden>
           <p class="nav-label" aria-hidden="true">产品</p>
           <ul>
+            <li><button type="button" class="nav-item" id="nav-management">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="9" cy="18" r="2" fill="white"/></svg>
+              <span>管理设置</span>
+            </button></li>
             <li><button type="button" class="nav-item" id="nav-security">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v5.5c0 4.3-2.9 8-7 9.5-4.1-1.5-7-5.2-7-9.5V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
               <span>发布访问控制</span>
@@ -49,7 +62,7 @@
       <div class="sidebar-foot" id="sidebar-foot" hidden>
         <span class="foot-label">当前身份</span>
         <strong id="account-foot"></strong>
-        <span id="scope-foot"></span>
+        <div id="system-foot"></div>
       </div>
     </aside>
     <div class="main-area" id="main-area">
@@ -59,32 +72,39 @@
         </button>
         <nav class="breadcrumb" aria-label="当前位置">
           <ol>
-            <li>IDP</li>
             <li>API Fabric</li>
             <li id="crumb-view" aria-current="page">契约检查与发布</li>
             <li id="crumb-detail" hidden></li>
           </ol>
         </nav>
-        <div class="scope" id="scope" hidden>
+        <div class="scope" id="scope" role="group" aria-label="当前工作范围" hidden>
           <div class="top-field"><label for="product">产品</label><select id="product"></select></div>
-          <div id="workspace-field" class="top-field" hidden><label for="workspace">Workspace</label><select id="workspace"></select></div>
+          <div id="workspace-field" class="top-field" hidden><label for="workspace">工作区</label><select id="workspace"></select></div>
         </div>
         <span class="account-chip" id="account-chip" hidden>
           <span class="avatar" id="avatar" aria-hidden="true"></span>
-          <span class="account-name" id="account"></span>
+          <span class="visually-hidden" id="account"></span>
         </span>
       </header>
       <main id="main" class="page" tabindex="-1">
-        <div class="page-head">
-          <p class="eyebrow" id="eyebrow"></p>
-          <h1 id="workbench-title">契约检查与发布</h1>
-          <p class="description" id="subtitle" hidden></p>
+        <div class="page-head" id="page-head">
+          <div class="page-heading">
+            <h1 id="workbench-title" tabindex="-1">契约检查与发布</h1>
+            <p class="description" id="subtitle" hidden></p>
+          </div>
+          <button type="button" class="primary catalog-entry" id="open-catalog" hidden>
+            查看 API 目录
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </button>
           <p id="context" class="page-status" aria-live="polite"></p>
         </div>
         <p class="notice" id="notice" role="status" hidden></p>
         <div id="workbench" hidden>
           <div id="dashboard-view" hidden></div>
           <div id="catalog-view" hidden></div>
+          <div id="reference-view" hidden></div>
+          <div id="history-view" hidden></div>
+          <div id="management-view" hidden></div>
           <div id="security-view" hidden></div>
           <div id="audit-view" hidden></div>
         </div>

@@ -1,4 +1,5 @@
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, node, productPath, segment, timestamp } from "./workbench.js";
+import { readDetails } from "./evidence.js";
 
 const scopeNames = { target: "整个发布目标", asset: "一个 API 资产", release: "一个 Release" };
 const identifiers = new Set(["阻断编号", "API 资产 ID", "Release ID"]);
@@ -136,6 +137,14 @@ export function accessBlockPanel({ product, productName, caller, canBlock, canCl
       states.append(badge(block.status, active ? "源站阻断中" : "源站已解除"), node("span", "边缘传播"), badge(block.edge_status));
       row.append(states, facts(values.map(([label, value]) => [label, identifiers.has(label) ? node("code", value, "digest") : value]),
         "facts grid"));
+      const path = blocksPath() + "/" + segment(block.access_block_id);
+      row.append(readDetails("查看阻断详情", current => api(path, { signal: current }), item => facts([
+        ["阻断编号", item.access_block_id], ["生效代数", String(item.generation)], ...blockScope(item),
+        ["发起人", item.created_by.subject + " · " + item.created_by.issuer], ["发起时间", timestamp(item.created_at)],
+        ["理由", item.reason], ["边缘传播", badge(item.edge_status)],
+        ...(item.cleared_by ? [["解除代数", String(item.clear_generation)], ["解除人", item.cleared_by.subject],
+          ["解除时间", timestamp(item.cleared_at)], ["解除理由", item.clear_reason]] : []),
+      ], "facts compact"), signal));
       if (active && canClear) {
         if (block.created_by.issuer === caller.issuer && block.created_by.subject === caller.subject) {
           row.append(node("p", "请由另一位安全评审人解除。", "notice"));

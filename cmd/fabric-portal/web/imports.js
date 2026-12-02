@@ -5,7 +5,6 @@ const maxFiles = 16;
 const maxBytes = 40960;
 const sourcePath = /^[a-zA-Z0-9._-]+(\/[a-zA-Z0-9._-]+)*$/;
 const contractFile = /\.(ya?ml|json)$/i;
-const entryNames = ["openapi.yaml", "openapi.yml", "openapi.json"];
 const keyPattern = "[a-z][a-z0-9\\-]{0,61}[a-z0-9]";
 // The provider names the gateway takes (ADR-0009 §1).
 const providerPattern = "[a-z][a-z0-9\\-]{1,63}";
@@ -76,7 +75,7 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
     field("类型", kind, "asset-kind"), field("来源", origin, "asset-origin"), providerField);
   showOrigin();
   const form = node("form", "", "form import-form");
-  form.append(fields, node("p", "资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。" +
+  form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。" +
     "外部提供方 API 是 IDP 工作负载经出站网关调用的提供方接口，只能是 HTTP，只发布到内部门户；来源和提供方登记后不能修改。", "hint"), submit, status);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -104,14 +103,18 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
   return form;
 }
 
-// importForm imports OpenAPI files as a draft revision of an HTTP asset, for
-// the authors of its workspace. Files picked one by one are named by their
+// importForm imports the asset's contract as a draft revision. Files picked
+// one by one are named by their
 // file names; the files of a folder keep their paths inside it, so that the
 // relative references between them resolve. Only YAML and JSON files are
 // taken, and none under a hidden folder. The source is recorded as an upload:
 // a Git origin is declared by whoever imports from the repository, such as
 // CI, through the API.
-export function importForm({ path, signal, onImported }) {
+export function importForm({ path, kind, signal, onImported }) {
+  const spec = kind === "EVENT" ? "AsyncAPI 3.1.0" : "OpenAPI 3.1.2";
+  const key = kind === "EVENT" ? "asyncapi" : "openapi";
+  const entryNames = [key + ".yaml", key + ".yml", key + ".json"];
+  const declaration = new RegExp("^(\\s*" + key + "\\s*:|\\s*\\{?\\s*\"" + key + "\"\\s*:)", "m");
   const filePicker = node("input");
   filePicker.type = "file";
   filePicker.multiple = true;
@@ -143,7 +146,7 @@ export function importForm({ path, signal, onImported }) {
   status.setAttribute("role", "status");
   const form = node("form", "", "form import-form");
   form.append(pickers,
-    node("p", "选择 OpenAPI 3.1.2 的 YAML 或 JSON 文件。契约分成多个文件、彼此相对引用时，选择包含它们的文件夹。最多 " + maxFiles +
+    node("p", "选择 " + spec + " 的 YAML 或 JSON 文件。契约分成多个文件、彼此相对引用时，选择包含它们的文件夹。最多 " + maxFiles +
       " 个文件，合计 " + maxBytes / 1024 + " KB。", "hint"),
     totals, listing, problems, entryField, submit, status);
 
@@ -167,11 +170,10 @@ export function importForm({ path, signal, onImported }) {
     filePicker.disabled = folderPicker.disabled = pickFiles.disabled = pickFolder.disabled = reading;
   }
 
-  // The entrypoint is the file named openapi at the top, else the one file
-  // that declares an OpenAPI version, else the first.
+  // Prefer the convention for this specification, then a file declaring it.
   function guessEntry() {
     const top = files.find(item => entryNames.includes(item.path));
-    const declared = files.filter(item => /^(openapi\s*:|\s*\{?\s*"openapi"\s*:)/m.test(item.text || ""));
+    const declared = files.filter(item => declaration.test(item.text || ""));
     return (top || (declared.length === 1 ? declared[0] : files[0]))?.path || "";
   }
 

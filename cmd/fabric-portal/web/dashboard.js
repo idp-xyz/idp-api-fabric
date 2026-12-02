@@ -1,4 +1,4 @@
-import { button, empty, icon, list, node, page, productPath, segment, statuses, timestamp } from "./workbench.js";
+import { button, card, empty, icon, list, node, page, productPath, segment, statuses, timestamp } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const limit = 10;
@@ -11,11 +11,11 @@ const latest = (asset, detail) => {
 // assets whose latest check failed, checked revisions without a release, and
 // published slots that are blocked. Each item opens the asset in the catalog.
 // Above the lists, a row of counts sums them up with the workspace's assets.
-export function dashboardPanel({ product, workspace, assets, signal, openAsset }) {
+export function dashboardPanel({ product, workspace, signal, openAsset }) {
   const element = node("section", "", "dashboard");
   element.setAttribute("aria-labelledby", "dashboard-title");
   const title = node("div", "", "section-head");
-  const heading = node("h2", "待处理事项");
+  const heading = node("h2", "工作区概览");
   heading.id = "dashboard-title";
   const refresh = button("刷新", "secondary", "refresh");
   const status = node("p", "", "loading");
@@ -25,8 +25,15 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
   title.append(intro, refresh);
   const kpis = node("ul", "", "kpis");
   kpis.setAttribute("aria-label", "事项计数");
-  const cards = node("div", "", "dashboard-cards");
-  element.append(title, kpis, cards);
+  const queue = card("待处理事项", { level: "h2", className: "dashboard-queue" });
+  const groups = node("div", "", "queue-groups");
+  queue.append(groups);
+  const recent = card("最近登记的 API", { level: "h2", iconName: "asset", className: "dashboard-recent" });
+  const recentItems = node("div");
+  recent.append(recentItems);
+  const work = node("div", "", "dashboard-work");
+  work.append(queue, recent);
+  element.append(title, kpis, work);
 
   let started = false;
   let request;
@@ -39,7 +46,9 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
     item.dataset.tone = value === "0" || value === "—" ? "calm" : tones[kind];
     const mark = node("span", "", "kpi-icon");
     mark.append(icon(symbols[kind]));
-    item.append(mark, node("strong", value, "kpi-value"), node("span", label, "kpi-label"));
+    const heading = node("div", "", "kpi-head");
+    heading.append(mark, node("span", label, "kpi-label"));
+    item.append(heading, node("strong", value, "kpi-value"));
     return item;
   }
 
@@ -54,19 +63,19 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
       item.append(node("span", "", "bar short"), node("span", "", "bar"));
       kpis.append(item);
     }
-    for (let index = 0; index < 3; index++) {
-      const box = node("div", "", "card placeholder");
+    for (const panel of [groups, recentItems]) {
+      const box = node("div", "", "placeholder");
       box.setAttribute("aria-hidden", "true");
       box.append(node("span", "", "bar short"), node("span", "", "bar"), node("span", "", "bar"));
-      cards.append(box);
+      panel.append(box);
     }
   }
 
-  function card(kind, text, outcome, emptyText, render) {
-    const box = node("section", "", "card dashboard-card");
+  function group(kind, text, outcome, emptyText, render) {
+    const box = node("section", "", "queue-group");
     box.dataset.tone = tones[kind];
-    const head = node("div", "", "card-head");
-    const name = node("h3", "", "card-title");
+    const head = node("div", "", "queue-head");
+    const name = node("h3");
     name.append(icon(symbols[kind]), node("span", text));
     head.append(name);
     box.append(head);
@@ -75,33 +84,45 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
       return box;
     }
     const { items, more } = outcome.value;
-    head.append(node("span", items.length + (more ? "+" : ""), "count"));
     if (!items.length) {
-      const none = empty(emptyText);
+      const none = node("p", emptyText, "queue-empty");
       none.prepend(icon("done"));
       box.append(none);
       return box;
     }
-    const entries = node("ol", "", "dashboard-items");
-    items.forEach((item, index) => {
+    const entries = node("ul", "", "dashboard-items");
+    for (const item of items) {
       const entry = node("li");
-      entry.append(node("span", String(index + 1).padStart(2, "0"), "ordinal"), render(item));
+      entry.append(render(item));
       entries.append(entry);
-    });
+    }
     box.append(entries);
     if (more) box.append(node("p", "仅列出前 " + items.length + " 项。", "hint"));
     return box;
   }
 
   function action(label, detail, onclick) {
-    const item = node("div", "", "dashboard-item");
-    const text = node("div", "", "item-text");
+    const item = button("", "dashboard-item");
+    const text = node("span", "", "item-text");
     text.append(node("strong", label), node("span", detail, "muted"));
-    const open = button("查看", "small secondary");
-    open.setAttribute("aria-label", "查看 " + label);
-    open.onclick = onclick;
-    item.append(text, open);
+    item.append(text, icon("open"));
+    item.onclick = onclick;
     return item;
+  }
+
+  function showRecent(names) {
+    const latest = [...names.values()].toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 5);
+    if (!latest.length) {
+      recentItems.replaceChildren(empty("当前工作区尚未登记 API 资产。"));
+      return;
+    }
+    const items = node("ul", "", "dashboard-items");
+    for (const asset of latest) {
+      const item = node("li");
+      item.append(action(asset.display_name, asset.asset_key, () => openAsset(asset)));
+      items.append(item);
+    }
+    recentItems.replaceChildren(items);
   }
 
   async function assetPage(filter, current) {
@@ -135,7 +156,8 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
     status.textContent = "正在汇总…";
     placeholders();
     try {
-      const names = await assets;
+      const assets = await list(productPath(product) + "/assets?workspace_id=" + segment(workspace), current);
+      const names = new Map(assets.map(item => [item.api_asset_id, item]));
       if (current.aborted) return;
       const [failing, pending, problems] = await Promise.all([
         settle(assetPage({ check_status: "FAIL" }, current)),
@@ -145,19 +167,20 @@ export function dashboardPanel({ product, workspace, assets, signal, openAsset }
       if (current.aborted) return;
       const nameOf = id => names.get(id)?.display_name || id;
       kpis.replaceChildren(
-        kpi("assets", "Workspace API 资产", String(names.size)),
-        kpi("failing", "最近检查失败", counted(failing)),
-        kpi("pending", "已检查、待准备 Release", counted(pending)),
-        kpi("problems", "发布需要处理", counted(problems)),
+        kpi("assets", "API 资产", String(names.size)),
+        kpi("failing", "检查失败", counted(failing)),
+        kpi("pending", "待准备 Release", counted(pending)),
+        kpi("problems", "发布受阻", counted(problems)),
       );
-      cards.replaceChildren(
-        card("failing", "最近检查失败", failing, "没有最新检查失败的资产。", asset => action(asset.display_name,
+      groups.replaceChildren(
+        group("failing", "检查失败", failing, "最近一次检查均未记录失败。", asset => action(asset.display_name,
           latest(asset, timestamp(asset.overview?.latest_check?.completed_at ?? asset.created_at)), () => openAsset(asset))),
-        card("pending", "已检查、待准备 Release", pending, "没有等待准备 Release 的修订。", asset => action(asset.display_name,
+        group("pending", "待准备 Release", pending, "暂无等待准备 Release 的修订。", asset => action(asset.display_name,
           latest(asset, "检查" + (statuses[asset.overview?.latest_check?.status] || "")), () => openAsset(asset))),
-        card("problems", "发布需要处理", problems, "没有被阻断的发布。", ({ slot, target }) => action(nameOf(slot.api_asset_id),
+        group("problems", "发布受阻", problems, "暂无被阻断的发布。", ({ slot, target }) => action(nameOf(slot.api_asset_id),
           target.audience + " / " + target.environment + " · 已阻断", () => openAsset(names.get(slot.api_asset_id)))),
       );
+      showRecent(names);
       status.textContent = "";
     } catch (error) {
       if (!current.aborted) {

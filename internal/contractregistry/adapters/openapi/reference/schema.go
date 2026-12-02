@@ -1,4 +1,4 @@
-package main
+package reference
 
 import (
 	"fmt"
@@ -18,10 +18,12 @@ const (
 )
 
 type field struct {
-	Depth                   int
-	Name, Type, Description string
-	Note                    string
-	Required                bool
+	Depth       int    `json:"depth"`
+	Name        string `json:"name,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Description string `json:"description,omitempty"`
+	Note        string `json:"note,omitempty"`
+	Required    bool   `json:"required,omitempty"`
 }
 
 type schemaWalk struct {
@@ -161,6 +163,23 @@ func schemaNote(s *openapi3.Schema) string {
 		notes = append(notes, "Deprecated.")
 	}
 	return strings.Join(notes, " ")
+}
+
+// enumOf lists the values a schema allows, or those of its items when it is
+// an array, to the bound of a note.
+func enumOf(s *openapi3.Schema) []string {
+	allowed := s.Enum
+	if len(allowed) == 0 && s.Items != nil && s.Items.Value != nil {
+		allowed = s.Items.Value.Enum
+	}
+	if len(allowed) == 0 {
+		return nil
+	}
+	values := make([]string, 0, min(len(allowed), enumValues))
+	for _, value := range allowed[:min(len(allowed), enumValues)] {
+		values = append(values, fmt.Sprint(value))
+	}
+	return values
 }
 
 // sampleValue is the value a request sample sends when the contract gives no

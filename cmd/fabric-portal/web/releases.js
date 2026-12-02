@@ -1,14 +1,18 @@
-import { api, badge, confirmChange, field, fill, loading, node, segment, statuses, timestamp } from "./workbench.js";
-import { blockers } from "./checks.js";
+import { api, confirmChange, field, fill, loading, node, segment, statuses, timestamp } from "./workbench.js";
+import { blockers, checkReading, ruleEntry, ruleText } from "./checks.js";
 
 const versionPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+// The findings shown of a rule that keeps the form shut; the check has the rest.
+const shownFindings = 5;
 
 // releaseForm prepares a release of one revision on one of its checks. The
 // rules of the check that failed or could not be judged are waived here, each
 // for a reason, as the release gate asks; one that nothing waives keeps the
-// form shut. Whether the check is of today's policy and tools only the server
-// knows, so that refusal is shown when it comes.
-export function releaseForm({ productName, asset, revision, path, releasePath, sequenceOf, signal, onPrepared }) {
+// form shut, and says what it asks for, where the contract falls short of it
+// and what to do. Whether the check is of today's policy and tools only the
+// server knows, so that refusal is shown when it comes. names resolves to the
+// names of the revision's operations.
+export function releaseForm({ productName, asset, revision, path, releasePath, sequenceOf, signal, onPrepared, names }) {
   const form = node("form", "", "form release-form");
   const check = node("select");
   check.required = true;
@@ -46,7 +50,7 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
 
   // A check made under an earlier policy can read the same as a current one;
   // the start of its policy digest tells them apart.
-  const label = item => statuses[item.status] + " · " + timestamp(item.completed_at) +
+  const label = item => checkReading(item).label + " · " + timestamp(item.completed_at) +
     " · 策略 " + item.policy_digest.slice("sha256:".length, "sha256:".length + 8) +
     (item.compatibility ? " · 对比 #" + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "");
 
@@ -60,15 +64,12 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
     if (blocked) {
       const list = node("ul", "", "rules");
       for (const rule of unwaivable) {
-        const entry = node("li");
-        entry.dataset.state = rule.status;
-        const line = node("div", "", "rule-line");
-        line.append(node("span", rule.rule_id, "rule"), badge(rule.status));
-        entry.append(line, node("p", rule.description, "rule-description"));
-        list.append(entry);
+        list.append(ruleEntry(rule, detail.findings.filter(item => item.rule_id === rule.rule_id), {
+          names, traits: ["不可豁免"], limit: shownFindings, more: "其余的在「检查」里这次检查的详情中。",
+        }));
       }
-      rules.replaceChildren(node("p", "以下规则不可豁免，结论为失败或未知。此检查不能准备 Release，请修正契约后重新检查。",
-        "notice error"), list);
+      rules.replaceChildren(node("p", "这次检查有 " + unwaivable.length +
+        " 条不可豁免的规则没有通过，所以不能准备 Release。请按下面的说明修改契约，重新导入并检查后再准备。", "notice error"), list);
       return;
     }
     if (!waivable.length) {
@@ -82,8 +83,10 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
       input.required = true;
       input.maxLength = 1000;
       input.autocomplete = "off";
-      const box = field(rule.rule_id + " 豁免理由", input, "waiver-" + rule.rule_id);
-      box.append(node("small", statuses[rule.status] + " · " + rule.description, "hint"));
+      const text = ruleText(rule);
+      const box = field("「" + text.name + "」的豁免理由", input, "waiver-" + rule.rule_id);
+      box.append(node("small", [rule.rule_id, statuses[rule.status], rule.finding_count ? rule.finding_count + " 项发现" : "",
+        (rule.status === "UNKNOWN" && text.unknown) || text.meaning].filter(Boolean).join(" · "), "hint"));
       reasons.push({ rule, input });
       waivers.append(box);
     }
@@ -135,9 +138,9 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
         ["产品", productName],
         ["API 资产", asset.display_name],
         ["修订", "#" + revision.revision_sequence],
-        ["检查", statuses[run.status] + " · " + timestamp(run.completed_at)],
+        ["检查", checkReading(run).label + " · " + timestamp(run.completed_at)],
         ["版本", chosen],
-        ["豁免规则", waivers.length ? waivers.map(waiver => waiver.rule_id).join("，") : "无"],
+        ["豁免规则", reasons.length ? reasons.map(({ rule }) => ruleText(rule).name + "（" + rule.rule_id + "）").join("，") : "无"],
       ];
       if (!(await confirmChange("确认准备 Release", values, "确认准备", signal,
         "Release 记录所依据的检查和豁免理由，准备后不能更改。"))) return;

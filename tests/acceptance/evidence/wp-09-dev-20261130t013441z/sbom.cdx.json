@@ -1,0 +1,527 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-30T02:01:37Z",
+    "component": {
+      "type": "application",
+      "bom-ref": "fabric:0.39.0-wp09.dev",
+      "name": "IDP API Fabric",
+      "version": "0.39.0-wp09.dev"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-api",
+      "name": "fabric-api",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6099089e89fd717f5a59843263a232d362982a64a6404e13dbe6ad316cf6febd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-api"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-developer-portal",
+      "name": "fabric-developer-portal",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c22665aa5bb5a2b569cb48e494e776148c5bcb0647eb594d93ef747d10efc823"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-developer-portal"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-devidp",
+      "name": "fabric-devidp",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0c9d536a0b30db468e12b1bc3b4f257be9a56737e7deaa10f587f3fdb6fd9f23"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-devidp"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-import",
+      "name": "fabric-import",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f07579be4fb811e48476781e9acca042299728f917c43d6f907da054c62cd1f8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-import"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-migrate",
+      "name": "fabric-migrate",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dc6878914970aafef2325f35e90e8ac1e29517839e36883f3c1c1ce7a93127cb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-migrate"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-portal",
+      "name": "fabric-portal",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef2d14fa66f779cfaa9b91c19f270636d35cad8474f66ae9ced9247e946dde2d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-portal"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "fabric-binary:fabric-worker",
+      "name": "fabric-worker",
+      "version": "0.39.0-wp09.dev",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "efe5d1be6c29046cda0aeca4ac21bc3175d42cc298a8cc2d5291964b56631fc1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "fabric:go_main_package",
+          "value": "go.idp.xyz/idp-api-fabric/cmd/fabric-worker"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/apapsch/go-jsonmerge/v2@v2.0.0",
+      "purl": "pkg:golang/github.com/apapsch/go-jsonmerge/v2@v2.0.0",
+      "name": "github.com/apapsch/go-jsonmerge/v2",
+      "version": "v2.0.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:axGnT1gRIfimI7gJifB699GoE/oq+F2MU7Dml6nw9rQ="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+      "purl": "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+      "name": "github.com/cespare/xxhash/v2",
+      "version": "v2.3.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/getkin/kin-openapi@v0.152.0",
+      "purl": "pkg:golang/github.com/getkin/kin-openapi@v0.152.0",
+      "name": "github.com/getkin/kin-openapi",
+      "version": "v0.152.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:XRVo77lMRyOGMHf1paMu9lxX3wzuQDZeprssZJnz/x8="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/go-openapi/jsonpointer@v1.0.0",
+      "purl": "pkg:golang/github.com/go-openapi/jsonpointer@v1.0.0",
+      "name": "github.com/go-openapi/jsonpointer",
+      "version": "v1.0.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:kR9tHqY0CtZaOPVFm622dPVNhrvYpwr4uCxgL3h1H8s="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/google/uuid@v1.6.0",
+      "purl": "pkg:golang/github.com/google/uuid@v1.6.0",
+      "name": "github.com/google/uuid",
+      "version": "v1.6.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+      "purl": "pkg:golang/github.com/gorilla/mux@v1.8.1",
+      "name": "github.com/gorilla/mux",
+      "version": "v1.8.1",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:TuBL49tXwgrFYWhqrNgrUNEY92u81SPhu7sTdzQEiWY="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+      "purl": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+      "name": "github.com/jackc/pgpassfile",
+      "version": "v1.0.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+      "purl": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+      "name": "github.com/jackc/pgservicefile",
+      "version": "v0.0.0-20240606120523-5a60cdf6a761",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/pgx/v5@v5.10.0",
+      "purl": "pkg:golang/github.com/jackc/pgx/v5@v5.10.0",
+      "name": "github.com/jackc/pgx/v5",
+      "version": "v5.10.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:VhSvgU2jSli8o3AqIEOTJr7rZwAEUVo4E4XhR94Zfr0="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "purl": "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+      "name": "github.com/jackc/puddle/v2",
+      "version": "v2.2.2",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/oapi-codegen/nethttp-middleware@v1.3.1",
+      "purl": "pkg:golang/github.com/oapi-codegen/nethttp-middleware@v1.3.1",
+      "name": "github.com/oapi-codegen/nethttp-middleware",
+      "version": "v1.3.1",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:EtgqCb0ebw6O8Gex65OWisNa2VdOclUrtUyOTvdteps="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/oapi-codegen/runtime@v1.8.0",
+      "purl": "pkg:golang/github.com/oapi-codegen/runtime@v1.8.0",
+      "name": "github.com/oapi-codegen/runtime",
+      "version": "v1.8.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:RJzEgQSJQADEPaG1cYuSCKYai/cCVRE2xnkrqhJs/3c="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/oasdiff/yaml3@v0.0.14",
+      "purl": "pkg:golang/github.com/oasdiff/yaml3@v0.0.14",
+      "name": "github.com/oasdiff/yaml3",
+      "version": "v0.0.14",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:aLJee3hxBK2H5wdXd9iPcIXb93Nty1Ge0pT171eHtkw="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/oasdiff/yaml@v0.1.1",
+      "purl": "pkg:golang/github.com/oasdiff/yaml@v0.1.1",
+      "name": "github.com/oasdiff/yaml",
+      "version": "v0.1.1",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:6nHx+pn9gBRM6YpBlFZFQGCCd1nuvqOBtTD3KKTgGxY="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3",
+      "purl": "pkg:golang/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3",
+      "name": "github.com/santhosh-tekuri/jsonschema/v6",
+      "version": "v6.0.3",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:1EYB5IzjZawrrnELUi78f9fPu57HuXjmddZPjrls/28="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/go.idp.xyz/idp-bento-go@v0.1.0-rc.2",
+      "purl": "pkg:golang/go.idp.xyz/idp-bento-go@v0.1.0-rc.2",
+      "name": "go.idp.xyz/idp-bento-go",
+      "version": "v0.1.0-rc.2",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:W9T1KsbXwuVs3lHTNwSUcEBY0Ids00hUH7I9KuBtCEo="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/go.opentelemetry.io/otel/metric@v1.47.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel/metric@v1.47.0",
+      "name": "go.opentelemetry.io/otel/metric",
+      "version": "v1.47.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:4PptaldXx3Eat1XjMZ68pPJEs5wrhlemctZE9a3UdWY="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/go.opentelemetry.io/otel/trace@v1.47.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel/trace@v1.47.0",
+      "name": "go.opentelemetry.io/otel/trace",
+      "version": "v1.47.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:JOjX/Oci8K94QHddo+bbfya/Ai/nf6/dt9ZfrFNWSrM="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/go.opentelemetry.io/otel@v1.47.0",
+      "purl": "pkg:golang/go.opentelemetry.io/otel@v1.47.0",
+      "name": "go.opentelemetry.io/otel",
+      "version": "v1.47.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:j7ALJ/zgkS7Z6aeJW09p8VC9804bC+PpeTfCD4XPnOM="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/sync@v0.22.0",
+      "purl": "pkg:golang/golang.org/x/sync@v0.22.0",
+      "name": "golang.org/x/sync",
+      "version": "v0.22.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:SZjpbeLmrCk4xhRSZFNZW5gFUeCeFgjekvI/+gfScek="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/text@v0.41.0",
+      "purl": "pkg:golang/golang.org/x/text@v0.41.0",
+      "name": "golang.org/x/text",
+      "version": "v0.41.0",
+      "properties": [
+        {
+          "name": "fabric:go_module_sum",
+          "value": "h1:vz/seA0lnX87Othu2f/0L24RcgrXD9/YFTSuGjj3rH8="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/stdlib@go1.26.11",
+      "purl": "pkg:golang/stdlib@go1.26.11",
+      "name": "Go standard library",
+      "version": "go1.26.11"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "fabric:0.39.0-wp09.dev",
+      "dependsOn": [
+        "fabric-binary:fabric-api",
+        "fabric-binary:fabric-developer-portal",
+        "fabric-binary:fabric-devidp",
+        "fabric-binary:fabric-import",
+        "fabric-binary:fabric-migrate",
+        "fabric-binary:fabric-portal",
+        "fabric-binary:fabric-worker"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-api",
+      "dependsOn": [
+        "pkg:golang/github.com/apapsch/go-jsonmerge/v2@v2.0.0",
+        "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+        "pkg:golang/github.com/getkin/kin-openapi@v0.152.0",
+        "pkg:golang/github.com/go-openapi/jsonpointer@v1.0.0",
+        "pkg:golang/github.com/google/uuid@v1.6.0",
+        "pkg:golang/github.com/gorilla/mux@v1.8.1",
+        "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+        "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+        "pkg:golang/github.com/jackc/pgx/v5@v5.10.0",
+        "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+        "pkg:golang/github.com/oapi-codegen/nethttp-middleware@v1.3.1",
+        "pkg:golang/github.com/oapi-codegen/runtime@v1.8.0",
+        "pkg:golang/github.com/oasdiff/yaml3@v0.0.14",
+        "pkg:golang/github.com/oasdiff/yaml@v0.1.1",
+        "pkg:golang/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3",
+        "pkg:golang/go.idp.xyz/idp-bento-go@v0.1.0-rc.2",
+        "pkg:golang/go.opentelemetry.io/otel/metric@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel/trace@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel@v1.47.0",
+        "pkg:golang/golang.org/x/sync@v0.22.0",
+        "pkg:golang/golang.org/x/text@v0.41.0",
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-developer-portal",
+      "dependsOn": [
+        "pkg:golang/github.com/getkin/kin-openapi@v0.152.0",
+        "pkg:golang/github.com/go-openapi/jsonpointer@v1.0.0",
+        "pkg:golang/github.com/oasdiff/yaml3@v0.0.14",
+        "pkg:golang/github.com/oasdiff/yaml@v0.1.1",
+        "pkg:golang/github.com/santhosh-tekuri/jsonschema/v6@v6.0.3",
+        "pkg:golang/golang.org/x/text@v0.41.0",
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-devidp",
+      "dependsOn": [
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-import",
+      "dependsOn": [
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-migrate",
+      "dependsOn": [
+        "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+        "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+        "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+        "pkg:golang/github.com/jackc/pgx/v5@v5.10.0",
+        "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+        "pkg:golang/go.idp.xyz/idp-bento-go@v0.1.0-rc.2",
+        "pkg:golang/go.opentelemetry.io/otel/metric@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel/trace@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel@v1.47.0",
+        "pkg:golang/golang.org/x/sync@v0.22.0",
+        "pkg:golang/golang.org/x/text@v0.41.0",
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-portal",
+      "dependsOn": [
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    },
+    {
+      "ref": "fabric-binary:fabric-worker",
+      "dependsOn": [
+        "pkg:golang/github.com/cespare/xxhash/v2@v2.3.0",
+        "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+        "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+        "pkg:golang/github.com/jackc/pgx/v5@v5.10.0",
+        "pkg:golang/github.com/jackc/puddle/v2@v2.2.2",
+        "pkg:golang/go.idp.xyz/idp-bento-go@v0.1.0-rc.2",
+        "pkg:golang/go.opentelemetry.io/otel/metric@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel/trace@v1.47.0",
+        "pkg:golang/go.opentelemetry.io/otel@v1.47.0",
+        "pkg:golang/golang.org/x/sync@v0.22.0",
+        "pkg:golang/golang.org/x/text@v0.41.0",
+        "pkg:golang/stdlib@go1.26.11"
+      ]
+    }
+  ]
+}

@@ -122,7 +122,11 @@ function poolBaseForm({ title, existing, submit, signal }) {
 // or resubmits a release there; the product owner registers the target,
 // replaces its configuration and resumes it when it is paused. A gateway
 // route target is never withdrawn: the gateway cannot withdraw a route.
-export function gatewayPanel({ product, productName, asset, releases: known, publisher, owner, signal, describe = item => item.version }) {
+// onSlotsChanged hears the slots read so far, as the publication panel's.
+export function gatewayPanel({
+  product, productName, asset, releases: known, publisher, owner, signal, describe = item => item.version,
+  onSlotsChanged = () => {},
+}) {
   const root = productPath(product);
   const element = node("section", "", "publication gateway-routes");
   const heading = node("h3", "", "section-title");
@@ -135,6 +139,9 @@ export function gatewayPanel({ product, productName, asset, releases: known, pub
   element.append(heading, message, boxes);
   let releases = known || [];
   const refills = [];
+  const slotsByTarget = new Map();
+  let slotsListed = false;
+  const reportSlots = () => onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed });
   const versionOf = id => releases.find(item => item.release_id === id)?.version || id;
 
   function targetPanel(target) {
@@ -264,6 +271,8 @@ export function gatewayPanel({ product, productName, asset, releases: known, pub
 
     async function read() {
       slot = await api(slotPath, { signal });
+      slotsByTarget.set(target.gateway_route_target_id, slot);
+      reportSlots();
       show();
       sync();
     }
@@ -344,6 +353,8 @@ export function gatewayPanel({ product, productName, asset, releases: known, pub
       if (!known) releases = await list(root + "/assets/" + segment(asset.api_asset_id) + "/releases", signal);
       if (signal.aborted) return;
       for (const target of targets) boxes.append(targetPanel(target));
+      slotsListed = true;
+      reportSlots();
       message.className = "empty";
       message.textContent = targets.length ? "" : "这个外部提供方 API 还没有网关路由目标。";
       if (owner && targets.length === 0) {
