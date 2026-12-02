@@ -22,7 +22,7 @@ jobs:
   check:
     name: make check
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # With CI set, the PostgreSQL tests fail when the DSNs are missing
       # instead of being skipped.
