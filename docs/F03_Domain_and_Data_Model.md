@@ -701,6 +701,57 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **只给内部读。** 外部提供方 API 的契约描述 IDP 工作负载经出站网关看到的样子，不作为我方 API 对外发布。激活和恢复只能在受众为 `internal` 的门户目标上进行，其余目标答 409 `ASSET_ORIGIN_MISMATCH`，在核对产品状态之后、核对目标配置和阻断之前判定。撤回不受限制。网关路由目标（ADR-0009 第 3 条）尚未实现。
 
+### 5.17 网关路由目标和提交条目（ADR-0009，0.41.0）
+
+本节记录管理 API 0.41.0 的实现事实，不替代 §5.4 逻辑模型的候选状态。方案见 [ADR-0009](../decisions/ADR-0009.md) 第 3、4、8 条。权威 DDL 为 `migrations/publication/002_gateway_route_targets.sql`。接口见 F04 §11.13，权限见 F05 §6.17。提交条目由 worker 交给网关、回读状态（第 6、7 条）在下一版本实现。
+
+**两种目标。** `publication.target` 增加 `kind`：`PORTAL`（默认，原有的都是）或 `GATEWAY_ROUTE`。网关路由目标没有受众配置、门户和受众，三列为空；表约束要求门户目标三项齐全、网关目标三项全空。槽位、比较交换、操作历史和访问阻断两种目标共用（§5.10）。门户目标的接口只认门户目标：网关路由目标在 `getPublicationTarget`、`listPublicationTargets`、槽位和制品读取里都是“目标不存在”，`listAssetPublications` 只列门户目标上的槽位。访问阻断的接口对两种目标都适用。
+
+**网关路由目标。** `publication.gateway_target` 记目标对网关说什么：
+
+- `gateway_key` 是 worker 部署配置里一个网关端点的名字，全局唯一：一个 `gateway-fabric` 进程只对应一个目标，否则两个目标各自数同一个池的代次。库里不存网址。
+- `gateway_pool`、`gateway_environment`、`provider_id`、`api_asset_id` 登记后不变。池名形如 `egress-test`，必须属于它写的环境；`PROD` 池当且仅当 Fabric 环境是 `production`，`PROD` 池上游只能 `VERIFY_REQUIRED`。
+- 凭证绑定、上游三项和路由表随网关目录变，`configuration_version` 每次加一，按读到的版本比较交换。
+
+**一个目标只发一个资产。** 网关路由目标登记时指定它发布的外部提供方 API（`api_asset_id`），提供方必须与资产相同。路由表就是这家提供方的网关目录，同一目标上两个资产会争同一批意图，所以别的资产在这个目标上答 `ASSET_ORIGIN_MISMATCH`。这是实现时对 ADR-0009 第 3 条的补充：方案把路由表挂在目标上，又按目标 × 资产建槽位，没有说一个目标上能否有两个资产。
+
+**路由表。** `publication.gateway_route` 每行是操作、方法、意图（`intent_id`）、逻辑路径、`authz_profile` 和 `policy_bundle_ref`，抄自网关目录行。逻辑路径必须在 `/providers/{provider_id}/` 下。行号、操作、方法和意图不变，触发器拒绝改动；同一目标内意图唯一、操作加方法唯一。行不删除：网关没有撤回，路由一旦发出就收不回（§8 撤回不可用）。改配置时按意图对上原来的行，新行排在最后。
+
+**已知代次和暂停。** `publication.gateway_state` 每个目标一行：已知代次、暂停原因和 worker 的租约。登记时代次由产品负责人按网关确认的值给出，新池为 0。暂停原因三种：`GENERATION_CONFLICT`（网关说代次不对）、`GENERATION_UNCERTAIN`（某条路由交给网关对账）、`IDENTITY_REJECTED`（网关不认 Fabric 的身份）。暂停的目标不接受激活、恢复和重提。产品负责人核实代次后执行恢复，写入代次并清除暂停；对账有了结果也会自动解除 `GENERATION_UNCERTAIN`（随 worker 的提交在下一版本实现）。
+
+**一次操作展开成若干条提交。** 网关路由目标上的 `ACTIVATE`、`RESTORE` 和新增的 `RESUBMIT` 照常过槽位的比较交换、阻断和检查，另外要求路由表每一行都是 Release 的一个操作：`operationId` 和方法相同，路径等于逻辑路径或在它下面（`ROUTE_NOT_IN_RELEASE`）。Release 有、路由表没有的操作只出现在文档里。通过之后，同一事务里：
+
+1. 写槽位和操作记录；
+2. 把这个槽位上还没送出过的条目（`PENDING` 且一次也没发过）记为 `UNSENT_SUPERSEDED`；
+3. 每个要提交的路由行写一条 `publication.gateway_submission`，状态 `PENDING`，幂等键 `fabric-op:{operation_id}:{行号}`，带 Release 和它依据的检查。
+
+`ACTIVATE` 提交所有行。`RESTORE` 和 `RESUBMIT` 只提交网关没读到以这个 Release 处于 `ACTIVE` 的行；一行都不用提交时答 `RELEASE_ALREADY_ACTIVE`。`RESUBMIT` 不动指针、槽位代次加一、要写理由，操作记录的 Release 就是指针上的那个（表约束 `operation_resubmit_keeps_release`）。门户目标不接受 `RESUBMIT`。`WITHDRAW` 在网关路由目标上答 `GATEWAY_WITHDRAW_UNAVAILABLE`。
+
+**提交条目的状态。** 状态是 Fabric 的词，不用网关的词：
+
+| 状态 | 含义 |
+|---|---|
+| `PENDING` | 未提交 |
+| `SUBMITTED` | 网关已受理，随后按回读跟到结局 |
+| `REJECTED` | 网关拒收，记原因 |
+| `UNSENT_SUPERSEDED` | 未提交即被取代：同一槽位的后一个操作，或者访问阻断 |
+| `STOPPED` | 网关的回答说明 Fabric 发错了，不再发，需要人看 |
+
+条目另记网关最后一次回的状态词（16 个词原样）、读取时间和结束时间。正文在第一次发出前生成，连同摘要和当时的已知代次一起存下，此后重试都用同一份。已经发出过的条目不会被取代，要跟到结局：网关可能已经收下了。条目结束后不再改，触发器拒绝；回读记录 `publication.gateway_readback` 只增不改。
+
+**槽位怎么读。** 槽位读取逐行给出路由表的每一行：这一行最新的提交条目，以及网关最后一次读到以哪个 Release 处于 `ACTIVE`。汇总只用 Fabric 的词：
+
+- `ALL_ACTIVE`：每一行最新的条目都是指针上的 Release、读到 `ACTIVE`、两个摘要非空且相等；或者这一行网关已经以这个 Release 生效，之后没再提交。
+- `IN_PROGRESS`：还有行在排队或网关在处理。
+- `NEEDS_ATTENTION`：有行被拒收或停住、网关给出 `UNKNOWN`、`PARTIAL`、`FAILED`、`REJECTED`、`CANCELED`，有行被取消而旧 Release 仍在生效，有行从没提交过，或者目标暂停。
+- `NOT_PUBLISHED`：槽位没有指针。
+
+门户目标的 `ACTIVE` 只说明文档读得到，与路由无关。
+
+**访问阻断。** 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 `UNSENT_SUPERSEDED`；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），仍须另一位安全评审人执行。
+
+**权限。** 新表应用角色的权限：`gateway_target`、`gateway_route`、`gateway_state`、`gateway_submission` 为 `SELECT`、`INSERT`、`UPDATE`；`gateway_readback` 为 `SELECT`、`INSERT`。没有 `DELETE`。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

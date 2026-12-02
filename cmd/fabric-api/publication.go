@@ -9,6 +9,7 @@ import (
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
 	registrydomain "go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
 	registryports "go.idp.xyz/idp-api-fabric/internal/contractregistry/ports"
+	checkopenapi "go.idp.xyz/idp-api-fabric/internal/policyreview/adapters/openapi"
 	checks "go.idp.xyz/idp-api-fabric/internal/policyreview/application"
 	checkdomain "go.idp.xyz/idp-api-fabric/internal/policyreview/domain"
 	governance "go.idp.xyz/idp-api-fabric/internal/productgovernance/application"
@@ -211,8 +212,45 @@ func (s publicationAuthority) Artifact(ctx context.Context, request publicationd
 // on. Where previousID names a release of another revision, the check
 // compared the revision with that one.
 func (s publicationAuthority) Admission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string) error {
-	_, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID)
+	_, _, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID)
 	return err
+}
+
+// ProviderAsset reads the provider of an asset of the product, for a gateway
+// route target to publish its routes.
+func (s publicationAuthority) ProviderAsset(ctx context.Context, productID, assetID string) (string, bool, error) {
+	asset, err := s.catalog.AssetInProduct(ctx, catalogdomain.ProductID(productID), catalogdomain.AssetID(assetID))
+	if errors.Is(err, catalog.ErrAssetNotFound) {
+		return "", false, nil
+	}
+	return string(asset.ProviderID), err == nil, err
+}
+
+// GatewayAdmission verifies a release as Admission does and reads what a
+// gateway route target hands over of it: the check it rests on and the
+// operations its contract serves, from the artifact verified against its
+// digest. An artifact that is not an OpenAPI source serves no operation.
+func (s publicationAuthority) GatewayAdmission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string) (publicationports.GatewayRelease, error) {
+	release, artifact, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID)
+	if err != nil {
+		return publicationports.GatewayRelease{}, err
+	}
+	admitted := publicationports.GatewayRelease{CheckRunID: release.Evidence.CheckRunID}
+	source, err := registrydomain.ReadArtifact(artifact.Payload)
+	if err != nil || source.Format != registrydomain.ArtifactFormat {
+		return admitted, err
+	}
+	files := make([]checkdomain.SourceFile, 0, len(source.Files))
+	for _, file := range source.Files {
+		files = append(files, checkdomain.SourceFile(file))
+	}
+	served, _ := checkopenapi.ServedOperations(checkdomain.Source{
+		Specification: checkdomain.OpenAPI, Entrypoint: source.Entrypoint, Files: files,
+	})
+	for _, operation := range served {
+		admitted.Operations = append(admitted.Operations, publicationdomain.ServedOperation(operation))
+	}
+	return admitted, nil
 }
 
 // assetOf names the asset of a request in the workspace that owns it.
@@ -242,16 +280,16 @@ func (s publicationAuthority) release(ctx context.Context, asset registrydomain.
 // the check would be made the same way under the policy and the tools of
 // today is not asked: that was asked when the release was prepared. It
 // hands on what it finds as it is.
-func (s publicationAuthority) verify(ctx context.Context, asset registrydomain.AssetRef, releaseID, previousID string) (publicationports.Artifact, error) {
+func (s publicationAuthority) verify(ctx context.Context, asset registrydomain.AssetRef, releaseID, previousID string) (registrydomain.Release, publicationports.Artifact, error) {
 	release, revision, artifact, err := s.release(ctx, asset, releaseID)
 	if err != nil {
-		return publicationports.Artifact{}, err
+		return registrydomain.Release{}, publicationports.Artifact{}, err
 	}
 	var baseline *checkdomain.ComparisonBaseline
 	if previousID != "" && previousID != release.ID {
 		previous, err := s.releases.FindRelease(ctx, asset, previousID)
 		if err != nil {
-			return publicationports.Artifact{}, err
+			return registrydomain.Release{}, publicationports.Artifact{}, err
 		}
 		if previous.RevisionID != release.RevisionID {
 			baseline = &checkdomain.ComparisonBaseline{RevisionID: previous.RevisionID, InputDigest: previous.InputDigest}
@@ -259,12 +297,12 @@ func (s publicationAuthority) verify(ctx context.Context, asset registrydomain.A
 	}
 	verified, err := s.check(ctx, revision, release.Evidence.CheckRunID, nil, false, baseline)
 	if err != nil {
-		return publicationports.Artifact{}, err
+		return registrydomain.Release{}, publicationports.Artifact{}, err
 	}
 	if release.Evidence != evidenceOf(verified) {
-		return publicationports.Artifact{}, checkdomain.ErrCheckRunDamaged
+		return registrydomain.Release{}, publicationports.Artifact{}, checkdomain.ErrCheckRunDamaged
 	}
-	return artifact, nil
+	return release, artifact, nil
 }
 
 func (a auditTrail) recordPublication(ctx context.Context, entry publicationports.AuditEntry) error {

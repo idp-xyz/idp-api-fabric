@@ -116,6 +116,32 @@ func BuildArtifact(revision Revision, files []SourceFile) ([]byte, string, error
 	return payload, sourceDigest(string(payload)), nil
 }
 
+// ArtifactSource is the contract a release artifact carries: its entrypoint
+// and its files, as BuildArtifact wrote them.
+type ArtifactSource struct {
+	Format     string
+	Entrypoint string
+	Files      []SourceFile
+}
+
+// ReadArtifact reads the contract back out of the bytes of a release
+// artifact. Whoever reads it verified the bytes against their digest first.
+func ReadArtifact(payload []byte) (ArtifactSource, error) {
+	var artifact struct {
+		Format     string         `json:"format"`
+		Entrypoint string         `json:"entrypoint"`
+		Files      []artifactFile `json:"files"`
+	}
+	if err := json.Unmarshal(payload, &artifact); err != nil || artifact.Entrypoint == "" || len(artifact.Files) == 0 {
+		return ArtifactSource{}, ErrArtifactDamaged
+	}
+	source := ArtifactSource{Format: artifact.Format, Entrypoint: artifact.Entrypoint}
+	for _, file := range artifact.Files {
+		source.Files = append(source.Files, SourceFile{Path: file.Path, Content: string(file.Content)})
+	}
+	return source, nil
+}
+
 func VerifyArtifact(digest string, payload []byte) error {
 	if len(payload) == 0 || sourceDigest(string(payload)) != digest {
 		return ErrArtifactDamaged

@@ -96,6 +96,11 @@ func ApplicationPrivileges() []TablePrivileges {
 		{"publication", "slot", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "operation", []string{"SELECT", "INSERT"}},
 		{"publication", "access_block", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"publication", "gateway_target", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"publication", "gateway_route", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"publication", "gateway_state", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"publication", "gateway_submission", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"publication", "gateway_readback", []string{"SELECT", "INSERT"}},
 	}
 }
 

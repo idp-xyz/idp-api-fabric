@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.40.0
+  version: 0.41.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -2719,7 +2719,8 @@ paths:
         authority are configured. A withdrawal requires the publisher role
         alone. A completed retry returns the original operation. The API of
         an external provider is activated and restored on targets of the
-        internal audience only (409 ASSET_ORIGIN_MISMATCH).
+        internal audience only (409 ASSET_ORIGIN_MISMATCH). RESUBMIT is taken
+        by gateway route targets only and is 422 here.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/PublicationTargetId'
@@ -2993,6 +2994,379 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets:
+    get:
+      operationId: listGatewayRouteTargets
+      summary: List a product's gateway route targets
+      description: >-
+        Whoever may list the portal targets of the product lists its gateway
+        route targets, oldest first. listPublicationTargets lists portal
+        targets only.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: A page of gateway route targets
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTargetList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: registerGatewayRouteTarget
+      summary: Register a gateway route target for an external provider API
+      description: >-
+        The product owner registers a target that hands the routes of the
+        external provider API to one gateway-fabric process of the egress
+        gateway (ADR-0009). Everything it names of the gateway is copied from
+        the read-only catalog of that process, which checks every submission
+        against it. gateway_key names the endpoint in the worker's deployment
+        configuration; one endpoint serves one target. The routes are
+        numbered in the order given. gateway_generation is the generation
+        the owner confirmed the pool holds, 0 for a new pool. The asset has
+        to be an external provider API of the product with the same
+        provider (404 API_ASSET_NOT_FOUND, 409 ASSET_ORIGIN_MISMATCH); its
+        pool is of the environment named, PROD exactly for production. A
+        repeated registration of the same endpoint for the same asset, pool
+        and provider returns the target; another use of the endpoint is 409
+        GATEWAY_KEY_TAKEN.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayRouteTargetRegistration'
+      responses:
+        '200':
+          description: The target was recorded already
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTarget'
+        '201':
+          description: The target was registered
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}:
+    get:
+      operationId: getGatewayRouteTarget
+      summary: Read a gateway route target with its route table
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+      responses:
+        '200':
+          description: The gateway route target
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTarget'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/configuration:
+    put:
+      operationId: configureGatewayRouteTarget
+      summary: Replace what of a gateway route target follows the gateway catalog
+      description: >-
+        The product owner replaces the credential binding, the upstream and
+        the route table on the configuration version read (412
+        PRECONDITION_FAILED otherwise). A route is named by its intent and
+        keeps its line, operation and method; a new route is added after the
+        last line. No route leaves the table, because the gateway cannot
+        withdraw one it published (409 GATEWAY_ROUTE_REMOVAL_UNAVAILABLE).
+        What is queued and not handed over yet is made with the new
+        configuration when it is sent; a RESUBMIT hands over again what the
+        gateway refused.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayRouteConfigurationChange'
+      responses:
+        '200':
+          description: The target with its new configuration
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption:
+    post:
+      operationId: resumeGatewayRouteTarget
+      summary: Record the generation of the pool and let the target send again
+      description: >-
+        A target sends nothing while it is paused: the gateway answered that
+        Fabric counted the generation of the pool wrong, refused the identity
+        of Fabric, or left the outcome of a route to its reconciliation. The
+        product owner records the generation confirmed with the gateway and a
+        reason; the target sends again from the next queued route. A
+        reconciliation the gateway settles resumes the target by itself.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayRouteResumption'
+      responses:
+        '200':
+          description: The target as it now stands
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}:
+    get:
+      operationId: getGatewayRouteSlot
+      summary: Read a slot of a gateway route target with the state of each route
+      description: >-
+        Whoever may read the slots of the asset reads it. The pointer is what
+        Fabric decided the pool serves; each route says how far it was handed
+        to the gateway, in Fabric's words, and what the gateway said of it
+        when last read, in the gateway's own sixteen words, with the release
+        the gateway last held it ACTIVE with. route_summary is ALL_ACTIVE
+        only when every route was read ACTIVE with the release the slot
+        points at and equal digests. A portal target's ACTIVE says nothing of
+        routes.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+      responses:
+        '200':
+          description: The slot and its routes
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayRouteSlot'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations:
+    get:
+      operationId: listGatewayRouteOperations
+      summary: Read a page of the operations of a gateway route slot in generation order
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - $ref: '#/components/parameters/AfterGeneration'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of slot operations
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationOperationList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: changeGatewayRouteSlot
+      summary: Activate, restore or resubmit the routes of a release on a gateway route target
+      description: >-
+        A publisher of the external provider API names the generation read
+        from the slot, as for changePublicationSlot, and the same checks
+        hold: an active product, a release clear of access blocks, and the
+        check it was prepared on. Every route of the table has to be an
+        operation of the release at the logical path of the route or under
+        it (409 ROUTE_NOT_IN_RELEASE). The pointer records the decision; the
+        routes are queued in the same transaction, one submission per line,
+        for the worker to hand to the gateway under the idempotency key
+        fabric-op:{operation_id}:{line}. ACTIVATE queues every route. RESTORE
+        returns to a release the slot served and queues the routes the
+        gateway was not read to hold ACTIVE with it; RESUBMIT does the same
+        for the release the slot points at, without moving the pointer, and
+        needs a reason. A route nothing is queued for is 409
+        RELEASE_ALREADY_ACTIVE. What the slot queued before and did not hand
+        over is superseded. The gateway cannot withdraw a route, so WITHDRAW
+        is 409 GATEWAY_WITHDRAW_UNAVAILABLE; a paused target takes nothing
+        (409 GATEWAY_TARGET_PAUSED). Only the asset the target was registered
+        for is published on it (409 ASSET_ORIGIN_MISMATCH).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/GatewayRouteTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key scoped to the slot. Reusing it with changed input is a conflict.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicationChange'
+      responses:
+        '200':
+          description: The committed slot operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationOperation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     bearerToken:
@@ -3007,6 +3381,12 @@ components:
   parameters:
     PublicationTargetId:
       name: publication_target_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Identifier'
+    GatewayRouteTargetId:
+      name: gateway_route_target_id
       in: path
       required: true
       schema:
@@ -3619,8 +3999,318 @@ components:
           format: int64
           minimum: 1
     PublicationAction:
+      description: >-
+        RESUBMIT is taken by gateway route targets only: it hands over again
+        the routes of the release a slot points at that did not take effect.
       type: string
-      enum: [ACTIVATE, WITHDRAW, RESTORE]
+      enum: [ACTIVATE, WITHDRAW, RESTORE, RESUBMIT]
+    GatewayEnvironment:
+      description: The environment of an egress pool, as the gateway names it
+      type: string
+      enum: [DEV, TEST, PROD]
+    GatewayRouteInput:
+      description: >-
+        A line of the route table: an operation of the external provider API
+        and the catalog row of the gateway it is published as, copied from
+        that row.
+      type: object
+      additionalProperties: false
+      required: [operation_id, method, intent_id, logical_path, authz_profile, policy_bundle_ref]
+      properties:
+        operation_id:
+          type: string
+          pattern: '^[a-z][a-z0-9_.-]{2,127}$'
+        method:
+          type: string
+          enum: [GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE]
+        intent_id:
+          description: The intent of the catalog row; it names the route for good.
+          type: string
+          pattern: '^gwi-[a-z0-9-]{3,64}$'
+        logical_path:
+          description: The path of the catalog row, under /providers/{provider_id}/.
+          type: string
+          maxLength: 512
+          pattern: '^(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+$'
+        authz_profile:
+          type: string
+          minLength: 3
+          maxLength: 100
+        policy_bundle_ref:
+          type: string
+          pattern: '^policy:[a-z0-9][a-z0-9._/-]{2,127}$'
+    GatewayRoute:
+      allOf:
+        - $ref: '#/components/schemas/GatewayRouteInput'
+        - type: object
+          required: [line]
+          properties:
+            line:
+              type: integer
+              minimum: 1
+              maximum: 64
+    GatewayRouteConfiguration:
+      description: What of a gateway route target follows the gateway catalog.
+      type: object
+      additionalProperties: false
+      required: [credential_binding_ref, upstream_hostname, upstream_port, upstream_tls, routes]
+      properties:
+        credential_binding_ref:
+          type: string
+          maxLength: 160
+          pattern: '^gatekeeper:[a-z0-9/_-]+$'
+        upstream_hostname:
+          type: string
+          maxLength: 253
+        upstream_port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        upstream_tls:
+          description: PLAIN_HTTP_SANDBOX_EXCEPTION never stands on a PROD pool.
+          type: string
+          enum: [VERIFY_REQUIRED, PLAIN_HTTP_SANDBOX_EXCEPTION]
+        routes:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/GatewayRouteInput'
+    GatewayRouteTargetRegistration:
+      type: object
+      additionalProperties: false
+      required: [api_asset_id, gateway_key, gateway_pool, gateway_environment, environment, provider_id, gateway_generation, configuration]
+      properties:
+        api_asset_id:
+          description: The external provider API the target publishes the routes of
+          $ref: '#/components/schemas/Identifier'
+        gateway_key:
+          description: The gateway endpoint in the worker's deployment configuration
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+        gateway_pool:
+          type: string
+          maxLength: 64
+          pattern: '^egress-(dev|test|prod)(-[a-z0-9]+)*$'
+        gateway_environment:
+          $ref: '#/components/schemas/GatewayEnvironment'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        provider_id:
+          $ref: '#/components/schemas/ProviderId'
+        gateway_generation:
+          description: The generation of the pool, as confirmed with the gateway
+          type: integer
+          format: int64
+          minimum: 0
+        configuration:
+          $ref: '#/components/schemas/GatewayRouteConfiguration'
+    GatewayRouteTarget:
+      type: object
+      additionalProperties: false
+      required: [gateway_route_target_id, product_id, api_asset_id, gateway_key, gateway_target_ref, gateway_pool,
+        gateway_environment, environment, provider_id, configuration_version, configuration, gateway_generation,
+        block_generation, created_at]
+      properties:
+        gateway_route_target_id:
+          $ref: '#/components/schemas/Identifier'
+        product_id:
+          $ref: '#/components/schemas/Identifier'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        gateway_key:
+          type: string
+        gateway_target_ref:
+          description: >-
+            The target_id of every envelope sent for the target,
+            fabric-target:{gateway_route_target_id}. The gateway-fabric
+            process is started with it.
+          type: string
+        gateway_pool:
+          type: string
+        gateway_environment:
+          $ref: '#/components/schemas/GatewayEnvironment'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        provider_id:
+          $ref: '#/components/schemas/ProviderId'
+        configuration_version:
+          type: integer
+          format: int64
+          minimum: 1
+        configuration:
+          type: object
+          additionalProperties: false
+          required: [credential_binding_ref, upstream_hostname, upstream_port, upstream_tls, routes]
+          properties:
+            credential_binding_ref:
+              type: string
+            upstream_hostname:
+              type: string
+            upstream_port:
+              type: integer
+            upstream_tls:
+              type: string
+              enum: [VERIFY_REQUIRED, PLAIN_HTTP_SANDBOX_EXCEPTION]
+            routes:
+              type: array
+              items:
+                $ref: '#/components/schemas/GatewayRoute'
+        gateway_generation:
+          description: The generation Fabric knows the pool holds
+          type: integer
+          format: int64
+          minimum: 0
+        paused:
+          description: Why the target sends nothing, when it does not
+          $ref: '#/components/schemas/GatewayPause'
+        block_generation:
+          type: integer
+          format: int64
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+    GatewayPause:
+      type: string
+      enum: [GENERATION_CONFLICT, GENERATION_UNCERTAIN, IDENTITY_REJECTED]
+    GatewayRouteTargetList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GatewayRouteTarget'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    GatewayRouteConfigurationChange:
+      type: object
+      additionalProperties: false
+      required: [expected_configuration_version, configuration]
+      properties:
+        expected_configuration_version:
+          type: integer
+          format: int64
+          minimum: 1
+        configuration:
+          $ref: '#/components/schemas/GatewayRouteConfiguration'
+    GatewayRouteResumption:
+      type: object
+      additionalProperties: false
+      required: [gateway_generation, reason]
+      properties:
+        gateway_generation:
+          type: integer
+          format: int64
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    GatewayReleaseState:
+      description: The gateway's own word for a route, as it was read. Fabric does not translate it.
+      type: string
+      enum: [DRAFT, VALIDATED, APPROVED, STAGED, APPLYING, OBSERVING, ACTIVE, REJECTED, CANCELED, FAILED,
+        PARTIAL, UNKNOWN, SUPERSEDED, WITHDRAW_REQUESTED, REVOKING, REVOKED]
+    GatewaySubmission:
+      description: >-
+        The latest submission of a route: how far it was handed to the
+        gateway (status, Fabric's word) and what the gateway said of it when
+        last read.
+      type: object
+      additionalProperties: false
+      required: [submission_id, operation_id, release_id, idempotency_key, status, attempts, queued_at]
+      properties:
+        submission_id:
+          $ref: '#/components/schemas/Identifier'
+        operation_id:
+          description: The slot operation that queued it
+          $ref: '#/components/schemas/Identifier'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUBMITTED, REJECTED, UNSENT_SUPERSEDED, STOPPED]
+        attempts:
+          type: integer
+          minimum: 0
+        last_error:
+          description: The gateway's reason for a refusal, or what went wrong with the last attempt
+          type: string
+        gateway_state:
+          $ref: '#/components/schemas/GatewayReleaseState'
+        desired_digest:
+          type: string
+        observed_digest:
+          type: string
+        read_at:
+          type: string
+          format: date-time
+        queued_at:
+          type: string
+          format: date-time
+        concluded_at:
+          type: string
+          format: date-time
+    GatewayRouteState:
+      type: object
+      additionalProperties: false
+      required: [line, operation_id, method, intent_id]
+      properties:
+        line:
+          type: integer
+          minimum: 1
+        operation_id:
+          type: string
+        method:
+          type: string
+        intent_id:
+          type: string
+        in_effect_release_id:
+          description: The release the gateway was last read to hold the route ACTIVE with
+          $ref: '#/components/schemas/Identifier'
+        latest_submission:
+          $ref: '#/components/schemas/GatewaySubmission'
+    GatewayRouteSlot:
+      type: object
+      additionalProperties: false
+      required: [gateway_route_target_id, api_asset_id, generation, visibility, blocked, route_summary, routes]
+      properties:
+        slot_id:
+          $ref: '#/components/schemas/Identifier'
+        gateway_route_target_id:
+          $ref: '#/components/schemas/Identifier'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        visibility:
+          type: string
+          enum: [EMPTY, ACTIVE, WITHDRAWN]
+        active_release_id:
+          $ref: '#/components/schemas/Identifier'
+        blocked:
+          description: >-
+            An access block covers what the slot points at. It stops Fabric
+            handing it over; it does not stop traffic on the gateway, which
+            only the gateway's revocation and blocking do.
+          type: boolean
+        paused:
+          $ref: '#/components/schemas/GatewayPause'
+        route_summary:
+          type: string
+          enum: [NOT_PUBLISHED, ALL_ACTIVE, IN_PROGRESS, NEEDS_ATTENTION]
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayRouteState'
     Health:
       type: object
       required: [status]

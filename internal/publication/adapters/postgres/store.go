@@ -17,11 +17,14 @@ type Store struct{ db *bentopostgres.DB }
 
 func NewStore(db *bentopostgres.DB) *Store { return &Store{db: db} }
 
-const targetFields = `target_id, product_id, audience_config_id, portal_key, audience, environment, block_generation, created_at`
+// targetFields reads a target of either kind. A gateway route target has no
+// audience configuration, portal or audience, and reads them as empty.
+const targetFields = `target_id, product_id, kind, coalesce(audience_config_id::text, ''), coalesce(portal_key, ''),
+       coalesce(audience, ''), environment, block_generation, created_at`
 
 func scanTarget(row pgx.Row) (domain.Target, error) {
 	var t domain.Target
-	err := row.Scan(&t.ID, &t.ProductID, &t.AudienceConfigID, &t.PortalKey, &t.Audience, &t.Environment, &t.BlockGeneration, &t.CreatedAt)
+	err := row.Scan(&t.ID, &t.ProductID, &t.Kind, &t.AudienceConfigID, &t.PortalKey, &t.Audience, &t.Environment, &t.BlockGeneration, &t.CreatedAt)
 	return t, err
 }
 
@@ -39,6 +42,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (product_id, audience_config_id,
 		return domain.Target{}, false, fmt.Errorf("record publication target: %w", err)
 	}
 	if result.RowsAffected() == 1 {
+		target.Kind = domain.KindPortal
 		return target, true, nil
 	}
 	const byScope = `SELECT ` + targetFields + ` FROM publication.target
@@ -72,7 +76,7 @@ func (s *Store) Targets(ctx context.Context, productID string, after *ports.Targ
 		return nil, err
 	}
 	const query = `SELECT ` + targetFields + ` FROM publication.target
-WHERE product_id = $1 AND ($3::timestamptz IS NULL OR (created_at, target_id) > ($3, $4::uuid))
+WHERE product_id = $1 AND kind = 'PORTAL' AND ($3::timestamptz IS NULL OR (created_at, target_id) > ($3, $4::uuid))
 ORDER BY created_at, target_id LIMIT $2`
 	var at *time.Time
 	var id *string

@@ -77,6 +77,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.40.0 按 [ADR-0009](decisions/ADR-0009.md) 第 1 条区分资产的来源（[CR-0003](decisions/CR-0003.md)）。登记时可以指定 `origin` 为 `EXTERNAL_PROVIDER`，并给出与网关相同的 `provider_id`，登记的就是外部提供方 API：IDP 工作负载经出站网关调用的提供方 HTTP 接口。来源登记后不能修改。这类资产只能发布到受众为 `internal` 的门户目标，其他目标答 409 `ASSET_ORIGIN_MISMATCH`。门户的「登记 API 资产」可以选择来源，列表和详情标出外部提供方。先执行 `fabric-migrate -apply` 应用 `apicatalog/002_asset_origin`，再更换全部 API 进程；不需要重新授权。全部换完之前不要登记外部提供方 API。[实现说明](docs/F03_Domain_and_Data_Model.md#516-外部提供方-apiadr-00090400)
 
+管理 API 0.41.0 按 [ADR-0009](decisions/ADR-0009.md) 第 3、4、8 条新增网关路由目标。产品负责人为一个外部提供方 API 登记目标，抄录网关目录里的池、提供方、凭证绑定、上游和路由表，并给出核实过的代次。发布人在这个目标上激活、恢复或重提（新动作 `RESUBMIT`）Release。路由表每一行都要是 Release 的一个操作。槽位记下 Fabric 的决定，同一事务里每条路由排一条提交条目，幂等键为 `fabric-op:{操作}:{行号}`。网关没有撤回，所以网关路由目标不能撤回，路由也不能从表里删除。槽位读取逐条给出路由状态和汇总。新增 8 个操作，共 65 个。本版本只把路由排进队列，worker 还不向网关提交。先执行 `fabric-migrate -apply`，再执行 `fabric-migrate -apply -grant-to <application_role>`，然后更换全部 API 进程，全部换完以后再登记网关路由目标。[实现说明](docs/F03_Domain_and_Data_Model.md#517-网关路由目标和提交条目adr-00090410)
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。
