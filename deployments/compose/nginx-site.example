@@ -1,0 +1,55 @@
+# The site of the Engineering Portal on the host's nginx. Replace the name
+# and, if LOGIN_PORT is another, the port. TLS ends here; everything goes to
+# the login proxy, which is the only thing the deployment publishes for it.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name fabric.example.com;
+    server_tokens off;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name fabric.example.com;
+    server_tokens off;
+
+    ssl_certificate /etc/letsencrypt/live/fabric.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fabric.example.com/privkey.pem;
+
+    # The portal sets its own Content-Security-Policy and Referrer-Policy.
+    add_header Strict-Transport-Security "max-age=63072000" always;
+    add_header X-Content-Type-Options nosniff always;
+
+    # An import carries at most 40 KB of contract and a debug request 1 MiB.
+    client_max_body_size 2m;
+
+    location / {
+        proxy_pass http://127.0.0.1:38180;
+        proxy_http_version 1.1;
+        # The portal compares the host with the origin of a request that changes something.
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 2s;
+        # A debug request may take the portal 20 seconds.
+        proxy_read_timeout 35s;
+        proxy_send_timeout 35s;
+        # The answer to a login sets the session cookie beside other headers.
+        proxy_buffer_size 16k;
+        proxy_buffers 8 16k;
+    }
+}

@@ -1,0 +1,146 @@
+# The internal side of Fabric on one host: the management API and the
+# Engineering Portal, behind the organization's OIDC login. README.md says how
+# it is installed and what it leaves out.
+#
+#   browser -> the host's TLS proxy -> login -> portal -> api -> postgres
+#
+# login is the only way in from outside. It signs the browser in at the issuer
+# and hands the portal each request with the access token of the session; the
+# portal passes the token on, and the API decides by it. The API is also
+# published on the loopback for health checks; it answers nothing without a
+# token of its own audience.
+#
+# Settings are in .env (see .env.example) and secrets in secrets/*.env, which
+# init-secrets.sh writes once. Nothing binds an address other than 127.0.0.1.
+
+name: idp-api-fabric
+
+x-fabric: &fabric
+  image: ${FABRIC_IMAGE:?see .env.example}
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [fabric]
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?see .env.example}
+    restart: unless-stopped
+    # POSTGRES_PASSWORD and FABRIC_APP_PASSWORD. fabric owns the schema and
+    # only fabric-migrate connects as it; the processes connect as fabric_app.
+    env_file: [secrets/postgres.env]
+    environment:
+      POSTGRES_USER: fabric
+      POSTGRES_DB: fabric
+      # The framework's read-only schema check requires UTF8.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP, not the unix socket: while the image initializes, a temporary
+      # server answers on the socket only and then goes away.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fabric -d fabric"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    networks: [fabric]
+
+  # Runs once at every start and is done before the API comes up: a new image
+  # brings its migrations with it.
+  migrate:
+    <<: *fabric
+    restart: "no"
+    entrypoint: ["/usr/local/bin/fabric-migrate", "-apply", "-grant-to", "fabric_app"]
+    env_file: [secrets/migrate.env]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *fabric
+    entrypoint: ["/usr/local/bin/fabric-api"]
+    env_file: [secrets/api.env]
+    environment:
+      IDP_FABRIC_HTTP_ADDR: 0.0.0.0:8080
+      IDP_FABRIC_OIDC_ISSUER: ${OIDC_ISSUER:?see .env.example}
+      IDP_FABRIC_OIDC_AUDIENCE: ${OIDC_AUDIENCE:?see .env.example}
+      IDP_FABRIC_OIDC_JWKS_URL: ${OIDC_JWKS_URL:?see .env.example}
+      IDP_FABRIC_PLATFORM_ADMIN_SUBJECTS: ${PLATFORM_ADMIN_SUBJECTS:-[]}
+    ports:
+      - "127.0.0.1:${API_PORT:?see .env.example}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  portal:
+    <<: *fabric
+    entrypoint: ["/usr/local/bin/fabric-portal"]
+    environment:
+      IDP_FABRIC_PORTAL_HTTP_ADDR: 0.0.0.0:8081
+      IDP_FABRIC_PORTAL_API_URL: http://api:8080
+      IDP_FABRIC_PORTAL_DEBUG_TARGETS: ${PORTAL_DEBUG_TARGETS:-}
+    depends_on: [api]
+
+  # The sessions of the login proxy. They are kept here and not in the cookie
+  # so that one refresh of a session's tokens serves all the requests that
+  # wait for it: the issuer rotates the refresh token at each use. Nothing is
+  # written to disk, and a restart signs everyone out.
+  sessions:
+    image: ${REDIS_IMAGE:?see .env.example}
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    # The image's own user: started as root it would change the owner of
+    # /data, which the dropped capabilities forbid.
+    user: "999:1000"
+    read_only: true
+    tmpfs: ["/data:uid=999,gid=1000,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [fabric]
+
+  login:
+    image: ${LOGIN_IMAGE:?see .env.example}
+    restart: unless-stopped
+    command: ["--alpha-config=/etc/oauth2-proxy.yaml"]
+    # OIDC_CLIENT_SECRET and OAUTH2_PROXY_COOKIE_SECRET.
+    env_file: [secrets/login.env]
+    environment:
+      OIDC_ISSUER: ${OIDC_ISSUER:?see .env.example}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?see .env.example}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?see .env.example}
+      OAUTH2_PROXY_REDIRECT_URL: ${PUBLIC_URL:?see .env.example}/oauth2/callback
+      # Who may sign in is the issuer's to say; Fabric then decides by subject.
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      # The host's TLS proxy reaches this container through the bridge.
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      # __Host- keeps a sibling site of the same parent domain from setting it.
+      OAUTH2_PROXY_COOKIE_NAME: __Host-fabric
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      # Shorter than the life of an access token, so the portal never passes on
+      # one that is about to end.
+      OAUTH2_PROXY_COOKIE_REFRESH: ${SESSION_REFRESH:-5m}
+      OAUTH2_PROXY_SESSION_STORE_TYPE: redis
+      OAUTH2_PROXY_REDIS_CONNECTION_URL: redis://sessions:6379
+      # A call of the page that has no session is answered 401, not a redirect.
+      OAUTH2_PROXY_API_ROUTES: ^/api/
+    volumes:
+      - ./oauth2-proxy.yaml:/etc/oauth2-proxy.yaml:ro
+    ports:
+      - "127.0.0.1:${LOGIN_PORT:?see .env.example}:4180"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [portal, sessions]
+    networks: [fabric]
+
+volumes:
+  pgdata:
+
+networks:
+  fabric:

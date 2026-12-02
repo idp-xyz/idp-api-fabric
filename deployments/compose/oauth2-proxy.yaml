@@ -1,0 +1,49 @@
+# The login proxy in front of the Engineering Portal (oauth2-proxy, its alpha
+# configuration). It signs a browser in at the OIDC issuer and puts the access
+# token of the session on every request it hands to the portal. ${NAME} is
+# taken from the environment of the container.
+server:
+  bindAddress: 0.0.0.0:4180
+
+upstreamConfig:
+  upstreams:
+    - id: portal
+      path: /
+      uri: http://portal:8081
+      # The portal compares the host with the origin of a request that changes something.
+      passHostHeader: true
+
+# What the portal receives is the access token: the API accepts a token
+# addressed to it, and an ID token is addressed to the client. A header of this
+# name sent by the browser is replaced.
+injectRequestHeaders:
+  - name: Authorization
+    values:
+      - claimSource:
+          claim: access_token
+          prefix: "Bearer "
+
+providers:
+  - id: issuer
+    name: IDP
+    provider: oidc
+    clientID: ${OIDC_CLIENT_ID}
+    clientSecret: ${OIDC_CLIENT_SECRET}
+    # offline_access asks for the refresh token the session is kept with.
+    scope: openid profile email offline_access
+    code_challenge_method: S256
+    # Without it the access token is addressed to the issuer's default audience.
+    loginURLParameters:
+      - name: audience
+        default:
+          - ${OIDC_AUDIENCE}
+    oidcConfig:
+      issuerURL: ${OIDC_ISSUER}
+      audienceClaims:
+        - aud
+      userIDClaim: sub
+      emailClaim: email
+      # Fabric knows a caller by issuer and subject and never by e-mail
+      # address, so an unverified address does not refuse the login.
+      insecureAllowUnverifiedEmail: true
+      insecureSkipNonce: false
