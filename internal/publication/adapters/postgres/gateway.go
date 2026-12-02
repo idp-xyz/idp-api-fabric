@@ -303,12 +303,18 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', $9)`,
 	return nil
 }
 
-const submissionFields = `s.submission_id, s.target_id, s.slot_id, s.operation_id, s.line, s.release_id, s.check_run_id,
+// submissionColumns and submissionFrom read a submission with the digests of
+// its latest read.
+const submissionColumns = `s.submission_id, s.target_id, s.slot_id, s.operation_id, s.line, s.release_id, s.check_run_id,
        s.idempotency_key, s.queued_at, s.status, s.attempts, coalesce(s.last_error, ''), coalesce(s.gateway_state, ''),
-       coalesce(rb.desired_digest, ''), coalesce(rb.observed_digest, ''), s.read_at, s.concluded_at
+       coalesce(rb.desired_digest, ''), coalesce(rb.observed_digest, ''), s.read_at, s.concluded_at`
+
+const submissionFrom = `
 FROM publication.gateway_submission s
 LEFT JOIN LATERAL (SELECT desired_digest, observed_digest FROM publication.gateway_readback r
                    WHERE r.submission_id = s.submission_id ORDER BY r.read_at DESC, r.readback_id DESC LIMIT 1) rb ON true`
+
+const submissionFields = submissionColumns + submissionFrom
 
 func scanSubmission(row pgx.Row) (domain.Submission, error) {
 	var q domain.Submission

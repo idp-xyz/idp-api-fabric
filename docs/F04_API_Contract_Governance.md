@@ -752,6 +752,26 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 - 本版本只把路由排进队列，worker 还不向网关提交；提交和回读（ADR-0009 第 6、7 条）在下一版本。
 - 升级先执行 `fabric-migrate -apply` 应用 `publication/002_gateway_route_targets`，再执行 `fabric-migrate -apply -grant-to <application_role>` 授予五张新表的权限，然后更换全部 API 进程。缺少迁移或权限时新进程拒绝启动。旧进程把所有目标都当门户目标读，读到网关路由目标会出错，所以全部进程换完以后再登记网关路由目标。
 
+### 11.14 向网关提交的发布意图（ADR-0009 第 4、6 条，0.41.0 之后的构建）
+
+Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`info.version` 1.0.0，DRAFT）的客户端。契约与网关提交 `2d86c43` 的实现不一致处，按实现发送（ADR-0009 问题 6；CR-0003 决定 5）。管理 API 契约不变。
+
+| 字段 | Fabric 送的值 |
+|---|---|
+| `idempotency_key` | `fabric-op:{operation_id}:{行号}`，重试不变 |
+| `release_ref` | `fabric-release:{release_id}` |
+| `target_id` | 目标的 `gateway_target_ref` |
+| `intent.intent_id`、`operation_id`、`logical_path`、`authz_profile`、`policy_bundle_ref` | 路由表这一行 |
+| `intent.allowed_methods` | 这一行唯一的方法 |
+| `intent.gateway_pool`、`environment`、`provider_id` | 目标的池、网关环境、提供方 |
+| `intent.upstream_hostname`、`upstream_port`、`upstream_tls`、`credential_binding_ref` | 目标的配置 |
+| `intent.traffic_class`、`redirect_policy`、`provider_account_strategy`、`transport` | `EGRESS`、`DENY`、`GATEKEEPER_DECISION_BINDING`、`HTTP` |
+| `intent.contract_ref` | `fabric-asset:{api_asset_id}` |
+| `intent.approval_ref` | `fabric-release:{release_id}/check-run:{check_run_id}` |
+| `intent.expected_generation` | 第一次发送时 Fabric 记下的已知代次 |
+
+不送 `upstream_sni`、`route_priority`、`route_id`、`path_match_mode`、`rewrite_path_prefix`。网关的回答按 `{"error", "reason"}` 里的原因词分支，见 [fabric-worker 说明](../cmd/fabric-worker/README.md) 的表。提交等 60 秒，读状态等 10 秒。这两个数是网关回环套件客户端用的，不是网关承诺的上限（问题 12）。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。
