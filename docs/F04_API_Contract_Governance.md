@@ -724,6 +724,14 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 - 事件 Release 制品格式为 `fabric-asyncapi-source/v1`，包含原始文件、路径和摘要。事件制品通过已授权的槽位读出。访问阻断按 §11.6 和 §11.8 检查。实际 Broker 联调仍使用 V1 验收流程。
 - 升级先应用 `contractregistry/007_revision_specification`。历史修订的规范记为 `OPENAPI`，制品字节和摘要沿用原记录。现有的 57 个管理操作继续适用。调用方需要适配新增的 `specification` 字段、扩展后的规范版本及制品格式枚举。部署完成后再导入事件契约。
 
+### 11.12 外部提供方 API（ADR-0009，0.40.0）
+
+- `registerAsset` 的请求增加可选的 `origin`（`IDP_OWNED`、`EXTERNAL_PROVIDER`，缺省为 `IDP_OWNED`）和 `provider_id`（`^[a-z][a-z0-9-]{1,63}$`）。`EXTERNAL_PROVIDER` 必须带 `provider_id`，`IDP_OWNED` 不能带；外部提供方的 `EVENT` 资产不接受。这三种情形答 422 `REQUEST_UNPROCESSABLE`，`provider_id` 格式不对是请求校验的 400。
+- `APIAsset` 增加必有的 `origin` 和只在外部提供方时出现的 `provider_id`。`getAsset`、`listAssets` 和登记的应答都带上。把 `APIAsset` 当作封闭对象校验的客户端要先升级。
+- `changePublicationSlot` 在受众不是 `internal` 的门户目标上激活或恢复外部提供方 API，答 409 `ASSET_ORIGIN_MISMATCH`。撤回不受影响。
+- 升级先执行 `fabric-migrate -apply`，应用 `apicatalog/002_asset_origin`，不需要重新授权；再更换全部 API 进程。旧进程在迁移后的库上照常登记 IDP 自有资产，但读不出来源，所以全部换完之前不要登记外部提供方 API。管理操作仍是 57 个。
+- 外部提供方 API 的四条检查规则、`x-idp-provider-auth` 扩展（ADR-0009 第 2 条）和网关路由目标（第 3–8 条）尚未实现。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。
