@@ -13,8 +13,11 @@ import (
 
 type Comparator struct{}
 
+// Version 2 tells a change of how an external provider is called
+// (x-idp-provider-auth, ADR-0009 §2) as risky, where version 1 left it among
+// the document changes it could not judge.
 func (Comparator) Tool() domain.Tool {
-	return domain.Tool{Name: "fabric-openapi-compatibility", Version: "1"}
+	return domain.Tool{Name: "fabric-openapi-compatibility", Version: "2"}
 }
 
 // Compare classifies changes to recorded, bounded OpenAPI 3.1.2 inputs.
@@ -44,8 +47,14 @@ func (Comparator) Compare(baseline, candidate domain.Source) domain.Comparison {
 	if !equalExcept(oldComponents, newComponents, "securitySchemes") {
 		diff.add(domain.Unknown, "COMPONENTS_CHANGED", "/components")
 	}
+	// The gateway calls the provider as the binding of its credential says;
+	// another scheme or another place for the credential asks for another
+	// binding before the routes work.
+	if changed(before, after, "x-idp-provider-auth") {
+		diff.add(domain.Risky, "PROVIDER_AUTH_CHANGED", "/x-idp-provider-auth")
+	}
 	if !equalExcept(objectAt(before, "info"), objectAt(after, "info"), "title", "summary", "description", "version") ||
-		!equalExcept(before, after, "info", "externalDocs", "paths", "security", "components") {
+		!equalExcept(before, after, "info", "externalDocs", "paths", "security", "components", "x-idp-provider-auth") {
 		diff.add(domain.Unknown, "DOCUMENT_CHANGED", "")
 	}
 	diff.paths(objectAt(before, "paths"), objectAt(after, "paths"))

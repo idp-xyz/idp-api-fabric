@@ -113,6 +113,10 @@ type Source struct {
 	Files         []SourceFile
 	Digest        string
 	Closure       ReferenceClosure
+	// ProviderID names the external provider whose API the revision
+	// describes, as the gateway names it, and is empty for an API of IDP.
+	// It decides the policy the revision is checked under (PolicyFor).
+	ProviderID string
 }
 
 // ReferenceClosure records revalidation of the submitted file closure

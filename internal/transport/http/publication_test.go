@@ -175,7 +175,7 @@ func TestTheContractStatesPublicationAsTheModelDoes(t *testing.T) {
 			t.Errorf("the contract requires %v of %s, the model a reason", got, name)
 		}
 	}
-	if got, want := schemas["PublicationAction"].Value.Enum, []any{string(domain.Activate), string(domain.Withdraw), string(domain.Restore)}; !reflect.DeepEqual(got, want) {
+	if got, want := schemas["PublicationAction"].Value.Enum, []any{string(domain.Activate), string(domain.Withdraw), string(domain.Restore), string(domain.Resubmit)}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the contract states the actions %v, the model %v", got, want)
 	}
 	// What a slot can be said to be is what the model says of one.

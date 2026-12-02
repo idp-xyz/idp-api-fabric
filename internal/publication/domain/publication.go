@@ -25,9 +25,13 @@ type Request struct {
 	CorrelationID string
 }
 
+// Target is a publication target. A portal target has an audience
+// configuration, a portal key and an audience; a gateway route target has
+// none of them (GatewayTarget).
 type Target struct {
 	ID               string
 	ProductID        string
+	Kind             TargetKind
 	AudienceConfigID string
 	PortalKey        string
 	Audience         string
@@ -145,6 +149,10 @@ func (c Change) Validate() error {
 		if c.ReleaseID == "" || c.Reason == "" {
 			return ErrInvalid
 		}
+	case Resubmit:
+		if c.ReleaseID != "" || c.Reason == "" {
+			return ErrInvalid
+		}
 	default:
 		return ErrInvalid
 	}
@@ -157,22 +165,27 @@ func (c Change) Validate() error {
 func (c Change) KeyDigest() string { return fmt.Sprintf("%x", sha256.Sum256([]byte(c.IdempotencyKey))) }
 
 func (op Operation) Matches(c Change, actor Principal) bool {
-	return op.By == actor && op.Generation-1 == c.ExpectedGeneration &&
-		op.Action == c.Action && op.ReleaseID == c.ReleaseID && op.Reason == c.Reason
+	return op.By == actor && op.Generation-1 == c.ExpectedGeneration && op.Action == c.Action &&
+		(op.ReleaseID == c.ReleaseID || c.Action == Resubmit) && op.Reason == c.Reason
 }
 
 func (s Slot) Operation(c Change, id string, by Principal, at time.Time) (Operation, error) {
+	release := c.ReleaseID
 	switch {
 	case s.Generation != c.ExpectedGeneration:
 		return Operation{}, ErrGeneration
-	case c.Action == Withdraw && s.ActiveReleaseID == "":
+	case (c.Action == Withdraw || c.Action == Resubmit) && s.ActiveReleaseID == "":
 		return Operation{}, ErrNoActiveRelease
+	case c.Action == Resubmit:
+		// A resubmission keeps the pointer and records the release it
+		// hands over again.
+		release = s.ActiveReleaseID
 	case c.Action != Withdraw && c.ReleaseID == s.ActiveReleaseID:
 		return Operation{}, ErrAlreadyActive
 	}
 	return Operation{
 		ID: id, SlotID: s.ID, Generation: s.Generation + 1, Action: c.Action, PreviousReleaseID: s.ActiveReleaseID,
-		ReleaseID: c.ReleaseID, Reason: c.Reason, By: by, At: at,
+		ReleaseID: release, Reason: c.Reason, By: by, At: at,
 	}, nil
 }
 

@@ -75,6 +75,20 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.39.0 实现 V1 事件契约的基础流程。事件资产可导入 AsyncAPI 3.1.0、运行离线检查、准备 Release 并通过授权发布槽位读取制品。事件规范和版本可在修订详情查看。先执行 `fabric-migrate -apply` 应用 `contractregistry/007_revision_specification`，升级所有 API 副本及严格校验响应的客户端后再导入事件契约。 [契约与升级说明](docs/F04_API_Contract_Governance.md#1111-asyncapi-事件契约0390)
 
+管理 API 0.40.0 按 [ADR-0009](decisions/ADR-0009.md) 第 1 条区分资产的来源（[CR-0003](decisions/CR-0003.md)）。登记时可以指定 `origin` 为 `EXTERNAL_PROVIDER`，并给出与网关相同的 `provider_id`，登记的就是外部提供方 API：IDP 工作负载经出站网关调用的提供方 HTTP 接口。来源登记后不能修改。这类资产只能发布到受众为 `internal` 的门户目标，其他目标答 409 `ASSET_ORIGIN_MISMATCH`。门户的「登记 API 资产」可以选择来源，列表和详情标出外部提供方。先执行 `fabric-migrate -apply` 应用 `apicatalog/002_asset_origin`，再更换全部 API 进程；不需要重新授权。全部换完之前不要登记外部提供方 API。[实现说明](docs/F03_Domain_and_Data_Model.md#516-外部提供方-apiadr-00090400)
+
+管理 API 0.41.0 按 [ADR-0009](decisions/ADR-0009.md) 第 3、4、8 条新增网关路由目标。产品负责人为一个外部提供方 API 登记目标，抄录网关目录里的池、提供方、凭证绑定、上游和路由表，并给出核实过的代次。发布人在这个目标上激活、恢复或重提（新动作 `RESUBMIT`）Release。路由表每一行都要是 Release 的一个操作。槽位记下 Fabric 的决定，同一事务里每条路由排一条提交条目，幂等键为 `fabric-op:{操作}:{行号}`。网关没有撤回，所以网关路由目标不能撤回，路由也不能从表里删除。槽位读取逐条给出路由状态和汇总。新增 8 个操作，共 65 个。本版本只把路由排进队列，worker 还不向网关提交。先执行 `fabric-migrate -apply`，再执行 `fabric-migrate -apply -grant-to <application_role>`，然后更换全部 API 进程，全部换完以后再登记网关路由目标。[实现说明](docs/F03_Domain_and_Data_Model.md#517-网关路由目标和提交条目adr-00090410)
+
+0.41.0 之后的构建（契约不变）由 `fabric-worker` 把排队的路由交给网关（ADR-0009 第 6、7 条）。设置 `IDP_FABRIC_GATEWAYS`（端点、服务端证书名和 CA，按 `gateway_key`）和工作负载证书文件后，Worker 以 mTLS 一次一条地提交发布意图，读回状态，跟踪池的代次。代次对不上、身份被拒、或者网关把路由交给对账时，目标暂停。2026-12-01 在本机对着网关提交 `2d86c43` 的真实 `gateway-fabric`、`gateway-authz` 和 agentgateway 1.7.0 做了 P0，13/13 项通过：四条路由全部生效，代次与网关一致，网关记录的批准引用是 Release 和检查。这不是验收。[Worker 说明和 P0 记录](cmd/fabric-worker/README.md#网关路由提交)
+
+同一批构建按 ADR-0009 第 2 条检查外部提供方 API。它在自己的规则集下检查：基线的 23 条，加上 F04-GOV-029–032，共 27 条。IDP 自有资产的策略摘要不变。四条规则是：
+- 操作名是网关能路由的格式；
+- 路径都在 `/providers/{provider_id}/` 下，不可豁免；
+- 用新登记的扩展 `x-idp-provider-auth` 说明网关怎样调用提供方；
+- 网关拒收的九个敏感键不带字面值，不可豁免。
+
+兼容性比较器升到版本 2，`x-idp-provider-auth` 变化判为 `RISKY`。升级后，带对比基线的检查要重跑一次，才能准备新的 Release。[规则说明](docs/F04_API_Contract_Governance.md#1115-外部提供方-api-的检查规则adr-0009-第-2-条0410-之后的构建)
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。
@@ -238,8 +252,8 @@ python scripts/verify_manifest.py
 - [ADR-0008](decisions/ADR-0008.md)：检查之外执行的 10 条规则如何计入检查结论，状态仍为 Proposed。CR-0001 之后没有评审人读检查结论，开发侧建议不再推进，留待 Governance Owner 关闭。
 - [CR-0001](decisions/CR-0001.md)：内部使用不再设审批，准备 Release 以检查为准，已决定，管理 API 0.37.0 已实现（PR #74）。设计正文已同步：AC-03、AC-35、AC-50、AC-51 退役，AC-04 去掉 `decision.valid`，AC-52–AC-54 只读历史；F04-GOV-016、025 的含义变化只写在 F04 §11.4，规则登记表不改。
 - [CR-0002](decisions/CR-0002.md)：内部使用从简，裁决四处设计与实现不一致，已决定（项目开发负责人，2026-11-26）。按编号下载看这个 Release 的阻断，管理 API 0.38.0 已实现；审计员看到行动人的原值、平台管理员留在部署配置、暂不建 `AssetSearchIndex` 三项只改文档。设计正文、F05 资产和 MANIFEST 已同步。
-- [ADR-0009](decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，状态 Proposed。外部提供方 API 是资产的一种来源，网关路由目标是发布目标的第二种，一次激活按路由表展开成若干条发布意图，`approval_ref` 指向 Fabric 的 Release 和它的检查；附 20 个需与网关负责人对齐的问题。
-- [CR-0003](decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变，已决定（项目开发负责人，2026-11-26）。外部提供方 API 单设一个平台产品；网关路由沿用 CR-0001、不另设确认，待网关负责人书面接受。实现前先与网关负责人对齐 ADR-0009 的问题，F01–F08 正文随实现同步。
+- [ADR-0009](decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，状态 Accepted。外部提供方 API 是资产的一种来源，网关路由目标是发布目标的第二种，一次激活按路由表展开成若干条发布意图，`approval_ref` 指向 Fabric 的 Release 和它的检查。2026-12-01 已接受：网关由项目开发负责人兼任负责人，答复了 20 个问题，并接收了与网关有关的各条。
+- [CR-0003](decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变，已决定（项目开发负责人，2026-11-26）。外部提供方 API 单设一个平台产品；网关路由沿用 CR-0001、不另设确认，网关一侧 2026-12-01 接受。实现不等网关负责人的答复，按网关提交 `2d86c43` 的现有接口来做（决定 5，2026-12-01）；管理 API 0.40.0 起分批实现，F01–F08 正文随实现同步。
 
 **注意**：本阶段所谓通过仅指文档、矩阵、脚本与压缩包的静态一致性；不存在真实渗透、安全审计、IAM/Gateway/CDN 联调或生产恢复测试 PASS。F06 双门户设计已完成；下一阶段应依据 `docs/README.md` 的 F07 交接约束开展工程实现与质量设计。
 

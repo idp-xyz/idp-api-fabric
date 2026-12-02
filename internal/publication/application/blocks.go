@@ -31,7 +31,7 @@ func (s *Publication) BlockAccess(ctx context.Context, request domain.Request, r
 		if err := s.deps.Authority.Security(tx, request, false); err != nil {
 			return err
 		}
-		target, err := s.target(tx, request, ports.EditBlock)
+		target, err := s.anyTarget(tx, request, ports.EditBlock)
 		if err != nil {
 			return err
 		}
@@ -54,6 +54,16 @@ func (s *Publication) BlockAccess(ctx context.Context, request domain.Request, r
 			}
 			return ErrBlockExists
 		}
+		// What a gateway route target has not handed over yet is not handed
+		// over; what it has stays with the gateway (ADR-0009 §8).
+		if target.Kind == domain.KindGatewayRoute {
+			if err := s.gatewayReady(); err != nil {
+				return err
+			}
+			if err := s.deps.Gateway.CancelBlocked(tx, block, block.CreatedAt); err != nil {
+				return err
+			}
+		}
 		return s.record(tx, request, action, "AC-06", "AccessBlock", block.ID, ports.Event{
 			Name: "access_block.created", Aggregate: "access_block", AggregateID: block.ID, AggregateVersion: 1,
 			TargetID: target.ID, AssetID: block.AssetID, ReleaseID: block.ReleaseID, BlockGeneration: block.Generation, At: block.CreatedAt,
@@ -72,7 +82,7 @@ func (s *Publication) ClearBlock(ctx context.Context, request domain.Request, id
 		if err := s.deps.Authority.Security(tx, request, true); err != nil {
 			return err
 		}
-		target, err := s.target(tx, request, ports.EditBlock)
+		target, err := s.anyTarget(tx, request, ports.EditBlock)
 		if err != nil {
 			return err
 		}
@@ -95,12 +105,16 @@ func (s *Publication) ClearBlock(ctx context.Context, request domain.Request, id
 		}
 		// Clearing a deny cannot make a hidden release visible as a side
 		// effect. Restore is a separate CAS command with checks of its own.
-		active, err := s.deps.Store.HasActiveRelease(tx, block)
-		if err != nil {
-			return err
-		}
-		if active {
-			return ErrWithdrawFirst
+		// A block of a gateway route target hid nothing: the gateway kept
+		// serving what it had, and a route cannot be withdrawn there.
+		if target.Kind != domain.KindGatewayRoute {
+			active, err := s.deps.Store.HasActiveRelease(tx, block)
+			if err != nil {
+				return err
+			}
+			if active {
+				return ErrWithdrawFirst
+			}
 		}
 		block.ClearGeneration = target.BlockGeneration + 1
 		block.ClearedAt = s.now()
@@ -131,7 +145,7 @@ func (s *Publication) GetBlock(ctx context.Context, request domain.Request, id s
 		if err := s.deps.Authority.ReadBlocks(tx, request); err != nil {
 			return err
 		}
-		target, err := s.target(tx, request, ports.Unlocked)
+		target, err := s.anyTarget(tx, request, ports.Unlocked)
 		if err != nil {
 			return err
 		}
@@ -154,7 +168,7 @@ func (s *Publication) ListBlocks(ctx context.Context, request domain.Request, af
 		if err := s.deps.Authority.ReadBlocks(tx, request); err != nil {
 			return err
 		}
-		target, err := s.target(tx, request, ports.Unlocked)
+		target, err := s.anyTarget(tx, request, ports.Unlocked)
 		if err != nil {
 			return err
 		}

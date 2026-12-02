@@ -88,6 +88,9 @@ type AssetAccess struct {
 	ArtifactReader bool
 	Publisher      bool
 	Active         bool
+	// ProviderID names the external provider whose API the asset is. It is
+	// empty for an API of IDP.
+	ProviderID string
 }
 
 // ReadableAsset is an asset whose slots a caller reads, with the workspace

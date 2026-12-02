@@ -1,5 +1,13 @@
-# Go build and test outputs
+# Go build and test outputs. `go build ./cmd/<name>` run at the root writes
+# the binary there.
 /bin/
+/fabric-api
+/fabric-developer-portal
+/fabric-devidp
+/fabric-import
+/fabric-migrate
+/fabric-portal
+/fabric-worker
 coverage.out
 *.test
 *.prof

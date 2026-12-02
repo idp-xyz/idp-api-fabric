@@ -40,13 +40,15 @@ WHERE s.product_id = $1 AND s.target_id = $2 AND s.generation > 0
 ORDER BY o.occurred_at, s.slot_id
 LIMIT $6`
 
-const slotsOfAsset = `SELECT t.target_id, t.product_id, t.audience_config_id, t.portal_key, t.audience, t.environment,
+// The slots of an asset are those of its portal targets; a gateway route
+// target reads its own slot.
+const slotsOfAsset = `SELECT t.target_id, t.product_id, t.kind, t.audience_config_id, t.portal_key, t.audience, t.environment,
        t.block_generation, t.created_at,
        s.slot_id, s.api_asset_id, coalesce(s.active_release_id::text, ''), s.generation, o.occurred_at
 FROM publication.target t
 JOIN publication.slot s ON s.target_id = t.target_id AND s.api_asset_id = $2 AND s.generation > 0
 JOIN publication.operation o ON o.slot_id = s.slot_id AND o.generation = 1
-WHERE t.product_id = $1
+WHERE t.product_id = $1 AND t.kind = 'PORTAL'
   AND (o.occurred_at, s.slot_id) > (coalesce($3, '-infinity'::timestamptz), coalesce($4, '00000000-0000-0000-0000-000000000000'::uuid))
 ORDER BY o.occurred_at, s.slot_id
 LIMIT $5`
@@ -106,7 +108,7 @@ func (s *Store) AssetSlots(ctx context.Context, productID, assetID string, after
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.PlacedSlot, error) {
 		var placed ports.PlacedSlot
 		target, slot := &placed.Target, &placed.Slot
-		err := row.Scan(&target.ID, &target.ProductID, &target.AudienceConfigID, &target.PortalKey, &target.Audience,
+		err := row.Scan(&target.ID, &target.ProductID, &target.Kind, &target.AudienceConfigID, &target.PortalKey, &target.Audience,
 			&target.Environment, &target.BlockGeneration, &target.CreatedAt,
 			&slot.ID, &slot.AssetID, &slot.ActiveReleaseID, &slot.Generation, &placed.Since)
 		slot.ProductID, slot.TargetID = target.ProductID, target.ID

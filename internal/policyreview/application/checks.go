@@ -35,8 +35,7 @@ type Dependencies struct {
 }
 
 type Checks struct {
-	deps   Dependencies
-	policy domain.Policy
+	deps Dependencies
 }
 
 func NewChecks(deps Dependencies) (*Checks, error) {
@@ -50,7 +49,7 @@ func NewChecks(deps Dependencies) (*Checks, error) {
 			return nil, fmt.Errorf("Policy & Review needs an evaluator and a comparator for %s", specification)
 		}
 	}
-	return &Checks{deps: deps, policy: domain.Baseline()}, nil
+	return &Checks{deps: deps}, nil
 }
 
 // toolsFor are the evaluator and the comparator a source is checked with.
@@ -108,7 +107,8 @@ func (c *Checks) Run(ctx context.Context, target ports.Target, baselineID string
 		tools = append(tools, comparator)
 	}
 	toolDigest := domain.ToolDigest(tools)
-	policyDigest := c.policy.Digest()
+	policy := domain.PolicyFor(source.ProviderID)
+	policyDigest := policy.Digest()
 
 	const action = "revision.check"
 	var result Execution
@@ -142,7 +142,7 @@ func (c *Checks) Run(ctx context.Context, target ports.Target, baselineID string
 		}
 
 		started := c.deps.Clock.Now()
-		observations := evaluator.Evaluate(source, c.policy.Rules())
+		observations := evaluator.Evaluate(source, policy.Rules())
 		var comparison *domain.ComparisonEvidence
 		if baselineID != "" {
 			comparison = &domain.ComparisonEvidence{
@@ -152,14 +152,14 @@ func (c *Checks) Run(ctx context.Context, target ports.Target, baselineID string
 			}
 		}
 		completed := c.deps.Clock.Now()
-		snapshot, err := c.deps.Checks.Snapshot(tx, revision.ProductID, c.policy, c.deps.Identifiers.NewID(), started)
+		snapshot, err := c.deps.Checks.Snapshot(tx, revision.ProductID, policy, c.deps.Identifiers.NewID(), started)
 		if err != nil {
 			return err
 		}
 		run, err := domain.Complete(domain.Draft{
 			ID: c.deps.Identifiers.NewID(), PolicySnapshotID: snapshot, Revision: revision,
 			RequestedBy: target.Caller, StartedAt: started, Compatibility: comparison,
-		}, c.policy, source, tool, observations, completed)
+		}, policy, source, tool, observations, completed)
 		if err != nil {
 			return err
 		}

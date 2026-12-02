@@ -24,7 +24,7 @@ func TestAnAuthorComparesTwoRecordedRevisionsOfTheSameAsset(t *testing.T) {
 		}
 	}
 	changes := []any{map[string]any{"classification": "BREAKING", "code": "PATH_REMOVED", "pointer": "/paths/~1shipments"}}
-	tool := map[string]any{"name": "fabric-openapi-compatibility", "version": "1"}
+	tool := map[string]any{"name": "fabric-openapi-compatibility", "version": "2"}
 	if !reflect.DeepEqual(compare.body["changes"], changes) || !reflect.DeepEqual(compare.body["tool"], tool) {
 		t.Fatalf("compare evidence: changes %v, tool %v", compare.body["changes"], compare.body["tool"])
 	}
