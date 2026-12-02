@@ -364,6 +364,7 @@ export function documentationPanel({ product, workspace, signal, openAsset, show
         shown.operation = operations.includes(chosen) ? chosen : operations[0];
         shown.reference = revisionReference(read.contract, {
           path: read.path, session, signal: AbortSignal.any([request.signal, current]), operation: shown.operation, restore,
+          gateway: entry.asset.origin === "EXTERNAL_PROVIDER",
           onSent: (sentFor, sent) => remember(entry, read, sentFor, sent),
         });
         body.replaceChildren(shown.reference.element);

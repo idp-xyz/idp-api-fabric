@@ -1,4 +1,5 @@
 import { api, badge, button, field, loading, methodTag, node, switcher } from "./workbench.js";
+import { gatewayResponse, reasonOf } from "./gateway-responses.js";
 
 // The portal sends a debug request itself, to a service its operator listed
 // for the product, and only for an operation of the revision on show. What is
@@ -260,7 +261,10 @@ function declaredResponse(operation, status) {
     responses.find(response => response.code === "default");
 }
 
-function answerView(answer, operation, target) {
+// answerView shows an answer. For an external provider API, a status the
+// egress gateway answers itself is explained, and a refusal of its
+// authorization service is named by its reason.
+function answerView(answer, operation, target, gateway) {
   const view = node("div", "", "debug-answer");
   const bytes = decoded(answer.body_base64);
   const head = node("div", "", "debug-result-head");
@@ -272,8 +276,18 @@ function answerView(answer, operation, target) {
   const sent = node("p", "", "debug-sent");
   sent.append(methodTag(answer.method), node("code", answer.url));
   const declared = declaredResponse(operation, answer.status);
-  const match = node("p", declared ? "契约声明了这个状态码" + (declared.description ? "：" + declared.description : "。") :
-    "契约没有声明状态码 " + answer.status + "。", declared ? "hint" : "notice");
+  const fromGateway = gateway ? gatewayResponse(answer.status) : undefined;
+  let reason = "";
+  if (fromGateway) {
+    try {
+      reason = reasonOf(new TextDecoder().decode(bytes));
+    } catch { /* not text */ }
+  }
+  const contract = declared ? "契约声明了这个状态码" + (declared.description ? "：" + declared.description + "。" : "。") : "";
+  let said = reason ? contract + "IDP 出站网关的授权服务拒绝了这次调用（reason_code " + reason + "），请求没有到达提供方。" :
+    declared ? contract + (fromGateway ? "IDP 出站网关也会返回这个状态码：" + fromGateway.meaning : "") :
+    fromGateway ? "这是 IDP 出站网关会返回的状态码：" + fromGateway.meaning : "契约没有声明状态码 " + answer.status + "。";
+  const match = node("p", said, declared || fromGateway ? "hint" : "notice");
 
   const content = node("div", "", "debug-content");
   const headers = answer.headers || [];
@@ -312,7 +326,7 @@ function answerView(answer, operation, target) {
 // of each request that was answered or refused: when, what was typed for it
 // without its secrets, the environment, and the answer or why there is none.
 // restore is such an account, shown again as it was typed and answered.
-export function debugConsole({ operation, targets, path, session, signal, onSent, restore }) {
+export function debugConsole({ operation, targets, path, session, signal, onSent, restore, gateway = false }) {
   const view = node("div", "", "debug");
   if (!targets.length) {
     view.append(node("p", "此产品还没有登记调试环境，门户暂不发送请求。门户运维在 IDP_FABRIC_PORTAL_DEBUG_TARGETS 中登记可调试的服务地址后，这里即可发送；在此之前可复制「文档」里的请求示例代码在本地调用。", "notice"));
@@ -600,7 +614,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     }
     result.replaceChildren(
       node("p", clock.format(restore.at) + " 发送的请求和它当时的结果。再次发送会重新调用所选环境。", "hint"),
-      restore.answer ? answerView(restore.answer, operation, { label: restore.target }) : node("p", restore.failure, "notice error"));
+      restore.answer ? answerView(restore.answer, operation, { label: restore.target }, gateway) : node("p", restore.failure, "notice error"));
   }
 
   let request;
@@ -638,7 +652,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     try {
       const answer = await api(path + "/debug-requests", { data: call(), signal: current });
       if (current.aborted) return;
-      result.replaceChildren(answerView(answer, operation, target));
+      result.replaceChildren(answerView(answer, operation, target, gateway));
       onSent?.({ ...account, answer: { ...answer, url: discreetAddress(answer.url) } });
     } catch (error) {
       if (signal.aborted) return;
