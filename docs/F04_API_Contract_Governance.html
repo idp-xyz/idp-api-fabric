@@ -48,7 +48,7 @@
 @media(max-width:780px){.doc .table-scroll table{min-width:720px;width:max-content;display:table}.architecture-figure{overflow-wrap:anywhere}.fig-grid.cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.fig-grid.cols-3{grid-template-columns:1fr}.doc .architecture-figure{padding:12px 9px}}
 @media print{.doc .architecture-figure{break-inside:avoid}.doc .table-scroll table{min-width:0;width:100%}}
-</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="active">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><div class="pending">F06 · Dual Portal Experience <span class="mini">待编写</span></div><div class="pending">F07 · Engineering & Quality <span class="mini">待编写</span></div><a href="F08_Delivery_and_Acceptance.html" class="">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F04 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与设计裁决</a><a href="#section-1" style="">1. 规范效力、适用范围和依赖</a><a href="#section-1-1" style="padding-left:24px">1.1 项目约束继承</a><a href="#section-1-2" style="padding-left:24px">1.2 规范与成熟度矩阵（截至 2026-11-09）</a><a href="#section-2" style="">2. 契约治理对象、身份与 Schema 边界</a><a href="#section-2-1" style="padding-left:24px">2.1 Canonical digest 与源文件保真</a><a href="#section-2-2" style="padding-left:24px">2.2 引用安全与供应链信任</a><a href="#section-3" style="">3. OpenAPI HTTP 契约设计基线</a><a href="#section-3-1" style="padding-left:24px">3.1 每个 Operation 必需的业务语义</a><a href="#section-3-1-1" style="padding-left:24px">3.1.1 已实现的列表与查询参数约定（PR #7，2026-11-17 同步）</a><a href="#section-3-2" style="padding-left:24px">3.2 Schema 表达规范</a><a href="#section-3-3" style="padding-left:24px">3.3 Fabric 自身的管理 HTTP 示例</a><a href="#section-4" style="">4. AsyncAPI / 事件契约（V1 详细设计，MVP 守住边界）</a><a href="#section-5" style="">5. 变更兼容性：四类判断而非单一 Pass/Fail</a><a href="#section-5-1" style="padding-left:24px">5.1 HTTP 变更决策矩阵</a><a href="#section-5-2" style="padding-left:24px">5.2 事件兼容矩阵</a><a href="#section-6" style="">6. 版本、废弃、迁移及政策发布</a><a href="#section-7" style="">7. 分层治理规则与策略评估顺序</a><a href="#section-7-1" style="padding-left:24px">7.1 Rule Registry 模型</a><a href="#section-7-2" style="padding-left:24px">7.2 优先级和冲突裁决</a><a href="#section-8" style="">8. 检查流水线及可核验输出</a><a href="#section-9" style="">9. ReviewDecision、批准、Waiver 与失效</a><a href="#section-10" style="">10. 多产品多受众的发布与恢复语义</a><a href="#section-10-1" style="padding-left:24px">10.1 典型失败模式</a><a href="#section-11" style="">11. Fabric 自身 API 的 HTTP/幂等/错误边界</a><a href="#section-11-1" style="padding-left:24px">11.1 已实现的受众配置与品牌接口（PR #10 / #11）</a><a href="#section-11-2" style="padding-left:24px">11.2 通用治理约定</a><a href="#section-11-3" style="padding-left:24px">11.3 已实现的 API 资产与契约修订接口</a><a href="#section-11-4" style="padding-left:24px">11.4 已实现的契约检查接口</a><a href="#section-11-5" style="padding-left:24px">11.5 已实现的契约评审接口</a><a href="#section-11-6" style="padding-left:24px">11.6 已实现的 Release 与发布接口</a><a href="#section-11-7" style="padding-left:24px">11.7 已实现的复审接口与批准状态</a><a href="#section-11-8" style="padding-left:24px">11.8 已实现的查询接口</a><a href="#section-11-9" style="padding-left:24px">11.9 已实现的工作台查询接口</a><a href="#section-11-10" style="padding-left:24px">11.10 内部发布与读取权限的契约更新</a><a href="#section-11-11" style="padding-left:24px">11.11 AsyncAPI 事件契约（0.39.0）</a><a href="#section-11-12" style="padding-left:24px">11.12 外部提供方 API（ADR-0009，0.40.0）</a><a href="#section-11-13" style="padding-left:24px">11.13 网关路由目标（ADR-0009，0.41.0）</a><a href="#section-11-14" style="padding-left:24px">11.14 向网关提交的发布意图（ADR-0009 第 4、6 条，0.41.0 之后的构建）</a><a href="#section-12" style="">12. API Catalog 元数据、文档产物和发布加工</a><a href="#section-13" style="">13. CI/CD、Go 工程集成与制品清单</a><a href="#section-14" style="">14. 最小机器可执行资产与负向样例</a><a href="#section-15" style="">15. 契约治理场景与拒绝证明</a><a href="#section-16" style="">16. 上位规范符合性与风险分工</a><a href="#section-17" style="">17. 与 F01/F02/F03 的追溯关系</a><a href="#section-18" style="">18. 双门户必需的治理可解释性输入</a><a href="#section-19" style="">19. 决策未决清单及明确责任移交</a><a href="#section-20" style="">20. 交付完成定义与证据状态</a><a href="#section-21" style="">21. 规范参考与来源</a></nav><div class="side-foot">V1.0 · 设计候选 / 待具名批准<br>示范 lint PASS 不是官方规范与生产安全验证通过。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　设计基线　/　F04</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F04_API_Contract_Governance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F04 · API Contract Governance</div><h1>IDP API Fabric<br>API 契约与治理规范</h1><p>OpenAPI / AsyncAPI · 兼容性策略 · 不可变制品 · 安全发布 · 可执行规则 · 真实证据</p><div class="hero-meta"><span>V1.0 · 设计待评审</span><span>2026.11.09</span><span>正式工程目录</span><span>完整工具与业务验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>8</b><span>专业规则及流程图</span></div><div class="metric"><b>28</b><span>可机读候选治理规则</span></div><div class="metric"><b>24</b><span>待执行集成验证场景</span></div><div class="metric"><b>89</b><span>F01 FR / NFR 追溯项</span></div></div><article class="doc">
+</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="active">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><div class="pending">F06 · Dual Portal Experience <span class="mini">待编写</span></div><div class="pending">F07 · Engineering & Quality <span class="mini">待编写</span></div><a href="F08_Delivery_and_Acceptance.html" class="">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F04 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与设计裁决</a><a href="#section-1" style="">1. 规范效力、适用范围和依赖</a><a href="#section-1-1" style="padding-left:24px">1.1 项目约束继承</a><a href="#section-1-2" style="padding-left:24px">1.2 规范与成熟度矩阵（截至 2026-11-09）</a><a href="#section-2" style="">2. 契约治理对象、身份与 Schema 边界</a><a href="#section-2-1" style="padding-left:24px">2.1 Canonical digest 与源文件保真</a><a href="#section-2-2" style="padding-left:24px">2.2 引用安全与供应链信任</a><a href="#section-3" style="">3. OpenAPI HTTP 契约设计基线</a><a href="#section-3-1" style="padding-left:24px">3.1 每个 Operation 必需的业务语义</a><a href="#section-3-1-1" style="padding-left:24px">3.1.1 已实现的列表与查询参数约定（PR #7，2026-11-17 同步）</a><a href="#section-3-2" style="padding-left:24px">3.2 Schema 表达规范</a><a href="#section-3-3" style="padding-left:24px">3.3 Fabric 自身的管理 HTTP 示例</a><a href="#section-4" style="">4. AsyncAPI / 事件契约（V1 详细设计，MVP 守住边界）</a><a href="#section-5" style="">5. 变更兼容性：四类判断而非单一 Pass/Fail</a><a href="#section-5-1" style="padding-left:24px">5.1 HTTP 变更决策矩阵</a><a href="#section-5-2" style="padding-left:24px">5.2 事件兼容矩阵</a><a href="#section-6" style="">6. 版本、废弃、迁移及政策发布</a><a href="#section-7" style="">7. 分层治理规则与策略评估顺序</a><a href="#section-7-1" style="padding-left:24px">7.1 Rule Registry 模型</a><a href="#section-7-2" style="padding-left:24px">7.2 优先级和冲突裁决</a><a href="#section-8" style="">8. 检查流水线及可核验输出</a><a href="#section-9" style="">9. ReviewDecision、批准、Waiver 与失效</a><a href="#section-10" style="">10. 多产品多受众的发布与恢复语义</a><a href="#section-10-1" style="padding-left:24px">10.1 典型失败模式</a><a href="#section-11" style="">11. Fabric 自身 API 的 HTTP/幂等/错误边界</a><a href="#section-11-1" style="padding-left:24px">11.1 已实现的受众配置与品牌接口（PR #10 / #11）</a><a href="#section-11-2" style="padding-left:24px">11.2 通用治理约定</a><a href="#section-11-3" style="padding-left:24px">11.3 已实现的 API 资产与契约修订接口</a><a href="#section-11-4" style="padding-left:24px">11.4 已实现的契约检查接口</a><a href="#section-11-5" style="padding-left:24px">11.5 已实现的契约评审接口</a><a href="#section-11-6" style="padding-left:24px">11.6 已实现的 Release 与发布接口</a><a href="#section-11-7" style="padding-left:24px">11.7 已实现的复审接口与批准状态</a><a href="#section-11-8" style="padding-left:24px">11.8 已实现的查询接口</a><a href="#section-11-9" style="padding-left:24px">11.9 已实现的工作台查询接口</a><a href="#section-11-10" style="padding-left:24px">11.10 内部发布与读取权限的契约更新</a><a href="#section-11-11" style="padding-left:24px">11.11 AsyncAPI 事件契约（0.39.0）</a><a href="#section-11-12" style="padding-left:24px">11.12 外部提供方 API（ADR-0009，0.40.0）</a><a href="#section-11-13" style="padding-left:24px">11.13 网关路由目标（ADR-0009，0.41.0）</a><a href="#section-11-14" style="padding-left:24px">11.14 向网关提交的发布意图（ADR-0009 第 4、6 条，0.41.0 之后的构建）</a><a href="#section-11-15" style="padding-left:24px">11.15 外部提供方 API 的检查规则（ADR-0009 第 2 条，0.41.0 之后的构建）</a><a href="#section-12" style="">12. API Catalog 元数据、文档产物和发布加工</a><a href="#section-13" style="">13. CI/CD、Go 工程集成与制品清单</a><a href="#section-14" style="">14. 最小机器可执行资产与负向样例</a><a href="#section-15" style="">15. 契约治理场景与拒绝证明</a><a href="#section-16" style="">16. 上位规范符合性与风险分工</a><a href="#section-17" style="">17. 与 F01/F02/F03 的追溯关系</a><a href="#section-18" style="">18. 双门户必需的治理可解释性输入</a><a href="#section-19" style="">19. 决策未决清单及明确责任移交</a><a href="#section-20" style="">20. 交付完成定义与证据状态</a><a href="#section-21" style="">21. 规范参考与来源</a></nav><div class="side-foot">V1.0 · 设计候选 / 待具名批准<br>示范 lint PASS 不是官方规范与生产安全验证通过。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　设计基线　/　F04</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F04_API_Contract_Governance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F04 · API Contract Governance</div><h1>IDP API Fabric<br>API 契约与治理规范</h1><p>OpenAPI / AsyncAPI · 兼容性策略 · 不可变制品 · 安全发布 · 可执行规则 · 真实证据</p><div class="hero-meta"><span>V1.0 · 设计待评审</span><span>2026.11.09</span><span>正式工程目录</span><span>完整工具与业务验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>8</b><span>专业规则及流程图</span></div><div class="metric"><b>28</b><span>可机读候选治理规则</span></div><div class="metric"><b>24</b><span>待执行集成验证场景</span></div><div class="metric"><b>89</b><span>F01 FR / NFR 追溯项</span></div></div><article class="doc">
 <p><strong>正式路径</strong>：<code>docs/F04_API_Contract_Governance.md</code> 　<strong>文档版本</strong>：V1.0（沿用工程基线）　<strong>日期</strong>：2026-11-09<br/>
 <strong>状态</strong>：完整设计候选，<strong>待具名领域/安全/架构批准</strong>；本稿中规则与示例是候选实施约束，不是已运行生产系统。<br/>
 <strong>变更</strong>：<a href="../decisions/CR-0001.md">CR-0001</a>（2026-11-26 已决定）取消评审和批准，准备 Release 以检查为准。管理 API 0.37.0 的实现见 §11.5、§11.6、§11.10；F04-GOV-016、025 的含义变化见 §11.4。<a href="../decisions/CR-0002.md">CR-0002</a>（2026-11-26 已决定）按编号下载看这个 Release 的阻断，管理 API 0.38.0 的实现见 §11.8、§11.10，F04-GOV-015 见 §11.4。<br/>
@@ -377,11 +377,32 @@
 <p>传输层先检查身份、参数和请求体，再进入用例；参数错误不代表已经查过对象或授权，也不产生业务变更/授权拒绝审计。分页令牌即使被自行构造或转交，也只定位调用方当时获准读取的集合，不能放宽产品/Workspace 范围。该分页实现和局部负载证据不等于正式 SLO、生产容量或外部 IAM 验收。</p>
 <h3 id="section-3-2">3.2 Schema 表达规范</h3>
 <ul>
-<li>OAS 3.1 Schema 与 JSON Schema 2020-12 对齐；<code>nullable: true</code> 是 OAS 3.0 的旧习惯，3.1 应使用 <code>type: ["string", "null"]</code>（在适用上下文）。</li>
-<li><code>required</code> 表示对象<strong>必须出现属性</strong>；它不自动保证 <code>null</code> 不被允许。金额和体积重量必须有单位/币种；如果业务精度要求十进制，避免用二进制浮点近似无说明地表示货币金额。</li>
-<li>通过自定义 <code>x-idp-*</code> 扩展存放 Owner/敏感分级等非标准元数据时，必须形成扩展注册表，保持符合 OAS 的扩展语法；工具不理解扩展不得据此推断它已经执行业务限制。</li>
-<li>规范名称、Schema 名称和 Operation ID 统一规则应是可配置且版本化的策略，不根据名称直接判断一个业务 API 属于哪个 DDD 限界上下文。</li>
-<li><code>format</code> 注解本身未必由所有校验器强制执行；强格式和行业业务字段必须用专门的校验/契约测试证明。</li>
+<li>
+<p>OAS 3.1 Schema 与 JSON Schema 2020-12 对齐；<code>nullable: true</code> 是 OAS 3.0 的旧习惯，3.1 应使用 <code>type: ["string", "null"]</code>（在适用上下文）。</p>
+</li>
+<li>
+<p><code>required</code> 表示对象<strong>必须出现属性</strong>；它不自动保证 <code>null</code> 不被允许。金额和体积重量必须有单位/币种；如果业务精度要求十进制，避免用二进制浮点近似无说明地表示货币金额。</p>
+</li>
+<li>
+<p>通过自定义 <code>x-idp-*</code> 扩展存放 Owner/敏感分级等非标准元数据时，必须形成扩展注册表，保持符合 OAS 的扩展语法；工具不理解扩展不得据此推断它已经执行业务限制。</p>
+</li>
+<li>
+<p>已登记的扩展：<code>x-idp-provider-auth</code>，文档级，只用于外部提供方 API（ADR-0009 第 2 条），说明网关以什么方式调用提供方。只有五个键：</p>
+<ul>
+<li><code>auth_scheme</code>：必填，取网关凭证绑定的五个词之一，即 <code>API_KEY</code>、<code>OAUTH2_CLIENT_CREDENTIALS</code>、<code>OAUTH2_AUTHORIZATION_CODE</code>、<code>HMAC_REQUEST_SIGNING</code>、<code>MTLS_CLIENT_CERT</code>；</li>
+<li><code>credential_in</code>：<code>header</code> 或 <code>query</code>，写了就要带 <code>credential_name</code>；</li>
+<li><code>credential_name</code>；</li>
+<li><code>scheme_prefix</code>；</li>
+<li><code>oauth2_scopes</code>：名字的列表。</li>
+</ul>
+<p>不写凭证本身，也不写账户和租户：哪个账户用哪份凭证归 Gatekeeper。一期它只是文档和变更影响的依据，网关不据此核对（问题 14）。规则见 §11.15。</p>
+</li>
+<li>
+<p>规范名称、Schema 名称和 Operation ID 统一规则应是可配置且版本化的策略，不根据名称直接判断一个业务 API 属于哪个 DDD 限界上下文。</p>
+</li>
+<li>
+<p><code>format</code> 注解本身未必由所有校验器强制执行；强格式和行业业务字段必须用专门的校验/契约测试证明。</p>
+</li>
 </ul>
 <h3 id="section-3-3">3.3 Fabric 自身的管理 HTTP 示例</h3>
 <p><code>contracts/examples/openapi/cargopai-contract-control.openapi.yaml</code> 是<strong>DESIGN_EXAMPLE</strong>：说明如何表达创建 Revision 和按 CAS 发布，绝不等同已实现 URL、已签发 OAuth 客户端或真实产品路由。认证操作示例以服务账户的 <code>client_credentials</code> scope 表达；具体 IAM 与 Token Endpoint 由 F05 决策。示例使用 <code>application/problem+json</code>，附带稳定 <code>error_code</code>；区分 <code>409</code> 冲突、<code>412</code> 条件失败、<code>422</code> 语义无效与 <code>503</code> 外部依赖不确定。对于无权资源，视信息披露策略可以选择 <code>403</code> 或对外统一 <code>404</code>，不得从文档示例直接宣告产品安全实现已通过。</p>
@@ -1880,6 +1901,45 @@
 </tbody>
 </table></div>
 <p>不送 <code>upstream_sni</code>、<code>route_priority</code>、<code>route_id</code>、<code>path_match_mode</code>、<code>rewrite_path_prefix</code>。网关的回答按 <code>{"error", "reason"}</code> 里的原因词分支，见 <a href="../cmd/fabric-worker/README.md">fabric-worker 说明</a> 的表。提交等 60 秒，读状态等 10 秒。这两个数是网关回环套件客户端用的，不是网关承诺的上限（问题 12）。</p>
+<h3 id="section-11-15">11.15 外部提供方 API 的检查规则（ADR-0009 第 2 条，0.41.0 之后的构建）</h3>
+<p>外部提供方 API 在自己的规则集 <code>fabric-external-provider-contract-governance</code> 下检查：全局基线的 23 条，加上规则注册表里范围为 <code>EXTERNAL_PROVIDER_API</code> 的 4 条，共 27 条。IDP 自有资产仍只用基线，策略摘要不变，已有的检查不用重跑。检查时按资产的提供方选规则集；准备 Release 时按同一规则集判断检查是不是现行策略下做的。</p>
+<div aria-label="可左右滚动的 API 治理与测试表格" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>规则</th>
+<th>内容</th>
+<th>可否豁免</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F04-GOV-029</td>
+<td><code>paths</code> 下每个操作的 <code>operationId</code> 都是网关能路由的格式 <code>^[a-z][a-z0-9_.-]{2,127}$</code>（没有 <code>operationId</code> 的归 F04-GOV-003）</td>
+<td>可豁免</td>
+</tr>
+<tr>
+<td>F04-GOV-030</td>
+<td>每条路径都在 <code>/providers/{provider_id}/</code> 下，<code>provider_id</code> 是资产的提供方</td>
+<td>不可豁免</td>
+</tr>
+<tr>
+<td>F04-GOV-031</td>
+<td>文档级 <code>x-idp-provider-auth</code> 存在，只含登记的五个键，<code>auth_scheme</code> 是网关的五个词之一（§3.2）</td>
+<td>可豁免</td>
+</tr>
+<tr>
+<td>F04-GOV-032</td>
+<td>网关拒收的九个敏感键（<code>password</code>、<code>client_secret</code>、<code>secret_value</code>、<code>api_key</code>、<code>access_token</code>、<code>refresh_token</code>、<code>private_key</code>、<code>authorization</code>、<code>bearer_token</code>，不分大小写）在任何文件的任何位置都不带字面值。下面是结构的不算，例如名为 <code>access_token</code> 的 Schema 属性</td>
+<td>不可豁免</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>四条都由内置的 <code>fabric-openapi-rules</code> 评估，评估器版本不变：基线规则对同样的文件得出的结论不变。</li>
+<li>规则编号由开发侧暂定为 029–032，接在注册表已有编号之后，待 F04 负责人确认（ADR-0009“需验证及批准”第 3 条）。</li>
+<li>兼容性比较器升到版本 2：<code>x-idp-provider-auth</code> 在两个修订之间变化时，判为 <code>RISKY</code>，代码 <code>PROVIDER_AUTH_CHANGED</code>；版本 1 把它算作 <code>DOCUMENT_CHANGED</code>，判为 <code>UNKNOWN</code>。因为比较器换了版本，升级后带对比基线的检查要重跑一次，才能用来准备新的 Release。已有 Release 照常发布和恢复（CR-0001 决定 5）。</li>
+<li>管理 API 契约不变：检查结果里规则编号本来就是开放的。</li>
+</ul>
 <h2 id="section-12">12. API Catalog 元数据、文档产物和发布加工</h2>
 <ul>
 <li><code>contracts/examples/catalog/cargopai-api-asset.catalog.json</code> 仅为<strong>设计样本</strong>：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。</li>

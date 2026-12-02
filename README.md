@@ -81,6 +81,14 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 0.41.0 之后的构建（契约不变）由 `fabric-worker` 把排队的路由交给网关（ADR-0009 第 6、7 条）。设置 `IDP_FABRIC_GATEWAYS`（端点、服务端证书名和 CA，按 `gateway_key`）和工作负载证书文件后，Worker 以 mTLS 一次一条地提交发布意图，读回状态，跟踪池的代次。代次对不上、身份被拒、或者网关把路由交给对账时，目标暂停。2026-12-01 在本机对着网关提交 `2d86c43` 的真实 `gateway-fabric`、`gateway-authz` 和 agentgateway 1.7.0 做了 P0，13/13 项通过：四条路由全部生效，代次与网关一致，网关记录的批准引用是 Release 和检查。这不是验收。[Worker 说明和 P0 记录](cmd/fabric-worker/README.md#网关路由提交)
 
+同一批构建按 ADR-0009 第 2 条检查外部提供方 API。它在自己的规则集下检查：基线的 23 条，加上 F04-GOV-029–032，共 27 条。IDP 自有资产的策略摘要不变。四条规则是：
+- 操作名是网关能路由的格式；
+- 路径都在 `/providers/{provider_id}/` 下，不可豁免；
+- 用新登记的扩展 `x-idp-provider-auth` 说明网关怎样调用提供方；
+- 网关拒收的九个敏感键不带字面值，不可豁免。
+
+兼容性比较器升到版本 2，`x-idp-provider-auth` 变化判为 `RISKY`。升级后，带对比基线的检查要重跑一次，才能准备新的 Release。[规则说明](docs/F04_API_Contract_Governance.md#1115-外部提供方-api-的检查规则adr-0009-第-2-条0410-之后的构建)
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。

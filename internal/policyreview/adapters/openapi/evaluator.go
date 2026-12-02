@@ -58,6 +58,11 @@ var evaluators = evaluatorTable{
 	"parse_safety":            {(*bundle).parseSafety, false},
 	"secret_scan":             {func(b *bundle) judgment { return b.scan(credentialOn) }, false},
 	"internal_url_scan":       {func(b *bundle) judgment { return b.scan(internalAddressOn) }, false},
+	// The rules of an external provider API (provider.go).
+	"provider_operation_id":     {(*bundle).providerOperationID, true},
+	"provider_path_prefix":      {(*bundle).providerPathPrefix, true},
+	"provider_auth_extension":   {(*bundle).providerAuth, true},
+	"provider_sensitive_values": {(*bundle).providerSensitiveValues, true},
 }
 
 // Evaluate judges the source by the rules whose evaluator is one of

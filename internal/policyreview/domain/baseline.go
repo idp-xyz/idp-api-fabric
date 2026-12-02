@@ -1,6 +1,9 @@
 package domain
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // BaselineSetID names the global rule set of the rule registry (F04 §7.1,
 // governance/policies/F04_Rules_Registry.json).
@@ -61,9 +64,40 @@ var baseline = []Rule{
 	integrity("F04-GOV-027", "External producer and gateway truth cannot be represented as fresh when unavailable", "external_dependency_state", toolAdapter),
 }
 
+// The rules of an external provider API (ADR-0009 §2, CR-0003). Its contract
+// is the API of a carrier as IDP workloads reach it through the egress
+// gateway, so it is held to what the gateway takes, besides the baseline.
+// No rule asks for an API of IDP what only the gateway needs, so these rules
+// are a rule set of their own and the baseline, with its digest, stays as it
+// is for every other asset.
+var externalProvider = []Rule{
+	{
+		ID: "F04-GOV-029", Description: "Operations of an external provider API carry an operationId the egress gateway accepts",
+		Category: CategoryQuality, Severity: SeverityBlock, Waivable: true, OwnerRole: governanceOwner,
+		Scope: externalProviderScope, Stage: stageV1, Evaluator: "provider_operation_id", VerificationMode: automatedSubset,
+	},
+	{
+		ID: "F04-GOV-030", Description: "Paths of an external provider API lie under /providers/{provider_id}/ of the egress gateway",
+		Category: CategoryIntegrityMandatory, Severity: SeverityBlock, OwnerRole: architectureOwner,
+		Scope: externalProviderScope, Stage: stageV1, Evaluator: "provider_path_prefix", VerificationMode: automatedSubset,
+	},
+	{
+		ID: "F04-GOV-031", Description: "x-idp-provider-auth states the provider credential scheme with registered keys only",
+		Category: CategoryQuality, Severity: SeverityBlock, Waivable: true, OwnerRole: governanceOwner,
+		Scope: externalProviderScope, Stage: stageV1, Evaluator: "provider_auth_extension", VerificationMode: automatedSubset,
+	},
+	{
+		ID: "F04-GOV-032", Description: "No key the egress gateway refuses as sensitive carries a literal value anywhere in the document",
+		Category: CategorySecurityMandatory, Severity: SeverityBlock, OwnerRole: securityOwner,
+		Scope: externalProviderScope, Stage: stageV1, Evaluator: "provider_sensitive_values", VerificationMode: automatedSubset,
+	},
+}
+
 const (
-	globalBaseline = "GLOBAL_BASELINE"
-	stageMVP       = "MVP"
+	globalBaseline        = "GLOBAL_BASELINE"
+	externalProviderScope = "EXTERNAL_PROVIDER_API"
+	stageMVP              = "MVP"
+	stageV1               = "V1"
 )
 
 // security states a rule nothing waives and whose finding blocks.
@@ -90,14 +124,38 @@ func quality(id, description string, severity Severity, evaluator, mode string) 
 	}
 }
 
-// Baseline is the policy every check is held to: the global baseline of the
-// rule registry. No product adds rules of its own to it yet (FR-026).
+// ExternalProviderSetID names the rule set of an external provider API: the
+// global baseline and the rules of its scope.
+const ExternalProviderSetID = "fabric-external-provider-contract-governance"
+
+// Baseline is the policy every check of an API of IDP is held to: the global
+// baseline of the rule registry. No product adds rules of its own to it yet
+// (FR-026).
 func Baseline() Policy {
-	policy, err := NewPolicy(BaselineSetID, baseline)
+	return mustPolicy(BaselineSetID, baseline)
+}
+
+// ExternalProviderBaseline is the policy of an external provider API.
+func ExternalProviderBaseline() Policy {
+	return mustPolicy(ExternalProviderSetID, append(slices.Clone(baseline), externalProvider...))
+}
+
+// PolicyFor is the policy a revision of an asset is checked under: that of an
+// external provider API when the asset names a provider, the baseline
+// otherwise.
+func PolicyFor(providerID string) Policy {
+	if providerID != "" {
+		return ExternalProviderBaseline()
+	}
+	return Baseline()
+}
+
+func mustPolicy(setID string, rules []Rule) Policy {
+	policy, err := NewPolicy(setID, rules)
 	if err != nil {
-		// The baseline is a constant of this package, and a test holds it
+		// The rules are constants of this package, and a test holds them
 		// to what a policy is.
-		panic(fmt.Sprintf("the baseline is no policy: %v", err))
+		panic(fmt.Sprintf("the rule set %s is no policy: %v", setID, err))
 	}
 	return policy
 }

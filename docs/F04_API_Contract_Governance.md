@@ -117,6 +117,14 @@ OpenAPI `security` 既不是运行时授权凭据也不是对象级授权证明�
 - OAS 3.1 Schema 与 JSON Schema 2020-12 对齐；`nullable: true` 是 OAS 3.0 的旧习惯，3.1 应使用 `type: ["string", "null"]`（在适用上下文）。
 - `required` 表示对象**必须出现属性**；它不自动保证 `null` 不被允许。金额和体积重量必须有单位/币种；如果业务精度要求十进制，避免用二进制浮点近似无说明地表示货币金额。
 - 通过自定义 `x-idp-*` 扩展存放 Owner/敏感分级等非标准元数据时，必须形成扩展注册表，保持符合 OAS 的扩展语法；工具不理解扩展不得据此推断它已经执行业务限制。
+- 已登记的扩展：`x-idp-provider-auth`，文档级，只用于外部提供方 API（ADR-0009 第 2 条），说明网关以什么方式调用提供方。只有五个键：
+  - `auth_scheme`：必填，取网关凭证绑定的五个词之一，即 `API_KEY`、`OAUTH2_CLIENT_CREDENTIALS`、`OAUTH2_AUTHORIZATION_CODE`、`HMAC_REQUEST_SIGNING`、`MTLS_CLIENT_CERT`；
+  - `credential_in`：`header` 或 `query`，写了就要带 `credential_name`；
+  - `credential_name`；
+  - `scheme_prefix`；
+  - `oauth2_scopes`：名字的列表。
+
+  不写凭证本身，也不写账户和租户：哪个账户用哪份凭证归 Gatekeeper。一期它只是文档和变更影响的依据，网关不据此核对（问题 14）。规则见 §11.15。
 - 规范名称、Schema 名称和 Operation ID 统一规则应是可配置且版本化的策略，不根据名称直接判断一个业务 API 属于哪个 DDD 限界上下文。
 - `format` 注解本身未必由所有校验器强制执行；强格式和行业业务字段必须用专门的校验/契约测试证明。
 
@@ -771,6 +779,22 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `intent.expected_generation` | 第一次发送时 Fabric 记下的已知代次 |
 
 不送 `upstream_sni`、`route_priority`、`route_id`、`path_match_mode`、`rewrite_path_prefix`。网关的回答按 `{"error", "reason"}` 里的原因词分支，见 [fabric-worker 说明](../cmd/fabric-worker/README.md) 的表。提交等 60 秒，读状态等 10 秒。这两个数是网关回环套件客户端用的，不是网关承诺的上限（问题 12）。
+
+### 11.15 外部提供方 API 的检查规则（ADR-0009 第 2 条，0.41.0 之后的构建）
+
+外部提供方 API 在自己的规则集 `fabric-external-provider-contract-governance` 下检查：全局基线的 23 条，加上规则注册表里范围为 `EXTERNAL_PROVIDER_API` 的 4 条，共 27 条。IDP 自有资产仍只用基线，策略摘要不变，已有的检查不用重跑。检查时按资产的提供方选规则集；准备 Release 时按同一规则集判断检查是不是现行策略下做的。
+
+| 规则 | 内容 | 可否豁免 |
+|---|---|---|
+| F04-GOV-029 | `paths` 下每个操作的 `operationId` 都是网关能路由的格式 `^[a-z][a-z0-9_.-]{2,127}$`（没有 `operationId` 的归 F04-GOV-003） | 可豁免 |
+| F04-GOV-030 | 每条路径都在 `/providers/{provider_id}/` 下，`provider_id` 是资产的提供方 | 不可豁免 |
+| F04-GOV-031 | 文档级 `x-idp-provider-auth` 存在，只含登记的五个键，`auth_scheme` 是网关的五个词之一（§3.2） | 可豁免 |
+| F04-GOV-032 | 网关拒收的九个敏感键（`password`、`client_secret`、`secret_value`、`api_key`、`access_token`、`refresh_token`、`private_key`、`authorization`、`bearer_token`，不分大小写）在任何文件的任何位置都不带字面值。下面是结构的不算，例如名为 `access_token` 的 Schema 属性 | 不可豁免 |
+
+- 四条都由内置的 `fabric-openapi-rules` 评估，评估器版本不变：基线规则对同样的文件得出的结论不变。
+- 规则编号由开发侧暂定为 029–032，接在注册表已有编号之后，待 F04 负责人确认（ADR-0009“需验证及批准”第 3 条）。
+- 兼容性比较器升到版本 2：`x-idp-provider-auth` 在两个修订之间变化时，判为 `RISKY`，代码 `PROVIDER_AUTH_CHANGED`；版本 1 把它算作 `DOCUMENT_CHANGED`，判为 `UNKNOWN`。因为比较器换了版本，升级后带对比基线的检查要重跑一次，才能用来准备新的 Release。已有 Release 照常发布和恢复（CR-0001 决定 5）。
+- 管理 API 契约不变：检查结果里规则编号本来就是开放的。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

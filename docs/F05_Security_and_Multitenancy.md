@@ -555,6 +555,10 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 - **网关拒绝 Fabric 的身份时。** 401 让目标暂停为 `IDENTITY_REJECTED`，不再发送，直到产品负责人恢复。不撤销、不重签证书。
 - **证书泄露时。** 网关不查 CRL 和 OCSP（网关 ADR-0021）。停用办法由网关负责人定：换 CA，或改 `--fabric-identity`（问题 11）。Fabric 这边换掉 Worker 挂的证书文件即可，不必重启。
 
+### 6.19 外部提供方 API 契约里的凭证（ADR-0009 第 2 条）
+
+外部提供方 API 的契约只说网关以什么方式调用提供方（`x-idp-provider-auth`），不带凭证。F04-GOV-032 是 `SECURITY_MANDATORY`，不可豁免：网关拒收的九个敏感键在文档任何位置带字面值时，不能准备 Release。凭证形式的内容仍由 F04-GOV-004 扫描。哪个工作负载以哪个账户、用哪份凭证调用提供方，归 Gatekeeper 和网关的凭证绑定，不经过 Fabric。
+
 ## 7. 授权策略表达与执行边界
 
 本阶段提供 `governance/policies/F05_Authorization_Policy_DRAFT.json`，是**可机器解析的策略结构样例**，包含 `deny_overrides`、资源关系、显式 Allow 条件及关键禁止项；这不是运行中的 PDP，不可由 CI “JSON 通过”就宣称安全实现完成。
