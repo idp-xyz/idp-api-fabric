@@ -147,7 +147,7 @@ func (s publicationAuthority) Asset(ctx context.Context, request publicationdoma
 		governancedomain.ProductID(scope.Asset.ProductID), governancedomain.WorkspaceID(scope.Asset.WorkspaceID))
 	return publicationports.AssetAccess{
 		WorkspaceID: scope.Asset.WorkspaceID, Reader: grants.Slots, ArtifactReader: grants.Artifact,
-		Publisher: grants.Publisher, Active: grants.Active,
+		Publisher: grants.Publisher, Active: grants.Active, ProviderID: scope.ProviderID,
 	}, err
 }
 

@@ -18,6 +18,7 @@ var (
 	ErrBlocked           = errors.New("an access block denies publication to the target")
 	ErrNoVisibleArtifact = errors.New("no active artifact can be served for this target and asset")
 	ErrRefusalNotAudited = errors.New("a publication refusal could not be audited")
+	ErrOriginMismatch    = errors.New("an external provider API is published to internal portals only")
 )
 
 type Dependencies struct {
@@ -209,10 +210,14 @@ func (s *Publication) ChangeSlot(ctx context.Context, request domain.Request, ch
 // to be in the history of the slot. Both take a product that admits work, a
 // target that serves and no access block. Neither asks whether the check
 // would be made the same way under the policy and the tools of today: that
-// was asked when the release was prepared.
+// was asked when the release was prepared. The API of an external provider
+// is documented for IDP's own engineers only (ADR-0009 §1).
 func (s *Publication) checkActivation(ctx context.Context, request domain.Request, access ports.AssetAccess, target domain.Target, slot domain.Slot, op domain.Operation) error {
 	if !access.Active {
 		return ErrProductSuspended
+	}
+	if access.ProviderID != "" && target.Audience != "internal" {
+		return ErrOriginMismatch
 	}
 	if err := s.servingTarget(ctx, target); err != nil {
 		return err

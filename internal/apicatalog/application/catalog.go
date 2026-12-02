@@ -65,6 +65,10 @@ type RegisterAsset struct {
 	DisplayName string
 	DomainKey   string
 	Kind        domain.Kind
+	// Origin is IDP's own when empty. ProviderID goes with an external
+	// provider API only.
+	Origin     domain.Origin
+	ProviderID domain.ProviderID
 }
 
 func (c *Catalog) RegisterAsset(ctx context.Context, command RegisterAsset) (domain.Asset, error) {
@@ -99,7 +103,8 @@ func (c *Catalog) RegisterAsset(ctx context.Context, command RegisterAsset) (dom
 			return ErrProductSuspended
 		}
 		registered, err = domain.Register(domain.AssetID(c.deps.Identifiers.NewID()), command.ProductID, command.WorkspaceID,
-			command.Key, command.DisplayName, command.DomainKey, command.Kind, command.Caller, c.deps.Clock.Now())
+			command.Key, command.DisplayName, command.DomainKey, command.Kind, command.origin(), command.ProviderID,
+			command.Caller, c.deps.Clock.Now())
 		if err != nil {
 			return err
 		}
@@ -118,6 +123,13 @@ func (c *Catalog) RegisterAsset(ctx context.Context, command RegisterAsset) (dom
 		return domain.Asset{}, fmt.Errorf("register an API asset: %w", err)
 	}
 	return registered, nil
+}
+
+func (command RegisterAsset) origin() domain.Origin {
+	if command.Origin == "" {
+		return domain.OriginIDPOwned
+	}
+	return command.Origin
 }
 
 type GetAsset struct {

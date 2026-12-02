@@ -691,6 +691,16 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **与逻辑模型的对应。** §5.4 的 `ContractRelease` 引用 `check_run_id`；`ReleaseWaiver` 没有单独的表，是 `contract_release.waivers` 的数组元素。`ReviewDecision` 和 `WaiverRef` 的物理表（§5.9）只读。
 
+### 5.16 外部提供方 API（ADR-0009，0.40.0）
+
+本节记录管理 API 0.40.0 的实现事实，不替代 §5.4 逻辑模型的候选状态。方案见 [ADR-0009](../decisions/ADR-0009.md) 第 1 条，决定见 [CR-0003](../decisions/CR-0003.md)。权威 DDL 为 `migrations/apicatalog/002_asset_origin.sql`。接口见 F04 §11.12，权限见 F05 §6.16。
+
+**来源和提供方。** `apicatalog.api_asset` 增加两列：`origin` 为 `IDP_OWNED` 或 `EXTERNAL_PROVIDER`，默认 `IDP_OWNED`；`provider_id` 只在 `EXTERNAL_PROVIDER` 时有值，格式与网关的 `provider_id` 相同，`^[a-z][a-z0-9-]{1,63}$`。表约束要求二者同时出现或同时为空，外部提供方 API 的 `api_kind` 只能是 `HTTP`。迁移前的资产都是 `IDP_OWNED`。应用角色对这张表仍只有 `SELECT`、`INSERT`，所以来源和提供方登记后不变；迁移不授予新权限。默认值保留，迁移后的库上旧进程照常登记 IDP 自有资产。
+
+统一语言里叫“外部提供方 API”（`ExternalProviderAPI`），与 FR-004 的 Consumer Application 是两回事。`api_kind` 仍只表示协议。资产登记事件 `fabric.apicatalog.asset.registered` 不变，仍是版本 1，载荷不带来源。
+
+**只给内部读。** 外部提供方 API 的契约描述 IDP 工作负载经出站网关看到的样子，不作为我方 API 对外发布。激活和恢复只能在受众为 `internal` 的门户目标上进行，其余目标答 409 `ASSET_ORIGIN_MISMATCH`，在核对产品状态之后、核对目标配置和阻断之前判定。撤回不受限制。网关路由目标（ADR-0009 第 3 条）尚未实现。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

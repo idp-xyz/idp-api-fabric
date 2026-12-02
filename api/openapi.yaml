@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.39.0
+  version: 0.40.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -846,6 +846,12 @@ paths:
         missing workspace returns 404 WORKSPACE_NOT_FOUND. A caller who
         knows the workspace without a maintainer membership receives 403.
         Registration commits the asset, audit record and outbox event together.
+        An asset is IDP's own unless the registration names the origin
+        EXTERNAL_PROVIDER: then it is the HTTP API of that provider as IDP
+        workloads reach it through the egress gateway, and provider_id is
+        required. A provider_id with IDP's own origin, an event asset of an
+        external provider, or a provider_id the gateway would not accept is
+        422 REQUEST_UNPROCESSABLE. The origin and provider never change.
       parameters:
         - $ref: '#/components/parameters/ProductId'
       requestBody:
@@ -882,6 +888,8 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
+          $ref: '#/components/responses/Problem'
+        '422':
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
@@ -2709,7 +2717,9 @@ paths:
         imported, checked or prepared the revision. The configured CargoPai
         partner target supports publication when its partner origin and grant
         authority are configured. A withdrawal requires the publisher role
-        alone. A completed retry returns the original operation.
+        alone. A completed retry returns the original operation. The API of
+        an external provider is activated and restored on targets of the
+        internal audience only (409 ASSET_ORIGIN_MISMATCH).
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/PublicationTargetId'
@@ -4493,6 +4503,20 @@ components:
     AssetKind:
       type: string
       enum: [HTTP, EVENT]
+    AssetOrigin:
+      description: >-
+        Whose API the asset describes. IDP_OWNED is an API of IDP.
+        EXTERNAL_PROVIDER is the HTTP API of a carrier or other third party as
+        IDP workloads reach it through the egress gateway: its contract is the
+        one the gateway serves, not the provider's own documentation.
+      type: string
+      enum: [IDP_OWNED, EXTERNAL_PROVIDER]
+    ProviderId:
+      description: >-
+        An external provider, named as the egress gateway names it: 2 to 64
+        lower case letters, digits and hyphens, starting with a letter.
+      type: string
+      pattern: '^[a-z][a-z0-9-]{1,63}$'
     AssetRegistration:
       type: object
       additionalProperties: false
@@ -4509,9 +4533,15 @@ components:
           $ref: '#/components/schemas/Key'
         api_kind:
           $ref: '#/components/schemas/AssetKind'
+        origin:
+          description: IDP_OWNED when absent
+          $ref: '#/components/schemas/AssetOrigin'
+        provider_id:
+          description: Required with the origin EXTERNAL_PROVIDER, and refused with IDP_OWNED
+          $ref: '#/components/schemas/ProviderId'
     APIAsset:
       type: object
-      required: [api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key, api_kind, lifecycle, created_at]
+      required: [api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key, api_kind, origin, lifecycle, created_at]
       properties:
         api_asset_id:
           $ref: '#/components/schemas/Identifier'
@@ -4528,6 +4558,11 @@ components:
           $ref: '#/components/schemas/Key'
         api_kind:
           $ref: '#/components/schemas/AssetKind'
+        origin:
+          $ref: '#/components/schemas/AssetOrigin'
+        provider_id:
+          description: Present exactly when the origin is EXTERNAL_PROVIDER
+          $ref: '#/components/schemas/ProviderId'
         lifecycle:
           type: string
           enum: [EXPERIMENTAL, STABLE, DEPRECATED, RETIRED]

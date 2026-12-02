@@ -24,6 +24,8 @@ func publicationProblem(err error) (Problem, bool) {
 		return problem(http.StatusNotFound, "PUBLISHED_ARTIFACT_NOT_FOUND", ""), true
 	case errors.Is(err, publication.ErrUnavailableTarget):
 		return problem(http.StatusConflict, "PUBLICATION_TARGET_UNAVAILABLE", "The target has no configured authorized origin."), true
+	case errors.Is(err, publication.ErrOriginMismatch):
+		return problem(http.StatusConflict, "ASSET_ORIGIN_MISMATCH", "An external provider API is published to internal portals only."), true
 	case errors.Is(err, publication.ErrProductSuspended):
 		return problem(http.StatusConflict, CodeProductNotActive, "The product is suspended and takes no new work."), true
 	case errors.Is(err, publication.ErrForbidden):

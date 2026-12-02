@@ -93,6 +93,24 @@ func (e AssetKind) Valid() bool {
 	}
 }
 
+// Defines values for AssetOrigin.
+const (
+	AssetOriginEXTERNALPROVIDER AssetOrigin = "EXTERNAL_PROVIDER"
+	AssetOriginIDPOWNED         AssetOrigin = "IDP_OWNED"
+)
+
+// Valid indicates whether the value is a known member of the AssetOrigin enum.
+func (e AssetOrigin) Valid() bool {
+	switch e {
+	case AssetOriginEXTERNALPROVIDER:
+		return true
+	case AssetOriginIDPOWNED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Audience.
 const (
 	AudienceInternal Audience = "internal"
@@ -635,11 +653,17 @@ type APIAsset struct {
 	DomainKey Key               `json:"domain_key"`
 	Lifecycle APIAssetLifecycle `json:"lifecycle"`
 
+	// Origin Whose API the asset describes. IDP_OWNED is an API of IDP. EXTERNAL_PROVIDER is the HTTP API of a carrier or other third party as IDP workloads reach it through the egress gateway: its contract is the one the gateway serves, not the provider's own documentation.
+	Origin AssetOrigin `json:"origin"`
+
 	// Overview Where the asset stands. Present for a product owner or a current maintainer, author, reviewer or publisher of the workspace that owns it. Only the reads of an asset carry it.
 	Overview *AssetOverview `json:"overview,omitempty"`
 
 	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ProductID Identifier `json:"product_id"`
+
+	// ProviderID Present exactly when the origin is EXTERNAL_PROVIDER
+	ProviderID *ProviderID `json:"provider_id,omitempty"`
 
 	// WorkspaceID The owning workspace
 	WorkspaceID Identifier `json:"workspace_id"`
@@ -718,6 +742,9 @@ type AssetList struct {
 	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
 }
 
+// AssetOrigin Whose API the asset describes. IDP_OWNED is an API of IDP. EXTERNAL_PROVIDER is the HTTP API of a carrier or other third party as IDP workloads reach it through the egress gateway: its contract is the one the gateway serves, not the provider's own documentation.
+type AssetOrigin string
+
 // AssetOverview Where an asset stands on its way from a revision to a release, read from what Contract Registry and Policy & Review record at the time it is asked for. Each member is what the read of the same thing gives under the same name: latest_revision is the revision with the greatest revision_sequence, as getRevision gives it; latest_check is the check of that revision that was concluded last, as listRevisionChecks lists it; latest_release is the release that was prepared last, as listContractReleases lists it. An asset that has no revision has only release_pending.
 type AssetOverview struct {
 	// LatestCheck Absent while the latest revision has no check
@@ -745,6 +772,12 @@ type AssetRegistration struct {
 
 	// DomainKey The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
 	DomainKey Key `json:"domain_key"`
+
+	// Origin IDP_OWNED when absent
+	Origin *AssetOrigin `json:"origin,omitempty"`
+
+	// ProviderID Required with the origin EXTERNAL_PROVIDER, and refused with IDP_OWNED
+	ProviderID *ProviderID `json:"provider_id,omitempty"`
 
 	// WorkspaceID The owning workspace in the product
 	WorkspaceID Identifier `json:"workspace_id"`
@@ -1450,6 +1483,9 @@ type ProductRoleGrant struct {
 	// Role What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer independently clears blocks. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
 	Role ProductRole `json:"role"`
 }
+
+// ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
+type ProviderID = string
 
 // PublicationAction defines model for PublicationAction.
 type PublicationAction string
@@ -5994,6 +6030,20 @@ func (response RegisterAsset409ApplicationProblemPlusJSONResponse) VisitRegister
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterAsset422ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterAsset422ApplicationProblemPlusJSONResponse) VisitRegisterAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }

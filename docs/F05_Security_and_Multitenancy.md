@@ -522,6 +522,14 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 
 功能回归见 `cmd/fabric-api/releasedownload_test.go`（任一目标上的 Release 阻断拒绝下载，包括这个 Release 没有生效过的目标，解除后恢复；资产和目标的阻断、产品暂停不挡；拒绝的记录；另一个目标上正在放置这个 Release 的阻断时，下载等待，阻断提交后被拒绝）、`internal/publication/adapters/postgres/releaseblocks_test.go`（哪些阻断算数，读阻断时持有产品的全部目标）、`internal/contractregistry/application/releases_test.go`（先判权、后问阻断，拒绝的记录）和 `internal/transport/http/releaseevidence_test.go`（契约声明的 409 和应答）。SEC-01…36 的正式安全验收状态为 NOT_RUN。
 
+### 6.16 外部提供方 API 的登记与发布范围（ADR-0009，0.40.0）
+
+本节记录管理 API 0.40.0 的权限，方案见 [ADR-0009](../decisions/ADR-0009.md) 第 1 条。接口见 F04 §11.12，数据见 F03 §5.16。
+
+- **登记。** 登记外部提供方 API 与登记 IDP 自有资产相同：当前 Workspace 维护人，AC-11，审计动作 `asset.create`。来源和提供方随资产一起写入同一条审计，登记后不能修改。
+- **发布范围。** 外部提供方 API 只在受众为 `internal` 的门户目标上激活和恢复；在 `partner`、`public` 目标上答 409 `ASSET_ORIGIN_MISMATCH`。它与目标不可用、产品暂停一样是状态冲突，调用人本有发布权限，所以不记拒绝审计。这条限制落实 F01 非目标 7、FR-034 和 NFR-02：外部提供方的接口说明不经 Fabric 对外公开。它不是运行时授权：哪个工作负载能以哪个账户调用提供方，归 Gatekeeper。
+- **矩阵。** 没有新增条目，仍是 54 行。
+
 ## 7. 授权策略表达与执行边界
 
 本阶段提供 `governance/policies/F05_Authorization_Policy_DRAFT.json`，是**可机器解析的策略结构样例**，包含 `deny_overrides`、资源关系、显式 Allow 条件及关键禁止项；这不是运行中的 PDP，不可由 CI “JSON 通过”就宣称安全实现完成。
