@@ -3,7 +3,8 @@
 //
 // It reads a database that fabric-migrate has already migrated and never
 // executes DDL. Set IDP_FABRIC_OUTBOX_URL to relay Fabric integration events
-// to a trusted internal HTTP receiver.
+// to a trusted internal HTTP receiver, and IDP_FABRIC_GATEWAYS to hand the
+// routes of gateway route targets to the egress gateway (gateway.go).
 //
 // IDP_FABRIC_POSTGRES_DSN is the connection string of the application role:
 // the one fabric-migrate grants to, not the one it migrates as. The process
@@ -16,6 +17,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -55,22 +57,34 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer database.Close()
 
+	gateways, err := gatewayDelivery(database, logger)
+	if err != nil {
+		return err
+	}
 	receiver := os.Getenv("IDP_FABRIC_OUTBOX_URL")
-	if receiver == "" {
+	if receiver == "" && gateways == nil {
 		logger.Info("fabric-worker started in standby", "build", buildinfo.Current())
 		<-ctx.Done()
 		return nil
 	}
-	publisher, err := newHTTPPublisher(receiver, os.Getenv("IDP_FABRIC_OUTBOX_TOKEN"))
-	if err != nil {
-		return err
+	var running sync.WaitGroup
+	if gateways != nil {
+		logger.Info("fabric-worker started gateway delivery", "build", buildinfo.Current())
+		running.Go(func() { gateways.Run(ctx) })
 	}
-	defer publisher.client.CloseIdleConnections()
-	store, err := outbox.NewStore(database.Framework)
-	if err != nil {
-		return err
+	if receiver != "" {
+		publisher, err := newHTTPPublisher(receiver, os.Getenv("IDP_FABRIC_OUTBOX_TOKEN"))
+		if err != nil {
+			return err
+		}
+		defer publisher.client.CloseIdleConnections()
+		store, err := outbox.NewStore(database.Framework)
+		if err != nil {
+			return err
+		}
+		logger.Info("fabric-worker started Outbox delivery", "build", buildinfo.Current())
+		running.Go(func() { workers.RunOutbox(ctx, store, publisher, logger) })
 	}
-	logger.Info("fabric-worker started Outbox delivery", "build", buildinfo.Current())
-	workers.RunOutbox(ctx, store, publisher, logger)
+	running.Wait()
 	return nil
 }

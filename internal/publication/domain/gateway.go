@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strconv"
@@ -398,3 +399,140 @@ func Summarize(slot Slot, paused PauseReason, routes []RouteView) RouteSummary {
 	}
 	return summary
 }
+
+// Envelope is the RoutePublicationIntent of a submission, as the gateway takes
+// it (gateway contracts/fabric/route-publication-intent.openapi.yaml and the
+// parser of 2d86c43, which is stricter where the two differ, ADR-0009
+// question 6). The gateway checks every value of the catalog against its own
+// copy; Fabric copies them and invents none.
+func Envelope(target GatewayTarget, route GatewayRoute, submission Submission, generation int64) ([]byte, error) {
+	if route.Line != submission.Line || generation < 0 {
+		return nil, ErrInvalid
+	}
+	c := target.Configuration
+	type intent struct {
+		IntentID                string   `json:"intent_id"`
+		GatewayPool             string   `json:"gateway_pool"`
+		TrafficClass            string   `json:"traffic_class"`
+		Environment             string   `json:"environment"`
+		ProviderID              string   `json:"provider_id"`
+		OperationID             string   `json:"operation_id"`
+		LogicalPath             string   `json:"logical_path"`
+		AllowedMethods          []string `json:"allowed_methods"`
+		UpstreamHostname        string   `json:"upstream_hostname"`
+		UpstreamPort            int      `json:"upstream_port"`
+		AuthzProfile            string   `json:"authz_profile"`
+		ApprovalRef             string   `json:"approval_ref"`
+		ExpectedGeneration      int64    `json:"expected_generation"`
+		ContractRef             string   `json:"contract_ref"`
+		CredentialBindingRef    string   `json:"credential_binding_ref"`
+		RedirectPolicy          string   `json:"redirect_policy"`
+		UpstreamTLS             string   `json:"upstream_tls"`
+		ProviderAccountStrategy string   `json:"provider_account_strategy"`
+		Transport               string   `json:"transport"`
+		PolicyBundleRef         string   `json:"policy_bundle_ref"`
+	}
+	return json.Marshal(struct {
+		IdempotencyKey string `json:"idempotency_key"`
+		ReleaseRef     string `json:"release_ref"`
+		TargetID       string `json:"target_id"`
+		Intent         intent `json:"intent"`
+	}{
+		IdempotencyKey: submission.IdempotencyKey, ReleaseRef: ReleaseRef(submission.ReleaseID), TargetID: target.Ref(),
+		Intent: intent{
+			IntentID: route.IntentID, GatewayPool: target.Pool, TrafficClass: "EGRESS", Environment: target.GatewayEnvironment,
+			ProviderID: target.ProviderID, OperationID: route.OperationID, LogicalPath: route.LogicalPath,
+			AllowedMethods: []string{route.Method}, UpstreamHostname: c.UpstreamHostname, UpstreamPort: c.UpstreamPort,
+			AuthzProfile: route.AuthzProfile, ApprovalRef: ApprovalRef(submission.ReleaseID, submission.CheckRunID),
+			ExpectedGeneration: generation, ContractRef: "fabric-asset:" + target.AssetID,
+			CredentialBindingRef: c.CredentialBindingRef, RedirectPolicy: "DENY", UpstreamTLS: c.UpstreamTLS,
+			ProviderAccountStrategy: "GATEKEEPER_DECISION_BINDING", Transport: "HTTP", PolicyBundleRef: route.PolicyBundleRef,
+		},
+	})
+}
+
+// ReleaseRef is how the gateway knows a release of Fabric. It is not a key of
+// Fabric's database to the gateway, which copies it back as it is.
+func ReleaseRef(releaseID string) string { return "fabric-release:" + releaseID }
+
+// ApprovalRef is what the gateway records as the approval of a route: the
+// release and the check it was prepared on, which is Fabric's release gate
+// (ADR-0009 §5, CR-0001). It names no approver and has no expiry.
+func ApprovalRef(releaseID, checkRunID string) string {
+	return ReleaseRef(releaseID) + "/check-run:" + checkRunID
+}
+
+// SubmitAnswer is what the gateway answered a submission: its HTTP status and
+// the reason word of a refusal, or nothing when no answer came.
+type SubmitAnswer struct {
+	Status int
+	Reason string
+	State  string
+}
+
+// SubmitOutcome is what Fabric does with an answer (ADR-0009 §6).
+type SubmitOutcome int
+
+const (
+	// Taken: the gateway took the route; read its status from now on.
+	Taken SubmitOutcome = iota
+	// Again: the outcome is unknown, or the pool is busy. Send the same body
+	// under the same key later; the gateway compares the key first, so a
+	// route it did take answers with the first 202.
+	Again
+	// Refused: the gateway refused the route for a reason it gave.
+	Refused
+	// Stop: the answer says Fabric sent something wrong.
+	Stop
+	// PauseConflict: Fabric's generation is not the pool's. The key is not
+	// taken; the body is made again at the generation confirmed.
+	PauseConflict
+	// PauseIdentity: the gateway does not know Fabric's identity.
+	PauseIdentity
+)
+
+func (a SubmitAnswer) Outcome() SubmitOutcome {
+	switch {
+	case a.Status == 202:
+		return Taken
+	case a.Status == 409 && a.Reason == "publish_in_progress":
+		return Again
+	case a.Status == 409 && a.Reason == "generation_conflict":
+		return PauseConflict
+	case a.Status == 409:
+		return Stop
+	case a.Status == 422:
+		return Refused
+	case a.Status == 401:
+		return PauseIdentity
+	case a.Status == 400, a.Status == 404, a.Status == 405:
+		return Stop
+	default:
+		return Again
+	}
+}
+
+// StatusRead is a read of the gateway's status of a submitted route.
+type StatusRead struct {
+	HTTPStatus     int
+	State          string
+	ReleaseRef     string
+	DesiredDigest  string
+	ObservedDigest string
+	At             time.Time
+}
+
+// Settled reports whether the gateway is done with the route: a state with an
+// outcome, which UNKNOWN and PARTIAL are not, since the gateway reconciles
+// them.
+func Settled(state string) bool {
+	switch state {
+	case "ACTIVE", "REJECTED", "CANCELED", "FAILED", "SUPERSEDED", "REVOKED":
+		return true
+	}
+	return false
+}
+
+// Uncertain reports whether the gateway left the route to its reconciliation,
+// which may yet take it to ACTIVE and move the generation of the pool.
+func Uncertain(state string) bool { return state == "UNKNOWN" || state == "PARTIAL" }

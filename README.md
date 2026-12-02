@@ -79,6 +79,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.41.0 按 [ADR-0009](decisions/ADR-0009.md) 第 3、4、8 条新增网关路由目标。产品负责人为一个外部提供方 API 登记目标，抄录网关目录里的池、提供方、凭证绑定、上游和路由表，并给出核实过的代次。发布人在这个目标上激活、恢复或重提（新动作 `RESUBMIT`）Release。路由表每一行都要是 Release 的一个操作。槽位记下 Fabric 的决定，同一事务里每条路由排一条提交条目，幂等键为 `fabric-op:{操作}:{行号}`。网关没有撤回，所以网关路由目标不能撤回，路由也不能从表里删除。槽位读取逐条给出路由状态和汇总。新增 8 个操作，共 65 个。本版本只把路由排进队列，worker 还不向网关提交。先执行 `fabric-migrate -apply`，再执行 `fabric-migrate -apply -grant-to <application_role>`，然后更换全部 API 进程，全部换完以后再登记网关路由目标。[实现说明](docs/F03_Domain_and_Data_Model.md#517-网关路由目标和提交条目adr-00090410)
 
+0.41.0 之后的构建（契约不变）由 `fabric-worker` 把排队的路由交给网关（ADR-0009 第 6、7 条）。设置 `IDP_FABRIC_GATEWAYS`（端点、服务端证书名和 CA，按 `gateway_key`）和工作负载证书文件后，Worker 以 mTLS 一次一条地提交发布意图，读回状态，跟踪池的代次。代次对不上、身份被拒、或者网关把路由交给对账时，目标暂停。2026-12-01 在本机对着网关提交 `2d86c43` 的真实 `gateway-fabric`、`gateway-authz` 和 agentgateway 1.7.0 做了 P0，13/13 项通过：四条路由全部生效，代次与网关一致，网关记录的批准引用是 Release 和检查。这不是验收。[Worker 说明和 P0 记录](cmd/fabric-worker/README.md#网关路由提交)
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。

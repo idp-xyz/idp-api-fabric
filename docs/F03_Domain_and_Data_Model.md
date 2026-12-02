@@ -752,6 +752,26 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **权限。** 新表应用角色的权限：`gateway_target`、`gateway_route`、`gateway_state`、`gateway_submission` 为 `SELECT`、`INSERT`、`UPDATE`；`gateway_readback` 为 `SELECT`、`INSERT`。没有 `DELETE`。
 
+### 5.18 提交和回读（ADR-0009 第 6、7 条，0.41.0 之后的构建）
+
+本节记录 0.41.0 之后的构建在 §5.17 的表上做什么，管理 API 契约不变。运行和配置见 [fabric-worker 说明](../cmd/fabric-worker/README.md)，安全见 F05 §6.18。没有新的迁移。
+
+**谁写哪些列。** API 进程排队、取代、阻断取消条目（§5.17）。`fabric-worker` 写其余的列：
+
+- `gateway_state` 的租约、已知代次和暂停；
+- 条目的正文、摘要、发送时的代次、尝试次数、下次时间、最近错误、网关状态词、读取时间和结束时间；
+- 回读记录。
+
+**租约和防护。** Worker 以 `FOR UPDATE SKIP LOCKED` 选一个有到期条目、租约已过期或没有租约的目标，写入新的租约令牌和到期时间。暂停的目标只在它的已提交条目到期时才会被选中，用来读状态。此后每一次写入，都先在同一事务里锁住这个目标的 `gateway_state` 行，并核对令牌还是自己的；租约被别人接管，就什么也写不进去（F03 INV-12）。
+
+**一个目标一次一条。** 下一件事是这个目标第一条没结束的条目，按排队时间、行号、编号排序。已提交而没结束的，先读状态；未提交的，在目标没暂停时发送。
+
+**先记再发。** 第一次发送之前，在一个提交了的事务里写入正文、摘要、当时的已知代次，尝试次数加一。条件是条目仍为 `PENDING` 且没结束。所以 API 进程取代未送出的条目时，只会取代尝试次数为 0 的，不会取代已经写了正文、可能已经发出的条目。网关说代次不对时，正文、摘要和代次清空，下一次按恢复时的代次重新生成，键不变（网关没有占用它）。
+
+**代次。** 只有读到这条自己的 Release 处于 `ACTIVE` 时，已知代次才加一。读到 `UNKNOWN`、`PARTIAL` 时目标暂停为 `GENERATION_UNCERTAIN`，结局读到后自动解除。
+
+**和网关的状态分开。** 条目状态只用 Fabric 的五个词，网关的词原样记在 `gateway_state` 和回读记录里，两套词不混用。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

@@ -65,3 +65,58 @@ type GatewayAuthority interface {
 	// a gateway route target hands over of it.
 	GatewayAdmission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string) (GatewayRelease, error)
 }
+
+// ErrLeaseLost says another worker took the lease of a gateway route target
+// over: whatever the holder of the old lease was doing is not recorded.
+var ErrLeaseLost = errors.New("the lease of the gateway route target was taken over")
+
+// GatewayWork is the next thing a worker does for a leased target: the
+// target, and the first submission of it that has not ended, in the order
+// the operations queued them and then by line, with the route it is of.
+type GatewayWork struct {
+	Target     domain.GatewayTarget
+	Route      domain.GatewayRoute
+	Submission domain.Submission
+	// Body is what the submission was sent as, empty before the first send.
+	Body       []byte
+	Generation int64
+	NextAt     time.Time
+}
+
+// SubmitResult is what a worker records of one send of a submission.
+type SubmitResult struct {
+	Answer  domain.SubmitAnswer
+	Outcome domain.SubmitOutcome
+	// NextAt is when the submission is sent again or its status read.
+	NextAt time.Time
+	At     time.Time
+}
+
+// GatewayQueue is what a worker holds and records of gateway route targets.
+// Every method but LeaseTarget runs in a transaction that holds the lease it
+// names; a lease that was taken over is ErrLeaseLost and records nothing.
+type GatewayQueue interface {
+	// LeaseTarget leases a target with a submission due at now, for the
+	// lease duration, under the token.
+	LeaseTarget(ctx context.Context, now time.Time, lease time.Duration, token string) (targetID string, found bool, err error)
+	// Work reads what is next for the leased target, found false when
+	// nothing is.
+	Work(ctx context.Context, targetID, token string) (GatewayWork, bool, error)
+	// BeginAttempt records, before a send, the body made for a first send at
+	// the generation, and one more attempt, and renews the lease.
+	BeginAttempt(ctx context.Context, targetID, token string, work GatewayWork, body []byte, lease time.Duration, at time.Time) error
+	RecordSubmit(ctx context.Context, targetID, token string, submission domain.Submission, result SubmitResult) error
+	// RecordRead appends the read and records it as the submission's latest.
+	// A settled read ends the submission; an ACTIVE one of its release moves
+	// the known generation by one. An uncertain one pauses the target until
+	// a settled read resumes it.
+	RecordRead(ctx context.Context, targetID, token string, submission domain.Submission, read domain.StatusRead, nextAt time.Time) error
+	ReleaseLease(ctx context.Context, targetID, token string) error
+}
+
+// GatewayClient hands envelopes to the gateway endpoint a key names and
+// reads their status. An answer that never came is an error.
+type GatewayClient interface {
+	Submit(ctx context.Context, gatewayKey string, body []byte) (domain.SubmitAnswer, error)
+	Status(ctx context.Context, gatewayKey, intentID string) (domain.StatusRead, error)
+}
