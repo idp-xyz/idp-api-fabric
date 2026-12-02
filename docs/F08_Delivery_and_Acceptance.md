@@ -50,6 +50,8 @@ F08 是**第八份且最后一份核心设计文档**。它不增加产品能力
 
 现有 71 项 FR + 18 项 NFR 可追溯至设计资产；F04 自定义规则子集、F06 本地 Mock 和 Markdown/HTML/ZIP 结构验证曾实际执行，但 **Go 后端、真实 PostgreSQL、IAM、Object Store、CDN、Gateway、真实用户、性能与 DR 均尚未执行验收**。F08 中所有真实运行项初始化 `NOT_RUN`，不得写为 PASS。
 
+2026-12-01 起，工作包另记实现状态（§3 末）：Go 后端、管理 API、内部门户和 Worker 已在 main 上实现，开发环境用真实 PostgreSQL 跑自动化测试，部分流程在本机做过浏览器联调。这些都是实现证据，不是验收：里程碑、AC、DC 和需求追溯的执行状态仍是 `NOT_RUN`，真实验收所需的环境、账号和证据见 §9.4。
+
 ## 2. 实施策略与可交付纵切
 
 不按页面、数据库表或七个语义上下文单独“做完一片”后再尝试集成；采用**从最低可验证纵切逐步扩展**的路径。每一批都产出同一 Source/Revision/Release/Slot/Block 语义的真实接口、测试和证据，逐层引入产品及外部适配器。首批设计及实现使用真实可解析的 **DESIGN_EXAMPLE CargoPai 契约**；如尚无真正的 CargoPai 生产 API，必须在证据中标示 `synthetic_contract=true`、环境为非生产，不得冒充真实客户运营事实。
@@ -74,6 +76,25 @@ F08 是**第八份且最后一份核心设计文档**。它不增加产品能力
 | WP-10 | V1 ConsumerApplication、订阅/Grant、真实沙箱首调与 IAM/Gateway 适配 | WP-09 | V1 | Developer Access+Integration |
 | WP-11 | V1 AsyncAPI、漂移、公告、SDK/管理与多品牌扩展（按 F01 范围） | WP-09，工具 PoC | V1 | Contract+Developer Experience |
 | WP-12 | 容量/SLI、DR、生产 Runbook、UAT、运营交接与受控发布 | 适用上线范围的 WP-09…11 | Production Gate | Operations+Release |
+
+**实现状态**（2026-12-01，main 提交 `ac12942`，管理 API 0.39.0）。`F08_delivery_work_packages.csv` 的 `delivery_status` 只说代码到了哪一步，取值 `NOT_IMPLEMENTED`、`PARTIAL`、`IMPLEMENTED`；后两种必须在 `implementation_evidence_uri` 里写明代码和说明所在的路径，由 `scripts/validate_f08.py` 检查路径存在。它不说验收：验收只看里程碑、AC 和 DC 的执行状态，现在都是 `NOT_RUN`。
+
+| 工作包 | 实现状态 | 说明 |
+|---|---|---|
+| WP-01 | `NOT_IMPLEMENTED` | Project Manifest 仍是 DRAFT，ADR 未具名批准 |
+| WP-02 | `IMPLEMENTED` | CI、`make check`、OpenAPI 代码生成和可复现构建 |
+| WP-03 | `IMPLEMENTED` | 产品、Workspace、成员与角色、服务端授权、审计和审计读取 |
+| WP-04 | `IMPLEMENTED` | 上传和 Git 来源导入、闭包摘要、修订、原文读取、`fabric-import` |
+| WP-05 | `PARTIAL` | 检查、兼容性比较和 Release 门禁已实现；基线 23 条中 10 条没有工具，记为 `NOT_RUN`（F04 §11.4） |
+| WP-06 | `IMPLEMENTED` | 不可变 Release、槽位 CAS、访问阻断、Outbox 投递；边缘传播没有适配，`delivery_status` 为 `UNKNOWN` |
+| WP-07 | `IMPLEMENTED` | IN-01–IN-08；企业 IdP 登录代理未接入，联调用开发签发器 |
+| WP-08 | `PARTIAL` | 合作方源站和授权读取已实现；EX-03 部分实现，EX-01、EX-02、EX-04 只有原型 |
+| WP-09 | `NOT_IMPLEMENTED` | 真实环境的集成、安全、恢复和验收没有执行 |
+| WP-10 | `NOT_IMPLEMENTED` | Consumer 接入没有开始；CR-0003 的网关路由发布在 PR #87–#91，合并后另记 |
+| WP-11 | `PARTIAL` | AsyncAPI 3.1.0 事件契约（0.39.0）；漂移和公告没有实现 |
+| WP-12 | `NOT_IMPLEMENTED` | 生产准入的各项没有开始 |
+
+需求追溯（`F08_delivery_trace.csv`）的 `delivery_status` 仍是设计期的 `NOT_IMPLEMENTED`，逐条核对后再改；在那之前，实现进度以本表为准。
 
 > **先验限制**：WP-01 至 WP-09 允许在隔离的非生产环境完成 MVP 验收；计划生产运行时，WP-12 的相关安全/备份/值守和批准前提不可豁免。V1 的真实 Sandbox 首调、Developer Application 管理不作为 MVP 已实现能力。
 
@@ -197,6 +218,50 @@ F08 是**第八份且最后一份核心设计文档**。它不增加产品能力
 ### 9.3 缺少外部适配时的处理
 
 IAM/Gateway/CDN 未提供测试接口时，记录 `BLOCKED` + 依赖 Owner + 替代证据范围；可以推进不依赖该项的隔离任务，但**不得通过相关端到端门禁**。不允许用 Mock 测试覆盖真实依赖被禁用的问题。
+
+### 9.4 真实验收准备清单（2026-12-01）
+
+本节列出每一项核心验收要跑起来还缺什么。依据是 main 提交 `ac12942` 的实现和 §3 末的实现状态。它不改变任何执行状态：下面没有一项已经执行。DC 用例按所属的 AC 和工作包使用同一套环境与账号。
+
+**共同前提**（缺一项，相应的验收就是 `BLOCKED`，§9.3）：
+
+1. **具名人员。** 每一项 AC 和 DC 的 `named_owner` 都是 `TBD`；执行人、独立复核人和 §6.1 的签收人要先指派。
+2. **环境。**
+   - INT：真实 PostgreSQL 15 及以上，部署 `fabric-api`、`fabric-portal`、`fabric-worker`，执行 `fabric-migrate -apply -grant-to`。
+   - STAGE：在 INT 之外再加多副本 API 和 Worker、生产式的出站网络限制和故障注入手段。
+   - 本机开发环境的结果只是实现证据，不能当作 E2。
+3. **企业身份。**
+   - `fabric-api` 要用的 OIDC 签发方、受众和 JWKS 地址；
+   - 内部门户前面的 OIDC 登录代理，由它在服务端附上 Bearer；
+   - 两个产品（CargoPai、Parcel）各一套测试账号，覆盖产品负责人、Workspace 维护人、作者、发布人、内部读者、安全管理员、安全评审人和审计员，另有一个不属于任何产品的账号；
+   - 平台管理员名单写进部署配置（CR-0002）。
+4. **测试数据。** 用合成契约，并标明 `synthetic_contract=true`，不借用生产凭证。
+5. **证据存放。** 按 `F08_evidence_record_TEMPLATE.json` 逐次新建不可变记录，要有存放位置和保留期。
+
+| 验收 | 等级 | 现状（实现证据） | 还缺什么 |
+|---|---|---|---|
+| AC-01 来源与闭包摘要 | E2 | 上传和 Git 来源导入、闭包摘要、`fabric-import` 已实现，有 PostgreSQL 测试 | INT；一个真实契约仓库和 CI 调用 `importRevision` 用的服务身份 |
+| AC-02 外部引用、循环、超限 | E3 | 导入时拒绝远程引用、包外路径、循环和超限，有测试 | STAGE 的出站网络限制和观测，证明处理过程中没有发起外连 |
+| AC-03 OAS 3.1 解析、比较、Go 输出 | E2 | 官方 Schema 校验、兼容性比较、代码生成样例已实现 | INT 运行记录 |
+| AC-04、AC-05、AC-15、AC-19 | — | 按 CR-0001 取代：检查门禁、导入→检查→准备 Release→发布的旅程、破坏性变更逐条豁免，均已实现 | F08 责任人按 CR-0001 分配新的验收编号和判据（§1.2） |
+| AC-06 Release 不可变 | E2 | 制品按 SHA-256 寻址，表只增不改，读取时核对摘要 | INT |
+| AC-07 CAS 并发、AC-08 幂等 | E3 | 槽位比较交换、幂等键已实现，有并发测试 | STAGE 多副本加并发负载 |
+| AC-09 Outbox 原子性 | E3 | 槽位、审计和 Outbox 同一事务；Worker 投递和重试已实现 | 事件接收方：`IDP_FABRIC_OUTBOX_URL` 指向谁、由谁维护，还没有定；STAGE |
+| AC-10 产品隔离 | E3 | 服务端按产品和 Workspace 判权，有负向测试 | 两个产品的真实测试账号；STAGE |
+| AC-11 紧急阻断 | E3 | 服务端拒绝已实现；边缘传播没有适配，显示 `UNKNOWN`，与判据一致 | 安全管理员和另一位安全评审人账号；STAGE |
+| AC-12 回退 | E3 | `RESTORE` 按 CAS 回到历史 Release，有审计 | STAGE |
+| AC-13 制品失败补偿 | E3 | 现在制品存在 PostgreSQL 的 `release_artifact` 表，与元数据同一事务，没有对象存储 | F08 责任人按现在的实现改写判据，或者先裁决是否引入对象存储 |
+| AC-14 Worker 防护 | E3 | Outbox 的租约和防护令牌已实现，有测试 | STAGE 两个以上 Worker 副本，投递中途杀进程的故障注入 |
+| AC-16 外部门户隔离 | E3 | 合作方源站和授权读取已实现；外部门户只做了 EX-03 的一部分 | 合作方登录代理、真实的授权服务、CargoPai 测试账号；EX-01、EX-02、EX-04 未做（按 2026-12-01 的安排暂缓） |
+| AC-17 门户可用性 | E2 | 内部门户本机 Chromium 检查过桌面和 390px | 有代表性的内部用户，键盘和读屏测试，接入企业登录 |
+| AC-18 CI 来源 | E2 | CI 跑 `make check`，含 PostgreSQL 测试和代码生成一致性 | SBOM、依赖漏洞扫描、构建产物的不可变存放（镜像或二进制仓库），CI 里都还没有 |
+| AC-20 开发者应用、AC-21 沙箱首调 | E3 | 没有实现（WP-10） | 真实 IAM 与网关沙箱，以及 V1 的实现 |
+| AC-22 AsyncAPI | E2 | AsyncAPI 3.1.0 导入、检查、Release 已实现（0.39.0） | 真实的 Broker、生产方和消费方 |
+| 网关路由发布（CR-0003，V1，编号待分配） | E3 | PR #87–#89、#95–#98 实现；ADR-0009 已接受，网关负责人由项目开发负责人兼任；P0 在本机对网关 `2d86c43` 20/20，含 `UNKNOWN` 和 422 演练。Fabric 与网关的对接以 P0 为准 | 只剩网关到提供方这一段，属于网关的上线检查：测试主机和万邦沙箱凭证，在内部工作负载真要调用万邦时准备（ADR-0009“网关负责人的答复”） |
+| AC-23 恢复与容量 | E3 | 没有开始 | 批准的 SLO、RPO、RTO，带时间点恢复的托管 PostgreSQL，演练窗口 |
+| AC-24 生产交接 | E4 | 没有开始 | UAT、安全评审、发布授权人、上线后观察 |
+
+**先做什么。** MVP 签收（MS-06）以 AC-01–AC-19 为门槛。阻塞最多的是共同前提的第 1–3 项：具名人员、INT 和 STAGE 环境、企业身份。AC-13 和 AC-04 等四项要先由 F08 责任人改写判据。AC-16 依赖暂缓的外部门户，MVP 签收的范围需要相应裁决。
 
 ## 10. 安全负向与失效恢复的不可省略验收
 

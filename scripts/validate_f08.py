@@ -31,7 +31,10 @@ ck(all(x['delivery_status']=='NOT_IMPLEMENTED' and x['verification_status']=='NO
 ck(all(x['execution_status']=='NOT_RUN' and not x['evidence_uri'] and x['named_owner']=='TBD' for x in ac),'F08 AC contains false results')
 ck(all(x['execution_status']=='NOT_RUN' and not x['evidence_uri'] and not x['observed_result'] and x['named_owner']=='TBD' for x in dc),'F08 DC contains false actual test results')
 ck(all(x['fixture_preconditions'] and x['test_steps'] and x['expected_observation'] and x['negative_or_boundary_assertion'] and x['authoritative_observation'] and x['required_evidence_level'] in ('E2','E3','E4') for x in dc),'F08 detailed cases lack reproducible design or evidence requirement')
-ck(all(x['delivery_status']=='NOT_IMPLEMENTED' and not x['implementation_evidence_uri'] for x in w),'WBS claims implementation')
+# A work package says how far its code is on main, with the files that show
+# it; it never says that it was accepted, which only a milestone decides.
+ck(all(x['delivery_status'] in ('NOT_IMPLEMENTED','PARTIAL','IMPLEMENTED') and (x['delivery_status']=='NOT_IMPLEMENTED')==(not x['implementation_evidence_uri']) for x in w),'WBS implementation status unknown or without evidence')
+ck(all((ROOT/e).exists() for x in w for e in x['implementation_evidence_uri'].split(';') if e),'WBS implementation evidence names a path that does not exist')
 ck(all(x['decision_status']=='NOT_RUN' and not x['approval_evidence_uri'] for x in m),'Milestones falsely approved')
 ck(all(x['status']=='OPEN' and x['named_owner']=='TBD' and not x['decision_uri'] for x in op),'F08 decisions falsely approved')
 ck(all(x['work_packages']=='DEFERRED_OUTSIDE_V1' or all(y in {z['work_package_id'] for z in w} for y in x['work_packages'].split(';')) for x in tr),'Trace refers to unknown work packages')
