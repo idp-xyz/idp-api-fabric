@@ -16,3 +16,11 @@ uv run --no-project --with cryptography --with pyjwt --with pyyaml python -I tes
 ```
 
 脚本只做一处改动：`/etc/hosts` 里回环上游名按小写取用，因为 DNS 名不分大小写，而网关脚本的正则只认小写。结果见 `cmd/fabric-worker/README.md` 的“P0 本地联调记录”。
+
+**P1。** 设置 `P1_WANB_TOKEN_FILE` 指向一个只有属主能读（0600）的 JSON 文件 `{"account": "…", "token": "…"}`，内容是万邦沙箱的开发者账户和令牌。设置后：
+
+- 池调用网关目录里真实的万邦沙箱（`api-sbx.wanbexpress.com:80`，沙箱明文例外），不再用替身；
+- `gateway-authz` 改用这份凭证；
+- 原来的 P0-11 换成 P1-01：经池调用万邦的 `whoami`，要求得到 200。
+
+令牌不写进仓库，也不打印；脚本结束后，套件的临时目录随之删除。
