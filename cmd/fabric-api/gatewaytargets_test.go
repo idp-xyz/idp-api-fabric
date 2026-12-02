@@ -11,6 +11,7 @@ import (
 // egress gateway, with the operations of the gateway's own catalog of WanB.
 const wanbSource = `openapi: 3.1.2
 info: {title: WanB Express through the egress gateway, version: v1}
+x-idp-provider-auth: {auth_scheme: API_KEY, credential_in: header, credential_name: Authorization, scheme_prefix: Hc-OweDeveloper}
 security: [{token: []}]
 paths:
   /providers/wanbexpress/v1/whoami:

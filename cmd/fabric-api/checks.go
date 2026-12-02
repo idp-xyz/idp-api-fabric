@@ -54,6 +54,13 @@ func (r checkRevisions) Source(ctx context.Context, target checkports.Target) (c
 		Files: make([]checkdomain.SourceFile, 0, len(recorded.Files)),
 	}
 	source.Closure = verifyReferenceClosure(source.Entrypoint, source.Digest, recorded.Files)
+	// The provider of the asset decides the policy the revision is checked
+	// under.
+	asset, err := r.scopes.Asset(ctx, checkScope(target))
+	if err != nil {
+		return checkdomain.RevisionRef{}, checkdomain.Source{}, err
+	}
+	source.ProviderID = asset.ProviderID
 	for _, file := range recorded.Files {
 		source.Files = append(source.Files, checkdomain.SourceFile{Path: file.Path, Content: file.Content})
 	}

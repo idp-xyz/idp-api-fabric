@@ -24,6 +24,9 @@ type ReleaseCheck struct {
 	Waivers   []domain.ReleaseWaiver
 	Preparing bool
 	Baseline  *domain.ComparisonBaseline
+	// ProviderID names the external provider of the asset, as a check
+	// source does: it decides the policy of today a release is gated on.
+	ProviderID string
 }
 
 // VerifiedCheck is the check a release rests on, as the release records it,
@@ -65,7 +68,7 @@ func (c *Checks) VerifyReleaseCheck(ctx context.Context, input ReleaseCheck) (Ve
 	}
 	verified := VerifiedCheck{CheckRunID: run.ID, PolicySnapshotID: run.PolicySnapshotID, PolicyDigest: run.PolicyDigest}
 	if input.Preparing {
-		if verified.Waivers, err = domain.GateRelease(run, c.policy, c.tools(), input.Waivers); err != nil {
+		if verified.Waivers, err = domain.GateRelease(run, domain.PolicyFor(input.ProviderID), c.tools(), input.Waivers); err != nil {
 			return VerifiedCheck{}, err
 		}
 	}
