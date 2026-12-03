@@ -13,9 +13,12 @@ const settle = promise => promise.then(value => ({ value }), error => ({ error }
 // may not read where the asset is published. routed holds the slots of an
 // external provider API on the egress gateway, each with its target, and
 // is null when they could not be read: a release is in effect there once
-// all its routes are active.
-function versionsOf(revisions, releases, slots, targets, routed) {
+// all its routes are active. left holds, by slot, the operation that last
+// took each release off the slot: a release that is in effect nowhere and
+// that no slot points at is told by it from one that was never published.
+function versionsOf(revisions, releases, slots, targets, routed, left) {
   const sequences = new Map(revisions.map(item => [item.revision_id, item.revision_sequence]));
+  const names = new Map(releases.map(item => [item.release_id, item.version]));
   const named = slot => {
     const target = targets.find(item => item.publication_target_id === slot.publication_target_id);
     return target ? targetName(target) : slot.publication_target_id;
@@ -29,12 +32,20 @@ function versionsOf(revisions, releases, slots, targets, routed) {
       ...active.filter(slot => !slot.blocked).map(named),
       ...routes.filter(({ slot }) => !slot.blocked && slot.route_summary === "ALL_ACTIVE").map(gateway),
     ];
+    // Where the release was published and is no more, the place it left last first.
+    const gone = [
+      ...(slots || []).map(slot => ({ where: named(slot), operation: left.get(slot)?.get(release.release_id) })),
+      ...(routed || []).map(item => ({ where: gateway(item), operation: left.get(item.slot)?.get(release.release_id) })),
+    ].filter(item => item.operation).sort((a, b) => Date.parse(b.operation.occurred_at) - Date.parse(a.operation.occurred_at));
     return {
       key: "release:" + release.release_id, revisionId: release.revision_id, sequence: sequences.get(release.revision_id),
       release: release.version, effective,
       blocked: [...active.filter(slot => slot.blocked).map(named), ...routes.filter(({ slot }) => slot.blocked).map(gateway)],
       unsettled: routes.filter(({ slot }) => !slot.blocked && slot.route_summary !== "ALL_ACTIVE").map(gateway),
-      state: effective.length ? "EFFECTIVE" : slots && routed ? "PREPARED" : "UNKNOWN",
+      gone: gone.map(({ where, operation }) => "在 " + where +
+        (operation.release_id ? " 被 " + (names.get(operation.release_id) || "另一个 Release") + " 替换" : " 被撤销")),
+      state: effective.length ? "EFFECTIVE" : !slots || !routed ? "UNKNOWN" :
+        active.length || routes.length || !gone.length ? "PREPARED" : gone[0].operation.release_id ? "REPLACED" : "WITHDRAWN",
     };
   });
   const released = new Set(releases.map(item => item.revision_id));
@@ -42,14 +53,17 @@ function versionsOf(revisions, releases, slots, targets, routed) {
     if (!released.has(revision.revision_id)) {
       versions.push({
         key: "revision:" + revision.revision_id, revisionId: revision.revision_id, sequence: revision.revision_sequence,
-        effective: [], blocked: [], unsettled: [], state: "REVISION",
+        effective: [], blocked: [], unsettled: [], gone: [], state: "REVISION",
       });
     }
   }
   return versions;
 }
 
-const standing = { EFFECTIVE: "已生效", PREPARED: "已准备，未生效", UNKNOWN: "发布状态未知", REVISION: "未准备 Release" };
+const standing = {
+  EFFECTIVE: "已生效", PREPARED: "已准备，未生效", REPLACED: "已被替换", WITHDRAWN: "已撤销", UNKNOWN: "发布状态未知",
+  REVISION: "未准备 Release",
+};
 
 function versionLabel(version) {
   return [version.release, version.sequence ? "修订 #" + version.sequence : "", standing[version.state]].filter(Boolean).join(" · ");
@@ -63,8 +77,11 @@ function standingView(version) {
   if (version.state === "EFFECTIVE") {
     return [badge("ACTIVE", "已生效"), node("span", "生效于 " + version.effective.join("、") + (blocked ? "；" + blocked : ""), "muted")];
   }
+  const past = "这个 Release 发布过，后来" + version.gone.join("、") + "，不是当前的正式文档。";
   const notes = {
     PREPARED: [badge("RELEASE_PENDING", "未生效"), "这个 Release 没有在任何发布目标上生效，不是正式文档。" + blocked],
+    REPLACED: [badge("SUPERSEDED", "已被替换"), past],
+    WITHDRAWN: [badge("WITHDRAWN", "已撤销"), past],
     UNKNOWN: [badge("UNKNOWN", "发布状态未知"), "当前身份读不到此资产的发布状态，无法确认这个版本是否已生效。"],
     REVISION: [badge("DRAFT", "未发布"), "这是还没有准备 Release 的修订，内容可能还会变化，不是正式文档。"],
   };
@@ -81,6 +98,10 @@ function briefMethod(method) {
 
 // The debug requests of before that the page keeps, in its memory only.
 const remembered = 20;
+
+// How many of a slot's newest operations are read to learn what became of
+// the releases that are no longer on it.
+const recalled = 500;
 
 // documentationPanel is the interface documentation of one workspace. On
 // the left its HTTP API assets are folders, each holding the operations of
@@ -153,6 +174,31 @@ export function documentationPanel({ product, workspace, signal, openAsset, show
     })));
   }
 
+  // leftOf reads what last took each of the releases named off a slot: the
+  // newest operation that changed the slot from that release to another or
+  // to none. A release the slot points at has not left it, and one found in
+  // no operation was never on the slot. The operations are read from the
+  // newest, until each release is found or `recalled` of them are read; a
+  // slot whose operations cannot be read tells nothing.
+  async function leftOf(path, slot, ids) {
+    const left = new Map();
+    const sought = new Set(ids);
+    sought.delete(slot.active_release_id);
+    if (!Number.isSafeInteger(slot.generation)) return left;
+    try {
+      for (let end = slot.generation; end > Math.max(1, slot.generation - recalled) && sought.size;) {
+        const after = Math.max(0, end - 100);
+        const { items } = await api(path + "/operations?after_generation=" + after + "&page_size=" + (end - after), { signal });
+        for (const operation of items.toReversed()) {
+          const previous = operation.previous_release_id;
+          if (previous && previous !== operation.release_id && sought.delete(previous)) left.set(previous, operation);
+        }
+        end = after;
+      }
+    } catch { /* told by what was read */ }
+    return left;
+  }
+
   // gather reads what there is to show of an asset: its versions, the one to
   // open on, and the contract of that one.
   async function gather(asset, revisionId) {
@@ -162,7 +208,16 @@ export function documentationPanel({ product, workspace, signal, openAsset, show
       settle(list(base + "/publications", signal)), settle(list(productPath(product) + "/publication-targets", signal)),
       settle(routesOf(asset)),
     ]);
-    const versions = versionsOf(revisions.value || [], releases.value || [], slots.value || null, targets.value || [], routed.value || null);
+    const root = productPath(product);
+    const ids = (releases.value || []).map(item => item.release_id);
+    const places = [
+      ...(slots.value || []).map(slot => [slot, root + "/publication-targets/" + segment(slot.publication_target_id)]),
+      ...(routed.value || []).map(({ target, slot }) => [slot, root + "/gateway-route-targets/" + segment(target.gateway_route_target_id)]),
+    ];
+    const left = new Map(await Promise.all(places.map(async ([slot, place]) =>
+      [slot, await leftOf(place + "/assets/" + segment(asset.api_asset_id), slot, ids)])));
+    const versions = versionsOf(revisions.value || [], releases.value || [], slots.value || null, targets.value || [],
+      routed.value || null, left);
     const version = versions.filter(item => item.revisionId === revisionId).sort((a, b) => b.effective.length - a.effective.length)[0] ||
       versions.find(item => item.state === "EFFECTIVE") || versions[0];
     if (!version) return { versions, failed: revisions.error || releases.error };
