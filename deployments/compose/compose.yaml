@@ -139,8 +139,34 @@ services:
     depends_on: [portal, sessions]
     networks: [fabric]
 
+  # Hands the routes queued on the gateway route targets to the gateway-fabric
+  # of each egress pool and reads their state back (ADR-0009). It runs only
+  # with the profile gateway (COMPOSE_PROFILES=gateway in .env), once
+  # secrets/gateway/ holds the key, the certificate and the pools' CAs
+  # (gateway-csr.sh). Without it an activation's routes wait in the queue
+  # and nothing leaves the host.
+  worker:
+    <<: *fabric
+    profiles: [gateway]
+    entrypoint: ["/usr/local/bin/fabric-worker"]
+    env_file: [secrets/api.env]
+    environment:
+      IDP_FABRIC_GATEWAYS: ${GATEWAYS:-}
+      IDP_FABRIC_GATEWAY_CLIENT_CERT: /run/secrets/gateway/client.pem
+      IDP_FABRIC_GATEWAY_CLIENT_KEY: /run/secrets/gateway/client.key
+    volumes:
+      - ./secrets/gateway:/run/secrets/gateway:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   pgdata:
 
 networks:
+  # A fixed subnet: a gateway-fabric on this host listens on the network's
+  # bridge address, its first, which only this network and the host reach.
   fabric:
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:?see .env.example}

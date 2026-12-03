@@ -8,7 +8,7 @@
 
 它不包括：
 
-- `fabric-worker`。没有配置 Outbox 接收端和网关时它只是待命，这里没有起。接网关（ADR-0009）时再加，那时还要工作负载证书。
+- 默认不起 `fabric-worker`。它只在接出站网关时需要，用 Compose 的 `gateway` 配置开启，见下面「接出站网关」。
 - 开发者门户（`fabric-developer-portal`）和合作方入口。
 - 数据库备份和监控。数据在 `pgdata` 卷里，备份要另外安排。
 
@@ -62,6 +62,17 @@ Fabric 镜像由 `build-image.sh` 在有模块访问权限的机器上构建（�
 5. **起服务。** `docker compose up -d`，然后 `curl http://127.0.0.1:<API_PORT>/healthz` 应答 `{"status":"ok"}`。
 6. **接入口。** 照 `nginx-site.example` 给主机的 nginx 加一个站点，证书先签好，反代到 `127.0.0.1:<LOGIN_PORT>`。
 7. **定平台管理员。** 平台管理员来自部署配置（CR-0002）。把他们在签发方的 `sub` 写进 `.env` 的 `PLATFORM_ADMIN_SUBJECTS`，再 `docker compose up -d api`。不知道 `sub` 时先登录一次，门户左下角「当前身份」显示的就是。
+
+## 接出站网关
+
+外部提供方 API 的路由由 Fabric 经各出站池的 `gateway-fabric` 发布时（ADR-0009），要起 `fabric-worker`。它以 mTLS 连到 `gateway-fabric`，只信各池服务端证书的 CA。
+
+1. **网络。** `.env` 的 `NETWORK_SUBNET` 定下部署网络的子网，第一个地址是网桥地址。同一台主机上的 `gateway-fabric` 监听在这个地址上，只有这个网络和主机够得着。告诉网关这个地址。改子网时，`docker compose up -d` 会重建网络和接在上面的容器，几秒钟不可用。
+2. **证书。** 以 root 运行 `./gateway-csr.sh`。它在 `secrets/gateway/` 生成 Worker 的私钥和证书请求 `client.csr`，身份默认是 `spiffe://idp.test/fabric/publisher`。私钥不离开这台主机；把请求交给网关签。签回的证书存为 `secrets/gateway/client.pem`，每个池服务端证书的 CA 存为 `secrets/gateway/<gateway_key>-ca.pem`，再执行 `chown 65532:65532` 和 `chmod 400`：Worker 以这个用户运行。
+3. **目标。** 在门户里给资产登记网关路由目标，抄录网关给的 pool-base 和代次。登记后把目标的 `fabric-target:…` 交给网关，`gateway-fabric` 带着它启动。
+4. **开启。** `.env` 里设 `COMPOSE_PROFILES=gateway` 和 `GATEWAYS`（键是目标的 `gateway_key`，值见 `cmd/fabric-worker/README.md`），再 `docker compose up -d`。`docker compose logs worker` 里应有 `fabric-worker started gateway delivery`。
+
+Worker 每次新建连接都重读证书文件，换证书不必重启。
 
 ## 日常
 
