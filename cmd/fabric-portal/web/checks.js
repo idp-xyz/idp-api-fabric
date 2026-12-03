@@ -121,6 +121,27 @@ const ruleTexts = {
     name: "外部系统不可用时不把它的数据当作最新",
     outside: "不在检查中执行：发布后，交付和边缘传播的状态读不到时如实显示为未知。",
   },
+  // The rules of an external provider API (ADR-0009 §2).
+  "F04-GOV-029": {
+    name: "接口标识是网关能路由的格式",
+    meaning: "外部提供方 API 的 operationId 会成为网关路由的一部分，只能用 3 到 128 个小写字母、数字、_、. 和 -，以字母开头。",
+    fix: "把下面列出的 operationId 改成这个格式后重新导入。operationId 定下后不要再改。",
+  },
+  "F04-GOV-030": {
+    name: "路径都在提供方的网关入口下",
+    meaning: "IDP 工作负载经出站网关调用提供方，每条路径都要以 /providers/{提供方}/ 开头，提供方是登记资产时填的那个。",
+    fix: "把下面列出的路径移到 /providers/{提供方}/ 下后重新导入。",
+  },
+  "F04-GOV-031": {
+    name: "写明提供方的认证方式",
+    meaning: "契约顶层要有 x-idp-provider-auth，说明网关带什么凭据调用提供方：auth_scheme 是网关的五种方式之一，只用登记的五个键，不写凭据本身。",
+    fix: "按下面列出的问题修正 x-idp-provider-auth 后重新导入。",
+  },
+  "F04-GOV-032": {
+    name: "契约里没有网关拒收的敏感值",
+    meaning: "password、client_secret、api_key、access_token、authorization 等九个键，在任何文件的任何位置都不能带值；它们作为 Schema 的属性名出现没有关系。",
+    fix: "删掉下面各处的值后重新导入。如果是真实凭据，还应作废并更换它。",
+  },
 };
 
 // ruleText is what the page says of a rule: at least a name.
@@ -165,6 +186,22 @@ const findingTexts = [
   [/^the value does not satisfy the official (OpenAPI 3\.1|AsyncAPI 3\.1\.0) schema$/, m => "这里的写法不符合官方 " + m[1] + " 规范。"],
   [/^the recorded reference closure could not be verified within the import bounds$/, () => "契约的引用没能在导入限额内核对完整。"],
   [/^the change is backward-incompatible \((\w+)\)$/, m => "这处变化不向后兼容（" + m[1] + "）。"],
+  // The rules of an external provider API.
+  [/^the operationId ("[^"]*") is not one the egress gateway routes;/,
+    m => "operationId " + m[1] + " 不是网关能路由的格式：用 3 到 128 个小写字母、数字、_、. 和 -，以字母开头。"],
+  [/^the path ("[^"]*") is not under (\S+), where IDP workloads/,
+    m => "路径 " + m[1] + " 不在 " + m[2] + " 下，IDP 工作负载经出站网关在那里调用提供方。"],
+  [/^the document does not say how the provider is called;/, () => "契约没有说明怎样调用提供方：在顶层写 x-idp-provider-auth 和它的 auth_scheme。"],
+  [/^x-idp-provider-auth is a mapping of the registered keys$/, () => "x-idp-provider-auth 应是由登记的键组成的映射。"],
+  [/^x-idp-provider-auth holds only ([^;]+); ("[^"]*") is none of them/,
+    m => "x-idp-provider-auth 只能有 " + m[1].split(", ").join("、") + "；" + m[2] + " 不在其中，凭据也不能写进契约。"],
+  [/^auth_scheme is one of the credential schemes of the gateway: (.+)$/, m => "auth_scheme 应是网关的凭据方式之一：" + m[1].split(", ").join("、") + "。"],
+  [/^credential_in is header or query$/, () => "credential_in 只能是 header 或 query。"],
+  [/^credential_in names where the credential goes;/, () => "写了 credential_in，还要用 credential_name 写明凭据放在哪个名字下。"],
+  [/^scheme_prefix is a text$/, () => "scheme_prefix 应是文本。"],
+  [/^oauth2_scopes is a list of scope names$/, () => "oauth2_scopes 应是 scope 名称的列表。"],
+  [/^the key ("[^"]*") carries a value; the egress gateway refuses it/,
+    m => "键 " + m[1] + " 带着值。出站网关拒收这样的契约：契约只描述凭据，不能包含凭据。"],
 ];
 
 function findingText(message) {
