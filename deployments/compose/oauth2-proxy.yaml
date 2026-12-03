@@ -32,6 +32,10 @@ providers:
     # offline_access asks for the refresh token the session is kept with.
     scope: openid profile email offline_access
     code_challenge_method: S256
+    # Every claim it needs is in the ID token. Without this a claim the token
+    # lacks, such as groups, is looked up at the issuer's userinfo endpoint,
+    # and a login fails when that endpoint does not answer with JSON.
+    skipClaimsFromProfileURL: true
     # Without it the access token is addressed to the issuer's default audience.
     loginURLParameters:
       - name: audience
