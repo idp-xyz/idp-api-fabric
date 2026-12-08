@@ -68,7 +68,7 @@ Fabric 镜像由 `build-image.sh` 在有模块访问权限的机器上构建（�
 外部提供方 API 的路由由 Fabric 经各出站池的 `gateway-fabric` 发布时（ADR-0009），要起 `fabric-worker`。它以 mTLS 连到 `gateway-fabric`，只信各池服务端证书的 CA。
 
 1. **网络。** `.env` 的 `NETWORK_SUBNET` 定下部署网络的子网，第一个地址是网桥地址。同一台主机上的 `gateway-fabric` 监听在这个地址上，只有这个网络和主机够得着。告诉网关这个地址。改子网时，`docker compose up -d` 会重建网络和接在上面的容器，几秒钟不可用。
-2. **证书。** 以 root 运行 `./gateway-csr.sh`。它在 `secrets/gateway/` 生成 Worker 的私钥和证书请求 `client.csr`，身份默认是 `spiffe://idp.test/fabric/publisher`。私钥不离开这台主机；把请求交给网关签。签回的证书存为 `secrets/gateway/client.pem`，每个池服务端证书的 CA 存为 `secrets/gateway/<gateway_key>-ca.pem`，再执行 `chown 65532:65532` 和 `chmod 400`：Worker 以这个用户运行。
+2. **证书。** 以 root 运行 `./gateway-csr.sh`。它在 `secrets/gateway/` 生成 Worker 的私钥和证书请求 `client.csr`，身份默认是 `spiffe://idp.xyz/fabric/publisher`：网关只签 `idp.xyz` 信任域的身份（网关 ADR-0030 决策 3）。私钥不离开这台主机；把请求交给网关签。签回的证书存为 `secrets/gateway/client.pem`，每个池服务端证书的 CA 存为 `secrets/gateway/<gateway_key>-ca.pem`，再执行 `chown 65532:65532` 和 `chmod 400`：Worker 以这个用户运行。
 3. **目标。** 在门户里给资产登记网关路由目标，抄录网关给的 pool-base 和代次。登记后把目标的 `fabric-target:…` 交给网关，`gateway-fabric` 带着它启动。
 4. **开启。** `.env` 里设 `COMPOSE_PROFILES=gateway` 和 `GATEWAYS`（键是目标的 `gateway_key`，值见 `cmd/fabric-worker/README.md`），再 `docker compose up -d`。`docker compose logs worker` 里应有 `fabric-worker started gateway delivery`。
 
