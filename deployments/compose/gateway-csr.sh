@@ -6,11 +6,12 @@
 # the request (client.csr) with the CA its gateway-fabric trusts for Fabric,
 # and the certificate goes back as secrets/gateway/client.pem, beside the CA
 # of each pool's server certificate (<gateway_key>-ca.pem). URI is the
-# identity the gateway-fabric is started with, the only URI in the request.
+# identity the gateway-fabric is started with, the only URI in the request;
+# the gateway signs identities in the trust domain idp.xyz only.
 # Run as root: the files are given to the user the image runs as.
 set -eu
 
-uri=${1:-spiffe://idp.test/fabric/publisher}
+uri=${1:-spiffe://idp.xyz/fabric/publisher}
 cd "$(dirname "$0")"
 umask 077
 mkdir -p secrets/gateway
