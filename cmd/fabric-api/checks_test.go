@@ -73,15 +73,26 @@ func TestARevisionCheckRecordsAndReusesItsEvidence(t *testing.T) {
 		run["revision_id"] != revision.id("revision_id") || run["policy_digest"] == "" || run["policy_snapshot_id"] == "" {
 		t.Fatalf("check evidence: %v", run)
 	}
-	outcomes := map[string]any{}
+	outcomes, outside := map[string]any{}, []string{}
 	for _, raw := range created.body["outcomes"].([]any) {
 		item := raw.(map[string]any)
 		outcomes[item["rule_id"].(string)] = item["status"]
+		if item["outside_check"] == true {
+			outside = append(outside, item["rule_id"].(string))
+			if item["status"] != "NOT_RUN" {
+				t.Errorf("rule %s, enforced outside the check, is %v", item["rule_id"], item["status"])
+			}
+		}
 	}
 	if outcomes["F04-GOV-003"] != "FAIL" || outcomes["F04-GOV-011"] != "PASS" ||
 		outcomes["F04-GOV-012"] != "PASS" || outcomes["F04-GOV-013"] != "NOT_RUN" ||
 		len(created.body["findings"].([]any)) == 0 {
 		t.Fatalf("rule evidence: %v, findings %v", outcomes, created.body["findings"])
+	}
+	// The ten rules of the baseline that a release, a publication or a
+	// portal enforces are marked as such (ADR-0008).
+	if len(outside) != 10 || outside[0] != "F04-GOV-014" || outside[9] != "F04-GOV-027" {
+		t.Errorf("the rules marked as enforced outside the check: %v", outside)
 	}
 
 	var events int

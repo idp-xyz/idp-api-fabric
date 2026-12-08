@@ -130,7 +130,7 @@ func GateRelease(run CheckRun, policy Policy, tools []Tool, waivers []ReleaseWai
 		return nil, fmt.Errorf("%w: %s", ErrWaiverMissing, strings.Join(unwaived, ", "))
 	}
 	for _, outcome := range run.Outcomes {
-		if outcome.Rule.Severity == SeverityBlock && outcome.Status == StatusNotRun && !outsideContractChecks(outcome.Rule.Evaluator) {
+		if outcome.Rule.Severity == SeverityBlock && outcome.Status == StatusNotRun && !needsNoCheck(outcome.Rule) {
 			return nil, fmt.Errorf("%w: %s", ErrReleaseCheckMissing, outcome.Rule.ID)
 		}
 	}
@@ -140,16 +140,12 @@ func GateRelease(run CheckRun, policy Policy, tools []Tool, waivers []ReleaseWai
 	return ordered, nil
 }
 
-// These rules are enforced outside check runs. The registry and publication
-// enforce their own invariants, and rendering and external delivery have
-// independent gates. A missing evaluator for any other mandatory rule fails
-// release preparation.
-func outsideContractChecks(evaluator string) bool {
-	switch evaluator {
-	case "semantic_diff", "release_digest", "publication_authorization", "approval_binding", "sanitized_render",
-		"tool_provenance", "policy_monotonicity", "capability_registry", "four_eyes", "publication_leak_scan", "external_dependency_state":
-		return true
-	default:
-		return false
-	}
+// needsNoCheck reports whether a release may rest on a check that did not
+// run the rule. A rule enforced outside the check is enforced where the
+// registry says, the preparation of the release among them; the comparison
+// is run only on a check against a baseline, and the release asks for that
+// baseline itself where it has to. Any other rule that blocks and was not
+// run leaves the check without the evidence a release rests on.
+func needsNoCheck(rule Rule) bool {
+	return rule.OutsideCheck() || rule.Evaluator == comparisonEvaluator
 }

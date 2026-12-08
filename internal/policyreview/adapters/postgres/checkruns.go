@@ -283,19 +283,10 @@ func (s *CheckRuns) List(ctx context.Context, revision domain.RevisionRef, after
 SELECT c.check_run_id, c.policy_snapshot_id, c.product_id, c.workspace_id, c.api_asset_id, c.revision_id,
        c.input_digest, c.tool_manifest, c.status, c.started_at, c.completed_at,
        c.requested_by_issuer, c.requested_by_subject, p.policy_set_id, p.policy_digest,
-       o.passed, o.warned, o.failed, o.unknown, o.not_run, o.findings,
+       o.passed, o.warned, o.failed, o.unknown, o.not_run, o.outside_check, o.findings,
        coalesce(c.baseline_revision_id::text, ''), c.compatibility_document
 FROM policyreview.check_run c
-JOIN policyreview.policy_snapshot p USING (product_id, policy_snapshot_id)
-CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE status = 'PASS') AS passed,
-           count(*) FILTER (WHERE status = 'WARN') AS warned,
-           count(*) FILTER (WHERE status = 'FAIL') AS failed,
-           count(*) FILTER (WHERE status = 'UNKNOWN') AS unknown,
-           count(*) FILTER (WHERE status = 'NOT_RUN') AS not_run,
-           coalesce(sum(finding_count), 0) AS findings
-    FROM policyreview.check_rule_outcome WHERE check_run_id = c.check_run_id
-) o
+JOIN policyreview.policy_snapshot p USING (product_id, policy_snapshot_id)` + outcomeCounts + `
 WHERE c.product_id = $1 AND c.api_asset_id = $2 AND c.workspace_id = $3 AND c.revision_id = $4
   AND (c.completed_at, c.check_run_id) >
       (COALESCE($5::timestamptz, '-infinity'), COALESCE($6::uuid, '00000000-0000-0000-0000-000000000000'))
@@ -312,6 +303,29 @@ LIMIT $7`
 	return pgx.CollectRows(rows, overviewOf)
 }
 
+// outcomeCounts follows the policy snapshot p of a check run c in the
+// statements that show a check as a history does, and counts the outcomes
+// of the run by status. outside_check counts the rules not run that the
+// policy says are enforced outside the check: a policy says so of a rule by
+// its verification mode, and the snapshot is what the run was held to. The
+// status of a run is read from what the counts add up to (RecordedOverview).
+const outcomeCounts = `
+CROSS JOIN LATERAL (
+    SELECT coalesce(array_agg(rule ->> 'rule_id'), '{}') AS rule_ids
+    FROM jsonb_array_elements(convert_from(p.policy_document, 'UTF8')::jsonb -> 'rules') AS rule
+    WHERE rule ->> 'verification_mode' = '` + domain.VerificationOutsideCheck + `'
+) elsewhere
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE status = 'PASS') AS passed,
+           count(*) FILTER (WHERE status = 'WARN') AS warned,
+           count(*) FILTER (WHERE status = 'FAIL') AS failed,
+           count(*) FILTER (WHERE status = 'UNKNOWN') AS unknown,
+           count(*) FILTER (WHERE status = 'NOT_RUN') AS not_run,
+           count(*) FILTER (WHERE status = 'NOT_RUN' AND rule_id = ANY (elsewhere.rule_ids)) AS outside_check,
+           coalesce(sum(finding_count), 0) AS findings
+    FROM policyreview.check_rule_outcome WHERE check_run_id = c.check_run_id
+) o`
+
 // overviewOf reads one row of the statements that show a check run as a
 // history does, and holds it to what the model recorded: a row that is not
 // one is an error and not a check. Every read of an overview goes through
@@ -325,7 +339,7 @@ func overviewOf(row pgx.CollectableRow) (domain.Overview, error) {
 		&overview.Revision.AssetID, &overview.Revision.RevisionID, &overview.InputDigest, &manifest, &overview.Status,
 		&overview.StartedAt, &overview.CompletedAt, &overview.RequestedBy.Issuer, &overview.RequestedBy.Subject,
 		&overview.PolicySetID, &overview.PolicyDigest,
-		&summary.Pass, &summary.Warn, &summary.Fail, &summary.Unknown, &summary.NotRun, &summary.Findings,
+		&summary.Pass, &summary.Warn, &summary.Fail, &summary.Unknown, &summary.NotRun, &summary.Outside, &summary.Findings,
 		&baselineID, &compatibility); err != nil {
 		return domain.Overview{}, err
 	}

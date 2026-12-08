@@ -208,7 +208,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 ### 7.1 Rule Registry 模型
 
-`governance/policies/F04_Rules_Registry.json` 是本稿的**机器可读规则提案**，每条含 `rule_id`, `description`, `category`, `severity`, `waivable`, `owner_role`, `scope`, `stage`, `evaluator`, `normative_source`, `verification_mode`。其中 `verification_mode=AUTOMATED_SUBSET` 表示本次提供了小型**示范 lint**，不是已经覆盖完整 OpenAPI 官方 Schema；`MANUAL_REVIEW` / `F07_TOOL_ADAPTER` 不应在输出中标记 PASS。
+`governance/policies/F04_Rules_Registry.json` 是本稿的**机器可读规则提案**，每条含 `rule_id`, `description`, `category`, `severity`, `waivable`, `owner_role`, `scope`, `stage`, `evaluator`, `normative_source`, `verification_mode`。`verification_mode` 说明规则怎样核验：`AUTOMATED_SUBSET` 由检查的内置工具评估（MVP 阶段是 F04-GOV-001–013，见 §11.4）；`OUTSIDE_CHECK` 在检查之外执行，这样的规则另有 `enforced_at`，写明在哪一步执行或为什么不适用（MVP 阶段是 F04-GOV-014–020、025–027，[ADR-0008](../decisions/ADR-0008.md)，管理 API 0.42.0 起）；`MANUAL_REVIEW` / `F07_TOOL_ADAPTER` 现在只用于 V1 阶段的规则，不应在输出中标记 PASS。
 
 | 规则类别 | 处理原则 | 典型规则 |
 |---|---|---|
@@ -249,6 +249,8 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 ```
 
 **状态含义**：`PASS` = 该指定校验项真实执行并得到通过证据；`FAIL` = 指定检查明确拒绝；`WARN` = 检查执行发现风险，需处理；`UNKNOWN` = 检查无法作出判断；`NOT_RUN` = 没有执行。**单个 PASS 不得传播成整个流水线 PASS；静态示例 lint PASS 不得传播成生产 OpenAPI 整链 PASS。**
+
+检查的 `PASS` 只覆盖检查负责的规则。管理 API 0.42.0 起，在检查之外执行的规则（§7.1 的 `OUTSIDE_CHECK`）没有执行时不计入检查的 `status`，所以检查的 `PASS` 只说明契约文档的规则通过，不能读作 Release、发布或渲染也已通过（[ADR-0008](../decisions/ADR-0008.md)，§11.4）。
 
 ## 9. ReviewDecision、批准、Waiver 与失效
 
@@ -363,7 +365,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 **检查全文。** 包含 `check_run`（概要）、`outcomes` 和 `findings`，带基线时还有 `compatibility`。概要有检查、产品、资产和修订的编号，`input_digest`（修订的闭包摘要），`policy_snapshot_id`、`policy_set_id`、`policy_digest`，`tool_manifest`，`status`，`summary`（各状态的规则数和发现总数）和起止时间；带基线时另有基线修订及其摘要、总分类和比较器。`outcomes` 每条规则一项：编号、描述、类别、级别、可否豁免、状态、发现数，以及评估它的工具（`NOT_RUN` 的规则没有工具）。`findings` 每项是规则、级别、文件路径、可选的 JSON Pointer 和行号、说明，按规则编号排列；每条规则最多列出 50 个，发现数记的是全部。
 
-**状态。** 规则的状态是 §8 的五种。一次检查的 `status` 取各规则的风险上界，顺序是 `FAIL`、`UNKNOWN`、`WARN`、`PASS`，不会是 `NOT_RUN`。基线的 23 条规则里有 10 条还没有工具（见下表之后），所以目前 `status` 只会是 `FAIL` 或 `UNKNOWN`：没有阻断级发现的检查是 `UNKNOWN`，不是 `PASS`。这是 §8“单个 PASS 不得传播成整个流水线 PASS”的直接结果。
+**状态。** 规则的状态是 §8 的五种。一次检查的 `status` 取检查负责的各规则的风险上界，顺序是 `FAIL`、`UNKNOWN`、`WARN`、`PASS`，不会是 `NOT_RUN`。基线的 23 条规则里有 10 条在检查之外执行（见下表之后）：检查列出它们，记为 `NOT_RUN`，0.42.0 起不计入 `status`。其余规则只要有一条没有执行或判断不了，没有失败的检查就是 `UNKNOWN`，这是 §8“单个 PASS 不得传播成整个流水线 PASS”的直接结果。所以指定了基线、没有失败也没有无结论规则的检查是 `PASS` 或 `WARN`；不带基线的检查没有执行 F04-GOV-013，没有失败时是 `UNKNOWN`。0.42.0 之前这 10 条也计入，`status` 只会是 `FAIL` 或 `UNKNOWN`。检查的 `PASS` 只说明契约文档的规则通过（§8）。
 
 **规则。** 策略是 §7.1 登记表里阶段为 MVP 的 23 条规则，策略集名称 `fabric-global-contract-governance`。内置工具评估下面 13 条；除标明的以外，级别都是 `BLOCK`。
 
@@ -383,7 +385,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 | F04-GOV-012 | 按导入时的限制重新解析登记的文件，得到的闭包摘要与修订记录的一致 |
 | F04-GOV-013 | 只在检查指定了基线时评估，见“检查里的基线” |
 
-F04-GOV-014 到 020、025 到 027 这 10 条管的是 Release、发布、评审和渲染，检查一个修订时这些还不存在，所以检查里没有工具评估它们，每次检查都记为 `NOT_RUN`。它们在检查之外的环节执行，或者现在不适用，见下表。准备 Release 时，阻断级规则是 `NOT_RUN` 会被拒绝（409 `RELEASE_CHECK_INCOMPLETE`，§11.6），这 10 条和不带基线时的 F04-GOV-013 除外（`internal/policyreview/domain/release.go` 的 `outsideContractChecks`，0.36.0 之前在 `application/approval.go`）。所以一次检查的 `status` 仍只会是 `FAIL` 或 `UNKNOWN`，但准备 Release 不因这 10 条被挡；0.37.0 起激活和恢复不再看检查里的规则结论（§11.6）。登记表没有随之修改。ADR-0008 提出过让这 10 条不计入结论；CR-0001 取消评审后，开发侧建议不再推进，见 ADR-0008。
+F04-GOV-014 到 020、025 到 027 这 10 条管的是 Release、发布、评审和渲染，检查一个修订时这些还不存在，所以检查里没有工具评估它们，每次检查都记为 `NOT_RUN`。它们在检查之外的环节执行，或者现在不适用，见下表。0.42.0 起登记表把它们的 `verification_mode` 记为 `OUTSIDE_CHECK`，并用 `enforced_at` 写明在哪一步执行（[ADR-0008](../decisions/ADR-0008.md) 方案 C）：检查仍列出它们，规则结论的 `outside_check` 为真，`summary.not_run` 仍计入它们，但它们不计入 `status`。准备 Release 时，阻断级规则是 `NOT_RUN` 会被拒绝（409 `RELEASE_CHECK_INCOMPLETE`，§11.6），在检查之外执行的规则和不带基线时的 F04-GOV-013 除外（`internal/policyreview/domain/release.go` 的 `needsNoCheck`，按策略里规则的 `verification_mode` 判断；0.42.0 之前是代码里另列的名单 `outsideContractChecks`，0.36.0 之前在 `application/approval.go`）。0.37.0 起激活和恢复不再看检查里的规则结论（§11.6）。
 
 | 规则 | 在哪里执行 | 见 |
 |---|---|---|
@@ -398,11 +400,13 @@ F04-GOV-014 到 020、025 到 027 这 10 条管的是 Release、发布、评审�
 | F04-GOV-026 私有 API 不进公开索引 | 还没有公开门户和搜索；合作方读取绑定一个 `partner` 目标，要登录，暂不适用 | `cmd/fabric-api/PARTNER.md` |
 | F04-GOV-027 外部状态不冒充最新 | 交付状态和边缘传播状态如实报告为 `UNKNOWN` | §11.6 |
 
-**登记表未随 CR-0001 修改。** `F04_Rules_Registry.json` 里 F04-GOV-016 的描述仍是 “PolicySnapshot and ReviewDecision match fixed scope and expiry”，评估器 `approval_binding`；F04-GOV-025 仍是 “Reviewers must be independent authorized principals”，评估器 `four_eyes`。改登记表会改变内置策略的 `policy_digest`，已记录的检查都会不再是现行的（`POLICY_STALE`），所以这两条只在本文改写含义：F04-GOV-016 现在指准备 Release 时核对检查、现行策略和豁免；F04-GOV-025 不再适用。两条在检查里仍记为 `NOT_RUN`，仍在 `outsideContractChecks` 之列，不挡准备 Release。
+**登记表随 0.42.0 修改。** CR-0001 改变了 F04-GOV-016 和 025 的含义，0.42.0 之前登记表没有跟着改，只在本文改写含义。0.42.0 起登记表里 F04-GOV-016 的描述是 “Release preparation requires a current check under the current policy and a waiver for each open waivable rule”，即准备 Release 时核对检查、现行策略和豁免；F04-GOV-025 的描述注明 CR-0001 取消评审后不再适用。评估器名称 `approval_binding` 和 `four_eyes` 不变。两条都在检查之外执行，不挡准备 Release。
 
 F04-GOV-001、005、009、012 复核的是导入时已经执行过的限制。读文档内容的规则（001–003、005–008、011）在文件不是良构文档或超出读取上限时为 `UNKNOWN`；004 和 010 按行读原始字节，注释里的内容也在内。F04-GOV-004 和 010 按已知的形式匹配，`PASS` 只说明没有匹配到这些形式，不是“没有凭证”的证明。发现的说明不复述命中的内容。
 
-登记表里 F04-GOV-011、012、013 的 `verification_mode` 仍是 `F07_TOOL_ADAPTER`。§7.1 说这一类规则不应在输出中标记 `PASS`；内置工具现在评估这三条，评估通过时给出 `PASS`。登记表没有随实现更新，这一处不一致待裁决。
+0.42.0 起登记表里 F04-GOV-011、012、013 的 `verification_mode` 是 `AUTOMATED_SUBSET`，与实现一致：内置工具评估这三条，评估通过时给出 `PASS`。此前它们记为 `F07_TOOL_ADAPTER`，与 §7.1“这一类规则不应在输出中标记 `PASS`”不一致。
+
+**0.42.0 的策略变化。** 登记表的这些修改改变了内置策略的 `policy_digest`，外部提供方 API 的策略（§11.15）也一样。此前的检查不再是现行的：准备新的 Release 前要在现行策略下重新检查，否则返回 409 `POLICY_STALE`（§11.6）；已有的 Release 照常发布和恢复，槽位和网关路由不受影响。此前的检查照旧可读，记录不变：规则结论的 `outside_check` 都是假，`status` 是按当时的策略算出的。
 
 **修订比较。** 比较器 `fabric-openapi-compatibility` 只比较两个修订的入口文档，并要求两边都是通过官方 Schema 的 3.1.2 文档、闭包都核对通过。它按 §5 的四类给每处差异分类，总分类取最重的一类，从重到轻是 `BREAKING`、`UNKNOWN`、`RISKY`、`COMPATIBLE`。没有列在下表里的差异一律是 `UNKNOWN`。
 
@@ -468,7 +472,7 @@ F04-GOV-001、005、009、012 复核的是导入时已经执行过的限制。�
 
 哪些规则需要豁免，读那次检查就知道：`outcomes` 里 `waivable` 为真、状态是 `FAIL` 或 `UNKNOWN` 的那些。基线的 23 条规则里可豁免的是 F04-GOV-002、003、007 和 013，其中 007 的级别是 `WARN`：有发现时状态是 `WARN`，不需要豁免。带基线的检查里，F04-GOV-013 在 `BREAKING` 时是 `FAIL`，在 `RISKY` 和 `UNKNOWN` 时是 `UNKNOWN`（§11.4），两种情况批准时都要豁免：破坏性变更和判断不了的变更不会被自动放行，评审人要写明理由。
 
-`WARN` 和 `NOT_RUN` 的规则不需要豁免。基线里有 10 条规则在检查里没有工具，每次检查都是 `NOT_RUN`（§11.4），所以批准所依据的检查没有评估这 10 条，检查里如实记着。其中 6 条在导入、评审、准备 Release、发布或渲染时执行，F04-GOV-018 由检查记录本身满足，2 条暂不适用，F04-GOV-027 靠如实报告 `UNKNOWN`（§11.4 的表）；这些执行的结果不写进检查，也不写进批准。
+`WARN` 和 `NOT_RUN` 的规则不需要豁免。基线里有 10 条规则在检查之外执行，检查里没有工具，每次检查都是 `NOT_RUN`（§11.4），所以批准所依据的检查没有评估这 10 条，检查里如实记着。其中 6 条在导入、评审、准备 Release、发布或渲染时执行，F04-GOV-018 由检查记录本身满足，2 条暂不适用，F04-GOV-027 靠如实报告 `UNKNOWN`（§11.4 的表）；这些执行的结果不写进检查，也不写进批准。
 
 决定的人必须没有参与被评审的东西：登记修订的人、发起那次检查的人和提交申请的人作决定，返回 403 `REVIEWER_NOT_INDEPENDENT`，批准和驳回都一样。产品暂停时不能作决定，返回 409 `PRODUCT_NOT_ACTIVE`。
 
@@ -618,7 +622,7 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 - `check`：依据的那次检查：`check_run_id`，`policy_set_id` 和 `policy_digest`，`tool_manifest`，`status`，`summary`（各状态的规则数和发现总数），`completed_at`；
 - `approval`：依据的那次评审（0.37.0 起可选，只有 CR-0001 之前依据批准准备的 Release 才有；Release 自身带 `waivers`）：`review_id`，`supplementary`（是不是复审），`scope`（批准的受众和环境），`concluded_by` 和 `concluded_at`（谁在什么时候批准），`valid_until`，`waivers`（豁免的规则和各自的到期时间；理由和补偿措施的文字不在这里，要读评审）。
 
-各部分和读修订、读检查、读评审得到的同名成员逐一相同。来源说的是准备这个 Release 时依据的事实，不说批准现在成不成立：修订后来被复审、有了更新的检查，旧 Release 的来源不变；批准现在是否成立看槽位的 `approval_problem`（§11.7，0.37.0 起已删除），来源里没有这样的成员。Git 来源是导入修订时提交人声明的，Fabric 不回仓库核对：`git_origin` 说明的是“谁说这些文件来自哪个提交”，不证明文件和那个提交一致；同一仓库的相同内容后来从别的提交再导入，得到的仍是最先登记的修订，`git_origin` 仍是最早那次的提交。上传的修订没有 `git_origin`。没有指定基线的检查，`check.summary` 里的 `not_run` 是 11：基线里有 10 条规则没有工具，再加上兼容性那一条（F04-GOV-013 只在检查指定了基线时评估），见 §11.4；指定了基线的是 10。读出的评审、检查和修订与 Release 所记的对不上，是存储的故障，答 500 `INTERNAL_ERROR`，不说哪里不对，原因在日志里（F03 §5.12）。
+各部分和读修订、读检查、读评审得到的同名成员逐一相同。来源说的是准备这个 Release 时依据的事实，不说批准现在成不成立：修订后来被复审、有了更新的检查，旧 Release 的来源不变；批准现在是否成立看槽位的 `approval_problem`（§11.7，0.37.0 起已删除），来源里没有这样的成员。Git 来源是导入修订时提交人声明的，Fabric 不回仓库核对：`git_origin` 说明的是“谁说这些文件来自哪个提交”，不证明文件和那个提交一致；同一仓库的相同内容后来从别的提交再导入，得到的仍是最先登记的修订，`git_origin` 仍是最早那次的提交。上传的修订没有 `git_origin`。没有指定基线的检查，`check.summary` 里的 `not_run` 是 11：基线里有 10 条规则在检查之外执行，再加上兼容性那一条（F04-GOV-013 只在检查指定了基线时评估），见 §11.4；指定了基线的是 10。读出的评审、检查和修订与 Release 所记的对不上，是存储的故障，答 500 `INTERNAL_ERROR`，不说哪里不对，原因在日志里（F03 §5.12）。
 
 **失败。**
 
@@ -683,7 +687,7 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 
 “检查失败”和“可发布”的确切含义：
 
-- 检查失败，就是 `check_status=FAIL`：最新修订最近一次检查的结论是 `FAIL`。较早的修订的检查不算，最新修订还没有检查也不算；评审时豁免了失败的规则并批准的修订，检查仍是 `FAIL`，这样的修订同时是 `release_pending`。基线里有 10 条规则没有工具，一次检查的总状态目前只会是 `FAIL` 或 `UNKNOWN`（§11.4），所以 `check_status=PASS` 和 `WARN` 今天没有结果，接口仍收这四个取值。
+- 检查失败，就是 `check_status=FAIL`：最新修订最近一次检查的结论是 `FAIL`。较早的修订的检查不算，最新修订还没有检查也不算；评审时豁免了失败的规则并批准的修订，检查仍是 `FAIL`，这样的修订同时是 `release_pending`。0.42.0 之前基线里在检查之外执行的 10 条规则也计入检查的总状态，总状态只会是 `FAIL` 或 `UNKNOWN`；0.42.0 起它们不计入（§11.4），在现行策略下检查过的修订也可以是 `check_status=PASS` 或 `WARN`。
 - 可发布，就是 `release_pending=true`：0.37.0 起是最新修订有检查、还没有从它准备出 Release。它不判断这次检查能否通过门禁：检查失败，或者策略、工具变了，它都不管，这些在准备 Release 时才核对（§11.6），所以“可发布”不保证现在一定能准备出 Release。0.31.0–0.36.0 是最新修订已批准、还没有准备出 Release，也不重新核对批准。
 
 概况里没有“当前发布”（资产现在在哪些目标上生效）：要看用 `listAssetPublications`，撤销风险用 `listPublicationSlots`（§11.8）。
@@ -795,6 +799,17 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - 规则编号由开发侧暂定为 029–032，接在注册表已有编号之后，待 F04 负责人确认（ADR-0009“需验证及批准”第 3 条）。
 - 兼容性比较器升到版本 2：`x-idp-provider-auth` 在两个修订之间变化时，判为 `RISKY`，代码 `PROVIDER_AUTH_CHANGED`；版本 1 把它算作 `DOCUMENT_CHANGED`，判为 `UNKNOWN`。因为比较器换了版本，升级后带对比基线的检查要重跑一次，才能用来准备新的 Release。已有 Release 照常发布和恢复（CR-0001 决定 5）。
 - 管理 API 契约不变：检查结果里规则编号本来就是开放的。
+
+### 11.16 检查之外执行的规则（ADR-0008，0.42.0）
+
+本节记录管理 API 0.42.0 的变更。方案见 [ADR-0008](../decisions/ADR-0008.md) 方案 C，项目开发负责人 2026-12-08 决定。
+
+- **登记表。** F04-GOV-014–020、025–027 的 `verification_mode` 改为 `OUTSIDE_CHECK`，各有一项 `enforced_at`，写明在哪一步执行或为什么不适用，与 §11.4 的对照表一致。F04-GOV-011–013 改为 `AUTOMATED_SUBSET`。F04-GOV-016 和 025 的描述按 CR-0001 改写（§7.1、§11.4）。
+- **检查。** 检查仍列出策略的全部规则。`OUTSIDE_CHECK` 的规则没有执行时记为 `NOT_RUN`，计入 `summary.not_run`，不计入 `status`；万一有工具评估了它，结论照常计入。规则结论新增必有的布尔成员 `outside_check`。检查负责的规则都评估过、没有失败也没有无结论时，检查是 `PASS` 或 `WARN`。
+- **准备 Release。** 哪些阻断级规则可以没有执行，改由策略里规则的 `verification_mode` 决定，不再在代码里另列名单；不带基线时的 F04-GOV-013 仍然可以。
+- **含义。** 检查的 `PASS` 只说明契约文档的规则通过，不说明 Release、发布或渲染（§8）。
+- **升级。** 内置策略的 `policy_digest` 变了，此前的检查不再现行，准备新 Release 前要重新检查（§11.4）。数据库没有迁移：检查历史从规则结论数出各状态的规则数，在检查之外执行的规则按这次检查所依据的策略快照认出（F03 §5.8）。
+- **门户。** 检查详情对 `PASS` 和 `WARN` 的检查说明另有几条规则在检查之外执行；0.42.0 之前的检查仍按原来的方式说明，并提示要重新检查。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

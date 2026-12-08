@@ -135,4 +135,45 @@ func TestARecordedCheckKeepsThePolicyOutcomesAndFindings(t *testing.T) {
 	if err != nil || len(runs) != 3 || runs[0].Compatibility == nil || runs[1].Compatibility == nil || runs[2].Compatibility != nil {
 		t.Fatalf("comparison history: %+v, error %v", runs, err)
 	}
+
+	// A check whose own rules all passed is PASS, and a history shows it so:
+	// the rules the policy enforces outside the check are counted among
+	// those not run and not held against it (ADR-0008).
+	var document []domain.Observation
+	for _, rule := range policy.Rules() {
+		if !rule.OutsideCheck() && rule.Evaluator != "semantic_diff" {
+			document = append(document, domain.Observation{RuleID: rule.ID})
+		}
+	}
+	passed := revision
+	passed.RevisionID = ids.NewUUID()
+	err = fabric.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		run, err := domain.Complete(domain.Draft{
+			ID: ids.NewUUID(), PolicySnapshotID: original.PolicySnapshotID, Revision: passed,
+			RequestedBy: original.RequestedBy, StartedAt: at,
+			Compatibility: &domain.ComparisonEvidence{
+				Baseline: domain.ComparisonBaseline{RevisionID: revision.RevisionID, InputDigest: source.Digest},
+				Tool:     comparator, Comparison: domain.Comparison{Classification: domain.Compatible},
+			},
+		}, policy, source, tool, document, at)
+		if err != nil {
+			return err
+		}
+		if run.Status != domain.StatusPass {
+			t.Fatalf("a check whose own rules passed is %s: %+v", run.Status, run.Summary())
+		}
+		return store.Record(ctx, run)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := domain.Summary{Pass: 13, NotRun: 10, Outside: 10}
+	history, err = store.List(t.Context(), passed, nil, 2)
+	if err != nil || len(history) != 1 || history[0].Status != domain.StatusPass || history[0].Summary != want {
+		t.Fatalf("the history of a check that passed: %+v, error %v", history, err)
+	}
+	latest, err := store.Latest(t.Context(), passed.ProductID, []domain.RevisionRef{passed, revision}, domain.StatusPass)
+	if err != nil || len(latest) != 1 || latest[0].Revision != passed || latest[0].Summary != want {
+		t.Fatalf("the latest checks that passed: %+v, error %v", latest, err)
+	}
 }

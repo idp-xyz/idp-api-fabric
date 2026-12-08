@@ -208,9 +208,101 @@ func TestACheckIsAsGoodAsTheWorstOfItsRules(t *testing.T) {
 		{Fail: 1, Unknown: 9}:        domain.StatusFail,
 		{Fail: 1, NotRun: 9}:         domain.StatusFail,
 		{Fail: 1, Warn: 9, Pass: 13}: domain.StatusFail,
+		// Rules enforced outside the check are counted among those not
+		// run, and only the others leave the check unknown.
+		{Pass: 13, NotRun: 10, Outside: 10}:             domain.StatusPass,
+		{Pass: 12, Warn: 1, NotRun: 10, Outside: 10}:    domain.StatusWarn,
+		{Pass: 12, NotRun: 11, Outside: 10}:             domain.StatusUnknown,
+		{Pass: 12, Unknown: 1, NotRun: 10, Outside: 10}: domain.StatusUnknown,
+		{Pass: 12, Fail: 1, NotRun: 10, Outside: 10}:    domain.StatusFail,
 	} {
 		if got := counts.Status(); got != want {
 			t.Errorf("%+v adds up to %s, want %s", counts, got, want)
+		}
+	}
+}
+
+// A rule enforced outside the check is listed in it, as not run, and leaves
+// what the check concludes as it is: a check of a draft revision passes when
+// the rules of the document do (ADR-0008). A tool that does evaluate such a
+// rule is heard like any other.
+func TestRulesEnforcedOutsideTheCheckAreListedAndLeftOutOfItsStatus(t *testing.T) {
+	elsewhere := rule("T-RULE-006", domain.SeverityBlock)
+	elsewhere.VerificationMode = domain.VerificationOutsideCheck
+	policy, err := domain.NewPolicy("team-rules", append(teamPolicy(t).Rules(), elsewhere))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := []string{"T-RULE-001", "T-RULE-002", "T-RULE-003", "T-RULE-004", "T-RULE-005"}
+	blocks := domain.Observation{RuleID: "T-RULE-006", Findings: []domain.Finding{finding("T-RULE-006", 3)}}
+	for name, c := range map[string]struct {
+		observations []domain.Observation
+		status       domain.Status
+		summary      domain.Summary
+	}{
+		"the rules of the check passed": {nothing(all...), domain.StatusPass, domain.Summary{Pass: 5, NotRun: 1, Outside: 1}},
+		"a rule of the check not run":   {nothing(all[:4]...), domain.StatusUnknown, domain.Summary{Pass: 4, NotRun: 2, Outside: 1}},
+		"the rule evaluated after all":  {append(nothing(all...), blocks), domain.StatusFail, domain.Summary{Pass: 5, Fail: 1, Findings: 1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run, err := domain.Complete(draft(), policy, shipments(), linter, c.observations, completed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if run.Status != c.status || run.Summary() != c.summary {
+				t.Fatalf("the check is %s and counts %+v, want %s and %+v", run.Status, run.Summary(), c.status, c.summary)
+			}
+			if recorded, err := domain.Recorded(run, policy); err != nil || recorded.Status != c.status {
+				t.Errorf("the check reads back as %s, %v", recorded.Status, err)
+			}
+			if overview, err := domain.RecordedOverview(run.Overview()); err != nil || overview.Status != c.status {
+				t.Errorf("the history shows the check as %s, %v", overview.Status, err)
+			}
+		})
+	}
+
+	// A history that counts more rules outside the check than were not run
+	// is not one a check was recorded with.
+	run, err := domain.Complete(draft(), policy, shipments(), linter, nothing(all...), completed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := run.Overview()
+	damaged.Summary.Outside = damaged.Summary.NotRun + 1
+	if _, err := domain.RecordedOverview(damaged); !errors.Is(err, domain.ErrCheckRunDamaged) {
+		t.Errorf("a history with %+v reads back: %v", damaged.Summary, err)
+	}
+	// Nor is one that shows a check as passed whose rules outside the check
+	// it does not count as such.
+	damaged = run.Overview()
+	damaged.Summary.Outside = 0
+	if _, err := domain.RecordedOverview(damaged); !errors.Is(err, domain.ErrCheckRunDamaged) {
+		t.Errorf("a passed check counted as %+v reads back: %v", damaged.Summary, err)
+	}
+}
+
+// Of the baseline, the check is responsible for the thirteen rules of the
+// document. A check that evaluates them and finds nothing passes; without a
+// baseline to compare with, the comparison is not run and the check stays
+// unknown.
+func TestACheckOfTheBaselinePassesOnTheRulesOfTheDocument(t *testing.T) {
+	policy := domain.Baseline()
+	var document []string
+	for _, rule := range policy.Rules() {
+		if !rule.OutsideCheck() && rule.Evaluator != "semantic_diff" {
+			document = append(document, rule.ID)
+		}
+	}
+	run, err := domain.Complete(draft(), policy, shipments(), linter, nothing(document...), completed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (domain.Summary{Pass: 12, NotRun: 11, Outside: 10}); run.Status != domain.StatusUnknown || run.Summary() != want {
+		t.Errorf("a check without a baseline is %s and counts %+v, want UNKNOWN and %+v", run.Status, run.Summary(), want)
+	}
+	for _, outcome := range run.Outcomes {
+		if outcome.Rule.OutsideCheck() && outcome.Status != domain.StatusNotRun {
+			t.Errorf("rule %s, enforced outside the check, is %s", outcome.Rule.ID, outcome.Status)
 		}
 	}
 }

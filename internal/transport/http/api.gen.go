@@ -1223,9 +1223,12 @@ type CallerInWorkspace struct {
 
 // CheckRuleOutcome defines model for CheckRuleOutcome.
 type CheckRuleOutcome struct {
-	Category     string            `json:"category"`
-	Description  string            `json:"description"`
-	FindingCount int               `json:"finding_count"`
+	Category     string `json:"category"`
+	Description  string `json:"description"`
+	FindingCount int    `json:"finding_count"`
+
+	// OutsideCheck The policy of the check says the rule is enforced outside the check: when a release is prepared or published, by the portals, or by the check record itself. Such a rule is NOT_RUN unless a tool evaluated it, and a NOT_RUN of it does not affect the run status. False for every rule of a check made under a policy before 0.42.0.
+	OutsideCheck bool              `json:"outside_check"`
 	RuleID       string            `json:"rule_id"`
 	Severity     CheckRuleSeverity `json:"severity"`
 	Status       CheckRuleStatus   `json:"status"`
@@ -1296,14 +1299,16 @@ type CheckRunOverview struct {
 	ProductID Identifier `json:"product_id"`
 
 	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
-	RevisionID   Identifier      `json:"revision_id"`
-	StartedAt    time.Time       `json:"started_at"`
+	RevisionID Identifier `json:"revision_id"`
+	StartedAt  time.Time  `json:"started_at"`
+
+	// Status The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
 	Status       CheckRunStatus  `json:"status"`
 	Summary      CheckRunSummary `json:"summary"`
 	ToolManifest []CheckRunTool  `json:"tool_manifest"`
 }
 
-// CheckRunStatus defines model for CheckRunStatus.
+// CheckRunStatus The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
 type CheckRunStatus string
 
 // CheckRunSummary defines model for CheckRunSummary.
@@ -1312,10 +1317,12 @@ type CheckRunSummary struct {
 
 	// FindingCount Total findings before limiting the detail returned by each rule
 	FindingCount int `json:"finding_count"`
-	NotRun       int `json:"not_run"`
-	Pass         int `json:"pass"`
-	Unknown      int `json:"unknown"`
-	Warn         int `json:"warn"`
+
+	// NotRun Rules no tool of the check evaluated, also those enforced outside the check (CheckRuleOutcome.outside_check)
+	NotRun  int `json:"not_run"`
+	Pass    int `json:"pass"`
+	Unknown int `json:"unknown"`
+	Warn    int `json:"warn"`
 }
 
 // CheckRunTool defines model for CheckRunTool.
@@ -1847,9 +1854,11 @@ type OrganizationRef struct {
 // OverviewCheck The check of the latest revision that was concluded last, as listRevisionChecks lists it
 type OverviewCheck struct {
 	// CheckRunID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
-	CheckRunID  Identifier     `json:"check_run_id"`
-	CompletedAt time.Time      `json:"completed_at"`
-	Status      CheckRunStatus `json:"status"`
+	CheckRunID  Identifier `json:"check_run_id"`
+	CompletedAt time.Time  `json:"completed_at"`
+
+	// Status The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
+	Status CheckRunStatus `json:"status"`
 }
 
 // OverviewRelease The release of an asset that was prepared last, as listContractReleases lists it, whichever revision it was prepared from
@@ -2142,10 +2151,12 @@ type ReleaseProvenanceApproval struct {
 // ReleaseProvenanceCheck The check a release rests on: which check it was, the policy it was held to, the tools that evaluated it and what it concluded.
 type ReleaseProvenanceCheck struct {
 	// CheckRunID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
-	CheckRunID   Identifier      `json:"check_run_id"`
-	CompletedAt  time.Time       `json:"completed_at"`
-	PolicyDigest ContractDigest  `json:"policy_digest"`
-	PolicySetID  string          `json:"policy_set_id"`
+	CheckRunID   Identifier     `json:"check_run_id"`
+	CompletedAt  time.Time      `json:"completed_at"`
+	PolicyDigest ContractDigest `json:"policy_digest"`
+	PolicySetID  string         `json:"policy_set_id"`
+
+	// Status The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
 	Status       CheckRunStatus  `json:"status"`
 	Summary      CheckRunSummary `json:"summary"`
 	ToolManifest []CheckRunTool  `json:"tool_manifest"`

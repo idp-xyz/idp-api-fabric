@@ -277,8 +277,8 @@
 </tr>
 <tr>
 <td>WP-05</td>
-<td><code>PARTIAL</code></td>
-<td>检查、兼容性比较和 Release 门禁已实现；基线 23 条中 10 条没有工具，记为 <code>NOT_RUN</code>（F04 §11.4）</td>
+<td><code>IMPLEMENTED</code></td>
+<td>检查、兼容性比较和 Release 门禁已实现；基线 23 条中 10 条在检查之外执行，检查记为 <code>NOT_RUN</code>、不计入结论（ADR-0008，F04 §11.4、§11.16）</td>
 </tr>
 <tr>
 <td>WP-06</td>
@@ -317,10 +317,11 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>2026-12-08 补记</strong>（上表的状态不变）：</p>
+<p><strong>2026-12-08 补记</strong>（除 WP-05 外，上表的状态不变）：</p>
 <ul>
 <li>管理 API 和工程门户按 <code>deployments/compose/</code> 部署在一台主机上，地址 <code>https://fabric.idp.xyz</code>，现在的这组容器 2026-12-03 起运行，镜像是提交 <code>f4b506b</code>（管理 API 0.41.0）。登录走组织的 OIDC 签发方 <code>gk.idp.xyz</code>，WP-07 一行说的登录代理在这次部署里已经接上。部署本身不含数据库备份和监控，备份的位置和保留期还没有定。</li>
 <li>WP-10 一行说的网关路由发布（CR-0003）已经合并（PR #87–#89、#95–#98、#104）。2026-12-08 在这台主机上接通了万邦的出站池：Release 1.0.0 的四条路由经 <code>gateway-fabric</code> 生效，门户调试台经网关调到了万邦沙箱，见 ADR-0009「生产机接入」。Consumer 接入还没有开始，WP-10 的实现状态不变。</li>
+<li>WP-05 改为 <code>IMPLEMENTED</code>（管理 API 0.42.0）。基线里在检查之外执行的 10 条规则不再缺工具：按 ADR-0008 方案 C，登记表记下它们在哪一步执行，检查仍列出它们，但不计入检查结论，没有失败的检查可以是 <code>PASS</code>。决定人是项目开发负责人（2026-12-08）。</li>
 <li>这些是部署和实现的事实，不是验收：里程碑、AC 和 DC 的执行状态仍是 <code>NOT_RUN</code>。仓库里没有这次部署的 §14 Go/No-Go 记录。</li>
 </ul>
 <p>需求追溯（<code>F08_delivery_trace.csv</code>）的 <code>delivery_status</code> 仍是设计期的 <code>NOT_IMPLEMENTED</code>，逐条核对后再改；在那之前，实现进度以本表为准。</p>

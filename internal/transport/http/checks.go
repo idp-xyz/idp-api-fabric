@@ -101,6 +101,7 @@ func showCheck(run domain.CheckRun) CheckRun {
 		item := CheckRuleOutcome{
 			RuleID: rule.ID, Description: rule.Description, Category: string(rule.Category), Severity: CheckRuleSeverity(rule.Severity),
 			Waivable: rule.Waivable, Status: CheckRuleStatus(outcome.Status), FindingCount: outcome.Findings,
+			OutsideCheck: rule.OutsideCheck(),
 		}
 		if outcome.Tool.Name != "" {
 			item.Tool = &CheckRunTool{Name: outcome.Tool.Name, Version: outcome.Tool.Version}

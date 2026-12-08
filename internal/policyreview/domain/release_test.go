@@ -16,18 +16,22 @@ var (
 
 // The policy of the release tests: rule 1 is one nothing waives, rule 2
 // blocks and can be waived, rule 3 warns, rule 4 is the compatibility rule,
-// which no tool of these tests runs and which is enforced outside a check
-// when there is no baseline, and rule 5 blocks and is run unless a test
-// leaves it out.
+// which no tool of these tests runs and which is run only against a
+// baseline, rule 5 blocks and is run unless a test leaves it out, and rule 6
+// blocks, nothing waives it and it is enforced outside the check, which
+// never runs it.
 func releasePolicy(t *testing.T) domain.Policy {
 	t.Helper()
 	mandatory := rule("R-RULE-001", domain.SeverityBlock)
 	mandatory.Category, mandatory.Waivable = domain.CategorySecurityMandatory, false
 	compatibility := rule("R-RULE-004", domain.SeverityBlock)
 	compatibility.Category, compatibility.Evaluator = domain.CategoryContractCompatibility, "semantic_diff"
+	elsewhere := rule("R-RULE-006", domain.SeverityBlock)
+	elsewhere.Category, elsewhere.Waivable = domain.CategoryIntegrityMandatory, false
+	elsewhere.Evaluator, elsewhere.VerificationMode = "release_digest", domain.VerificationOutsideCheck
 	policy, err := domain.NewPolicy("release-rules", []domain.Rule{
 		mandatory, rule("R-RULE-002", domain.SeverityBlock), rule("R-RULE-003", domain.SeverityWarn),
-		compatibility, rule("R-RULE-005", domain.SeverityBlock),
+		compatibility, rule("R-RULE-005", domain.SeverityBlock), elsewhere,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -36,8 +40,8 @@ func releasePolicy(t *testing.T) domain.Policy {
 }
 
 // checked is a check of the revision of these tests under the release
-// policy. A rule that is given no observation passed, rule 4 is never run,
-// and a rule that is unrun is not run either.
+// policy. A rule that is given no observation passed, rules 4 and 6 are
+// never run, and a rule that is unrun is not run either.
 func checked(t *testing.T, observed ...domain.Observation) domain.CheckRun {
 	t.Helper()
 	return checkedWithout(t, "", observed...)
@@ -100,8 +104,8 @@ func TestTheBlockersOfACheckAreTheRulesThatDidNotPass(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			run := checked(t, c.observed...)
-			if run.Outcomes[3].Status != domain.StatusNotRun {
-				t.Fatalf("rule 4 is %s in these tests, want it not run", run.Outcomes[3].Status)
+			if run.Outcomes[3].Status != domain.StatusNotRun || run.Outcomes[5].Status != domain.StatusNotRun {
+				t.Fatalf("rules 4 and 6 are %s and %s in these tests, want them not run", run.Outcomes[3].Status, run.Outcomes[5].Status)
 			}
 			unwaivable, waivable := domain.Blockers(run)
 			if !reflect.DeepEqual(unwaivable, c.unwaivable) || !reflect.DeepEqual(waivable, c.waivable) {
@@ -180,6 +184,7 @@ func TestAReleaseRefusesACheckItCannotRestOn(t *testing.T) {
 		"a waiver of a rule that passed":          {run: failing, waivers: []domain.ReleaseWaiver{waived("R-RULE-002"), waived("R-RULE-005")}, want: domain.ErrInvalidWaiver},
 		"a waiver of a rule that warns":           {run: checked(t, found("R-RULE-003")), waivers: []domain.ReleaseWaiver{waived("R-RULE-003")}, want: domain.ErrInvalidWaiver},
 		"a waiver of a rule that was not run":     {run: checked(t), waivers: []domain.ReleaseWaiver{waived("R-RULE-004")}, want: domain.ErrInvalidWaiver},
+		"a waiver of a rule enforced elsewhere":   {run: checked(t), waivers: []domain.ReleaseWaiver{waived("R-RULE-006")}, want: domain.ErrWaiverForbidden, names: "R-RULE-006"},
 		"a waiver of a rule the policy has not":   {run: failing, waivers: []domain.ReleaseWaiver{waived("R-RULE-002"), waived("R-RULE-009")}, want: domain.ErrInvalidWaiver},
 		"a rule waived twice":                     {run: failing, waivers: []domain.ReleaseWaiver{waived("R-RULE-002"), waived("R-RULE-002")}, want: domain.ErrInvalidWaiver},
 		"a waiver without a reason":               {run: failing, waivers: []domain.ReleaseWaiver{change(waived("R-RULE-002"), func(w *domain.ReleaseWaiver) { w.Reason = "" })}, want: domain.ErrInvalidWaiver},

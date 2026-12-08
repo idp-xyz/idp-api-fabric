@@ -42,7 +42,7 @@ CR-0001（取消评审和批准，Release 依据检查准备，管理 API 0.37.0
 - [F05 需求—安全追溯](../tests/acceptance/F05_security_trace.csv)：89 项需求承接。
 - [F05 负向测试计划](../tests/acceptance/F05_security_scenarios.csv)：36 个真实安全场景均 `NOT_RUN`。
 - [ADR-0007](../decisions/ADR-0007.md)：新的安全撤销/隔离设计候选，未批准。
-- [ADR-0008](../decisions/ADR-0008.md)：检查之外执行的 10 条规则如何计入检查结论，Proposed。CR-0001 之后开发侧建议不再推进，留待 Governance Owner 关闭。
+- [ADR-0008](../decisions/ADR-0008.md)：检查之外执行的 10 条规则如何计入检查结论。已决定（项目开发负责人，2026-12-08）：方案 C，管理 API 0.42.0 实现。
 - [CR-0001](../decisions/CR-0001.md)：内部使用不再设审批，准备 Release 以检查为准，已决定（2026-11-26），管理 API 0.37.0 已实现。
 - [CR-0002](../decisions/CR-0002.md)：内部使用从简，裁决四处设计与实现不一致，已决定（2026-11-26）：按编号下载看这个 Release 的阻断（管理 API 0.38.0 已实现），审计员看到行动人的原值，平台管理员留在部署配置，暂不建 `AssetSearchIndex`。
 - [ADR-0009](../decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，Accepted（2026-12-01，网关负责人由项目开发负责人兼任，已答复并接收）。

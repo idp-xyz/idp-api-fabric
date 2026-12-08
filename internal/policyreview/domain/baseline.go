@@ -17,23 +17,20 @@ const (
 )
 
 // How the registry says a rule is verified. A rule of the automated subset
-// has an evaluator that can be built into a check. The others need a tool
-// adapter of F07 or a person, and a check records them as not run until one
-// of its tools knows their evaluator.
-const (
-	automatedSubset = "AUTOMATED_SUBSET"
-	toolAdapter     = "F07_TOOL_ADAPTER"
-	manualReview    = "MANUAL_REVIEW"
-)
+// has an evaluator built into a check. A rule enforced outside the check is
+// one of a release, a publication or a portal, which a draft revision does
+// not have yet: the registry says where it is enforced instead (ADR-0008).
+const automatedSubset = "AUTOMATED_SUBSET"
 
 // baseline is the global baseline: the rules the registry states for the MVP
 // stage, member for member. A test holds it to the registry, so a rule
 // changes there first and here with it.
 //
 // The rules the registry leaves to V1 are not part of it: nothing of V1 is
-// built yet. Every rule of the MVP stage is, also those no tool of a check
-// evaluates so far: a check says of each of them that it was not run, which
-// is what whoever reads the check has to know before relying on it.
+// built yet. Every rule of the MVP stage is, also those enforced outside the
+// check: a check says of each of them that it was not run there, which is
+// what whoever reads the check has to know before relying on it, and leaves
+// them out of what it concludes (Summary.Status).
 var baseline = []Rule{
 	integrity("F04-GOV-001", "Allowed OAS baseline version", "supported_spec_version", automatedSubset),
 	quality("F04-GOV-002", "Document must have summary title and version", SeverityBlock, "info_required", automatedSubset),
@@ -45,23 +42,25 @@ var baseline = []Rule{
 	integrity("F04-GOV-008", "OperationId must be unique within document", "operation_id_unique", automatedSubset),
 	integrity("F04-GOV-009", "Reject malformed YAML or ambiguous duplicate keys", "parse_safety", automatedSubset),
 	security("F04-GOV-010", "Reject internal network URL disclosure", "internal_url_scan", automatedSubset),
-	integrity("F04-GOV-011", "Validate against official OAS 3.1 JSON Schema using pinned offline validator", "official_oas_validation", toolAdapter),
-	security("F04-GOV-012", "Ensure $ref closure, cycles and budgets are bounded", "ref_closure_budget", toolAdapter),
+	integrity("F04-GOV-011", "Validate against official OAS 3.1 JSON Schema using pinned offline validator", "official_oas_validation", automatedSubset),
+	security("F04-GOV-012", "Ensure $ref closure, cycles and budgets are bounded", "ref_closure_budget", automatedSubset),
 	{
 		ID: "F04-GOV-013", Description: "Run semantic backward compatibility classification and record unknown cases",
 		Category: CategoryContractCompatibility, Severity: SeverityBlock, Waivable: true, OwnerRole: governanceOwner,
-		Scope: globalBaseline, Stage: stageMVP, Evaluator: "semantic_diff", VerificationMode: toolAdapter,
+		Scope: globalBaseline, Stage: stageMVP, Evaluator: comparisonEvaluator, VerificationMode: automatedSubset,
 	},
-	integrity("F04-GOV-014", "Binding Source Revision Release digest chain is verified", "release_digest", toolAdapter),
-	security("F04-GOV-015", "PublicationTarget×APIAsset scope, CAS and effective deny are checked", "publication_authorization", toolAdapter),
-	integrity("F04-GOV-016", "PolicySnapshot and ReviewDecision match fixed scope and expiry", "approval_binding", toolAdapter),
-	security("F04-GOV-017", "Examples and descriptions are rendered with HTML sanitization", "sanitized_render", toolAdapter),
-	integrity("F04-GOV-018", "CheckRun findings include tool version and input digest", "tool_provenance", toolAdapter),
-	security("F04-GOV-019", "Product rule cannot weaken global mandatory requirements", "policy_monotonicity", manualReview),
-	integrity("F04-GOV-020", "Unsupported spec and parser unknown block publication", "capability_registry", toolAdapter),
-	security("F04-GOV-025", "Reviewers must be independent authorized principals", "four_eyes", toolAdapter),
-	security("F04-GOV-026", "No private API appears in public portal search or index", "publication_leak_scan", toolAdapter),
-	integrity("F04-GOV-027", "External producer and gateway truth cannot be represented as fresh when unavailable", "external_dependency_state", toolAdapter),
+	integrity("F04-GOV-014", "Binding Source Revision Release digest chain is verified", "release_digest", VerificationOutsideCheck),
+	security("F04-GOV-015", "PublicationTarget×APIAsset scope, CAS and effective deny are checked", "publication_authorization", VerificationOutsideCheck),
+	integrity("F04-GOV-016", "Release preparation requires a current check under the current policy and a waiver for each open waivable rule",
+		"approval_binding", VerificationOutsideCheck),
+	security("F04-GOV-017", "Examples and descriptions are rendered with HTML sanitization", "sanitized_render", VerificationOutsideCheck),
+	integrity("F04-GOV-018", "CheckRun findings include tool version and input digest", "tool_provenance", VerificationOutsideCheck),
+	security("F04-GOV-019", "Product rule cannot weaken global mandatory requirements", "policy_monotonicity", VerificationOutsideCheck),
+	integrity("F04-GOV-020", "Unsupported spec and parser unknown block publication", "capability_registry", VerificationOutsideCheck),
+	security("F04-GOV-025", "Reviewers must be independent authorized principals; not applicable since CR-0001 removed review",
+		"four_eyes", VerificationOutsideCheck),
+	security("F04-GOV-026", "No private API appears in public portal search or index", "publication_leak_scan", VerificationOutsideCheck),
+	integrity("F04-GOV-027", "External producer and gateway truth cannot be represented as fresh when unavailable", "external_dependency_state", VerificationOutsideCheck),
 }
 
 // The rules of an external provider API (ADR-0009 §2, CR-0003). Its contract
