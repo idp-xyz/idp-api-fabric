@@ -103,8 +103,12 @@ func TestTheToolEvaluatesTheAutomatedSubsetAndOfficialSchema(t *testing.T) {
 		t.Fatalf("the tool reports on %v, want %v in that order", evaluated, want)
 	}
 	said.expect(t, nil, "")
+	// The tool evaluates every rule of the automated subset but two: the
+	// closure rule needs the closure verified, which this source is not, and
+	// the comparison is made by another tool.
 	for _, rule := range domain.Baseline().Rules() {
-		if supported := rule.VerificationMode == "AUTOMATED_SUBSET" || rule.Evaluator == "official_oas_validation"; supported != slices.Contains(evaluated, rule.ID) {
+		automated := rule.VerificationMode == "AUTOMATED_SUBSET"
+		if supported := automated && rule.Evaluator != "ref_closure_budget" && rule.Evaluator != "semantic_diff"; supported != slices.Contains(evaluated, rule.ID) {
 			t.Errorf("rule %s is supported: %t, and is evaluated: %t", rule.ID, supported, !supported)
 		}
 	}

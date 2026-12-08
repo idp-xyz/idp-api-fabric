@@ -32,6 +32,7 @@ func TestTheBaselineIsTheMVPStageOfTheRuleRegistry(t *testing.T) {
 		Rules       []struct {
 			domain.Rule
 			NormativeSource string `json:"normative_source"`
+			EnforcedAt      string `json:"enforced_at"`
 		} `json:"rules"`
 	}
 	if err := json.Unmarshal(raw, &registry); err != nil {
@@ -62,19 +63,39 @@ func TestTheBaselineIsTheMVPStageOfTheRuleRegistry(t *testing.T) {
 		}
 	}
 
-	// What a check can evaluate by itself is the automated subset, and it
-	// is the first ten rules.
-	var automated []string
+	// What a check evaluates by itself is the automated subset, the first
+	// thirteen rules. The other ten are enforced outside the check, and no
+	// rule of the baseline is verified any other way (ADR-0008).
+	var automated, outside []string
 	for _, rule := range got {
-		if rule.VerificationMode == "AUTOMATED_SUBSET" {
+		switch {
+		case rule.VerificationMode == "AUTOMATED_SUBSET":
 			automated = append(automated, rule.ID)
+		case rule.OutsideCheck():
+			outside = append(outside, rule.ID)
+		default:
+			t.Errorf("rule %s is verified as %s, want AUTOMATED_SUBSET or %s", rule.ID, rule.VerificationMode, domain.VerificationOutsideCheck)
 		}
 		if found, _ := baseline.Rule(rule.ID); found != rule {
 			t.Errorf("rule %s is found as %+v", rule.ID, found)
 		}
 	}
-	if len(automated) != 10 || automated[0] != "F04-GOV-001" || automated[9] != "F04-GOV-010" {
-		t.Errorf("the automated subset is %v, want F04-GOV-001 to F04-GOV-010", automated)
+	if len(automated) != 13 || automated[0] != "F04-GOV-001" || automated[12] != "F04-GOV-013" {
+		t.Errorf("the automated subset is %v, want F04-GOV-001 to F04-GOV-013", automated)
+	}
+	wantOutside := []string{
+		"F04-GOV-014", "F04-GOV-015", "F04-GOV-016", "F04-GOV-017", "F04-GOV-018",
+		"F04-GOV-019", "F04-GOV-020", "F04-GOV-025", "F04-GOV-026", "F04-GOV-027",
+	}
+	if !slices.Equal(outside, wantOutside) {
+		t.Errorf("the rules enforced outside the check are %v, want %v", outside, wantOutside)
+	}
+	// The registry says of each of them where it is enforced instead, and
+	// of no other rule.
+	for _, stated := range registry.Rules {
+		if (stated.EnforcedAt != "") != stated.OutsideCheck() {
+			t.Errorf("rule %s is verified as %s and says it is enforced at %q", stated.ID, stated.VerificationMode, stated.EnforcedAt)
+		}
 	}
 	if _, found := baseline.Rule("F04-GOV-021"); found {
 		t.Error("the baseline holds a rule of the V1 stage")

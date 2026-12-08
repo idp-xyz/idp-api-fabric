@@ -52,6 +52,16 @@ type Rule struct {
 	VerificationMode string   `json:"verification_mode"`
 }
 
+// VerificationOutsideCheck is the verification mode of a rule that is
+// enforced outside the check: when a release is prepared, when it is
+// published, by the portals, or by the check record itself (ADR-0008). A
+// check lists such a rule, and leaves it out of what it concludes when none
+// of its tools evaluated it.
+const VerificationOutsideCheck = "OUTSIDE_CHECK"
+
+// OutsideCheck reports whether the rule is enforced outside the check.
+func (r Rule) OutsideCheck() bool { return r.VerificationMode == VerificationOutsideCheck }
+
 const (
 	// MaxRules bounds a policy, and with it what one check records.
 	MaxRules = 100

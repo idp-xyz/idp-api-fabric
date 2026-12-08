@@ -29,7 +29,7 @@ const latestOverviews = `
 SELECT c.check_run_id, c.policy_snapshot_id, c.product_id, c.workspace_id, c.api_asset_id, c.revision_id,
        c.input_digest, c.tool_manifest, c.status, c.started_at, c.completed_at,
        c.requested_by_issuer, c.requested_by_subject, p.policy_set_id, p.policy_digest,
-       o.passed, o.warned, o.failed, o.unknown, o.not_run, o.findings,
+       o.passed, o.warned, o.failed, o.unknown, o.not_run, o.outside_check, o.findings,
        coalesce(c.baseline_revision_id::text, ''), c.compatibility_document
 FROM unnest($2::text[]::uuid[], $3::text[]::uuid[], $4::text[]::uuid[]) AS t(api_asset_id, workspace_id, revision_id)
 CROSS JOIN LATERAL (
@@ -38,16 +38,7 @@ CROSS JOIN LATERAL (
       AND revision_id = t.revision_id
     ORDER BY completed_at DESC, check_run_id DESC
     LIMIT 1) c
-JOIN policyreview.policy_snapshot p USING (product_id, policy_snapshot_id)
-CROSS JOIN LATERAL (
-    SELECT count(*) FILTER (WHERE status = 'PASS') AS passed,
-           count(*) FILTER (WHERE status = 'WARN') AS warned,
-           count(*) FILTER (WHERE status = 'FAIL') AS failed,
-           count(*) FILTER (WHERE status = 'UNKNOWN') AS unknown,
-           count(*) FILTER (WHERE status = 'NOT_RUN') AS not_run,
-           coalesce(sum(finding_count), 0) AS findings
-    FROM policyreview.check_rule_outcome WHERE check_run_id = c.check_run_id
-) o`
+JOIN policyreview.policy_snapshot p USING (product_id, policy_snapshot_id)` + outcomeCounts
 
 // The statement that keeps the checks of one status has its own text and not
 // a condition that says "any" for an empty status: the planner knows what

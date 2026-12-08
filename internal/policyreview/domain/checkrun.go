@@ -194,9 +194,11 @@ type Outcome struct {
 }
 
 // Summary counts the rules of a check by what was concluded of them, and
-// the findings of all of them.
+// the findings of all of them. Outside counts those of the rules not run
+// that are enforced outside the check: it is part of NotRun, not beside it.
 type Summary struct {
 	Pass, Warn, Fail, Unknown, NotRun int
+	Outside                           int
 	Findings                          int
 }
 
@@ -215,6 +217,9 @@ func Summarize(outcomes []Outcome) Summary {
 			summary.Unknown++
 		case StatusNotRun:
 			summary.NotRun++
+			if outcome.Rule.OutsideCheck() {
+				summary.Outside++
+			}
 		}
 		summary.Findings += outcome.Findings
 	}
@@ -224,16 +229,23 @@ func Summarize(outcomes []Outcome) Summary {
 // Status is the status of the check the summary is of: the worst of what
 // its rules say, in the order FAIL, UNKNOWN, WARN, PASS.
 //
-// A check is held to every rule of its policy. One that blocks is a FAIL.
-// Short of that, a rule that was not run or could not be judged leaves the
-// check UNKNOWN, however many others passed: a rule that passed says
-// nothing of another one, and a check does not pass on the rules it happened
-// to evaluate (F04 §8). PASS is every rule evaluated and nothing found.
+// A check is held to every rule of its policy that it is responsible for.
+// One that blocks is a FAIL. Short of that, a rule that was not run or could
+// not be judged leaves the check UNKNOWN, however many others passed: a rule
+// that passed says nothing of another one, and a check does not pass on the
+// rules it happened to evaluate (F04 §8). PASS is every such rule evaluated
+// and nothing found.
+//
+// The rules enforced outside the check are not its own: a release, a
+// publication or a portal enforces them, and a draft revision has none of
+// these yet. Not run, they are listed and counted, and leave the status as
+// it is (ADR-0008). A PASS therefore says that the rules of the document
+// passed, not that a release, a publication or a portal did.
 func (s Summary) Status() Status {
 	switch {
 	case s.Fail > 0:
 		return StatusFail
-	case s.Unknown > 0 || s.NotRun > 0:
+	case s.Unknown > 0 || s.NotRun > s.Outside:
 		return StatusUnknown
 	case s.Warn > 0:
 		return StatusWarn
@@ -341,7 +353,8 @@ func RecordedOverview(overview Overview) (Overview, error) {
 	case overview.Compatibility != nil && (!overview.Compatibility.validFor(overview.Revision.RevisionID) ||
 		!slices.Contains(overview.Tools, overview.Compatibility.Tool)):
 		return Overview{}, ErrCheckRunDamaged
-	case min(summary.Pass, summary.Warn, summary.Fail, summary.Unknown, summary.NotRun, summary.Findings) < 0:
+	case min(summary.Pass, summary.Warn, summary.Fail, summary.Unknown, summary.NotRun, summary.Outside, summary.Findings) < 0 ||
+		summary.Outside > summary.NotRun:
 		return Overview{}, ErrCheckRunDamaged
 	case summary.Pass+summary.Warn+summary.Fail+summary.Unknown+summary.NotRun == 0 || overview.Status != summary.Status():
 		return Overview{}, ErrCheckRunDamaged

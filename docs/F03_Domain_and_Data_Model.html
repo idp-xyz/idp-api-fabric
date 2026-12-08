@@ -1184,8 +1184,8 @@
 </table></div>
 <p>四张表都只增不改，应用角色只有 <code>SELECT</code> 和 <code>INSERT</code>。索引 <code>check_run_history (product_id, api_asset_id, revision_id, completed_at, check_run_id)</code> 支撑检查历史。</p>
 <p><strong>策略。</strong> 目前只有一份策略：全局基线 <code>fabric-global-contract-governance</code>。它取 <code>governance/policies/F04_Rules_Registry.json</code> 里阶段为 MVP 的 23 条规则（V1 的 5 条不在内），写在代码里，由测试保证与登记表逐项一致。策略文档是规则集名称加上按编号排序的规则的规范化 JSON，<code>policy_digest</code> 是它的 SHA-256；规则有任何改动就是另一份策略，也就是另一个快照。产品还不能追加自己的规则（FR-026）。</p>
-<p><strong>工具和状态。</strong> 工具清单是按名称排序的 <code>[{name, version}]</code> 的 JSON，<code>tool_digest</code> 是它的 SHA-256。现在有两个内置工具：<code>fabric-openapi-rules</code>（版本 3）评估 F04-GOV-001 到 012；<code>fabric-openapi-compatibility</code>（版本 1）只在检查指定了基线修订时参与，评估 F04-GOV-013。其余 10 条规则（F04-GOV-014 到 020、025 到 027）没有工具评估，每次检查都如实记为 <code>NOT_RUN</code>。工具对同样的文件会得出不同结论的任何改动，都要换版本号。</p>
-<p>一条规则的状态：有阻断级的发现是 <code>FAIL</code>；判断不了是 <code>UNKNOWN</code>；只有警告级的发现是 <code>WARN</code>；评估过且没有发现是 <code>PASS</code>；没有工具评估是 <code>NOT_RUN</code>。一次检查的总状态取风险上界，顺序是 <code>FAIL</code>、<code>UNKNOWN</code>、<code>WARN</code>、<code>PASS</code>：只要有规则没评估或判断不了，总状态就不会好于 <code>UNKNOWN</code>（F04 §8）。所以在那 10 条规则有工具之前，总状态只会是 <code>FAIL</code> 或 <code>UNKNOWN</code>，不会出现 <code>PASS</code> 或 <code>WARN</code>。</p>
+<p><strong>工具和状态。</strong> 工具清单是按名称排序的 <code>[{name, version}]</code> 的 JSON，<code>tool_digest</code> 是它的 SHA-256。现在有两个内置工具：<code>fabric-openapi-rules</code>（版本 3）评估 F04-GOV-001 到 012；<code>fabric-openapi-compatibility</code>（版本 1）只在检查指定了基线修订时参与，评估 F04-GOV-013。其余 10 条规则（F04-GOV-014 到 020、025 到 027）在检查之外执行，没有工具评估，每次检查都记为 <code>NOT_RUN</code>；0.42.0 起策略把它们的核验方式记为 <code>OUTSIDE_CHECK</code>（F04 §7.1）。工具对同样的文件会得出不同结论的任何改动，都要换版本号。</p>
+<p>一条规则的状态：有阻断级的发现是 <code>FAIL</code>；判断不了是 <code>UNKNOWN</code>；只有警告级的发现是 <code>WARN</code>；评估过且没有发现是 <code>PASS</code>；没有工具评估是 <code>NOT_RUN</code>。一次检查的总状态取风险上界，顺序是 <code>FAIL</code>、<code>UNKNOWN</code>、<code>WARN</code>、<code>PASS</code>：只要检查负责的规则有一条没评估或判断不了，总状态就不会好于 <code>UNKNOWN</code>（F04 §8）。在检查之外执行的规则没有评估时不计入总状态（ADR-0008，0.42.0 起）；此前它们也计入，总状态只会是 <code>FAIL</code> 或 <code>UNKNOWN</code>。总状态在记录检查时算好存下，0.42.0 没有数据库迁移。检查历史的各状态规则数从 <code>check_rule_outcome</code> 数出，其中在检查之外执行的规则按这次检查的策略快照认出（<code>policy_document</code> 里规则的 <code>verification_mode</code>），读出时核对总状态与这些计数相符。</p>
 <p>每条规则最多保留 50 个发现，规则的发现总数记全部。发现的说明由工具写成一行，说哪里不对、怎么改，不复述命中的内容：发现凭证时只说那一行有凭证形式的内容和它的种类。</p>
 <p><strong>同一组输入只记一次。</strong> 同一修订、同一策略快照、同一组工具、同一基线（或都没有基线）只有一条检查：唯一约束 <code>check_run_once_key (revision_id, policy_snapshot_id, tool_digest, baseline_revision_id)</code>，没有基线的按相同处理（<code>NULLS NOT DISTINCT</code>）。记录之前按修订加事务级咨询锁，同时到达的请求一个一个判断，后到的得到已经记录的那一次。策略、工具版本或基线有一样不同，就是另一次检查。</p>
 <p><strong>基线比较。</strong> 指定基线时，检查读取同一资产的另一个修订的原文，由比较器给两者的差异分类。结果包括基线修订和它的输入摘要、比较器和版本、总分类、至多 100 条差异以及是否截断，作为规范化 JSON 存在 <code>compatibility_document</code> 里，是规则 F04-GOV-013 的证据。分类规则见 F04 §11.4。</p>
@@ -1193,7 +1193,7 @@
 <p><strong>事务和事件。</strong> 策略快照、检查、各规则的结论、发现、成功审计和 Outbox 事件 <code>fabric.policyreview.check_run.completed</code>（版本 1）在一个事务内提交，任何一步失败都不留下任何一行。事件载荷是事件编号、时间、关联编号、产品、资产、修订、检查编号（聚合编号，聚合版本恒为 1）、输入摘要、策略摘要和总状态，不含规则结论和发现。返回已经记录的检查时不写审计，也不发事件。</p>
 <p><strong>与逻辑模型的对应。</strong> §5.4 的 <code>PolicySnapshot</code> 和 <code>CheckRun</code> 有了物理表；<code>ReviewDecision</code> 和 <code>WaiverRef</code> 的物理表见 §5.9。§9 的 <code>RequestCheckRun</code> 设想由 Worker 异步执行并写出报告制品；现在检查在请求内同步完成，原文通过 Contract Registry 读取（读出时已核对摘要，见 §5.7），不访问文件系统和网络，没有排队、重试和报告制品。检查也不绑定受众和环境。</p>
 <p><strong>升级。</strong> 从 0.12.0 升级，执行 <code>fabric-migrate -apply -grant-to &lt;application_role&gt;</code>：应用上述两个迁移，并授予应用角色 <code>policyreview</code> 的 <code>USAGE</code> 和四张表的 <code>SELECT</code>、<code>INSERT</code>。库没有迁移时，新进程拒绝启动并指出缺少的表；迁移了但没有授权时，拒绝启动并列出缺少的权限。0.12.0 的进程在迁移后的库上照常运行，只是没有检查接口。迁移 002 的唯一约束用到 <code>NULLS NOT DISTINCT</code>，需要 PostgreSQL 15 或更高版本。</p>
-<p><strong>尚未实现。</strong> 产品级策略（FR-026）、其余 10 条规则的工具、导入后自动检查、由 Worker 异步执行、检查与受众和环境的绑定，以及 CI 服务身份读取检查。评审和豁免见 §5.9，0.37.0 起的豁免见 §5.15。</p>
+<p><strong>尚未实现。</strong> 产品级策略（FR-026）、导入后自动检查、由 Worker 异步执行、检查与受众和环境的绑定，以及 CI 服务身份读取检查。评审和豁免见 §5.9，0.37.0 起的豁免见 §5.15。</p>
 <h3 id="section-5-9">5.9 已实现的契约评审</h3>
 <blockquote>
 <p>0.37.0 起（CR-0001）不再提交、撤回和决定评审，<code>internal_reviewer</code> 不再授予，修订的状态不再转移。本节保留为 0.17.0–0.36.0 的记录，现状见 §5.15。</p>
@@ -1757,7 +1757,7 @@
 <li>“我是谁”只有签发方和主体。显示名从哪里来没有定，另存会碰到个人信息的保留和删除，与 OD-09 同类。平台管理员只来自部署配置：页面能知道调用人是不是管理员，不能增减管理员，几个副本的配置不一致时，同一个人的答案会不同；没有放在库里的、可撤销且有记录的平台管理员角色。CR-0002 决定 3 认可部署配置：fabric-api 的每个副本带同一份设置，改动走部署自身的变更控制，Fabric 不审计这项改动（F05 §6.15）。</li>
 <li>没有评审的指派、“只列我能决定的”和待审核的条数：队列不给总数，要精确的数得另开一个操作。评审人点进去批的时候才知道自己批不了（403 <code>REVIEWER_NOT_INDEPENDENT</code>，§5.9）。<code>IN_REVIEW</code> 在评审特别多时读得更多，没有设上界，等量大了再决定要不要加“已结”标记。</li>
 <li>概况里没有“当前发布”（资产现在在哪些目标上生效）：逐个槽位核对批准太重，只看指针又可能与实际不符。要看用 <code>listAssetPublications</code>，撤销风险用 <code>listPublicationSlots</code>。<code>release_pending</code> 不重新核对批准；另给一个把批准是否还成立算进去的“可以发布”筛选，没有做。</li>
-<li><code>check_status</code> 收 <code>PASS</code>、<code>WARN</code>、<code>FAIL</code>、<code>UNKNOWN</code> 四个取值。基线里有规则没有工具，一次检查里就有 <code>NOT_RUN</code> 的规则，检查的总状态目前只会是 <code>FAIL</code> 或 <code>UNKNOWN</code>（§5.8），所以 <code>PASS</code> 和 <code>WARN</code> 今天没有结果。“检查失败”是最新修订最近一次检查是 <code>FAIL</code>，也包括评审时豁免了失败规则并批准的修订，这样的修订同时是 <code>release_pending</code>。</li>
+<li><code>check_status</code> 收 <code>PASS</code>、<code>WARN</code>、<code>FAIL</code>、<code>UNKNOWN</code> 四个取值。0.42.0 之前检查的总状态只会是 <code>FAIL</code> 或 <code>UNKNOWN</code>（§5.8）；此后在现行策略下检查过的修订也可以是 <code>PASS</code> 或 <code>WARN</code>。“检查失败”是最新修订最近一次检查是 <code>FAIL</code>，也包括评审时豁免了失败规则并批准的修订，这样的修订同时是 <code>release_pending</code>。</li>
 <li>没有汇总表，没有 <code>AssetSearchIndex</code>，没有事件投影，见上；这原是与 §3.3 的设计不一致的地方，CR-0002 决定 4 认可读的时候算，资产数量需要时再建索引。</li>
 <li>设计里首页的 Worklist（F06 IN-01）和目录的 Asset Index（F06 IN-03）都没有做成读模型：首页要由页面拼，目录列表读 <code>api_asset</code>。</li>
 <li>批量读取带回完整的修订行，一个都不符合的 20,000 个资产要收 40,002 行；只选概况用到的列，等有人觉得慢再做。</li>
@@ -1776,7 +1776,7 @@
 <ul>
 <li>检查须是这个修订的、读的就是修订现在的内容，并且在现行策略和工具下完成，否则 <code>POLICY_STALE</code>。</li>
 <li>结果为 <code>FAIL</code> 或 <code>UNKNOWN</code> 的规则，不分阻断级和警告级：有一条不可豁免，就不能准备（<code>RELEASE_BLOCKED</code>）；可豁免的逐条豁免，各写一行理由。豁免恰好覆盖这些规则，不多不少。</li>
-<li>阻断级规则为 <code>NOT_RUN</code> 时，只接受 <code>outsideContractChecks</code> 列出的规则，即在检查之外执行的 10 条，以及没有选对比基线时的 F04-GOV-013；其余拒绝（<code>RELEASE_CHECK_INCOMPLETE</code>）。</li>
+<li>阻断级规则为 <code>NOT_RUN</code> 时，只接受策略记为 <code>OUTSIDE_CHECK</code> 的规则，即在检查之外执行的 10 条（0.42.0 之前是代码里另列的名单 <code>outsideContractChecks</code>），以及没有选对比基线时的 F04-GOV-013；其余拒绝（<code>RELEASE_CHECK_INCOMPLETE</code>）。</li>
 </ul>
 <p>修订的状态不再参与判断。这就是 §4 的 INV-07。原先由批准范围限定的受众和环境不再绑定在 Release 上：能发布到哪个目标，由发布人的角色和目标本身决定。</p>
 <p><strong>表的变化。</strong> 迁移 <code>contractregistry/005</code> 把 <code>contract_release.review_id</code> 改为可空，增加 <code>waivers</code>：JSON 数组，每项是 <code>rule_id</code> 和 <code>reason</code>，按规则编号排列，默认空数组。表约束要求 <code>waivers</code> 是数组，并且 <code>review_id</code> 不为空时 <code>waivers</code> 为空：依据批准准备的旧 Release 保留它的 <code>review_id</code>，豁免在那次批准里；依据检查准备的 Release 不引用评审。表仍只增不改，应用角色的权限没有变。同一版本号再次提交，修订、检查和豁免（不计顺序）都相同时返回已有的 Release，否则拒绝；依据批准准备的旧 Release 不会被新的请求复用。</p>

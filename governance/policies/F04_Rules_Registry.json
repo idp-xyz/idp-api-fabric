@@ -145,7 +145,7 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "official_oas_validation",
-      "verification_mode": "F07_TOOL_ADAPTER",
+      "verification_mode": "AUTOMATED_SUBSET",
       "normative_source": "IDP API Fabric F04 V1.0 design candidate"
     },
     {
@@ -158,7 +158,7 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "ref_closure_budget",
-      "verification_mode": "F07_TOOL_ADAPTER",
+      "verification_mode": "AUTOMATED_SUBSET",
       "normative_source": "IDP API Fabric F04 V1.0 design candidate"
     },
     {
@@ -171,7 +171,7 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "semantic_diff",
-      "verification_mode": "F07_TOOL_ADAPTER",
+      "verification_mode": "AUTOMATED_SUBSET",
       "normative_source": "IDP API Fabric F04 V1.0 design candidate"
     },
     {
@@ -184,8 +184,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "release_digest",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Release preparation binds the closure digest of the revision; artifacts are addressed by SHA-256 and verified again when read (F04 §11.6)"
     },
     {
       "rule_id": "F04-GOV-015",
@@ -197,12 +198,13 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "publication_authorization",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Every change of a publication slot carries expected_generation per target and asset; access blocks are checked on every read through a slot (F04 §11.6, §11.8)"
     },
     {
       "rule_id": "F04-GOV-016",
-      "description": "PolicySnapshot and ReviewDecision match fixed scope and expiry",
+      "description": "Release preparation requires a current check under the current policy and a waiver for each open waivable rule",
       "category": "INTEGRITY_MANDATORY",
       "severity": "BLOCK",
       "waivable": false,
@@ -210,8 +212,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "approval_binding",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Release preparation holds the check, the current policy and the waivers (F04 §11.6, CR-0001)"
     },
     {
       "rule_id": "F04-GOV-017",
@@ -223,8 +226,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "sanitized_render",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "The portals: the Engineering Portal writes no contract text as HTML, the Developer Portal escapes it with html/template"
     },
     {
       "rule_id": "F04-GOV-018",
@@ -236,8 +240,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "tool_provenance",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Met by the check record itself: every check records its tool_manifest and input_digest (F04 §11.4)"
     },
     {
       "rule_id": "F04-GOV-019",
@@ -249,8 +254,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "policy_monotonicity",
-      "verification_mode": "MANUAL_REVIEW",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Not applicable: there is only the global rule set and no product rules"
     },
     {
       "rule_id": "F04-GOV-020",
@@ -262,8 +268,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "capability_registry",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Import accepts OpenAPI 3.1.2 only; F04-GOV-001, 009 and 011 refuse a release when they cannot be judged (F04 §11.3, §11.6)"
     },
     {
       "rule_id": "F04-GOV-021",
@@ -319,7 +326,7 @@
     },
     {
       "rule_id": "F04-GOV-025",
-      "description": "Reviewers must be independent authorized principals",
+      "description": "Reviewers must be independent authorized principals; not applicable since CR-0001 removed review",
       "category": "SECURITY_MANDATORY",
       "severity": "BLOCK",
       "waivable": false,
@@ -327,8 +334,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "four_eyes",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Not applicable since CR-0001: there is no review"
     },
     {
       "rule_id": "F04-GOV-026",
@@ -340,8 +348,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "publication_leak_scan",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Not applicable: there is no public portal or search yet"
     },
     {
       "rule_id": "F04-GOV-027",
@@ -353,8 +362,9 @@
       "scope": "GLOBAL_BASELINE",
       "stage": "MVP",
       "evaluator": "external_dependency_state",
-      "verification_mode": "F07_TOOL_ADAPTER",
-      "normative_source": "IDP API Fabric F04 V1.0 design candidate"
+      "verification_mode": "OUTSIDE_CHECK",
+      "normative_source": "IDP API Fabric F04 V1.0 design candidate",
+      "enforced_at": "Delivery and edge propagation state that cannot be read is reported as UNKNOWN (F04 §11.6)"
     },
     {
       "rule_id": "F04-GOV-028",

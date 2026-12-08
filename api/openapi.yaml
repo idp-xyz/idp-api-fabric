@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.41.0
+  version: 0.42.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -1231,7 +1231,11 @@ paths:
         reads its recorded files after verifying the source digests. It uses
         the built-in policy and versioned tools.
         Each rule reports its own result, including NOT_RUN for rules without
-        an evaluator. If a baseline is selected, the compatibility rule uses
+        an evaluator. Rules enforced outside the check (outside_check) are
+        listed but, when NOT_RUN, do not affect the run status, so a run
+        without failures, unknown results or other unrun rules is PASS: the
+        rules of the document passed, not a release, publication or portal.
+        If a baseline is selected, the compatibility rule uses
         the verified source of that revision of the same asset. The result
         preserves the comparison and both input digests. Retrying with the
         same candidate, baseline selection, policy and tools reuses the run.
@@ -4640,6 +4644,10 @@ components:
             trace_id of the problem that answered it.
           $ref: '#/components/schemas/Reference'
     CheckRunStatus:
+      description: >-
+        The worst result of the rules the check is responsible for, in the
+        order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN
+        unless it is enforced outside the check.
       type: string
       enum: [PASS, WARN, FAIL, UNKNOWN]
     CheckRuleStatus:
@@ -4675,6 +4683,9 @@ components:
           type: integer
           minimum: 0
         not_run:
+          description: >-
+            Rules no tool of the check evaluated, also those enforced outside
+            the check (CheckRuleOutcome.outside_check)
           type: integer
           minimum: 0
         finding_count:
@@ -4723,7 +4734,7 @@ components:
     CheckRuleOutcome:
       type: object
       additionalProperties: false
-      required: [rule_id, description, category, severity, waivable, status, finding_count]
+      required: [rule_id, description, category, severity, waivable, status, finding_count, outside_check]
       properties:
         rule_id:
           type: string
@@ -4740,6 +4751,15 @@ components:
         finding_count:
           type: integer
           minimum: 0
+        outside_check:
+          description: >-
+            The policy of the check says the rule is enforced outside the
+            check: when a release is prepared or published, by the portals,
+            or by the check record itself. Such a rule is NOT_RUN unless a
+            tool evaluated it, and a NOT_RUN of it does not affect the run
+            status. False for every rule of a check made under a policy
+            before 0.42.0.
+          type: boolean
         tool:
           $ref: '#/components/schemas/CheckRunTool'
     CheckRunFinding:

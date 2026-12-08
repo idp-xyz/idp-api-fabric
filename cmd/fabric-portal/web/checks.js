@@ -12,7 +12,8 @@ const severities = { BLOCK: "阻断", WARN: "警告" };
 // that description. unknown and notRun say why such a rule has no result,
 // where that differs from the other rules. outside is said of the rules no
 // check runs, because what they are about does not exist yet when a revision
-// is checked: where each is enforced instead, as F04 §11.4 has it.
+// is checked: where each is enforced instead, as F04 §11.4 has it. Since
+// management API 0.42.0 the server marks them outside_check as well.
 const ruleTexts = {
   "F04-GOV-001": {
     name: "规范版本受支持",
@@ -272,15 +273,18 @@ export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity
   return entry;
 }
 
-// checkReading is what the page says a check came to. Fabric concludes
-// UNKNOWN for two things that differ to whoever reads it: a rule that could
-// not be judged, which stands in the way of a release, and rules the check
-// does not run, which is so of every check, since ten rules of the baseline
-// are enforced elsewhere (F04 §11.4). The summary of the check tells the two
-// apart: where no rule failed and none is without a conclusion, the reading
-// says so, and says of the rules that warn that they do. Without a summary
-// the reading is the status. It never says that the check passed: Fabric
-// does not, and the rules that were not run are counted beside it.
+// checkReading is what the page says a check came to. Since management API
+// 0.42.0 Fabric leaves the ten rules of the baseline that are enforced
+// elsewhere (F04 §11.4, outside_check) out of a check's status, and a check
+// whose own rules passed is PASS. UNKNOWN still stands for two things that
+// differ to whoever reads it: a rule that could not be judged, which stands
+// in the way of a release, and a rule of the check that was not run, such as
+// the comparison of a check without a baseline; a check made before 0.42.0
+// is UNKNOWN for the ten rules as well. The summary of the check tells the
+// two apart: where no rule failed and none is without a conclusion, the
+// reading says so, and says of the rules that warn that they do. Without a
+// summary the reading is the status. It says that a check passed only where
+// Fabric does.
 export function checkReading(run) {
   const { status, summary } = run;
   if (status !== "UNKNOWN" || !summary) return { state: status, label: statuses[status] || status };
@@ -294,26 +298,37 @@ export function checkBadge(run) {
   return badge(state, label);
 }
 
-// conclusionNote says, of a check Fabric concluded UNKNOWN, what was
-// evaluated and what was not, and whether that stands in the way of a
-// release. A rule that blocks and was not run does, unless it is one of
-// those enforced outside a check.
+// conclusionNote says what a check evaluated and what it did not. Of a check
+// that passed or warned, it names the rules enforced outside the check, and
+// that the check passing says nothing of them. Of a check Fabric concluded
+// UNKNOWN, it says what was evaluated and what was not, and whether that
+// stands in the way of a release. A rule that blocks and was not run does,
+// unless it is one of those enforced outside a check. A check made before
+// management API 0.42.0 marks no rule outside_check: it was made under a
+// policy that is no longer current, and no release rests on it.
 function conclusionNote(check) {
   const { status, summary } = check.check_run;
+  const notRun = check.outcomes.filter(rule => rule.status === "NOT_RUN");
+  if (status === "PASS" || status === "WARN") {
+    if (!notRun.length) return null;
+    return node("p", "另有 " + notRun.length + " 条规则不在检查中执行：它们在准备 Release、发布等环节把关，或者现在不适用，" +
+      "各条的说明见下面。检查“" + statuses[status] + "”只说明契约文档的规则，不代表 Release、发布或渲染也已通过。", "check-note");
+  }
   if (status !== "UNKNOWN") return null;
   const results = [summary.pass + " 条通过"];
   if (summary.warn) results.push(summary.warn + " 条警告");
   if (summary.unknown) results.push(summary.unknown + " 条没能得出结论");
   let text = "这次检查执行了 " + (summary.pass + summary.warn + summary.unknown) + " 条规则：" + results.join("，") + "，没有失败。";
-  const notRun = check.outcomes.filter(rule => rule.status === "NOT_RUN");
-  const elsewhere = notRun.filter(rule => ruleText(rule).outside || ruleText(rule).notRun);
+  const before = !check.outcomes.some(rule => rule.outside_check);
+  const elsewhere = notRun.filter(rule => rule.outside_check || ruleText(rule).outside || ruleText(rule).notRun);
   const missing = notRun.filter(rule => !elsewhere.includes(rule) && rule.severity === "BLOCK");
   if (notRun.length) {
     text += "另有 " + notRun.length + " 条规则没有在检查中执行" +
       (elsewhere.length === notRun.length ? "：它们在准备 Release、发布等环节把关，或者这次不适用，各条的说明见下面。" : "。");
   }
-  text += "只要有规则没有执行或没有结论，Fabric 就把整次检查记为“未知”，而不是“通过”。";
-  if (summary.unknown) text += "没有结论的规则要先处理，见下面标为“未知”的规则。";
+  text += "检查负责的规则只要有一条没有执行或没有结论，Fabric 就把整次检查记为“未知”，而不是“通过”。";
+  if (before) text += "这次检查是在管理 API 0.42.0 之前完成的，那时在检查之外执行的规则也算在内；所依据的策略已经不是现行的，准备 Release 前要重新运行检查。";
+  else if (summary.unknown) text += "没有结论的规则要先处理，见下面标为“未知”的规则。";
   else if (missing.length) text += "其中 " + missing.length + " 条本应在检查中执行，准备 Release 会因此被拒绝。";
   else text += "这不妨碍准备 Release。";
   return node("p", text, "check-note");
