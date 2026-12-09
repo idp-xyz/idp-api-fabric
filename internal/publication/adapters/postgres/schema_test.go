@@ -16,8 +16,8 @@ import (
 // let through. A slot moves one generation at a time and stays the slot of
 // its asset on its target. A target counts its blocks one at a time and
 // stays what it is. An operation is written once and says what its action
-// needs. A block is cleared once, by someone other than whoever placed it,
-// and is otherwise what it was. The role a process connects with removes
+// needs. A block is cleared once, whoever placed it may clear it (CR-0004),
+// and it is otherwise what it was. The role a process connects with removes
 // nothing and changes no operation.
 func TestTheTablesHoldPublicationToOneStepAtATime(t *testing.T) {
 	database := pgtest.MigratedDatabase(t)
@@ -132,7 +132,6 @@ VALUES ('%s', '%s', '%s', %s, %s, %d, '%s', 'https://issuer.example', 'security'
 		{"a block at a generation that is taken", blockRow(ids.NewUUID(), product, target, random, "NULL", 1, "why"), uniqueViolation},
 		{"a block on a target of another product", blockRow(ids.NewUUID(), ids.NewUUID(), target, random, "NULL", 4, "why"), foreignKeyViolation},
 		{"a block that is half cleared", `UPDATE publication.access_block SET cleared_at = now()` + of("block", placed), checkViolation},
-		{"whoever placed a block clears it", clearing(placed, 4, "security", ""), raised},
 		{"a block takes another reason as it is cleared", clearing(placed, 4, "clearer", ", reason = 'never mind'"), raised},
 		{"a block takes another scope as it is cleared", clearing(placed, 4, "clearer", ", api_asset_id = gen_random_uuid()"), raised},
 		{"a block is written again without being cleared", `UPDATE publication.access_block SET reason = reason` + of("block", placed), raised},
@@ -183,11 +182,11 @@ FROM publication.slot s JOIN publication.target t USING (target_id) WHERE s.slot
 	}
 
 	// The next steps the model makes are ones the tables take, by hand as
-	// well: a withdrawal, and the clearance of the block by another.
+	// well: a withdrawal, and the clearance of the block by whoever placed it.
 	for _, statement := range []string{
 		slotStep + `generation = 2, active_release_id = NULL` + of("slot", slot),
 		operation(slot, 2, strings.Repeat("b", 64), "WITHDRAW", "NULL", "wrong audience"),
-		clearing(placed, 4, "clearer", ""),
+		clearing(placed, 4, "security", ""),
 		targetStep + `block_generation = 4` + of("target", target),
 	} {
 		if _, err := app.Exec(t.Context(), statement); err != nil {

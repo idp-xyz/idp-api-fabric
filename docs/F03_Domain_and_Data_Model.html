@@ -1413,7 +1413,7 @@
 <tr>
 <td><code>publication.access_block</code></td>
 <td>访问阻断：目标，可选的资产和 Release，代次、理由、建立人和时间，以及解除的代次、理由、解除人和时间</td>
-<td>同一范围同时只有一个未解除的阻断（部分唯一索引）；只能解除一次，解除人不能是建立人（触发器）</td>
+<td>同一范围同时只有一个未解除的阻断（部分唯一索引）；只能解除一次（触发器）。0.43.0 之前解除人还不能是建立人，CR-0004 由迁移 <code>publication/003_clear_own_block</code> 去掉</td>
 </tr>
 </tbody>
 </table></div>
@@ -1851,7 +1851,7 @@
 <li><code>NOT_PUBLISHED</code>：槽位没有指针。</li>
 </ul>
 <p>门户目标的 <code>ACTIVE</code> 只说明文档读得到，与路由无关。</p>
-<p><strong>访问阻断。</strong> 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 <code>UNSENT_SUPERSEDED</code>；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），仍须另一位安全评审人执行。</p>
+<p><strong>访问阻断。</strong> 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 <code>UNSENT_SUPERSEDED</code>；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。</p>
 <p><strong>权限。</strong> 新表应用角色的权限：<code>gateway_target</code>、<code>gateway_route</code>、<code>gateway_state</code>、<code>gateway_submission</code> 为 <code>SELECT</code>、<code>INSERT</code>、<code>UPDATE</code>；<code>gateway_readback</code> 为 <code>SELECT</code>、<code>INSERT</code>。没有 <code>DELETE</code>。</p>
 <h3 id="section-5-18">5.18 提交和回读（ADR-0009 第 6、7 条，0.41.0 之后的构建）</h3>
 <p>本节记录 0.41.0 之后的构建在 §5.17 的表上做什么，管理 API 契约不变。运行和配置见 <a href="../cmd/fabric-worker/README.md">fabric-worker 说明</a>，安全见 F05 §6.18。没有新的迁移。</p>

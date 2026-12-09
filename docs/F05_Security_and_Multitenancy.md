@@ -162,7 +162,7 @@
 | External Developer | 所属组织已授权的公开/受限文档 | 其他开发者组织、内部草稿与业务 API 调用权 |
 | CI Service / Worker Identity | 固定任务范围下提交、验证和执行受限工作 | 互动登录和跨产品超级权限 |
 
-**职责分离原则**：原设计要求 Author → Reviewer → Publisher 三方职责分离。CR-0001 起内部使用取消这一要求：同一主体可以导入、检查、准备 Release 并发布，检查门禁、按角色授权、访问阻断和审计保留（§6.14）。紧急阻断允许经过审计的最小 Break-glass，但解除阻断与恢复发布需重新校验授权，解除须由另一位安全评审人执行，不能由“紧急角色”自动放行。具体 SoD/Break-glass 时限和责任人为 `TBD / Proposed`。
+**职责分离原则**：原设计要求 Author → Reviewer → Publisher 三方职责分离。CR-0001 起内部使用取消这一要求：同一主体可以导入、检查、准备 Release 并发布，检查门禁、按角色授权、访问阻断和审计保留（§6.14）。紧急阻断允许经过审计的最小 Break-glass，但解除阻断与恢复发布需重新校验授权，解除须由安全评审人执行（CR-0004 起可以是建立人，§6.20），不能由“紧急角色”自动放行。具体 SoD/Break-glass 时限和责任人为 `TBD / Proposed`。
 
 ### 6.3 已实现的受众配置和产品品牌权限（PR #10 / #11）
 
@@ -293,7 +293,7 @@
 | `GET …/assets/{a}`（槽位）、`…/operations` | 资产所属 Workspace 的作者、评审人或发布人 | 403 | 成功不记；拒绝 DENY-03、`publication.read` 或 `publication.history` |
 | `GET …/assets/{a}/artifact` | 同上，并且制品当前可见 | 不是这些成员 403；制品不可见 404 `PUBLISHED_ARTIFACT_NOT_FOUND` | 成功不记；403 和 404 都记 DENY-03、`publication.download` |
 | `POST …/access-blocks` | 产品的 `security_admin` | 403 | 成功 AC-06、`security.block`，资源类型 `AccessBlock`；拒绝 DENY-03 |
-| `POST …/access-blocks/{id}/clearance` | 产品的 `security_reviewer`，且不是建立这个阻断的人 | 不是安全评审人 403；是建立人 403 `SECURITY_REVIEWER_NOT_INDEPENDENT` | 成功 AC-07、`security.unblock`；前者记 DENY-03，后者记 DENY-06 |
+| `POST …/access-blocks/{id}/clearance` | 产品的 `security_reviewer`，且不是建立这个阻断的人（0.43.0 起建立人也可以，§6.20） | 不是安全评审人 403；是建立人 403 `SECURITY_REVIEWER_NOT_INDEPENDENT`（0.43.0 起不再返回） | 成功 AC-07、`security.unblock`；前者记 DENY-03，后者记 DENY-06 |
 | `GET …/access-blocks`、`…/{id}` | 产品的 `security_admin` 或 `security_reviewer` | 403 | 成功不记；拒绝 DENY-03、`security.block.read` |
 
 **与设计矩阵的对应。** 准备 Release 沿用 AC-04，登记发布目标沿用 AC-09。矩阵里的读取角色是 `internal_reader`（AC-15、AC-16），0.22.0 由资产所属 Workspace 的作者、评审人和发布人读取。0.36.0 的 `internal_reader` 实现范围见 §6.12。
@@ -477,10 +477,10 @@ AC-13 和 AC-14 对应资产列表和详情。AC-15 对应 Release 列表与元�
 
 - 检查门禁：不可豁免的规则没通过，不能准备 Release，没有角色和接口能绕过（FR-028）；可豁免的规则逐条豁免，理由和准备人随 Release 记录。
 - 按角色授权：作者导入和检查，发布人准备 Release 和发布，安全角色阻断和解除。
-- 访问阻断：由安全管理员建立，由另一位安全评审人解除（403 `SECURITY_REVIEWER_NOT_INDEPENDENT`，DENY-06），解除之后由发布人另行恢复。
+- 访问阻断：由安全管理员建立，由另一位安全评审人解除（403 `SECURITY_REVIEWER_NOT_INDEPENDENT`，DENY-06），解除之后由发布人另行恢复。CR-0004（0.43.0）起不再要求另一位，见 §6.20。
 - 审计：准备 Release、激活、撤销和恢复都留下 AC-04 或 AC-05 的记录。
 
-DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性拒绝。
+DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性拒绝；0.43.0 起只用于审计员任命（§6.20）。
 
 **矩阵。** AC-03（`release.approve`）、AC-35（`review.self_approve`）、AC-50（`review.request`）和 AC-51（`review.withdraw`）的状态改为 `RETIRED`，新列 `change_ref` 为 `CR-0001`。编号保留，历史审计记录仍引用它们。退役的行不再出现在策略草案的 `permit_rules` 和 `negative_rules` 里，另列在 `retired_rules`。AC-04 的条件去掉 `decision.valid`。AC-52、AC-53、AC-54 改为只读历史：条件加上 `review.history_read_only`，AC-53 加上 `membership.granted_before_cr0001 & read_only`；这四行的 `change_ref` 也是 `CR-0001`。矩阵仍是 54 行。`scripts/validate_f05.py` 为此接受 `RETIRED` 状态，并要求退役的行写明 `change_ref`。
 
@@ -540,7 +540,7 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 | 读目标、目标列表 | 与门户目标相同：知道这个产品的人 | 拒绝记 `publication.target.read` |
 | 读槽位、槽位历史 | 能读这个资产槽位的人，与门户目标相同 | 拒绝记 `publication.read`、`publication.history` |
 | 激活、恢复、重提 | 资产所属 Workspace 的 `internal_publisher`，与门户目标相同 | `publication.activate`、`.restore`、`.resubmit`，AC-04 |
-| 放置、解除阻断 | 与门户目标相同（AC-06、AC-07），解除仍须另一位安全评审人；网关路由目标不要求先撤回 | 不变 |
+| 放置、解除阻断 | 与门户目标相同（AC-06、AC-07），解除须由安全评审人（0.43.0 起可以是建立人，§6.20）；网关路由目标不要求先撤回 | 不变 |
 
 - **批准。** 按 CR-0003 决定 4，网关路由不另设确认：同一个人可以导入、检查、准备 Release 并发布到网关路由目标。发出的意图里 `approval_ref` 指向 Release 和它依据的检查（ADR-0009 第 5 条）。网关负责人（由项目开发负责人兼任）2026-12-01 接受，剩余风险一并接受（ADR-0009“网关负责人的答复”）。
 - **阻断不停流量。** 访问阻断只让 Fabric 不再提交；已经在网关生效的路由照常服务。网关上的紧急停止是撤销账户和按操作封禁，由网关认可的撤销者执行，Fabric 不持有这个身份。
@@ -558,6 +558,20 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 ### 6.19 外部提供方 API 契约里的凭证（ADR-0009 第 2 条）
 
 外部提供方 API 的契约只说网关以什么方式调用提供方（`x-idp-provider-auth`），不带凭证。F04-GOV-032 是 `SECURITY_MANDATORY`，不可豁免：网关拒收的九个敏感键在文档任何位置带字面值时，不能准备 Release。凭证形式的内容仍由 F04-GOV-004 扫描。哪个工作负载以哪个账户、用哪份凭证调用提供方，归 Gatekeeper 和网关的凭证绑定，不经过 Fabric。
+
+### 6.20 建立人可以解除阻断（CR-0004，0.43.0）
+
+本节记录管理 API 0.43.0 的权限，决定见 [CR-0004](../decisions/CR-0004.md) 第 7 条。本项目只有一个人维护，他放置的阻断原来没有人能解除。下表路径以 `/v1/products/{product_id}` 开头，接口见 F04 §11.17。
+
+| 操作 | 允许范围与状态条件 | 拒绝 | 运行时审计 |
+|---|---|---|---|
+| `POST …/access-blocks/{id}/clearance` | 产品的 `security_reviewer`，建立这个阻断的人也可以；受影响的 Release 已撤回（网关路由目标不要求，§6.17） | 不是安全评审人 403，记 DENY-03；`SECURITY_REVIEWER_NOT_INDEPENDENT` 不再返回 | 成功 AC-07、`security.unblock`，解除人和理由随阻断记录 |
+
+- **保留的控制。** 解除仍须是安全评审人，仍须填写理由，仍记入审计。解除不恢复发布：恢复是发布人另一次带核对的操作（TH-25 不变）。
+- **数据库。** 迁移 `publication/003_clear_own_block` 换掉触发器 `clear_block_once`：阻断仍只能解除一次，解除时仍只能写解除的几列，只是不再拒绝建立人。
+- **剩余风险。** 同一个人可以放置并解除阻断，没有第二个人复核。这条风险由解除理由、审计记录和恢复时的核对承担，CR-0004 接受。威胁登记册没有新增条目，仍是 29 项。
+- **DENY-06。** 此后只用于审计员任命的独立性拒绝（§6.12）。审计表里已有的解除拒绝记录不变。
+- **矩阵和策略。** AC-07 的条件和策略样例里 DENY-06 的说明本来就没有写解除人的独立性，F05 资产不变，矩阵仍是 54 行。
 
 ## 7. 授权策略表达与执行边界
 

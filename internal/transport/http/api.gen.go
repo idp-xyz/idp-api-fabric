@@ -1956,7 +1956,7 @@ type ProductRegistration struct {
 	ProductKey Key `json:"product_key"`
 }
 
-// ProductRole What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer independently clears blocks. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
+// ProductRole What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer clears blocks, those it placed included. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
 type ProductRole string
 
 // ProductRoleAssignment A principal that holds a role in one product. It is in force from granted_at until it is revoked; a revoked assignment is not shown.
@@ -1969,7 +1969,7 @@ type ProductRoleAssignment struct {
 	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ProductID Identifier `json:"product_id"`
 
-	// Role What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer independently clears blocks. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
+	// Role What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer clears blocks, those it placed included. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
 	Role ProductRole `json:"role"`
 
 	// RoleAssignmentID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -1989,7 +1989,7 @@ type ProductRoleGrant struct {
 	// Principal A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
 	Principal Principal `json:"principal"`
 
-	// Role What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer independently clears blocks. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
+	// Role What a principal is in a product. A product_owner manages the workspaces, their members and the product roles but that of an auditor. A security_admin blocks publication access. A security_reviewer clears blocks, those it placed included. An internal_auditor reads the audit records of the product and nothing else, and is appointed and dismissed by a platform administrator. These roles are scoped to the product.
 	Role ProductRole `json:"role"`
 }
 

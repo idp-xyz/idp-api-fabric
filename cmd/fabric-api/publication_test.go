@@ -246,7 +246,9 @@ func TestPublicationStageKeepsImmutableReleasesAndRecoversSlots(t *testing.T) {
 		t.Fatalf("target block altered the slot pointer or claimed delivery: %v", blocked.body)
 	}
 	clear := `{"reason":"verified safe to restore"}`
-	s.require(s.call(http.MethodPost, blockPath+"/clearance", "security", clear), http.StatusForbidden, "SECURITY_REVIEWER_NOT_INDEPENDENT")
+	// The reviewer who placed the block is not refused for that (CR-0004),
+	// only for what is still published.
+	s.require(s.call(http.MethodPost, blockPath+"/clearance", "security", clear), http.StatusConflict, "WITHDRAW_BEFORE_CLEARING")
 	s.require(s.call(http.MethodPost, blockPath+"/clearance", "security-reviewer", clear), http.StatusConflict, "WITHDRAW_BEFORE_CLEARING")
 	s.require(s.change(slot, "publisher", "WITHDRAW", 3, "", "withdraw during investigation", "withdraw"), http.StatusOK, "")
 	s.require(s.change(otherSlot, "publisher", "WITHDRAW", 1, "", "withdraw during investigation", "withdraw"), http.StatusOK, "")

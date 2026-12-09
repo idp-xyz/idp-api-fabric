@@ -9,11 +9,10 @@ import (
 )
 
 var (
-	ErrBlockNotFound  = errors.New("no such access block of the target")
-	ErrBlockExists    = errors.New("an active access block already covers the scope")
-	ErrBlockCleared   = errors.New("the access block was cleared already")
-	ErrNotIndependent = errors.New("the author of a block cannot clear it")
-	ErrWithdrawFirst  = errors.New("affected releases must be withdrawn before clearing the block")
+	ErrBlockNotFound = errors.New("no such access block of the target")
+	ErrBlockExists   = errors.New("an active access block already covers the scope")
+	ErrBlockCleared  = errors.New("the access block was cleared already")
+	ErrWithdrawFirst = errors.New("affected releases must be withdrawn before clearing the block")
 )
 
 type BlockResult struct {
@@ -100,9 +99,8 @@ func (s *Publication) ClearBlock(ctx context.Context, request domain.Request, id
 			}
 			return ErrBlockCleared
 		}
-		if block.CreatedBy == request.Caller {
-			return ErrNotIndependent
-		}
+		// Whoever placed the block may clear it too (CR-0004): the reasons
+		// and the audit record say who did both.
 		// Clearing a deny cannot make a hidden release visible as a side
 		// effect. Restore is a separate CAS command with checks of its own.
 		// A block of a gateway route target hid nothing: the gateway kept

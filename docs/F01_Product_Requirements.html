@@ -129,8 +129,8 @@
 </tr>
 <tr>
 <td>上位规范 Project Manifest、Profile/规则适用性</td>
-<td>本文第 17 章提供拟采用方向及映射；具名 Owner、风险及正式批准仍未完成</td>
-<td><strong>设计定稿 / 未批准</strong></td>
+<td>本文第 17 章提供拟采用方向及映射。2026-12-09 按 <a href="../decisions/CR-0004.md">CR-0004</a> 以单人项目在内部使用范围内采用：角色由项目开发负责人兼任，风险定为最低一档，Profile 为 CORE、TECH、GO、BENTO_GO；逐条规则适用性和门禁结论仍未做</td>
+<td><strong>受限范围采用（CR-0004）</strong></td>
 </tr>
 <tr>
 <td>OpenAPI / AsyncAPI 基线</td>
@@ -497,7 +497,7 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>职责分离。</strong> 契约提交者不得单独批准自身负责的高影响外部发布。（CR-0001：内部使用不再设评审和审批，同一人可以检查、准备 Release 并发布；检查门禁不可绕过，访问阻断的解除仍须另一位安全评审人。）按照上位规范 R1/R2/R3 风险等级建立独立复核策略；每一类风险的判定条件及批准权限由 F04/F05 联合决定，不能将“具备管理员角色”等同于有权绕过强制安全控制。</p>
+<p><strong>职责分离。</strong> 契约提交者不得单独批准自身负责的高影响外部发布。（CR-0001：内部使用不再设评审和审批，同一人可以检查、准备 Release 并发布；检查门禁不可绕过；访问阻断由安全评审人解除，CR-0004 起可以是建立人。）按照上位规范 R1/R2/R3 风险等级建立独立复核策略；每一类风险的判定条件及批准权限由 F04/F05 联合决定，不能将“具备管理员角色”等同于有权绕过强制安全控制。</p>
 <div aria-label="可横向滚动的需求及规范表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
 <tr>
@@ -1752,7 +1752,7 @@
 </ol>
 <h2 id="section-16">16. F01 完成标准与后续工作入口</h2>
 <p>F01 完成定义不是“文档已经写完”，而是完成审查：产品边界明确、角色和双门户完整、需求 ID 和阶段完整、每项核心需求有验收口径、P0 风险有明确责任文档，所有尚未决定的技术约束已公开标记。</p>
-<p><strong>本稿已形成内容定稿和可检查的 F01 设计输入；尚未进行跨团队具名签收、真实集成实验或执行验收。</strong> 正式采用须根据第 17 章完成 Project Manifest、风险等级、Owner 指派和适用规则判定，并由产品负责人、架构、安全、研发与两个门户相关负责人确认。</p>
+<p><strong>本稿已形成内容定稿和可检查的 F01 设计输入；尚未进行跨团队具名签收、真实集成实验或执行验收。</strong> 正式采用须根据第 17 章完成 Project Manifest、风险等级、Owner 指派和适用规则判定，并由产品负责人、架构、安全、研发与两个门户相关负责人确认。本项目只有一人，2026-12-09 按 <a href="../decisions/CR-0004.md">CR-0004</a> 在内部使用范围内采用，上述角色由项目开发负责人兼任。</p>
 <p>后续工作应以 F01 中的需求编号贯穿 F02（架构）、F03（领域）、F04（契约治理）、F05（安全）、F06（双门户）、F07（工程质量）、F08（交付验收）。不允许 F02 的技术偏好反过来无记录地改变 F01 的业务目标。</p>
 <h2 id="section-17">17. 上位规范适用性、责任和六道门禁映射</h2>
 <p><strong>适用标准：</strong> <code>IDP-SCG-STD-001</code> / <code>1.0.0</code>（《IDP Supply Chain DDD Product Engineering Standard V1.0》）。原始评审参考文件 SHA-256：<code>baa45d7210b71ccf5900afea1a3237f3f4f64f2d0a22ffb69bdb521b91224338</code>。该摘要用于定位本次核查所使用的文件，<strong>不是项目正式采用批准</strong>。规则文本与 Profile 触发逻辑始终以上位规范的指定权威版本为准。</p>
@@ -1803,8 +1803,8 @@
 </tr>
 </tbody>
 </table></div>
-<p><code>integrations=true</code>、<code>user_interface=true</code>、<code>multi_tenant=true</code> 属于本项目建议声明的能力条件，<strong>即使其没有各自独立的 Profile，也会触发 CORE/TECH 中对应规则</strong>。<code>production_service</code> 是否在本期上线、运行区域、法人主体、风险等级 R1/R2/R3 及其触发规则必须经具名负责人确认。</p>
-<p>已提供 <a href="../governance/policies/F01_Project_Manifest_DRAFT.json">F01 Project Manifest 讨论输入</a> 作为结构化<strong>讨论输入</strong>。它刻意保留未确认的风险、地域与 Owner 信息，状态为 DRAFT，不应冒充上位规范 Schema 已通过或正式采用。F02/F05/F08 须在确定配置后生成符合官方 Schema 与语义检查的正式 Project Manifest，并以实际签名或审批记录完成 SCG-GOV-012。</p>
+<p><code>integrations=true</code>、<code>user_interface=true</code>、<code>multi_tenant=true</code> 属于本项目建议声明的能力条件，<strong>即使其没有各自独立的 Profile，也会触发 CORE/TECH 中对应规则</strong>。<code>production_service</code> 是否在本期上线、运行区域、法人主体、风险等级 R1/R2/R3 及其触发规则必须经具名负责人确认。CR-0004 确认 <code>production_service</code> 为内部生产服务、风险为上位标准最低一档（代号待对照原文填写）；法人主体和辖区仍未定。</p>
+<p>已提供 <a href="../governance/policies/F01_Project_Manifest_DRAFT.json">F01 Project Manifest 讨论输入</a> 作为结构化<strong>讨论输入</strong>。它刻意保留未确认的风险、地域与 Owner 信息，状态为 DRAFT，不应冒充上位规范 Schema 已通过或正式采用。2026-12-09 起它按 CR-0004 填写，状态为 <code>ADOPTED_LIMITED_SCOPE</code>：内部使用范围内采用，仍未经上位规范 Schema 校验。F02/F05/F08 须在确定配置后生成符合官方 Schema 与语义检查的正式 Project Manifest，并以实际签名或审批记录完成 SCG-GOV-012。</p>
 <h3 id="section-17-2">17.2 与上位规范关键规则的明确关联</h3>
 <div aria-label="可横向滚动的需求及规范表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
@@ -1873,7 +1873,7 @@
 <tr>
 <td>STD-CP1 范围与采用</td>
 <td>F01 范围、风险、Profile Manifest、具名 Owner、正式采用决定</td>
-<td><strong>NOT_RUN：尚无具名采用批准</strong></td>
+<td><strong>NOT_RUN：CR-0004 已在内部使用范围内采用，门禁本身没有运行</strong></td>
 </tr>
 <tr>
 <td>STD-CP2 领域与事实</td>

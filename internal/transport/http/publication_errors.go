@@ -55,8 +55,6 @@ func publicationProblem(err error) (Problem, bool) {
 		return problem(http.StatusConflict, "ACCESS_BLOCK_CLEARED", ""), true
 	case errors.Is(err, publication.ErrWithdrawFirst):
 		return problem(http.StatusConflict, "WITHDRAW_BEFORE_CLEARING", "Withdraw affected publications before clearing the block."), true
-	case errors.Is(err, publication.ErrNotIndependent):
-		return problem(http.StatusForbidden, "SECURITY_REVIEWER_NOT_INDEPENDENT", "A separate reviewer must clear the access block."), true
 	case errors.Is(err, domain.ErrGeneration):
 		return problem(http.StatusPreconditionFailed, CodePreconditionFailed, "Read the slot's current generation before trying again."), true
 	case errors.Is(err, domain.ErrIdempotency):
