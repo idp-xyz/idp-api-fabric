@@ -48,9 +48,17 @@ for row in ac:
 assert_(all((x['phase_gate']!='MVP_STAGE_EXIT') or (x['phase']=='MVP') for x in dc),'Detailed cases with wrongly-scoped MVP gate')
 
 manifest=json.loads((P/'F01_Project_Manifest_DRAFT.json').read_text('utf8'))
-assert_(manifest['adoption']['status']=='DRAFT_NOT_APPROVED' and manifest['risk_level'] is None,'Manifest approval falsely marked')
-assert_(manifest.get('freeze_condition')=='BLOCKED_PENDING_NAMED_ADOPTION_AND_RELEVANT_ADR_APPROVALS','No explicit freeze blocking condition')
-assert_(all(x.get('status') in ('OPEN','NOT_RUN') for x in manifest['approval_prerequisites'].values()),'False approval prerequisite status')
+# The manifest is a draft until a change request adopts it with its deciders
+# named. CR-0004 adopted it for internal use only: no gate ran, and the risk
+# level stays unset until it is read against the standard itself.
+adoption=manifest['adoption']
+adopted=(adoption['status']=='ADOPTED_LIMITED_SCOPE' and adoption.get('approval_reference')=='decisions/CR-0004.md'
+         and (R/'decisions/CR-0004.md').is_file() and bool(adoption.get('approved_by'))
+         and bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}',adoption.get('approved_at') or '')))
+assert_((adoption['status']=='DRAFT_NOT_APPROVED' or adopted) and manifest['risk_level'] is None,'Manifest approval falsely marked')
+assert_(manifest.get('freeze_condition')==('LIMITED_SCOPE_ADOPTED_GATES_NOT_RUN' if adopted else 'BLOCKED_PENDING_NAMED_ADOPTION_AND_RELEVANT_ADR_APPROVALS'),'No explicit freeze blocking condition')
+assert_(all(x.get('status') in ('OPEN','NOT_RUN') or (adopted and x.get('status') in ('DECIDED','NOT_APPLICABLE')) for x in manifest['approval_prerequisites'].values()),'False approval prerequisite status')
+assert_(all(v=='NOT_RUN' for v in manifest['gate_records'].values()),'Gate falsely recorded as run')
 # An ADR is Proposed, or Accepted on a date with its decider named; nothing
 # else counts as approval.
 def adr_status(text):
@@ -60,10 +68,13 @@ def adr_status(text):
  return ''
 for f in sorted((R/'decisions').glob('ADR-*.md')):
  assert_(adr_status(f.read_text('utf8')) in ('Proposed','Accepted'),f'{f.name} falsely approved')
-assert_(all(r['status']=='OPEN' for r in read_csv(T/'F08_open_decisions.csv')),'Open decisions incorrectly closed')
+# A decision is open, or decided by a change request that exists, on a date,
+# by someone named.
+assert_(all(r['status']=='OPEN' or (r['status']=='DECIDED' and r['decision_uri'].startswith('decisions/CR-') and (R/r['decision_uri']).is_file()
+        and r['named_owner'] not in ('','TBD') and re.fullmatch(r'\d{4}-\d{2}-\d{2}',r['approved_at'])) for r in read_csv(T/'F08_open_decisions.csv')),'Open decisions incorrectly closed')
 for p in [D/'F08_Delivery_and_Acceptance.md',R/'README.md',D/'README.md']:
  assert_('F08_detailed_acceptance_cases.csv' in p.read_text('utf8'),f'New detail cases undiscoverable from {p.name}')
 if errors:
  print('FAIL CONSISTENCY V1.0:',*errors,sep='\n- ')
  sys.exit(1)
-print(f'PASS consistency-design-only: {sum(adr_status(f.read_text("utf8"))=="Proposed" for f in (R/"decisions").glob("ADR-*.md"))} ADR Proposed, {sum(adr_status(f.read_text("utf8"))=="Accepted" for f in (R/"decisions").glob("ADR-*.md"))} Accepted, Manifest DRAFT, core_AC={len(ac)}, detail_DC={len(dc)}, direct_requirements={len(tr)}, all runtime NOT_RUN.')
+print(f'PASS consistency-design-only: {sum(adr_status(f.read_text("utf8"))=="Proposed" for f in (R/"decisions").glob("ADR-*.md"))} ADR Proposed, {sum(adr_status(f.read_text("utf8"))=="Accepted" for f in (R/"decisions").glob("ADR-*.md"))} Accepted, Manifest {adoption["status"]}, core_AC={len(ac)}, detail_DC={len(dc)}, direct_requirements={len(tr)}, all runtime NOT_RUN.')

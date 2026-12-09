@@ -53,7 +53,9 @@ with (ROOT/'tests/acceptance/F02_architecture_scenarios.csv').open(encoding='utf
  scenarios=list(csv.DictReader(f))
 if [r['scenario_id'] for r in scenarios]!=[f'AR-{i:02d}' for i in range(1,13)]:errs.append('Architecture scenarios incomplete')
 if any(r['execution_status']!='NOT_RUN' for r in scenarios):errs.append('Architecture scenarios falsely passed')
-if (ROOT/'governance/policies/F01_Project_Manifest_DRAFT.json').read_text('utf8').find('DRAFT_NOT_APPROVED')<0:
+manifest=(ROOT/'governance/policies/F01_Project_Manifest_DRAFT.json').read_text('utf8')
+# A draft, or adopted for internal use by CR-0004 and nothing more.
+if manifest.find('DRAFT_NOT_APPROVED')<0 and not ('"ADOPTED_LIMITED_SCOPE"' in manifest and '"approval_reference": "decisions/CR-0004.md"' in manifest):
  errs.append('Upstream manifest status is not draft')
 if not index.select('.summary'):errs.append('Index missing overview')
 print('F02 HTML:',len(soup.select('h2')),'chapters,',len(soup.select('h2,h3')),'navigation headings,',len(fig),'illustrated diagrams,',len(soup.select('table')),'tables')

@@ -160,7 +160,7 @@
 <tr>
 <td>可恢复性</td>
 <td>Metadata / Artifact / Audit 可对账；有已批准 RPO/RTO 和演练</td>
-<td>备份恢复证据；Owner、目标均 TBD</td>
+<td>备份恢复证据；CR-0004 定了 RPO 24 小时、RTO 1 个工作日，第一次恢复演练 2026-12-16 前完成</td>
 </tr>
 <tr>
 <td>可理解性</td>
@@ -712,7 +712,8 @@ RETURNING generation;
 <li>Go module、NPM/前端、CI Actions、外部 Schema 解析器、CLI 均应锁定来源、校验和、许可证及安全支持状态；SBOM 与待发布制品关联；不可使用 <code>latest</code> 作为审计意义的唯一版本身份。</li>
 <li>安全漏洞按真实影响、可利用性、受影响服务与补丁时效分级。CVE 扫描“无报告”不是不存在漏洞的证明；紧急风险由具名 Owner 记录豁免/阻断和过期处置。</li>
 <li>生成器输入为潜在不可信 Schema，代码生成和文档渲染应在受限进程/容器内运行，限制 CPU/内存/文件/网络和工作目录，不执行未知用户脚本。</li>
-<li>机密不得出现在构建日志、报表、测试 Fixture、追溯 CSV 或 HTML 示例；凭证在 Vault/受控 Secret Store 使用短时授权进行注入，日志脱敏可被负向测试验证。</li>
+<li>机密不得出现在构建日志、报表、测试 Fixture、追溯 CSV 或 HTML 示例；凭证在 Vault/受控 Secret Store 使用短时授权进行注入，日志脱敏可被负向测试验证。
+<strong>现状（CR-0004）。</strong> 生产镜像目前在开发机上用 <code>deployments/compose/build-image.sh</code> 构建，没有 SBOM、漏洞扫描和签名。CR-0004 在内部使用期间接受这一点；改由 CI 构建和发布镜像列为 WP-02 的待办，对外开放之前完成。</li>
 </ul>
 <h2 id="section-17">17. 可维护性：代码评审、分支、迁移与技术债</h2>
 <p>提交应同时带来契约变化、领域/适配层变更、迁移策略（需要时）、测试与证据；Reviewer 包含领域 Owner、安全 Owner（高风险时）、契约 Owner。为 Go 代码设置依赖边界与变化基线、覆盖率趋势、lint/静态分析及 CI 可复现性，不以单一覆盖率百分比证明质量。把所有临时架构例外绑定 <code>owner, reason, scope, expiry, mitigations, successor ADR</code>，定期处理到期豁免。</p>
@@ -804,7 +805,7 @@ RETURNING generation;
 <td>ENG-OD-06</td>
 <td>SLO、RPO/RTO、备份周期与 DR 拓扑</td>
 <td>业务要求、实际容量和成本</td>
-<td>Operations + Product TBD</td>
+<td>Operations + Product TBD；SLO、RPO/RTO 和备份周期已由 CR-0004 定下，DR 拓扑待定</td>
 </tr>
 <tr>
 <td>ENG-OD-07</td>

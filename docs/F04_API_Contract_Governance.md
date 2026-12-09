@@ -224,7 +224,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 - 以固定 `policy_digest` 评价 CheckRun；Policy Change、Input Change、Target/Audience Change、Reviewer Permission Change 或 Decision Expiry 要求重新评估或重新审批，不可直接复用旧批准。CR-0001 起没有审批：准备 Release 时检查须是现行策略和工具下的（`POLICY_STALE`）；已准备的 Release 依其检查继续可发布和恢复。
 - `UNKNOWN` 和工具故障不等于失败的业务契约已证实有错，但对正式发布为 **block until resolved**，可以继续保存草稿并输出可读的失败证据。
 - 一条可豁免规则的 Waiver 必须绑定 `(rule_id, scope, subject_digest, owner, reviewer, expires_at, reason, compensating_control)`；超出原对象范围或过期不得继承；不可豁免规则不允许创建 `ACTIVE` Waiver。CR-0001 起，豁免在准备 Release 时由准备人逐条填写 `(rule_id, reason)`，随 Release 记录，只对这个 Release 有效，没有到期时间；不可豁免规则仍不能豁免。
-- 安全例外责任和分工在 F05/F08 做具名授权；仅 `reviewed_by ≠ created_by` 字符串判断不足以证明职责分离，还需服务端检查主体独立、授权角色、产品/工作区作用域与有效期。CR-0001 取消了作者与评审人、作者与发布人的分离；访问阻断的解除仍须另一位安全评审人（F05 §6.14）。
+- 安全例外责任和分工在 F05/F08 做具名授权；仅 `reviewed_by ≠ created_by` 字符串判断不足以证明职责分离，还需服务端检查主体独立、授权角色、产品/工作区作用域与有效期。CR-0001 取消了作者与评审人、作者与发布人的分离；访问阻断的解除须由安全评审人执行，CR-0004（0.43.0）起可以是建立人（F05 §6.20）。
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 策略层次与检查失效条件</div><div class="fig-head"><strong>Global Mandatory / 无豁免底线</strong><small>安全泄露 · 权限边界 · 摘要完整性 · 不受控外部引用</small></div><div class="fig-arrow">↓ 产品只允许追加约束，不得稀释</div><div class="fig-grid cols-2"><div class="fig-box"><b>Global Quality</b><small>命名 / 示例 / 文档 / 兼容评估</small></div><div class="fig-box tone-green"><b>Product Extensions</b><small>CargoPai / Parcel 各自业务规范</small></div></div><div class="fig-arrow">↓ 固定 PolicySnapshot + ToolManifest + Revision Digest</div><div class="fig-head light"><strong>Release Gate（CR-0001）</strong><small>输入或策略变化 → 准备新 Release 须重新检查</small></div><figcaption>威胁模型中不可豁免的范围由 F05 定稿；本图是策略依赖方向，不表示任何规则已经通过真实安全验收。</figcaption></figure>
 
@@ -523,7 +523,7 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 
 **读取槽位和制品。** 槽位的响应有 `generation`、`visibility`（`EMPTY`、`ACTIVE`、`WITHDRAWN`）、可选的 `active_release_id`、`blocked` 和 `delivery_status`（恒为 `UNKNOWN`）。阻断将 `blocked` 置为真，槽位的指针和代次保持原值。制品以 `application/octet-stream` 返回，`X-Artifact-Digest` 是响应字节的 SHA-256。没有生效的 Release、被阻断或产品暂停时返回 404 `PUBLISHED_ARTIFACT_NOT_FOUND`。目标的受众配置已被移除时返回 404 `AUDIENCE_CONFIG_NOT_FOUND`。0.22.0 中，批准失效也会导致制品返回 404。0.25.0 起槽位通过 `approval_problem` 说明批准失效原因（§11.7）。0.33.0 起已生效的内部制品继续受 §11.10 的读取条件约束。0.37.0 起槽位没有 `approval_problem`。
 
-**访问阻断。** `POST …/access-blocks` 的请求体是 `reason` 和可选的 `api_asset_id`、`release_id`（有后者必有前者），分别阻断整个目标、一个资产或一个 Release。新建返回 201；同一范围已有未解除的阻断时，同一个人以同样的理由再次提交返回 200，否则 409 `ACCESS_BLOCK_EXISTS`。资产不属于这个产品返回 404 `API_ASSET_NOT_FOUND`，Release 不属于这个资产返回 404 `RELEASE_NOT_FOUND`。`POST …/clearance` 的请求体是 `reason`：解除人就是建立人返回 403 `SECURITY_REVIEWER_NOT_INDEPENDENT`；阻断覆盖的槽位还有生效的 Release 返回 409 `WITHDRAW_BEFORE_CLEARING`，只看它覆盖的那部分，按 Release 阻断时同一资产换成了别的 Release 就可以解除；已经解除的阻断，解除人以同样的理由再次提交返回 200，否则 409 `ACCESS_BLOCK_CLEARED`。阻断的响应里 `edge_status` 恒为 `UNKNOWN`。
+**访问阻断。** `POST …/access-blocks` 的请求体是 `reason` 和可选的 `api_asset_id`、`release_id`（有后者必有前者），分别阻断整个目标、一个资产或一个 Release。新建返回 201；同一范围已有未解除的阻断时，同一个人以同样的理由再次提交返回 200，否则 409 `ACCESS_BLOCK_EXISTS`。资产不属于这个产品返回 404 `API_ASSET_NOT_FOUND`，Release 不属于这个资产返回 404 `RELEASE_NOT_FOUND`。`POST …/clearance` 的请求体是 `reason`：0.43.0 之前解除人就是建立人返回 403 `SECURITY_REVIEWER_NOT_INDEPENDENT`，0.43.0 起建立人也可以解除（§11.17）；阻断覆盖的槽位还有生效的 Release 返回 409 `WITHDRAW_BEFORE_CLEARING`，只看它覆盖的那部分，按 Release 阻断时同一资产换成了别的 Release 就可以解除；已经解除的阻断，解除人以同样的理由再次提交返回 200，否则 409 `ACCESS_BLOCK_CLEARED`。阻断的响应里 `edge_status` 恒为 `UNKNOWN`。
 
 **列表。** Release 和发布目标的列表采用 §3.1.1 的分页约定。槽位的操作历史和阻断列表按代次排序，用查询参数 `after_generation` 翻页，响应里的 `next_after_generation` 是下一页的起点。
 
@@ -810,6 +810,14 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **含义。** 检查的 `PASS` 只说明契约文档的规则通过，不说明 Release、发布或渲染（§8）。
 - **升级。** 内置策略的 `policy_digest` 变了，此前的检查不再现行，准备新 Release 前要重新检查（§11.4）。数据库没有迁移：检查历史从规则结论数出各状态的规则数，在检查之外执行的规则按这次检查所依据的策略快照认出（F03 §5.8）。
 - **门户。** 检查详情对 `PASS` 和 `WARN` 的检查说明另有几条规则在检查之外执行；0.42.0 之前的检查仍按原来的方式说明，并提示要重新检查。
+
+### 11.17 建立人可以解除阻断（CR-0004，0.43.0）
+
+本节记录管理 API 0.43.0 的变更，决定见 [CR-0004](../decisions/CR-0004.md) 第 7 条，权限见 F05 §6.20。
+
+- **解除。** `clearPublicationAccessBlock` 不再拒绝阻断的建立人，403 `SECURITY_REVIEWER_NOT_INDEPENDENT` 不再出现。解除人仍须是产品的安全评审人，仍须给出理由；`WITHDRAW_BEFORE_CLEARING`、`ACCESS_BLOCK_CLEARED` 和以同样理由重复提交的规则不变（§11.6）。
+- **契约。** 只少一种拒绝，没有新的成员和操作，调用方不用改；`ProductRole` 的说明随之修改。
+- **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/003_clear_own_block`，再更换 API 进程；没有新表，不需要重新授权。新进程在没有这一步的库上让建立人解除，会被触发器拒绝。回到旧版本不必回滚迁移：旧进程自己拒绝建立人。但旧版本的 `fabric-migrate` 不认识这一步，会拒绝运行，所以回退时只换进程，不再执行迁移（Compose 部署用 `docker compose up -d --no-deps api portal worker`）。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

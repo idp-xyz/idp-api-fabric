@@ -450,7 +450,7 @@ Git 来源是提交者的声明：仓库的 https 网址（至多 300 个字符�
 | `publication.target` | 发布目标：产品、受众配置、门户标识，登记时的受众和环境，`block_generation` | `(product_id, audience_config_id, portal_key)` 唯一；更新只能把 `block_generation` 加 1（触发器） |
 | `publication.slot` | 槽位，即目标 × 资产：`active_release_id` 和 `generation` | `(target_id, api_asset_id)` 唯一；代次为 0 时没有生效的 Release；更新只能把代次加 1 并换指针（触发器） |
 | `publication.operation` | 槽位上的每一次操作：代次、动作、之前和之后的 Release、理由、操作人、时间和幂等键的摘要 | `(slot_id, generation)` 和 `(slot_id, key_digest)` 唯一；`WITHDRAW` 没有 Release，另两种必有；`WITHDRAW` 和 `RESTORE` 必有理由 |
-| `publication.access_block` | 访问阻断：目标，可选的资产和 Release，代次、理由、建立人和时间，以及解除的代次、理由、解除人和时间 | 同一范围同时只有一个未解除的阻断（部分唯一索引）；只能解除一次，解除人不能是建立人（触发器） |
+| `publication.access_block` | 访问阻断：目标，可选的资产和 Release，代次、理由、建立人和时间，以及解除的代次、理由、解除人和时间 | 同一范围同时只有一个未解除的阻断（部分唯一索引）；只能解除一次（触发器）。0.43.0 之前解除人还不能是建立人，CR-0004 由迁移 `publication/003_clear_own_block` 去掉 |
 
 应用角色对 `operation` 只有 `SELECT` 和 `INSERT`，对另外三张表多一项 `UPDATE`，由触发器限定为上面说的那一步。槽位在第一次激活时建立，代次从 0 开始，每次操作加 1（§4.2 的 Slot = Target × APIAsset）。
 
@@ -748,7 +748,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 门户目标的 `ACTIVE` 只说明文档读得到，与路由无关。
 
-**访问阻断。** 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 `UNSENT_SUPERSEDED`；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），仍须另一位安全评审人执行。
+**访问阻断。** 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 `UNSENT_SUPERSEDED`；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。
 
 **权限。** 新表应用角色的权限：`gateway_target`、`gateway_route`、`gateway_state`、`gateway_submission` 为 `SELECT`、`INSERT`、`UPDATE`；`gateway_readback` 为 `SELECT`、`INSERT`。没有 `DELETE`。
 

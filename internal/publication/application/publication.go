@@ -428,15 +428,11 @@ func (s *Publication) record(ctx context.Context, request domain.Request, action
 
 func (s *Publication) refused(ctx context.Context, request domain.Request, action, resource string, cause error) error {
 	if !errors.Is(cause, ErrForbidden) && !errors.Is(cause, ErrBlocked) && !errors.Is(cause, ErrNoVisibleArtifact) &&
-		!errors.Is(cause, ErrTargetNotFound) && !errors.Is(cause, ErrNotIndependent) {
+		!errors.Is(cause, ErrTargetNotFound) {
 		return cause
 	}
-	rule := "DENY-03"
-	if errors.Is(cause, ErrNotIndependent) {
-		rule = "DENY-06"
-	}
 	if err := s.deps.Audit(ctx, ports.AuditEntry{
-		Request: request, Action: action, Rule: rule, Resource: resource,
+		Request: request, Action: action, Rule: "DENY-03", Resource: resource,
 	}); err != nil {
 		return fmt.Errorf("%w: %w: %v", cause, ErrRefusalNotAudited, err)
 	}

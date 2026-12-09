@@ -221,7 +221,7 @@ async function chooseProduct({ workspaceId } = {}) {
   const productName = productSelect.selectedOptions[0].text;
   if (administrator || owner) mountManagement({ product, productName, owner, signal });
   if (canBlock || canClear) {
-    blocks = accessBlockPanel({ product, productName, caller, canBlock, canClear, signal });
+    blocks = accessBlockPanel({ product, productName, canBlock, canClear, signal });
     el("security-view").replaceChildren(blocks.element);
   }
   if (canAudit) {

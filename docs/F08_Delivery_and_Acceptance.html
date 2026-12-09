@@ -52,8 +52,8 @@
 @media print{.doc .table-scroll{overflow:visible}.doc .table-scroll table{min-width:0;width:100%;font-size:7.5pt}}
 </style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">正式文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><a href="F06_Developer_Experience.html" class="">F06 · Dual Portal Experience</a><a href="F07_Engineering_and_Quality.html" class="">F07 · Engineering & Quality</a><a href="F08_Delivery_and_Acceptance.html" class="active">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F08 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与实施裁决</a><a href="#section-1" style="">1. 交付边界、输入权威与变更控制</a><a href="#section-1-1" style="padding-left:24px">1.1 不可改变的设计边界</a><a href="#section-1-2" style="padding-left:24px">1.2 范围变更协议</a><a href="#section-1-3" style="padding-left:24px">1.3 当前上游成熟度</a><a href="#section-2" style="">2. 实施策略与可交付纵切</a><a href="#section-3" style="">3. 工作分解结构 WBS 与实施顺序</a><a href="#section-4" style="">4. 阶段、里程碑与完成定义</a><a href="#section-4-1" style="padding-left:24px">4.1 里程碑定义</a><a href="#section-4-2" style="padding-left:24px">4.2 各里程碑通用完成标准</a><a href="#section-5" style="">5. 上位标准六道门禁：精确语义与裁决</a><a href="#section-6" style="">6. 责任治理：RACI、职责分离与签收权限</a><a href="#section-6-1" style="padding-left:24px">6.1 正式基线冻结所需的具名批准（非执行事实）</a><a href="#section-7" style="">7. 证据等级、可重现性与证据契约</a><a href="#section-8" style="">8. 验收矩阵：最小纵切与正式适用性</a><a href="#section-9" style="">9. 测试执行计划与环境分层</a><a href="#section-9-1" style="padding-left:24px">9.1 环境不串用</a><a href="#section-9-2" style="padding-left:24px">9.2 测试层顺序</a><a href="#section-9-3" style="padding-left:24px">9.3 缺少外部适配时的处理</a><a href="#section-9-4" style="padding-left:24px">9.4 真实验收准备清单（2026-12-01）</a><a href="#section-10" style="">10. 安全负向与失效恢复的不可省略验收</a><a href="#section-11" style="">11. 运维指标、容量、资源和成本估算方法</a><a href="#section-11-1" style="padding-left:24px">11.1 先量测后锁定指标</a><a href="#section-11-2" style="padding-left:24px">11.2 估算模型与容量压力</a><a href="#section-12" style="">12. CI/CD、制品与发布链的证据要求</a><a href="#section-13" style="">13. 回滚、撤销、数据库恢复与事故响应</a><a href="#section-14" style="">14. Go / No-Go 决策模型与例外处理</a><a href="#section-15" style="">15. 运营交接与发布后观察</a><a href="#section-16" style="">16. 采购、合规和第三方软件前置清单</a><a href="#section-17" style="">17. 风险台账与待决策项</a><a href="#section-18" style="">18. 89 项需求追溯和所有验证计划的保存约束</a><a href="#section-19" style="">19. 文档版本、归档与后续开发交接</a><a href="#section-20" style="">20. F08 文档完成判据与设计审查自检</a><a href="#section-21" style="">21. 参考与附录来源</a></nav><div class="side-foot">V1.0 · 交付与验收设计候选<br>工程/安全/运营真实验收 NOT_RUN；批准人员 TBD。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　工程设计基线　/　F08</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F08_Delivery_and_Acceptance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F08 · Delivery Roadmap & Acceptance</div><h1>IDP API Fabric<br>实施路线图与验收规范</h1><p>有序交付 · 业务纵切 · MVP / V1 · STD-CP1–CP6 · 真实证据与发布责任</p><div class="hero-meta"><span>V1.0 · 设计候选</span><span>2026.11.09</span><span>继承 F01–F07</span><span>运行态验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>12</b><span>实施工作包</span></div><div class="metric"><b>10</b><span>验收里程碑</span></div><div class="metric"><b>24</b><span>首批关键验收场景</span></div><div class="metric"><b>9</b><span>工程与交付示意图</span></div></div><article class="doc">
 <p><strong>正式路径</strong>：<code>docs/F08_Delivery_and_Acceptance.md</code>　<strong>版本</strong>：V1.0（原工程设计基线，不新增版本）　<strong>日期</strong>：2026-11-09<br/>
-<strong>文件状态</strong>：完整的<strong>交付与验收设计候选稿</strong>；项目尚未具名批准、尚未执行生产验收；不是上线授权、工期承诺或系统完工证明。<br/>
-<strong>唯一上游</strong>：F01–F07 Markdown 权威正文、ADR-0001–0007（全部 <code>Proposed</code>）、项目 Manifest 草案、F02 AI-01–07、F03 INV-01–13、F04 28 治理规则、F05 35 授权规则与 29 STRIDE 风险、F06 两套 LOCAL_MOCK 门户及 F07 30 工程控制。<br/>
+<strong>文件状态</strong>：完整的<strong>交付与验收设计候选稿</strong>；项目 2026-12-09 按 CR-0004 在内部使用范围内采用，尚未执行生产验收；不是上线授权、工期承诺或系统完工证明。<br/>
+<strong>唯一上游</strong>：F01–F07 Markdown 权威正文、ADR-0001–0007（编制时全部 <code>Proposed</code>，2026-12-09 按 CR-0004 接受）、项目 Manifest（编制时为草案）、F02 AI-01–07、F03 INV-01–13、F04 28 治理规则、F05 35 授权规则与 29 STRIDE 风险、F06 两套 LOCAL_MOCK 门户及 F07 30 工程控制。<br/>
 <strong>上位规范</strong>：<code>IDP-SCG-STD-001</code>《IDP Supply Chain DDD Product Engineering Standard V1.0》。门禁编号与语义以该标准的正式文本为准，若先前摘要存在不同表述，以标准原文裁决。<br/>
 <strong>数据状态约定</strong>：<code>TBD</code>=尚待具名决定；<code>PROPOSED</code>=方案待批；<code>NOT_RUN</code>=尚无执行证据；<code>BLOCKED</code>=执行受条件阻断；<code>PASS</code>/<code>FAIL</code>/<code>WAIVED</code> 必须由真实证据和有权责任人判定。离线 Mock、静态校验和文件哈希 PASS 不可推导业务/安全/运行 PASS。</p>
 <h2 id="section-0">0. 执行摘要与实施裁决</h2>
@@ -104,7 +104,7 @@
 <li><strong>发布粒度</strong>：<code>PublicationTarget = Product × Audience × Environment × Portal</code>；<code>PublicationSlot = Target × APIAsset</code>，CAS generation 单调，不能把一个 Target 的所有 API 捆成一个指针。</li>
 <li><strong>安全撤销</strong>：源站 AccessBlock 是强制读取门；外部缓存传播未得到证据时显示 <code>UNKNOWN/AT_RISK</code>，而不是虚称全球删除已完成。</li>
 <li><strong>双门户</strong>：IDP Engineering Portal 用于内部治理，CargoPai Developers 用于独立品牌外部接入；F06 HTML 为 LOCAL_MOCK，不是已经连通的身份系统。</li>
-<li><strong>标准优先</strong>：执行时按上位标准实际规则/Profile 适用性与风险判定；F01 Project Manifest 仍为 DRAFT。必须记录适用/不适用、差异和批准，不能凭 F08 自动生效。</li>
+<li><strong>标准优先</strong>：执行时按上位标准实际规则/Profile 适用性与风险判定；F01 Project Manifest 2026-12-09 按 CR-0004 在内部使用范围内采用，门禁结论仍是 <code>NOT_RUN</code>。必须记录适用/不适用、差异和批准，不能凭 F08 自动生效。</li>
 </ol>
 <h3 id="section-1-2">1.2 范围变更协议</h3>
 <p>需求新增或 MVP/V1 调整必须形成 <code>ChangeRequest</code>：触发源、上游 FR/NFR、受影响领域/契约/安全/UX、成本与进度影响、兼容性、证据重跑集、审批人及决定；更新批准前，旧范围和原发布范围仍生效。ADR <code>Proposed</code> 不是已批准决策；高风险变更须独立复核。不得直接篡改历史验收证据。</p>
@@ -136,6 +136,12 @@
 <td>接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变；外部提供方 API 单设一个平台产品，每家提供方一个 Workspace；网关路由沿用 CR-0001，不另设确认，网关一侧 2026-12-01 接受；方案见 ADR-0009（Accepted）</td>
 <td>项目开发负责人，2026-11-26；决定 4 的网关一侧由兼任网关负责人的项目开发负责人接受，2026-12-01</td>
 <td>只改文档，管理 API、数据库和 F01–F08 其余正文不变；实现不等网关负责人的答复（决定 5，2026-12-01），管理 API 0.40.0 起分批实现，正文随实现同步。重跑集：F01–F08 校验、一致性校验和 MANIFEST；实现时按 CR-0003“证据重跑集”</td>
+</tr>
+<tr>
+<td><a href="../decisions/CR-0004.md">CR-0004</a> 单人项目的采用与上线追认</td>
+<td>以单人项目在内部使用范围内采用：角色由项目开发负责人兼任、FIN 由老板担任；风险定为最低一档；追认 2026-12-03 起的内部上线；RPO 24 小时、RTO 1 个工作日，2026-12-16 前补齐备份、告警和恢复演练；ADR-0001–0007 接受；职责分离由检查门禁、审计和逐次批准代替；建立阻断的人也可以解除</td>
+<td>决定 1–5：老板，2026-12-09，微信答复同意；决定 6–14：项目开发负责人，2026-12-09</td>
+<td>管理 API 0.43.0（迁移 <code>publication/003_clear_own_block</code>），项目清单、待决事项、ADR-0001–0007 状态，F01、F03、F04、F05、F08 正文和校验脚本同步。门禁和里程碑仍是 <code>NOT_RUN</code>。重跑集：<code>make check</code>；F01–F08 校验、一致性校验和 MANIFEST；第一次恢复演练的记录</td>
 </tr>
 </tbody>
 </table></div>
@@ -257,8 +263,8 @@
 <tbody>
 <tr>
 <td>WP-01</td>
-<td><code>NOT_IMPLEMENTED</code></td>
-<td>Project Manifest 仍是 DRAFT，ADR 未具名批准</td>
+<td><code>IMPLEMENTED</code></td>
+<td>按 CR-0004 以单人项目在内部使用范围内采用：项目清单已填写，ADR-0001–0007 已接受；角色由项目开发负责人兼任，职责分离由检查门禁、审计和逐次批准代替。门禁和里程碑的结论仍是 <code>NOT_RUN</code></td>
 </tr>
 <tr>
 <td>WP-02</td>
@@ -288,7 +294,7 @@
 <tr>
 <td>WP-07</td>
 <td><code>IMPLEMENTED</code></td>
-<td>IN-01–IN-08；企业 IdP 登录代理未接入，联调用开发签发器</td>
+<td>IN-01–IN-08；2026-12-03 起生产上经组织的登录服务 gk.idp.xyz 登录，本机联调仍用开发签发器</td>
 </tr>
 <tr>
 <td>WP-08</td>
@@ -303,7 +309,7 @@
 <tr>
 <td>WP-10</td>
 <td><code>NOT_IMPLEMENTED</code></td>
-<td>Consumer 接入没有开始；CR-0003 的网关路由发布在 PR #87–#91，合并后另记</td>
+<td>Consumer 接入没有开始；CR-0003 的网关路由发布已合并并上线，见下方 2026-12-08 补记</td>
 </tr>
 <tr>
 <td>WP-11</td>
@@ -324,6 +330,7 @@
 <li>WP-05 改为 <code>IMPLEMENTED</code>（管理 API 0.42.0）。基线里在检查之外执行的 10 条规则不再缺工具：按 ADR-0008 方案 C，登记表记下它们在哪一步执行，检查仍列出它们，但不计入检查结论，没有失败的检查可以是 <code>PASS</code>。决定人是项目开发负责人（2026-12-08）。</li>
 <li>这些是部署和实现的事实，不是验收：里程碑、AC 和 DC 的执行状态仍是 <code>NOT_RUN</code>。仓库里没有这次部署的 §14 Go/No-Go 记录。</li>
 </ul>
+<p><strong>2026-12-09 补记</strong>：WP-01 改为 <code>IMPLEMENTED</code>。按 <a href="../decisions/CR-0004.md">CR-0004</a>，项目以单人项目在内部使用范围内采用：老板确认采用范围、风险等级、上线追认、恢复目标和兼任的角色（2026-12-09，微信答复同意），其余由项目开发负责人决定。CR-0004 追认 2026-12-03 起的内部上线，并记下没有备份和监控的缺口，2026-12-16 前补齐。管理 API 0.43.0 起，建立阻断的人也可以解除它。这仍不是 §14 的 Go/No-Go 记录：门禁、里程碑、AC 和 DC 的执行状态仍是 <code>NOT_RUN</code>。</p>
 <p>需求追溯（<code>F08_delivery_trace.csv</code>）的 <code>delivery_status</code> 仍是设计期的 <code>NOT_IMPLEMENTED</code>，逐条核对后再改；在那之前，实现进度以本表为准。</p>
 <blockquote>
 <p><strong>先验限制</strong>：WP-01 至 WP-09 允许在隔离的非生产环境完成 MVP 验收；计划生产运行时，WP-12 的相关安全/备份/值守和批准前提不可豁免。V1 的真实 Sandbox 首调、Developer Application 管理不作为 MVP 已实现能力。</p>
@@ -529,10 +536,11 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>SoD</strong>：作者不得独立批准本人高风险发布（CR-0001 起内部使用不设审批，这一条由检查门禁、按角色授权和审计取代；访问阻断的解除仍须另一位安全评审人）；检查执行者不能替代业务/安全验收；Waiver 需具名、有范围、有期限、有理由和证据引用。R1/R2/R3 独立复核按照上位规范风险映射执行，不在 F08 擅自统一成一个级别。</p>
+<p><strong>SoD</strong>：作者不得独立批准本人高风险发布（CR-0001 起内部使用不设审批，这一条由检查门禁、按角色授权和审计取代；访问阻断由安全评审人解除，CR-0004 起可以是建立人；单人项目的替代控制见 CR-0004 第 8 条）；检查执行者不能替代业务/安全验收；Waiver 需具名、有范围、有期限、有理由和证据引用。R1/R2/R3 独立复核按照上位规范风险映射执行，不在 F08 擅自统一成一个级别。</p>
 <h3 id="section-6-1">6.1 正式基线冻结所需的具名批准（非执行事实）</h3>
 <p>仅 F01–F08 文档一致、验收计划具备，并<strong>不满足正式冻结</strong>。在 <code>F01_Project_Manifest_DRAFT.json</code> 中必须由真实组织负责人补齐并批准：项目法人/适用辖区与数据驻留范围、风险等级 R1/R2/R3 及其复核责任、CORE/TECH/能力触发 Profile 与规则集、<code>GOV/DOMAIN/ARCH/DATA/SEC/ENG/OPS/UX/FIN</code> 角色、Go/技术候选及可核验 PoC、生产意图和批准的 SLO/RPO/RTO（如适用），并将 STD-CP1 的批准证明关联到本工程包。7 份 ADR-0001…0007 必须逐份做具名批准、否决或退回修订，<code>ADR-0004</code> 的 PublicationSlot CAS 和 AccessBlock 粒度尤其不能默认为已经获批。</p>
 <p><strong>未具名以前的强制状态</strong>：Manifest <code>DRAFT_NOT_APPROVED</code>，ADR <code>Proposed</code>，OD-08-01…10 <code>OPEN</code>，门禁 <code>NOT_RUN</code>，禁止将这些状态批量替换成 <code>Approved/PASS</code>；可继续隔离环境 PoC 与设计修订，但不可正式宣告 CP1 通过、全面实施放行或生产 GO。对应资料只使用原 <code>governance/policies/</code>、<code>decisions/</code> 和 <code>tests/acceptance/</code> 目录，不新增第九份核心设计文档。</p>
+<p><strong>2026-12-09 按 CR-0004 具名</strong>：项目清单在内部使用范围内采用（<code>ADOPTED_LIMITED_SCOPE</code>），ADR-0001…0007 接受，OD-08-01、02、07 已决定，其余待决事项仍是 <code>OPEN</code>。本项目只有一人：八个角色由项目开发负责人兼任，FIN 由老板担任；评审与批准的分离由 CR-0004 第 8 条的控制代替，采用、上线和风险接受由老板确认。法人主体和辖区仍未定，风险等级的代号待对照上位标准原文填写。门禁仍是 <code>NOT_RUN</code>：CR-0004 是采用决定，不是 CP1 结论。</p>
 <h2 id="section-7">7. 证据等级、可重现性与证据契约</h2>
 <p>继承 F07 的等级定义：<strong>E0</strong> 设计候选；<strong>E1</strong> 静态/离线原型；<strong>E2</strong> 隔离环境真实依赖联调；<strong>E3</strong> 类生产链路与故障注入；<strong>E4</strong> 有批准的生产观察/演练。<code>PASS</code> 需要证据的等级满足该场景 <code>required_evidence_level</code>；即便 E4 也必须与本次发布制品、环境、规则与风险范围一致。</p>
 <div aria-label="可横向滚动的 F08 实施与验收表格" class="table-scroll" role="region" tabindex="0"><table>
@@ -720,7 +728,7 @@
 <td>AC-11 紧急阻断</td>
 <td>E3</td>
 <td>服务端拒绝已实现；边缘传播没有适配，显示 <code>UNKNOWN</code>，与判据一致</td>
-<td>安全管理员和另一位安全评审人账号；STAGE</td>
+<td>安全管理员和安全评审人账号（CR-0004 起可以是同一人）；STAGE</td>
 </tr>
 <tr>
 <td>AC-12 回退</td>

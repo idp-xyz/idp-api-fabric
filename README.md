@@ -91,6 +91,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.42.0 按 [ADR-0008](decisions/ADR-0008.md) 方案 C 处理基线里在检查之外执行的 10 条规则（F04-GOV-014–020、025–027）。规则登记表把它们记为 `OUTSIDE_CHECK`，写明各在哪一步执行；检查仍列出它们、记为 `NOT_RUN`，规则结论多了 `outside_check` 标记，但它们不再计入检查结论。检查负责的规则都评估过、没有失败也没有无结论时，检查是 `PASS` 或 `WARN`；不带基线的检查没有执行兼容性规则，仍是 `UNKNOWN`。`PASS` 只说明契约文档的规则通过，不说明 Release、发布或渲染。登记表同时按实现改正了 F04-GOV-011–013 的核验方式，按 CR-0001 改写了 F04-GOV-016、025 的描述。内置策略的摘要因此改变：升级后准备新 Release 前要重新检查，已有 Release、槽位和网关路由不受影响。没有数据库迁移，直接更换 API 进程。见 F04 §11.16。
 
+管理 API 0.43.0 按 [CR-0004](decisions/CR-0004.md) 让建立阻断的人也可以解除它：本项目只有一个人维护，他放置的阻断原来没有人能解除。解除人仍须是产品的安全评审人，仍须填写理由，仍记入审计，受影响的 Release 仍须先撤回；`SECURITY_REVIEWER_NOT_INDEPENDENT` 不再返回。迁移 `publication/003_clear_own_block` 去掉触发器里同样的条件，升级先执行 `fabric-migrate -apply`，再更换 API 进程，不需要重新授权。CR-0004 同时以单人项目在内部使用范围内完成采用（WP-01）：项目清单按它填写，ADR-0001–0007 接受，追认 2026-12-03 起的内部上线。见 F04 §11.17、F05 §6.20。
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。
@@ -179,7 +181,8 @@ idp-api-fabric/
 │   ├── ADR-0010.md
 │   ├── CR-0001.md
 │   ├── CR-0002.md
-│   └── CR-0003.md
+│   ├── CR-0003.md
+│   └── CR-0004.md
 ├── portal/prototypes/              # F06-A / F06-B 离线高保真交互原型和共享 CSS
 └── scripts/
     ├── requirements-docs.txt
@@ -251,13 +254,14 @@ python scripts/verify_manifest.py
 - [F05 授权策略设计 JSON](governance/policies/F05_Authorization_Policy_DRAFT.json)：仅为可读/可检查样例，不是可投入生产的 PDP。
 - [F05 安全测试计划](tests/acceptance/F05_security_scenarios.csv)：36 个场景均为 `NOT_RUN`。
 - [F05 需求追溯](tests/acceptance/F05_security_trace.csv)：覆盖 71 项 FR + 18 项 NFR；按直接责任、协作和后续阶段分类。
-- [ADR-0007](decisions/ADR-0007.md)：受限访问失败关闭及安全撤销，状态仍为 Proposed。
+- [ADR-0007](decisions/ADR-0007.md)：受限访问失败关闭及安全撤销，2026-12-09 按 CR-0004 接受（Accepted）。
 - [ADR-0008](decisions/ADR-0008.md)：检查之外执行的 10 条规则如何计入检查结论。已决定（项目开发负责人，2026-12-08）：采用方案 C，检查仍列出这 10 条但不计入结论，管理 API 0.42.0 实现。
 - [CR-0001](decisions/CR-0001.md)：内部使用不再设审批，准备 Release 以检查为准，已决定，管理 API 0.37.0 已实现（PR #74）。设计正文已同步：AC-03、AC-35、AC-50、AC-51 退役，AC-04 去掉 `decision.valid`，AC-52–AC-54 只读历史；F04-GOV-016、025 的含义变化只写在 F04 §11.4，规则登记表不改。
 - [CR-0002](decisions/CR-0002.md)：内部使用从简，裁决四处设计与实现不一致，已决定（项目开发负责人，2026-11-26）。按编号下载看这个 Release 的阻断，管理 API 0.38.0 已实现；审计员看到行动人的原值、平台管理员留在部署配置、暂不建 `AssetSearchIndex` 三项只改文档。设计正文、F05 资产和 MANIFEST 已同步。
 - [ADR-0009](decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，状态 Accepted。外部提供方 API 是资产的一种来源，网关路由目标是发布目标的第二种，一次激活按路由表展开成若干条发布意图，`approval_ref` 指向 Fabric 的 Release 和它的检查。2026-12-01 已接受：网关由项目开发负责人兼任负责人，答复了 20 个问题，并接收了与网关有关的各条。
 - [CR-0003](decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变，已决定（项目开发负责人，2026-11-26）。外部提供方 API 单设一个平台产品；网关路由沿用 CR-0001、不另设确认，网关一侧 2026-12-01 接受。实现不等网关负责人的答复，按网关提交 `2d86c43` 的现有接口来做（决定 5，2026-12-01）；管理 API 0.40.0 起分批实现，F01–F08 正文随实现同步。
 - [ADR-0010](decisions/ADR-0010.md)：Fabric 经入站网关（`api.idp.xyz`）发布 IDP 自有 API 的路由，状态 Proposed。路径模板只在入站放宽、后端定义留在网关、每个入站池一个 `gateway-fabric` 三条已定（2026-12-03）；资产绑定后端 key、路由表从修订生成、入站必须能撤下路由、入站规则集待确认。
+- [CR-0004](decisions/CR-0004.md)：单人项目的采用与上线追认，已决定（决定 1–5 老板、决定 6–14 项目开发负责人，2026-12-09）。在内部使用范围内采用，ADR-0001–0007 接受，追认 2026-12-03 起的内部上线，2026-12-16 前补齐备份和告警；建立阻断的人也可以解除，管理 API 0.43.0 实现。门禁仍是 `NOT_RUN`。
 
 **注意**：本阶段所谓通过仅指文档、矩阵、脚本与压缩包的静态一致性；不存在真实渗透、安全审计、IAM/Gateway/CDN 联调或生产恢复测试 PASS。F06 双门户设计已完成；下一阶段应依据 `docs/README.md` 的 F07 交接约束开展工程实现与质量设计。
 
@@ -310,7 +314,7 @@ python scripts/test_f06_browser.py
 - 发布权威：`PublicationTarget` 定义分发范围，`PublicationSlot = Target × APIAsset` 为唯一生效 Release 指针；`UNIQUE(target_id, api_asset_id)` + Slot `generation` CAS；Target-wide AccessBlock 与各 Slot 指针独立。参见 F02、F03、ADR-0004。
 - 上位门禁：`STD-CP4 = 专业体验（Product/UX）`，`STD-CP5 = 工程与质量（Engineering/QA/Security）`；详见 F07/F08。
 - 直接验收设计：原 24 个 AC + 新增 51 个 DC，覆盖 89 项 FR/NFR；**均为计划，真实执行全为 NOT_RUN**。
-- 正式冻结仍被 `Manifest DRAFT`、`ADR-0001…0007 Proposed`、`OD-08-01…10 OPEN` 和真实技术/安全验收前置条件阻断；文档一致性修复不构成组织批准。
+- 2026-12-09 起项目清单按 [CR-0004](decisions/CR-0004.md) 在内部使用范围内采用，ADR-0001…0007 接受，OD-08-01、02、07 已决定。正式冻结仍被其余待决事项、法人主体和辖区未定、门禁 `NOT_RUN` 和真实技术/安全验收前置条件阻断；文档一致性修复不构成组织批准。
 
 ## 许可证
 

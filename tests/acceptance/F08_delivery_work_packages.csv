@@ -1,5 +1,5 @@
 work_package_id,title,depends_on,planned_phase,minimum_output,accountable_role,named_owner,estimated_person_days,p50_days,p90_days,required_gates,delivery_status,implementation_evidence_uri
-WP-01,Product/Governance,"F01,F02",Pre-MVP,Project Manifest and blocking ADR,Product+Governance,TBD,TBD,TBD,TBD,STD-CP1,NOT_IMPLEMENTED,
+WP-01,Product/Governance,"F01,F02",Pre-MVP,Project Manifest and blocking ADR,Product+Governance,TBD,TBD,TBD,TBD,STD-CP1,IMPLEMENTED,decisions/CR-0004.md;governance/policies/F01_Project_Manifest_DRAFT.json
 WP-02,Go CI and tools,WP-01,MVP,"Go, CI, OAS parsing and build PoC",Engineering,TBD,TBD,TBD,TBD,STD-CP5,IMPLEMENTED,.github/workflows/ci.yml;Makefile;tests/contract/codegen
 WP-03,Product access baseline,WP-02,MVP,"Product/Workspace ACL, audit",Platform+Security,TBD,TBD,TBD,TBD,STD-CP2;STD-CP3,IMPLEMENTED,internal/productgovernance;internal/platformoperations;docs/F05_Security_and_Multitenancy.md
 WP-04,Contract capture,WP-03,MVP,"Source/ref digest, Revision, artifact store",Registry,TBD,TBD,TBD,TBD,STD-CP3,IMPLEMENTED,internal/contractregistry;cmd/fabric-import;docs/F03_Domain_and_Data_Model.md

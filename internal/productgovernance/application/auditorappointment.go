@@ -16,9 +16,10 @@ import (
 var ErrAuditorNotIndependent = errors.New("an auditor of a product neither owns it nor administers the platform")
 
 // ruleNotIndependent refuses what would put two duties in one hand
-// (DENY-06, separation of duties), as the decision of a review by whoever
-// took part in it and the clearance of a block by whoever placed it are
-// refused.
+// (DENY-06, separation of duties). It once refused the decision of a review
+// by whoever took part in it, until CR-0001 retired reviews, and the
+// clearance of a block by whoever placed it, until CR-0004; appointing an
+// auditor is all it refuses now.
 const ruleNotIndependent = "DENY-06"
 
 // appointedByAdministrator reports whether the role is one the owners of a

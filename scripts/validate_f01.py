@@ -67,7 +67,12 @@ for record in trace:
         if not match or match.group(1).strip()!=record['phase']:
             errors.append('Trace stage/source mismatch '+r)
 manifest=json.loads((ROOT/'governance/policies/F01_Project_Manifest_DRAFT.json').read_text('utf-8'))
-if manifest.get('adoption',{}).get('status')!='DRAFT_NOT_APPROVED':
+# Adopted only by a named change request, for internal use (CR-0004).
+adoption = manifest.get('adoption', {})
+if adoption.get('status') != 'DRAFT_NOT_APPROVED' and not (
+        adoption.get('status') == 'ADOPTED_LIMITED_SCOPE'
+        and adoption.get('approval_reference') == 'decisions/CR-0004.md'
+        and (ROOT / 'decisions/CR-0004.md').is_file()):
     errors.append('Project Manifest is incorrectly marked as formally approved')
 if any(v!='NOT_RUN' for v in manifest.get('gate_records',{}).values()):
     errors.append('Gate incorrectly marked executed/passed')

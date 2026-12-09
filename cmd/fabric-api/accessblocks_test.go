@@ -163,16 +163,15 @@ func TestAnAccessBlockDeniesWhatItNamesUntilAnotherReviewerClearsIt(t *testing.T
 	served(slot, http.StatusNotFound, "PUBLISHED_ARTIFACT_NOT_FOUND")
 	served(trackingSlot, http.StatusOK, "")
 	s.require(s.change(slot, "publisher", "ACTIVATE", 3, next, "", "forward"), http.StatusConflict, "PUBLICATION_BLOCKED")
-	// Whoever placed it does not clear it, reviewer or not; another
-	// reviewer does, once the asset is taken down. The other asset stays
-	// published throughout.
-	s.require(s.call(http.MethodPost, wholeBlock+"/clearance", "both", clearing("audit done")), http.StatusForbidden, "SECURITY_REVIEWER_NOT_INDEPENDENT")
-	s.require(s.call(http.MethodPost, wholeBlock+"/clearance", "clearer", clearing("audit done")), http.StatusConflict, "WITHDRAW_BEFORE_CLEARING")
+	// Whoever placed it, being a reviewer too, clears it (CR-0004), once
+	// the asset is taken down. The other asset stays published throughout.
+	s.require(s.call(http.MethodPost, wholeBlock+"/clearance", "both", clearing("audit done")), http.StatusConflict, "WITHDRAW_BEFORE_CLEARING")
 	s.require(s.change(slot, "publisher", "WITHDRAW", 3, "", "under audit", "down"), http.StatusOK, "")
 	served(slot, http.StatusNotFound, "PUBLISHED_ARTIFACT_NOT_FOUND")
-	lifted := s.call(http.MethodPost, wholeBlock+"/clearance", "clearer", clearing("audit done"))
+	lifted := s.call(http.MethodPost, wholeBlock+"/clearance", "both", clearing("audit done"))
 	s.require(lifted, http.StatusOK, "")
-	if lifted.body["clear_generation"] != float64(4) || lifted.body["status"] != "CLEARED" {
+	if lifted.body["clear_generation"] != float64(4) || lifted.body["status"] != "CLEARED" ||
+		lifted.body["cleared_by"].(map[string]any)["subject"] != "both" || lifted.body["created_by"].(map[string]any)["subject"] != "both" {
 		t.Fatalf("the cleared block of the asset: %v", lifted.body)
 	}
 	served(trackingSlot, http.StatusOK, "")
@@ -205,8 +204,8 @@ func TestAnAccessBlockDeniesWhatItNamesUntilAnotherReviewerClearsIt(t *testing.T
 
 	// Every block and every clearance is on record under its rule and left
 	// an event; what was asked again left neither. Every refusal is on
-	// record: for lack of the role, for clearing what one placed, for
-	// publishing under a block and for an artifact that was not served.
+	// record: for lack of the role, for publishing under a block and for an
+	// artifact that was not served. Clearing what one placed is no refusal.
 	for _, c := range []struct {
 		subject, action, rule string
 		done                  bool
@@ -214,8 +213,9 @@ func TestAnAccessBlockDeniesWhatItNamesUntilAnotherReviewerClearsIt(t *testing.T
 	}{
 		{"security", "security.block", "AC-06", true, 1},
 		{"both", "security.block", "AC-06", true, 1},
-		{"clearer", "security.unblock", "AC-07", true, 2},
-		{"both", "security.unblock", "DENY-06", false, 1},
+		{"clearer", "security.unblock", "AC-07", true, 1},
+		{"both", "security.unblock", "AC-07", true, 1},
+		{"both", "security.unblock", "DENY-06", false, 0},
 		{"both", "security.unblock", "DENY-03", false, 0},
 		{"owner", "security.block", "DENY-03", false, 1},
 		{"clearer", "security.block", "DENY-03", false, 1},

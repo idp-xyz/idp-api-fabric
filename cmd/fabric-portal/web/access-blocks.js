@@ -13,9 +13,9 @@ function blockScope(block) {
 
 // accessBlockPanel is the access control of one product's publication
 // targets: a security admin blocks a target, an asset on it or one release,
-// and another security reviewer clears the block. It reads nothing until it
-// is first shown.
-export function accessBlockPanel({ product, productName, caller, canBlock, canClear, signal }) {
+// and a security reviewer clears the block, who may be the one who placed it
+// (CR-0004). It reads nothing until it is first shown.
+export function accessBlockPanel({ product, productName, canBlock, canClear, signal }) {
   const targetPath = productPath(product) + "/publication-targets";
   const panel = node("section", "", "access-blocks");
   const heading = node("h2", "访问阻断与解除", "visually-hidden");
@@ -145,13 +145,7 @@ export function accessBlockPanel({ product, productName, caller, canBlock, canCl
         ...(item.cleared_by ? [["解除代数", String(item.clear_generation)], ["解除人", item.cleared_by.subject],
           ["解除时间", timestamp(item.cleared_at)], ["解除理由", item.clear_reason]] : []),
       ], "facts compact"), signal));
-      if (active && canClear) {
-        if (block.created_by.issuer === caller.issuer && block.created_by.subject === caller.subject) {
-          row.append(node("p", "请由另一位安全评审人解除。", "notice"));
-        } else {
-          row.append(clearanceForm(block));
-        }
-      }
+      if (active && canClear) row.append(clearanceForm(block));
       records.append(row);
     }
     none.hidden = known.size > 0;

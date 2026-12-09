@@ -36,7 +36,11 @@ ck(all(x['fixture_preconditions'] and x['test_steps'] and x['expected_observatio
 ck(all(x['delivery_status'] in ('NOT_IMPLEMENTED','PARTIAL','IMPLEMENTED') and (x['delivery_status']=='NOT_IMPLEMENTED')==(not x['implementation_evidence_uri']) for x in w),'WBS implementation status unknown or without evidence')
 ck(all((ROOT/e).exists() for x in w for e in x['implementation_evidence_uri'].split(';') if e),'WBS implementation evidence names a path that does not exist')
 ck(all(x['decision_status']=='NOT_RUN' and not x['approval_evidence_uri'] for x in m),'Milestones falsely approved')
-ck(all(x['status']=='OPEN' and x['named_owner']=='TBD' and not x['decision_uri'] for x in op),'F08 decisions falsely approved')
+# A decision is open with nobody named, or decided by a change request that
+# exists, on a date, by someone named.
+ck(all((x['status']=='OPEN' and x['named_owner']=='TBD' and not x['decision_uri'])
+       or (x['status']=='DECIDED' and x['decision_uri'].startswith('decisions/CR-') and (ROOT/x['decision_uri']).is_file()
+           and x['named_owner'] not in ('','TBD') and re.fullmatch(r'\d{4}-\d{2}-\d{2}',x['approved_at'])) for x in op),'F08 decisions falsely approved')
 ck(all(x['work_packages']=='DEFERRED_OUTSIDE_V1' or all(y in {z['work_package_id'] for z in w} for y in x['work_packages'].split(';')) for x in tr),'Trace refers to unknown work packages')
 acids={x['acceptance_id'] for x in ac}|{x['acceptance_id'] for x in dc}
 ck(all(set(x['f08_acceptance_ids'].split(';'))-set([''])<=acids for x in tr),'Trace references unknown AC/DC IDs')

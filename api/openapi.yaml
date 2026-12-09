@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.42.0
+  version: 0.43.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -2956,9 +2956,9 @@ paths:
       operationId: clearPublicationAccessBlock
       summary: Clear an access block after its affected releases are withdrawn
       description: >-
-        A separate product security reviewer supplies a reason. Clearing a
-        block does not restore a slot. Restore uses a new CAS and revalidates
-        artifact integrity.
+        A product security reviewer supplies a reason; since 0.43.0 that may
+        be the one who placed the block. Clearing a block does not restore a
+        slot. Restore uses a new CAS and revalidates artifact integrity.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/PublicationTargetId'
@@ -4552,10 +4552,10 @@ components:
         What a principal is in a product. A product_owner manages the
         workspaces, their members and the product roles but that of an
         auditor. A security_admin blocks publication access. A
-        security_reviewer independently clears blocks. An internal_auditor
-        reads the audit records of the product and nothing else, and is
-        appointed and dismissed by a platform administrator. These roles are
-        scoped to the product.
+        security_reviewer clears blocks, those it placed included. An
+        internal_auditor reads the audit records of the product and nothing
+        else, and is appointed and dismissed by a platform administrator.
+        These roles are scoped to the product.
       type: string
       enum: [product_owner, security_admin, security_reviewer, internal_auditor]
     ProductRoleGrant:

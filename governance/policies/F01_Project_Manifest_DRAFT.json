@@ -1,6 +1,6 @@
 {
   "document_type": "F01_PROJECT_MANIFEST_REVIEW_INPUT_NOT_OFFICIAL",
-  "note": "设计输入，仅供 F02/F05/F08 进一步核验。未按上位规范 Schema 或语义检查证明有效，不允许用于 STD-CP1 放行。",
+  "note": "设计输入，2026-12-09 按 decisions/CR-0004.md 在内部使用范围内采用。未按上位规范 Schema 或语义检查证明有效；六道门禁的结论仍是 NOT_RUN，不能用于 STD-CP1 放行。",
   "standard_id": "IDP-SCG-STD-001",
   "standard_version": "1.0.0",
   "reference_standard_sha256": "baa45d7210b71ccf5900afea1a3237f3f4f64f2d0a22ffb69bdb521b91224338",
@@ -29,7 +29,7 @@
     "ai": false,
     "integrations": true,
     "user_interface": true,
-    "production_service": null,
+    "production_service": true,
     "multi_tenant": true
   },
   "profiles_under_evaluation": [
@@ -46,41 +46,41 @@
     {
       "id": "GO",
       "version": "1.0.0",
-      "status": "expected_if_go_confirmed"
+      "status": "applicable"
     },
     {
       "id": "BENTO_GO",
       "version": "1.0.0",
-      "status": "undetermined_if_used"
+      "status": "applicable"
     }
   ],
   "technology": {
     "language": "go",
-    "status": "proposed_F02_F07_to_confirm",
-    "toolchain": null,
+    "status": "confirmed_by_implementation",
+    "toolchain": "go1.26.11 (go.mod)",
     "components": []
   },
   "owners": {
-    "GOV": null,
-    "DOMAIN": null,
-    "ARCH": null,
-    "DATA": null,
-    "SEC": null,
-    "ENG": null,
-    "OPS": null,
-    "UX": null,
-    "FIN": null
+    "GOV": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "DOMAIN": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "ARCH": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "DATA": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "SEC": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "ENG": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "OPS": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "UX": "项目开发负责人（单人兼任，CR-0004 第 5 条）",
+    "FIN": "老板"
   },
   "project_overlay": {
     "reference": "docs/F01_Product_Requirements.md",
     "status": "design_only"
   },
-  "quality_targets_reference": null,
+  "quality_targets_reference": "decisions/CR-0004.md",
   "adoption": {
-    "status": "DRAFT_NOT_APPROVED",
-    "approved_by": null,
-    "approved_at": null,
-    "approval_reference": null
+    "status": "ADOPTED_LIMITED_SCOPE",
+    "approved_by": "老板（CR-0004 决定 1–5，微信答复同意）；项目开发负责人（决定 6–14）",
+    "approved_at": "2026-12-09",
+    "approval_reference": "decisions/CR-0004.md"
   },
   "gate_records": {
     "STD-CP1": "NOT_RUN",
@@ -93,14 +93,15 @@
   "approval_prerequisites": {
     "risk_rating": {
       "value": null,
-      "assessor": null,
-      "decision_evidence_uri": null,
-      "status": "OPEN"
+      "assessor": "项目开发负责人，老板确认",
+      "decision_evidence_uri": "decisions/CR-0004.md",
+      "status": "DECIDED",
+      "decision": "上位标准的最低一档；代号待对照标准原文填写"
     },
     "scope_and_residency": {
       "legal_entity": null,
       "jurisdiction_evidence_uri": null,
-      "data_residency_decision": null,
+      "data_residency_decision": "数据只存放在生产主机的 PostgreSQL 卷里，异地备份除外；对外开放前重新评估（CR-0004 第 12 条）",
       "status": "OPEN"
     },
     "named_responsibility": {
@@ -115,34 +116,47 @@
         "UX",
         "FIN"
       ],
-      "status": "OPEN"
+      "status": "DECIDED",
+      "assignment": "单人项目：八个角色由项目开发负责人兼任，FIN 由老板担任（CR-0004 第 5 条）",
+      "decision_evidence_uri": "decisions/CR-0004.md"
     },
     "profile_rule_applicability": {
       "ruleset_reference": null,
-      "approved_profile_ids": [],
+      "approved_profile_ids": [
+        "CORE",
+        "TECH",
+        "GO",
+        "BENTO_GO"
+      ],
       "waivers_evidence_uri": null,
-      "status": "OPEN"
+      "status": "DECIDED",
+      "rule_by_rule": "NOT_RUN",
+      "decision_evidence_uri": "decisions/CR-0004.md"
     },
     "architecture_ADR_0001_0007": {
-      "approval_evidence_uris": [],
-      "status": "OPEN"
+      "approval_evidence_uris": [
+        "decisions/CR-0004.md"
+      ],
+      "status": "DECIDED"
     },
     "technology_PoC": {
-      "go_toolchain_evidence_uri": null,
-      "contract_compatibility_evidence_uri": null,
-      "status": "NOT_RUN"
+      "go_toolchain_evidence_uri": ".github/workflows/ci.yml",
+      "contract_compatibility_evidence_uri": "tests/contract/codegen",
+      "status": "NOT_APPLICABLE",
+      "superseded_by": "实际实现、CI 与内部生产运行（CR-0004 第 11 条）"
     },
     "production_intent": {
-      "production_service": null,
-      "SLO_RPO_RTO_approved_reference": null,
-      "status": "OPEN"
+      "production_service": "internal",
+      "SLO_RPO_RTO_approved_reference": "decisions/CR-0004.md",
+      "status": "DECIDED"
     },
     "approval_separation": {
       "reviewer": null,
-      "approver": null,
-      "approval_timestamp": null,
-      "status": "OPEN"
+      "approver": "老板",
+      "approval_timestamp": "2026-12-09",
+      "status": "NOT_APPLICABLE",
+      "replacement": "CR-0004 第 8 条：检查门禁、审计、AI 起草与负责人合并分开、生产变更逐次同意"
     }
   },
-  "freeze_condition": "BLOCKED_PENDING_NAMED_ADOPTION_AND_RELEVANT_ADR_APPROVALS"
+  "freeze_condition": "LIMITED_SCOPE_ADOPTED_GATES_NOT_RUN"
 }
