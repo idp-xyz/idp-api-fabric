@@ -88,10 +88,10 @@ F08 是**第八份且最后一份核心设计文档**。它不增加产品能力
 | WP-04 | `IMPLEMENTED` | 上传和 Git 来源导入、闭包摘要、修订、原文读取、`fabric-import` |
 | WP-05 | `IMPLEMENTED` | 检查、兼容性比较和 Release 门禁已实现；基线 23 条中 10 条在检查之外执行，检查记为 `NOT_RUN`、不计入结论（ADR-0008，F04 §11.4、§11.16） |
 | WP-06 | `IMPLEMENTED` | 不可变 Release、槽位 CAS、访问阻断、Outbox 投递；边缘传播没有适配，`delivery_status` 为 `UNKNOWN` |
-| WP-07 | `IMPLEMENTED` | IN-01–IN-08；企业 IdP 登录代理未接入，联调用开发签发器 |
+| WP-07 | `IMPLEMENTED` | IN-01–IN-08；2026-12-03 起生产上经组织的登录服务 gk.idp.xyz 登录，本机联调仍用开发签发器 |
 | WP-08 | `PARTIAL` | 合作方源站和授权读取已实现；EX-03 部分实现，EX-01、EX-02、EX-04 只有原型 |
 | WP-09 | `NOT_IMPLEMENTED` | 真实环境的集成、安全、恢复和验收没有执行 |
-| WP-10 | `NOT_IMPLEMENTED` | Consumer 接入没有开始；CR-0003 的网关路由发布在 PR #87–#91，合并后另记 |
+| WP-10 | `NOT_IMPLEMENTED` | Consumer 接入没有开始；CR-0003 的网关路由发布已合并并上线，见下方 2026-12-08 补记 |
 | WP-11 | `PARTIAL` | AsyncAPI 3.1.0 事件契约（0.39.0）；漂移和公告没有实现 |
 | WP-12 | `NOT_IMPLEMENTED` | 生产准入的各项没有开始 |
 

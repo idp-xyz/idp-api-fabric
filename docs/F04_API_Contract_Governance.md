@@ -817,7 +817,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 
 - **解除。** `clearPublicationAccessBlock` 不再拒绝阻断的建立人，403 `SECURITY_REVIEWER_NOT_INDEPENDENT` 不再出现。解除人仍须是产品的安全评审人，仍须给出理由；`WITHDRAW_BEFORE_CLEARING`、`ACCESS_BLOCK_CLEARED` 和以同样理由重复提交的规则不变（§11.6）。
 - **契约。** 只少一种拒绝，没有新的成员和操作，调用方不用改；`ProductRole` 的说明随之修改。
-- **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/003_clear_own_block`，再更换 API 进程；没有新表，不需要重新授权。新进程在没有这一步的库上让建立人解除，会被触发器拒绝。回到旧版本不必回滚迁移：旧进程自己拒绝建立人。
+- **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/003_clear_own_block`，再更换 API 进程；没有新表，不需要重新授权。新进程在没有这一步的库上让建立人解除，会被触发器拒绝。回到旧版本不必回滚迁移：旧进程自己拒绝建立人。但旧版本的 `fabric-migrate` 不认识这一步，会拒绝运行，所以回退时只换进程，不再执行迁移（Compose 部署用 `docker compose up -d --no-deps api portal worker`）。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

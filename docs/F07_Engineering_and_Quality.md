@@ -49,7 +49,7 @@ F07 将前六份文档固化为可实现、可审查、可测试的工程方案�
 | 并发 | 同 `(target_id, api_asset_id)` Slot 的世代单调，CAS 失败不得静默重试覆盖 | 并发事务测试；Publication Owner 待指派 |
 | 撤销 | AccessBlock 作为源站强制门，撤销不能等待可重建搜索投影 | 撤销后直读、旧缓存、CDN 场景；Security/Operations |
 | 可靠性 | Worker 至少一次；消费幂等、lease fencing、DLQ/人工处置 | 故障注入 + 事件重复执行测试；Operations |
-| 可恢复性 | Metadata / Artifact / Audit 可对账；有已批准 RPO/RTO 和演练 | 备份恢复证据；Owner、目标均 TBD |
+| 可恢复性 | Metadata / Artifact / Audit 可对账；有已批准 RPO/RTO 和演练 | 备份恢复证据；CR-0004 定了 RPO 24 小时、RTO 1 个工作日，第一次恢复演练 2026-12-16 前完成 |
 | 可理解性 | 内外门户分别记录公开/私有状态、未知传播、错误恢复与操作权限 | F06 角色场景、键盘验收；UX Owner |
 | 可维护性 | 限界上下文独立依赖；生成 DTO 与领域实体分离 | 静态依赖检查 / 代码审查 |
 
@@ -334,6 +334,7 @@ OpenTelemetry Go 是适合的候选，核心 Trace 与 Metrics 目前为稳定�
 - 安全漏洞按真实影响、可利用性、受影响服务与补丁时效分级。CVE 扫描“无报告”不是不存在漏洞的证明；紧急风险由具名 Owner 记录豁免/阻断和过期处置。
 - 生成器输入为潜在不可信 Schema，代码生成和文档渲染应在受限进程/容器内运行，限制 CPU/内存/文件/网络和工作目录，不执行未知用户脚本。
 - 机密不得出现在构建日志、报表、测试 Fixture、追溯 CSV 或 HTML 示例；凭证在 Vault/受控 Secret Store 使用短时授权进行注入，日志脱敏可被负向测试验证。
+**现状（CR-0004）。** 生产镜像目前在开发机上用 `deployments/compose/build-image.sh` 构建，没有 SBOM、漏洞扫描和签名。CR-0004 在内部使用期间接受这一点；改由 CI 构建和发布镜像列为 WP-02 的待办，对外开放之前完成。
 
 ## 17. 可维护性：代码评审、分支、迁移与技术债
 
@@ -361,7 +362,7 @@ OpenTelemetry Go 是适合的候选，核心 Trace 与 Metrics 目前为稳定�
 | ENG-OD-03 | OAS 3.1 / AsyncAPI 3.1 全链路工具兼容范围 | F07 Tool Matrix / Golden Sample | Contract Owner TBD / NOT_RUN |
 | ENG-OD-04 | Blob 服务、签名/复制/保留、公开 CDN 模型 | 故障、保密撤销和成本 | Security + Operations TBD |
 | ENG-OD-05 | DB FTS 与专用搜索索引的演进阈值 | 生产相似数据/查询负载 | Platform TBD |
-| ENG-OD-06 | SLO、RPO/RTO、备份周期与 DR 拓扑 | 业务要求、实际容量和成本 | Operations + Product TBD |
+| ENG-OD-06 | SLO、RPO/RTO、备份周期与 DR 拓扑 | 业务要求、实际容量和成本 | Operations + Product TBD；SLO、RPO/RTO 和备份周期已由 CR-0004 定下，DR 拓扑待定 |
 | ENG-OD-07 | AccessBlock 一致性与 CDN 传播证据 | F05 风险、真实边缘缓存测试 | Security TBD |
 | ENG-OD-08 | GitOps / Repo 授权和发布审批的组织责任 | Git / IAM / CI 实际权限设计 | Governance TBD |
 | ENG-OD-09 | V1 Sandbox/ConsumerApplication 的真实 IAM/Gateway 接口 | F06 V1 范围与集成 PoC | Integration TBD |
