@@ -1,0 +1,6 @@
+# IDP Fabric: the daily backup and the health check every five minutes
+# (CR-0004 decision 4). Installed as /etc/cron.d/idp-fabric-ops; the scripts
+# are in /usr/local/sbin. The backup runs half an hour after Gatekeeper's.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+47 3 * * * root /usr/local/sbin/idp-fabric-backup >> /var/log/idp-fabric-backup.log 2>&1
+*/5 * * * * root /usr/local/sbin/idp-fabric-health >> /var/log/idp-fabric-health.log 2>&1

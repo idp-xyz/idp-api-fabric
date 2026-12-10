@@ -10,7 +10,7 @@
 
 - 默认不起 `fabric-worker`。它只在接出站网关时需要，用 Compose 的 `gateway` 配置开启，见下面「接出站网关」。
 - 开发者门户（`fabric-developer-portal`）和合作方入口。
-- 数据库备份和监控。数据在 `pgdata` 卷里，备份要另外安排。
+- 备份和健康检查。它们不在 Compose 里，由 `ops/` 下的脚本在主机上运行，见下面「备份、健康检查和告警」。
 
 ## 组成
 
@@ -87,9 +87,30 @@ curl http://127.0.0.1:<API_PORT>/version  # 运行着的版本和提交
 - **换客户端密钥**：改 `secrets/login.env` 的 `OIDC_CLIENT_SECRET`，再 `docker compose up -d --force-recreate login`。
 - **退出登录**：`<PUBLIC_URL>/oauth2/sign_out` 只结束门户的会话，签发方那边的登录还在。
 
+## 备份、健康检查和告警
+
+按 CR-0004 第 4 条：RPO 24 小时，RTO 1 个工作日，数据库每天备份、保留 14 天，每周另存一份到主机以外。脚本在 `ops/`，以 root 装到主机上：
+
+```
+sudo install -m 0755 ops/idp-fabric-backup ops/idp-fabric-health ops/idp-fabric-restore-drill /usr/local/sbin/
+sudo install -m 0644 ops/idp-fabric-ops.cron /etc/cron.d/idp-fabric-ops
+```
+
+| 脚本 | 什么时候跑 | 做什么 |
+|---|---|---|
+| `idp-fabric-backup` | 每天 03:47 | 导出数据库 `fabric`，连同设置（`config.tar.gz`）和 `secrets/`（`secrets.tar.gz`）存到 `/root/backups/idp-api-fabric/<时间>/`，导出后检查能否读回，保留 14 天。Release 制品也在库里，没有别的数据要备份 |
+| `idp-fabric-health` | 每 5 分钟 | 检查容器、数据库、`/healthz`、经 TLS 反代的站点和证书、最近一次备份是否超过 26 小时、磁盘是否超过 85%，结果写到 `/var/lib/idp-fabric-ops/health.json`。状态变化写进日志；`/etc/idp-fabric-ops/alert.env` 写了 `ALERT_WEBHOOK_URL`（企业微信或钉钉群机器人）时也推送到那里 |
+| `idp-fabric-restore-drill` | 手动 | 用临时容器 `fabric-drill-*` 在不通外网的独立网络里恢复一份备份，跑迁移、起 API，核对 F07 §15.1 的一致性并逐表比对行数，结束后删除临时容器。不碰运行中的服务，也不启动 worker |
+
+`ops/workstation/` 装在负责人的 Windows 电脑上（`install-tasks.ps1`），注册两个计划任务：
+
+- 每 10 分钟读一次 `health.json`。检查失败、检查超过 15 分钟没跑、连续两次连不上主机、电脑上最新的异地备份超过 8 天时，弹 Windows 通知。
+- 每周一 10:00 用 `fabric-pull.sh` 把最新一份备份的 `fabric.dump` 和 `config.tar.gz` 拉到电脑上，保留 8 周。不拉密钥：它们可以重新生成。
+
+电脑关机时收不到通知，这符合 CR-0004「尽力而为」的 SLO。第一次恢复演练的记录在 `tests/acceptance/evidence/restore-drill-prod-20261210t082527z/`。
+
 ## 知道的
 
-- 没有备份。
 - `api`、`portal` 的镜像里没有 shell，容器没有自带的健康检查；API 用回环口的 `/healthz` 查。
 - 签发方的访问令牌寿命短于 `SESSION_REFRESH` 时，页面会间歇得到 401，把 `SESSION_REFRESH` 调短。
 - 浏览器会话最长七天（oauth2-proxy 的默认值）；刷新令牌失效更早时，以它为准。

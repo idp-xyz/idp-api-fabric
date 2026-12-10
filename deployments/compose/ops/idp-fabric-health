@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Checks a Fabric deployment once and writes what it found: idp-fabric-health
+#
+# It checks that the containers run (the worker too when the profile gateway
+# is on), that the database passes its health check, that the API answers
+# /healthz, that the site answers through the host's TLS proxy, that its
+# certificate has at least two weeks left, that the last backup is younger
+# than 26 hours and that the disk is less than 85% full.
+#
+# What it found goes to $STATE/health.json, which anybody on the host may
+# read: when it was checked, ok or fail, and each failure in a line. A change
+# of status is written to the log, and posted to ALERT_WEBHOOK_URL when
+# /etc/idp-fabric-ops/alert.env names one (a WeCom or DingTalk group robot:
+# both take {"msgtype":"text","text":{"content":…}}). The operator's
+# workstation reads health.json and raises the alarm (workstation/). Run as
+# root, from cron every five minutes (idp-fabric-ops.cron).
+set -uo pipefail
+umask 022
+
+DEPLOY=${FABRIC_DEPLOY:-/opt/idp-api-fabric}
+ROOT=${FABRIC_BACKUP_ROOT:-/root/backups/idp-api-fabric}
+STATE=${FABRIC_OPS_STATE:-/var/lib/idp-fabric-ops}
+PROJECT=idp-api-fabric
+MAX_BACKUP_AGE_HOURS=26
+MAX_DISK_PERCENT=85
+MIN_CERT_DAYS=14
+
+exec 9> /run/idp-fabric-health.lock
+flock -n 9 || exit 0
+
+setting() { sed -n "s/^$1=//p" "$DEPLOY/.env" | tail -n 1 | tr -d "\"'"; }
+api_port=$(setting API_PORT)
+profiles=$(setting COMPOSE_PROFILES)
+host=$(setting PUBLIC_URL)
+host=${host#https://}
+host=${host%%/*}
+
+failures=()
+fail() { failures+=("$1"); }
+
+services=(postgres api portal login sessions)
+[[ ",$profiles," == *",gateway,"* ]] && services+=(worker)
+for service in "${services[@]}"; do
+    state=$(docker inspect -f '{{.State.Status}}' "$PROJECT-$service-1" 2>/dev/null) || state=missing
+    [ "$state" = running ] || fail "容器 $service：$state"
+done
+health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$PROJECT-postgres-1" 2>/dev/null) || health=
+[ "$health" = healthy ] || fail "数据库健康检查：${health:-没有结果}"
+
+body=$(curl -fsS --max-time 5 "http://127.0.0.1:$api_port/healthz" 2>/dev/null) || body=
+[[ $body == *'"ok"'* ]] || fail "API 的 /healthz 没有回答 ok"
+
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$host:443:127.0.0.1" "https://$host/" 2>/dev/null) || true
+case $code in
+    2?? | 3?? | 401) ;;
+    *) fail "https://$host/ 回答 ${code:-000}" ;;
+esac
+
+end=$(timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$host" < /dev/null 2>/dev/null |
+    openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+if [ -n "$end" ]; then
+    days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+    [ "$days" -ge "$MIN_CERT_DAYS" ] || fail "https 证书 $days 天后到期"
+else
+    fail "读不到 https 证书"
+fi
+
+latest=$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '%T@ %f\n' 2>/dev/null | sort -n | tail -n 1)
+if [ -z "$latest" ]; then
+    fail "还没有备份"
+else
+    hours=$(( ($(date +%s) - ${latest%%.*}) / 3600 ))
+    [ "$hours" -lt "$MAX_BACKUP_AGE_HOURS" ] || fail "最近一次备份在 $hours 小时前"
+fi
+
+used=$(df --output=pcent / | tail -n 1 | tr -dc 0-9)
+[ "$used" -lt "$MAX_DISK_PERCENT" ] || fail "磁盘已用 $used%"
+
+status=ok
+listed='[]'
+if [ ${#failures[@]} -gt 0 ]; then
+    status=fail
+    listed=$(printf '%s\n' "${failures[@]}" | jq -R . | jq -cs .)
+fi
+mkdir -p "$STATE"
+previous=$(jq -c '[.status, .failures]' "$STATE/health.json" 2>/dev/null) || previous=
+jq -n --arg checked_at "$(date -Is)" --arg status "$status" --argjson failures "$listed" \
+    --arg latest_backup "${latest#* }" --arg disk_used "$used%" \
+    '{checked_at: $checked_at, status: $status, failures: $failures, latest_backup: $latest_backup, disk_used: $disk_used}' \
+    > "$STATE/health.json.new"
+chmod 0644 "$STATE/health.json.new"
+mv "$STATE/health.json.new" "$STATE/health.json"
+
+if [ "$previous" != "$(jq -c '[.status, .failures]' "$STATE/health.json")" ]; then
+    if [ "$status" = ok ] && [ -z "$previous" ]; then
+        message="Fabric 健康检查开始运行，一切正常（$(hostname)）"
+    elif [ "$status" = ok ]; then
+        message="Fabric 恢复正常（$(hostname)）"
+    else
+        joined=$(printf '%s；' "${failures[@]}")
+        message="Fabric 健康检查失败（$(hostname)）：${joined%；}"
+    fi
+    echo "$(date -Is) $message"
+    webhook=$(sed -n 's/^ALERT_WEBHOOK_URL=//p' /etc/idp-fabric-ops/alert.env 2>/dev/null | tail -n 1)
+    if [ -n "$webhook" ]; then
+        jq -n --arg content "$message" '{msgtype: "text", text: {content: $content}}' |
+            curl -fsS --max-time 10 -H 'Content-Type: application/json' -d @- "$webhook" > /dev/null ||
+            echo "$(date -Is) the webhook did not take the message"
+    fi
+fi
+exit 0

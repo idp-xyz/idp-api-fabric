@@ -49,7 +49,7 @@ F07 将前六份文档固化为可实现、可审查、可测试的工程方案�
 | 并发 | 同 `(target_id, api_asset_id)` Slot 的世代单调，CAS 失败不得静默重试覆盖 | 并发事务测试；Publication Owner 待指派 |
 | 撤销 | AccessBlock 作为源站强制门，撤销不能等待可重建搜索投影 | 撤销后直读、旧缓存、CDN 场景；Security/Operations |
 | 可靠性 | Worker 至少一次；消费幂等、lease fencing、DLQ/人工处置 | 故障注入 + 事件重复执行测试；Operations |
-| 可恢复性 | Metadata / Artifact / Audit 可对账；有已批准 RPO/RTO 和演练 | 备份恢复证据；CR-0004 定了 RPO 24 小时、RTO 1 个工作日，第一次恢复演练 2026-12-16 前完成 |
+| 可恢复性 | Metadata / Artifact / Audit 可对账；有已批准 RPO/RTO 和演练 | 备份恢复证据；CR-0004 定了 RPO 24 小时、RTO 1 个工作日；生产的每日备份、异地副本和健康告警 2026-12-10 起运行，第一次恢复演练同日通过（`tests/acceptance/evidence/restore-drill-prod-20261210t082527z`） |
 | 可理解性 | 内外门户分别记录公开/私有状态、未知传播、错误恢复与操作权限 | F06 角色场景、键盘验收；UX Owner |
 | 可维护性 | 限界上下文独立依赖；生成 DTO 与领域实体分离 | 静态依赖检查 / 代码审查 |
 

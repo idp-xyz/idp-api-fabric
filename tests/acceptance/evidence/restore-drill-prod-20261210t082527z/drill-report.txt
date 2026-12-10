@@ -1,0 +1,51 @@
+2026-12-10T16:25:27+08:00 [+0s] drill fabric-drill-20261210-162527 of /root/backups/idp-api-fabric/20261210-162456
+2026-12-10T16:25:27+08:00 [+0s] PASS backup digests
+2026-12-10T16:25:27+08:00 [+0s] images: public.ecr.aws/docker/library/postgres:16.14, idp-api-fabric:1ea6d89a0253
+2026-12-10T16:25:30+08:00 [+3s] empty database up
+2026-12-10T16:25:31+08:00 [+4s] PASS dump restored
+  1  FRAMEWORK  bento               framework/000001_eventing_store               v0.1.0-rc.2   sha256:71eaecb1597bf0b2048ad80328dd03dea9aa8a8cc4f8eda571907bc9f35b4397
+  2  FABRIC     apicatalog          apicatalog/001_api_asset                      -             sha256:705319ce01506db03d788eca1f067bffccb42d1a2f16bdb4bbb7e02959f7161b
+  3  FABRIC     apicatalog          apicatalog/002_asset_origin                   -             sha256:3b2d38aa75fb1d80cb01ae5b6b5e01a23805d2c2d4c4f07ed9bbcb699ce4ef5f
+  4  FABRIC     contractregistry    contractregistry/001_uploaded_contract_revision  -             sha256:c8ab290f13c27ddd09cdfcfcec3f294db37aa0975ff87b477de1d44b92d77836
+  5  FABRIC     contractregistry    contractregistry/002_git_origin               -             sha256:993b94d7ae7e80ea1c89b54f54db7cbcbd1356b996f60f795d879f5852c4da7a
+  6  FABRIC     contractregistry    contractregistry/003_revision_review_state    -             sha256:46c49ab6224de27c1d7b19b150a74499100dd8109967cb43f0de698c5b2b35aa
+  7  FABRIC     contractregistry    contractregistry/004_immutable_release        -             sha256:e582124c59efc49713b0f085601dd1771a087a9e476db9b04c8857c19a816820
+  8  FABRIC     contractregistry    contractregistry/005_release_from_check       -             sha256:307fea2648ae65af1bf0aac17098a05e98a72c6bcd5ff05cde2f4fb12c8f9b19
+  9  FABRIC     contractregistry    contractregistry/006_open_reviews_withdrawn   -             sha256:96c15d3c46989d98db568d8d9c00605af3d363664b06896d2d275779c9c09b50
+ 10  FABRIC     contractregistry    contractregistry/007_revision_specification   -             sha256:618d1195bfd95f2eabb43743c83d6b971047a4b7d694ff15cedf75beee746c8b
+ 11  FABRIC     platformoperations  platformoperations/001_audit_record           -             sha256:e3d035b38ebf13954311a4f9098deee5deb68fbb2c8b509c6c1d9b39a508ea8b
+ 12  FABRIC     platformoperations  platformoperations/002_audit_read_order       -             sha256:73e249fd1380b616400932d30573b7900de27159b11168f8cca1bff9b2465067
+ 13  FABRIC     policyreview        policyreview/001_check_run                    -             sha256:0db9abfe44d99e1ade79714641311be07891a155dc0c97deb11cda44ade266c1
+ 14  FABRIC     policyreview        policyreview/002_check_compatibility          -             sha256:3557b3deb1f861eb509ecb71b6cddedb477317571c755455abd2970bcc2a6f12
+ 15  FABRIC     policyreview        policyreview/003_review                       -             sha256:36362cafa8a3576c31bf6207e7aeb8b378a263b7f0dd3a692959106d2cb14f23
+ 16  FABRIC     policyreview        policyreview/004_review_decision              -             sha256:2d322be8ed004ec34a93693f83867ff4767fcbe38235d3555c7752224c7845d6
+ 17  FABRIC     policyreview        policyreview/005_supplementary_review         -             sha256:59e8376b1e3bb506e14b210d14ceeb19348caab165ef1f2ef7f13295af49f56f
+ 18  FABRIC     policyreview        policyreview/006_review_queue_order           -             sha256:4e058a4be6105bcc917667aa3057a7901d929a7acbc8e98f8877e7032074b710
+ 19  FABRIC     policyreview        policyreview/007_open_reviews_withdrawn       -             sha256:13c00ae11044726a7a84cc18de1fd2c1595a75531660580e2a7ffe7b1b760e3a
+ 20  FABRIC     productgovernance   productgovernance/001_product_workspace       -             sha256:53cb71ea69c00ba0dae2ac3aa0bf4fdb8d15911f1d6a2cf2385d25abdfbec75c
+ 21  FABRIC     productgovernance   productgovernance/002_workspace_membership    -             sha256:3f618366896a3f567c26429e1e3880667767470c5aed7d5a96d66ce92fb5b519
+ 22  FABRIC     productgovernance   productgovernance/003_role_assignment_revocation  -             sha256:27ac1baf50665af90dd182e595395463b91df7843a68a7306ee232a9306f4355
+ 23  FABRIC     productgovernance   productgovernance/004_list_order              -             sha256:61fce4f98d865f516a236baa0c9836c73852ee3b73ce6a8af4d35a85a8178bf6
+ 24  FABRIC     productgovernance   productgovernance/005_product_audience_config  -             sha256:7292b3c40f6ed7e3c25d08d124ce279c99e96b66d42144780061a8c9d070fc64
+ 25  FABRIC     productgovernance   productgovernance/006_product_brand           -             sha256:f2f5e260c6a293a1487a7754ab4b126012e900e09ba89662c19719969aeab8e8
+ 26  FABRIC     productgovernance   productgovernance/007_reviewer_role           -             sha256:77ec5d8d95cb47c271dbb3447d6815e47c09feecf2280824a695ccfe139a441d
+ 27  FABRIC     productgovernance   productgovernance/008_publication_roles       -             sha256:c209db01278de8096e8cfe51b3cf7d56f15d8bae8510ff99ff3bcc59ee17143b
+ 28  FABRIC     productgovernance   productgovernance/009_auditor_role            -             sha256:64576fb8b984c7640b3ff942263b8e5471976b3e0d0307b8cb003d8fe3b62bcc
+ 29  FABRIC     productgovernance   productgovernance/010_internal_reader         -             sha256:51c58a7ee667b3eaa208e598c1c4fe69f80252b2d2b180a35e3e29298e7c8ca4
+ 30  FABRIC     publication         publication/001_targets_and_slots             -             sha256:306b7bc1d0155ab318f8b2f70e51de0208dcdc768813f6782101e99aedfb0c4b
+ 31  FABRIC     publication         publication/002_gateway_route_targets         -             sha256:1674ad166fbc45a20e53fece797eb04a8c25155541a49e2c0125393f2bd190ed
+ 32  FABRIC     publication         publication/003_clear_own_block               -             sha256:d85387f7152d2a1c9a3f2fed80655b4b8e80b9a8cd2f02f9fd95dd5a27ef7662
+{"time":"2026-12-10T08:25:31.246024169Z","level":"INFO","msg":"migration plan applied","steps":32,"applied_now":0,"framework_version":"v0.1.0-rc.2"}
+{"time":"2026-12-10T08:25:31.252780237Z","level":"INFO","msg":"application privileges granted","role":"fabric_app"}
+2026-12-10T16:25:31+08:00 [+4s] PASS fabric-migrate accepted the restored history
+2026-12-10T16:25:32+08:00 [+5s] PASS fabric-api answered /healthz ok
+2026-12-10T16:25:32+08:00 [+5s] PASS unauthenticated read refused (401)
+2026-12-10T16:25:32+08:00 [+5s] PASS releases without their artifact (0)
+2026-12-10T16:25:32+08:00 [+5s] PASS artifacts whose digest differs (0)
+2026-12-10T16:25:32+08:00 [+5s] PASS slots whose release is missing (0)
+2026-12-10T16:25:32+08:00 [+5s] PASS slots whose generation is not their last operation's (0)
+2026-12-10T16:25:32+08:00 [+5s] PASS slots with a gap in their operations (0)
+2026-12-10T16:25:33+08:00 [+6s] rows: 33 tables, 199 rows restored
+2026-12-10T16:25:33+08:00 [+6s] PASS every table has the rows of the running database
+2026-12-10T16:25:33+08:00 [+6s] timing: dump restored 3s after the start, API ready after 5s
+2026-12-10T16:25:33+08:00 [+6s] RESULT PASS, report /root/backups/idp-api-fabric/drills/20261210-162527.txt

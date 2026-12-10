@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Restores a backup into throwaway containers and checks what came back:
+# idp-fabric-restore-drill [BACKUP_FOLDER]
+#
+# Without an argument it takes the newest backup. The drill touches nothing
+# of the running deployment, which it only reads:
+#
+#  1. checks the digests of the backup (SHA256SUMS);
+#  2. starts a database from the deployment's own image, settings and initdb/
+#     on a network of its own that reaches nothing outside (--internal), and
+#     restores the dump into it;
+#  3. runs fabric-migrate -apply on it, as compose does at every start, which
+#     refuses a migration history it does not know;
+#  4. starts fabric-api on it and waits for /healthz; an unauthenticated read
+#     must be refused with 401;
+#  5. checks what F07 §15.1 asks of a restore: every release has its
+#     artifact and the artifact its digest, every slot's release exists, the
+#     generation of each slot is its last operation's and the operations
+#     have no gap; and compares the rows of every table with the running
+#     database.
+#
+# The worker is never started: it would hand old routes to the gateway. The
+# containers, their volume and the network are removed at the end, whatever
+# happened. The report goes to <backup root>/drills/<time>.txt and the exit
+# status is 0 only if every check passed. Run as root.
+set -euo pipefail
+umask 077
+
+DEPLOY=${FABRIC_DEPLOY:-/opt/idp-api-fabric}
+ROOT=${FABRIC_BACKUP_ROOT:-/root/backups/idp-api-fabric}
+LIVE=${FABRIC_DB_CONTAINER:-idp-api-fabric-postgres-1}
+
+backup=${1:-$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' | sort | tail -n 1)}
+[ -n "$backup" ] && [ -f "$backup/fabric.dump" ] || { echo "no backup to restore" >&2; exit 2; }
+
+ts=$(date +%Y%m%d-%H%M%S)
+name=fabric-drill-$ts
+work=$(mktemp -d)
+mkdir -p "$ROOT/drills"
+report="$ROOT/drills/$ts.txt"
+cleanup() {
+    docker rm -f -v "$name-api" "$name-postgres" > /dev/null 2>&1 || true
+    docker network rm "$name" > /dev/null 2>&1 || true
+    rm -rf "$work"
+}
+trap cleanup EXIT
+exec > >(tee "$report") 2>&1
+
+started=$(date +%s)
+say() { echo "$(date -Is) [+$(( $(date +%s) - started ))s] $*"; }
+failed=0
+check() { # check NAME EXPECTED ACTUAL
+    if [ "$2" = "$3" ]; then say "PASS $1 ($3)"; else say "FAIL $1: expected $2, found $3"; failed=1; fi
+}
+drill_sql() { docker exec -i "$name-postgres" psql -U fabric -d fabric -v ON_ERROR_STOP=1 -At -F ' ' "$@"; }
+live_sql() { docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' "$LIVE" psql -U fabric -d fabric -v ON_ERROR_STOP=1 -At -F ' ' "$@"; }
+
+say "drill $name of $backup"
+(cd "$backup" && sha256sum --quiet -c SHA256SUMS) && say "PASS backup digests" || { say "FAIL backup digests"; exit 1; }
+
+# The deployment's resolved settings, secrets included: they stay in $work.
+docker compose --project-directory "$DEPLOY" -f "$DEPLOY/compose.yaml" config --format json > "$work/config.json"
+envfile() { jq -r --arg s "$1" '.services[$s].environment | to_entries[] | "\(.key)=\(.value // "")"' "$work/config.json" > "$work/$1.env"; }
+envfile postgres
+envfile migrate
+envfile api
+postgres_image=$(jq -r '.services.postgres.image' "$work/config.json")
+fabric_image=$(jq -r '.services.api.image' "$work/config.json")
+say "images: $postgres_image, $fabric_image"
+
+docker network create --internal "$name" > /dev/null
+docker run -d --name "$name-postgres" --network "$name" --network-alias postgres \
+    --env-file "$work/postgres.env" -v "$DEPLOY/initdb:/docker-entrypoint-initdb.d:ro" \
+    "$postgres_image" > /dev/null
+for _ in $(seq 120); do
+    docker exec "$name-postgres" pg_isready -q -h 127.0.0.1 -U fabric -d fabric && break
+    sleep 1
+done
+docker exec "$name-postgres" pg_isready -q -h 127.0.0.1 -U fabric -d fabric || { say "FAIL the database did not start"; exit 1; }
+say "empty database up"
+
+docker exec -i "$name-postgres" pg_restore -U fabric -d fabric --exit-on-error --single-transaction < "$backup/fabric.dump"
+restored=$(date +%s)
+say "PASS dump restored"
+
+hardened=(--network "$name" --read-only --cap-drop ALL --security-opt no-new-privileges:true)
+if docker run --rm --name "$name-migrate" "${hardened[@]}" --env-file "$work/migrate.env" \
+    --entrypoint /usr/local/bin/fabric-migrate "$fabric_image" -apply -grant-to fabric_app; then
+    say "PASS fabric-migrate accepted the restored history"
+else
+    say "FAIL fabric-migrate"; exit 1
+fi
+
+docker run -d --name "$name-api" "${hardened[@]}" --env-file "$work/api.env" \
+    --entrypoint /usr/local/bin/fabric-api "$fabric_image" > /dev/null
+probe() { # probe PATH: the status line and body of a GET, sent from the database container
+    docker exec "$name-postgres" bash -c "exec 3<>/dev/tcp/$name-api/8080 && printf 'GET $1 HTTP/1.0\r\nHost: drill\r\n\r\n' >&3 && timeout 5 cat <&3" 2> /dev/null | tr -d '\r'
+}
+ready=
+for _ in $(seq 60); do
+    if probe /healthz | grep -q '"ok"'; then ready=$(date +%s); break; fi
+    [ "$(docker inspect -f '{{.State.Running}}' "$name-api")" = true ] || break
+    sleep 1
+done
+if [ -n "$ready" ]; then
+    say "PASS fabric-api answered /healthz ok"
+else
+    say "FAIL fabric-api did not come up"; docker logs --tail 30 "$name-api"; exit 1
+fi
+check "unauthenticated read refused" 401 "$(probe /v1/caller | head -n 1 | cut -d' ' -f2)"
+
+consistency='
+SELECT count(*) FROM contractregistry.contract_release r LEFT JOIN contractregistry.release_artifact a USING (artifact_digest) WHERE a.artifact_digest IS NULL;
+SELECT count(*) FROM contractregistry.release_artifact WHERE artifact_digest <> '"'"'sha256:'"'"' || encode(sha256(payload), '"'"'hex'"'"');
+SELECT count(*) FROM publication.slot s LEFT JOIN contractregistry.contract_release r ON r.release_id = s.active_release_id WHERE s.active_release_id IS NOT NULL AND r.release_id IS NULL;
+SELECT count(*) FROM publication.slot s LEFT JOIN (SELECT slot_id, max(generation) AS g FROM publication.operation GROUP BY slot_id) o USING (slot_id) WHERE s.generation <> coalesce(o.g, 0);
+SELECT count(*) FROM (SELECT slot_id FROM publication.operation GROUP BY slot_id HAVING count(*) <> max(generation)) gaps;
+'
+mapfile -t found < <(drill_sql <<< "$consistency")
+check "releases without their artifact" 0 "${found[0]}"
+check "artifacts whose digest differs" 0 "${found[1]}"
+check "slots whose release is missing" 0 "${found[2]}"
+check "slots whose generation is not their last operation's" 0 "${found[3]}"
+check "slots with a gap in their operations" 0 "${found[4]}"
+
+counting="SELECT string_agg(format('SELECT %L, count(*) FROM %I.%I', table_schema || '.' || table_name, table_schema, table_name), ' UNION ALL ' ORDER BY table_schema, table_name) FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema')"
+drill_sql -c "$(drill_sql -c "$counting")" | sort > "$work/drill.rows"
+live_sql -c "$(live_sql -c "$counting")" | sort > "$work/live.rows"
+say "rows: $(wc -l < "$work/drill.rows") tables, $(awk '{n += $2} END {print n}' "$work/drill.rows") rows restored"
+if diff -u "$work/live.rows" "$work/drill.rows" > "$work/rows.diff"; then
+    say "PASS every table has the rows of the running database"
+else
+    say "DIFF tables that changed since the backup (running database first, restored second):"
+    grep -E '^[-+][^-+]' "$work/rows.diff" || true
+fi
+
+say "timing: dump restored $(( restored - started ))s after the start, API ready after $(( ready - started ))s"
+if [ "$failed" -eq 0 ]; then say "RESULT PASS, report $report"; else say "RESULT FAIL, report $report"; exit 1; fi
