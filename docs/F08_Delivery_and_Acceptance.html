@@ -331,6 +331,7 @@
 <li>这些是部署和实现的事实，不是验收：里程碑、AC 和 DC 的执行状态仍是 <code>NOT_RUN</code>。仓库里没有这次部署的 §14 Go/No-Go 记录。</li>
 </ul>
 <p><strong>2026-12-09 补记</strong>：WP-01 改为 <code>IMPLEMENTED</code>。按 <a href="../decisions/CR-0004.md">CR-0004</a>，项目以单人项目在内部使用范围内采用：老板确认采用范围、风险等级、上线追认、恢复目标和兼任的角色（2026-12-09，微信答复同意），其余由项目开发负责人决定。CR-0004 追认 2026-12-03 起的内部上线，并记下没有备份和监控的缺口，2026-12-16 前补齐。管理 API 0.43.0 起，建立阻断的人也可以解除它。这仍不是 §14 的 Go/No-Go 记录：门禁、里程碑、AC 和 DC 的执行状态仍是 <code>NOT_RUN</code>。</p>
+<p><strong>2026-12-10 补记</strong>：CR-0004 第 4 条的备份、告警和第一次恢复演练已在生产主机上完成，每一步经负责人同意。数据库每天 03:47 备份，保留 14 天；负责人的电脑每周一拉一份到主机以外，保留 8 周，不含密钥；健康检查每 5 分钟一次，失败时在负责人电脑上弹通知，电脑关机时收不到。恢复演练用临时容器恢复当天的备份，迁移历史、API 启动、制品与发布槽位的一致性和逐表行数全部通过，从开始到 API 可用 5 秒，记录在 <a href="../tests/acceptance/evidence/restore-drill-prod-20261210t082527z/README.md"><code>tests/acceptance/evidence/restore-drill-prod-20261210t082527z</code></a>，证据等级 E4。脚本在 <code>deployments/compose/ops/</code>。OD-08-06 仍是 <code>OPEN</code>：容量阈值和保留策略还没有定；MS-09 仍是 <code>NO_GO</code>。</p>
 <p>需求追溯（<code>F08_delivery_trace.csv</code>）的 <code>delivery_status</code> 仍是设计期的 <code>NOT_IMPLEMENTED</code>，逐条核对后再改；在那之前，实现进度以本表为准。</p>
 <blockquote>
 <p><strong>先验限制</strong>：WP-01 至 WP-09 允许在隔离的非生产环境完成 MVP 验收；计划生产运行时，WP-12 的相关安全/备份/值守和批准前提不可豁免。V1 的真实 Sandbox 首调、Developer Application 管理不作为 MVP 已实现能力。</p>

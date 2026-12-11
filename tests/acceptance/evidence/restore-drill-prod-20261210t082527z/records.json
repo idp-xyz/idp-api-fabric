@@ -1,0 +1,70 @@
+[
+  {
+    "schema_version": "1.0",
+    "template": "F08_EVIDENCE_RECORD",
+    "evidence_id": "RESTORE-DRILL-PROD-20261210T082527Z-01",
+    "scenario_id": "AT-10",
+    "requirement_refs": [
+      "FR-065",
+      "FR-066",
+      "NFR-09"
+    ],
+    "standard_id": "IDP-SCG-STD-001",
+    "gate_ids": [
+      "STD-CP5"
+    ],
+    "source_commit": "1ea6d89a02538491d3cbb54a3a63a39113fd5e25",
+    "artifact_digest": null,
+    "config_digest": "sha256:6ca30ade1c3658c3eef5fdd699d7d31cdc7fbd99ea3252e9c93e5c752913da36",
+    "policy_digest": null,
+    "release_id": null,
+    "publication_slot_id": null,
+    "slot_generation": null,
+    "environment": {
+      "kind": "PROD",
+      "name": "fabric.idp.xyz",
+      "location": "生产主机上的临时容器 fabric-drill-*，独立的 --internal 网络",
+      "is_production": true,
+      "synthetic_contract": false,
+      "dependency_versions": {
+        "fabric_image": "idp-api-fabric:1ea6d89a0253",
+        "management_api": "0.43.0",
+        "postgresql": "public.ecr.aws/docker/library/postgres:16.14",
+        "docker_compose": "2.40.3"
+      }
+    },
+    "tool_versions": {
+      "idp-fabric-backup": "deployments/compose/ops/idp-fabric-backup",
+      "idp-fabric-restore-drill": "deployments/compose/ops/idp-fabric-restore-drill",
+      "pg_dump": "16.14"
+    },
+    "executor": "Claude Code",
+    "reviewer": null,
+    "approver": null,
+    "approval_at": null,
+    "started_at": "2026-12-10T08:25:27Z",
+    "finished_at": "2026-12-10T08:25:33Z",
+    "expected": "生产备份能恢复成可用的 Fabric：摘要一致，迁移历史完整，API 能启动，制品、发布槽位和操作记录一致，每张表的行数与运行中的库相同；恢复时间在 RTO 1 个工作日以内（CR-0004 第 4 条，F07 §15.1）。",
+    "observed": "备份 20261210-162456（fabric.dump 169747 字节，SHA-256 4cbdc1fa…）摘要一致。导入 4 秒完成；fabric-migrate 认得 32 步迁移，补做 0 步；fabric-api 5 秒内 /healthz 回答 ok，不带令牌的请求返回 401。缺制品的 Release、摘要不符的制品、Release 不存在的槽位、代数与最后一次操作不符的槽位、操作有缺口的槽位都是 0。33 张表共 199 行，与运行中的库逐表一致。临时容器和网络已删除，运行中的服务没有改动。",
+    "evidence_level_required": "E4",
+    "evidence_level_obtained": "E4",
+    "result": "PASS",
+    "evidence_refs": [
+      "drill-report.txt",
+      "README.md"
+    ],
+    "validity": {
+      "scope_product": "Fabric 内部部署（IDP Egress、IDP TMS）",
+      "scope_audience": "INTERNAL",
+      "scope_environment": "PRODUCTION",
+      "expiry_at": null,
+      "retest_triggers": [
+        "deployment_change",
+        "migration_added",
+        "postgres_image_change",
+        "backup_script_change"
+      ]
+    },
+    "notes": "按 CR-0004 第 4 条做的第一次恢复演练。生产主机上的改动经项目开发负责人同意（2026-12-10）；按 CR-0004 第 5 条，AI 不担任角色、不批准，审核和批准字段留空。同日在临时容器里另外验证了「在原有实例里删库重建再导入」的恢复路径。"
+  }
+]

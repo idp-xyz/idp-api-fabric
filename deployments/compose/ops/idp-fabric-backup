@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Backs up a Fabric deployment once (CR-0004 decision 4): idp-fabric-backup
+#
+# Each run makes one folder under the backup root, named by its time:
+#
+#   fabric.dump      the database fabric, as pg_dump writes it (custom format)
+#   config.tar.gz    the deployment's settings without its secrets: .env,
+#                    compose.yaml, initdb/, oauth2-proxy.yaml, README.md
+#   secrets.tar.gz   secrets/, so that the deployment can be put back on this
+#                    host as it was
+#   SHA256SUMS       the digests of the three
+#
+# A folder appears under its name only when all of it was written and the
+# dump reads back; a run that fails leaves .partial-<time> and exits 1, and
+# the health check reports a backup that is too old. Folders older than
+# KEEP_DAYS are removed. The weekly copy off the host takes the dump and
+# config.tar.gz, never the secrets: they can be drawn again (init-secrets.sh,
+# gateway-csr.sh). The database holds every release artifact, so nothing else
+# needs a backup. Run as root, from cron (idp-fabric-ops.cron).
+set -euo pipefail
+umask 077
+
+ROOT=${FABRIC_BACKUP_ROOT:-/root/backups/idp-api-fabric}
+DEPLOY=${FABRIC_DEPLOY:-/opt/idp-api-fabric}
+KEEP_DAYS=${FABRIC_BACKUP_KEEP_DAYS:-14}
+DB=${FABRIC_DB_CONTAINER:-idp-api-fabric-postgres-1}
+
+say() { echo "$(date -Is) $*"; }
+
+exec 9> /run/idp-fabric-backup.lock
+flock -n 9 || { say "another backup is running"; exit 0; }
+
+ts=$(date +%Y%m%d-%H%M%S)
+out="$ROOT/.partial-$ts"
+mkdir -p "$out"
+fail=0
+
+dump="$out/fabric.dump"
+if docker exec "$DB" pg_dump -U fabric -Fc fabric > "$dump" && [ -s "$dump" ]; then
+    tables=$(docker exec -i "$DB" pg_restore --list < "$dump" | grep -c 'TABLE DATA' || true)
+    if [ "$tables" -gt 0 ]; then
+        say "ok database $(stat -c %s "$dump") bytes, $tables tables"
+    else
+        say "FAILED database: the dump does not read back"; fail=1
+    fi
+else
+    say "FAILED database: pg_dump"; fail=1
+fi
+
+settings=(.env compose.yaml initdb oauth2-proxy.yaml)
+[ -e "$DEPLOY/README.md" ] && settings+=(README.md)
+if tar -C "$DEPLOY" -czf "$out/config.tar.gz" "${settings[@]}"; then
+    say "ok config $(stat -c %s "$out/config.tar.gz") bytes"
+else
+    say "FAILED config"; fail=1
+fi
+if tar -C "$DEPLOY" -czf "$out/secrets.tar.gz" secrets; then
+    say "ok secrets $(stat -c %s "$out/secrets.tar.gz") bytes"
+else
+    say "FAILED secrets"; fail=1
+fi
+
+if [ "$fail" -eq 0 ]; then
+    (cd "$out" && sha256sum fabric.dump config.tar.gz secrets.tar.gz > SHA256SUMS)
+    mv "$out" "$ROOT/$ts"
+    find "$ROOT" -mindepth 1 -maxdepth 1 -type d \( -name '20*' -o -name '.partial-*' \) \
+        -mtime +"$KEEP_DAYS" -exec rm -rf {} +
+    say "backup complete: $ROOT/$ts"
+else
+    say "backup INCOMPLETE, kept at $out"
+    exit 1
+fi
