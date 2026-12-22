@@ -32,13 +32,46 @@ export function noteParts(note = "") {
   return { limits, note: "" };
 }
 
+// The limits the reference gives as data. The format of the value itself is
+// left out, because its type already names it; that of an item is not.
+function limitWords(given, item = false) {
+  if (!given) return [];
+  const words = [];
+  const say = (value, before, after = "") => {
+    if (value != null) words.push(before + value + after);
+  };
+  if (item && given.format) say(given.format, "格式 ");
+  if (item && given.const != null) say(given.const || '""', "固定值 ");
+  if (item && given.enum?.length) say(given.enum.join(" | "), "枚举值 ");
+  say(given.min_length, "最短 ");
+  say(given.max_length, "最长 ");
+  if (given.pattern) say(given.pattern, "正则 ");
+  say(given.minimum, "≥ ");
+  say(given.exclusive_minimum, "> ");
+  say(given.maximum, "≤ ");
+  say(given.exclusive_maximum, "< ");
+  say(given.multiple_of, "", " 的倍数");
+  say(given.min_items, "至少 ", " 项");
+  say(given.max_items, "至多 ", " 项");
+  if (given.unique_items) words.push("元素不重复");
+  if (given.default != null) say(given.default || '""', "默认值 ");
+  return [...words, ...limitWords(given.items, true).map(word => "元素：" + word)];
+}
+
+// A value too long to show is cut; the digest says whether the whole differs.
+const limitDigest = given => given ? [given.digest, limitDigest(given.items)].filter(Boolean).join(" ") : "";
+
 function parameterRow(parameter) {
   const limits = [];
-  if (parameter.minimum != null) limits.push("≥ " + parameter.minimum);
-  if (parameter.maximum != null) limits.push("≤ " + parameter.maximum);
+  const given = parameter.limits;
+  // A bound the value may not reach is said once, as that.
+  if (parameter.minimum != null && !(given?.exclusive_minimum >= parameter.minimum)) limits.push("≥ " + parameter.minimum);
+  if (parameter.maximum != null && !(given?.exclusive_maximum <= parameter.maximum)) limits.push("≤ " + parameter.maximum);
   if (parameter.default != null) limits.push("默认值 " + shown(parameter.default));
   if (parameter.enum?.length) limits.push("枚举值 " + parameter.enum.join(" | "));
+  limits.push(...limitWords(given));
   return {
+    digest: limitDigest(given),
     key: parameter.name, parent: "", name: parameter.name, depth: 0, type: parameter.type || "",
     required: Boolean(parameter.required), description: parameter.description || "", limits, note: "",
   };
@@ -70,7 +103,7 @@ export function bodyRows(fields = []) {
       key: key || "$", parent: depth ? parent || "$" : "", name: field.name || "", depth, type: field.type,
       // "one of #1" names a choice, which is neither required nor optional.
       required: !depth || / of #\d+$/.test(field.name || "") ? null : Boolean(field.required),
-      description: field.description || "", limits, note,
+      description: field.description || "", limits: [...limits, ...limitWords(field.limits)], note, digest: limitDigest(field.limits),
     });
   }
   return { rows, closing };
@@ -122,7 +155,15 @@ function rowDifferences(before, after) {
   compare("类型", before.type, after.type);
   compare("必填", requiredWord(before.required), requiredWord(after.required));
   compare("说明", before.description, after.description);
-  compare("限制", [...before.limits, before.note].filter(Boolean).join("；"), [...after.limits, after.note].filter(Boolean).join("；"));
+  // Only the limits that differ are said, not those both have.
+  const limitsOf = row => [...row.limits, row.note].filter(Boolean);
+  const without = (row, other) => limitsOf(row).filter(limit => !limitsOf(other).includes(limit)).join("；");
+  const [lost, gained] = [without(before, after), without(after, before)];
+  compare("限制", lost, gained);
+  // Two cut values can read the same and differ, whatever else changed.
+  if ((before.digest || "") !== (after.digest || "") && (!lost && !gained || before.digest && after.digest)) {
+    differences.push({ label: "限制", before: "过长、未全部显示的值", after: "有变化" });
+  }
   return differences;
 }
 

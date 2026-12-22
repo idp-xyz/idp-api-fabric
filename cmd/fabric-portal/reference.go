@@ -27,7 +27,7 @@ func readRevisionReference(body io.Reader) (reference.Document, error) {
 	if err := json.Unmarshal(data, &source); err != nil {
 		return reference.Document{}, err
 	}
-	return reference.Read(source, "")
+	return reference.ReadWithLimits(source)
 }
 
 // renderRevisionReference replaces a revision source with its reference and
