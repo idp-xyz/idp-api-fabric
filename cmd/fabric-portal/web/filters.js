@@ -46,7 +46,8 @@ export function filterBar({ label, search = null, filters = [], tools = [], clea
     element,
     // update says how many filters are in force.
     update(count) {
-      reset.hidden = !count;
+      // A range has its own way to clear it: alone, it needs no second one.
+      reset.hidden = !count || count === 1 && Boolean(element.querySelector(".date-range.set"));
       fold.querySelector("span").textContent = count ? "筛选（" + count + "）" : "筛选";
     },
   };

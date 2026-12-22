@@ -17,9 +17,9 @@ export function readQuery(parts) {
 }
 
 // writeQuery is the hash of a path and a query. An empty value is left out.
+// "=" and ":" are allowed in a fragment and stay readable.
 export function writeQuery(path, query = {}) {
-  const parts = [...path, ...Object.entries(query)
-    .filter(([, value]) => value !== undefined && value !== null && value !== "")
-    .map(([name, value]) => name + "=" + value)];
-  return "#" + parts.map(encodeURIComponent).join("/");
+  const named = Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .map(([name, value]) => name + "=" + encodeURIComponent(value).replaceAll("%3A", ":"));
+  return "#" + [...path.map(encodeURIComponent), ...named].join("/");
 }
