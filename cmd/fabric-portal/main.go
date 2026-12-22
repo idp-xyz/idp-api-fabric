@@ -152,6 +152,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		asset + "/publications",
 		product + "/release-board",
 		product + "/activity",
+		product + "/access-blocks",
 		product + "/publication-targets",
 		target,
 		target + "/assets",

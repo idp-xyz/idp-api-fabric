@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 
 	"go.idp.xyz/idp-api-fabric/internal/publication/domain"
 	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
@@ -179,4 +180,55 @@ func (s *Publication) ListBlocks(ctx context.Context, request domain.Request, af
 		return err
 	})
 	return result, s.refused(ctx, request, "security.block.read", "AccessBlock", err)
+}
+
+type ProductBlockPage struct {
+	Items []domain.AccessBlock
+	Next  *ports.BlockPosition
+}
+
+// ListProductBlocks reads the access blocks on every target of the product,
+// newest first, to whoever ListBlocks reads those of one target to. A range
+// of time that ends where it begins or before is looked at once the caller is
+// known to read them.
+func (s *Publication) ListProductBlocks(ctx context.Context, request domain.Request, filter ports.BlockFilter,
+	after *ports.BlockPosition, limit int) (ProductBlockPage, error) {
+	if limit < 1 || limit > 100 {
+		return ProductBlockPage{}, domain.ErrInvalid
+	}
+	var result ProductBlockPage
+	err := s.deps.Transactions.WithinTransaction(ctx, func(tx context.Context) error {
+		if err := s.deps.Authority.ReadBlocks(tx, request); err != nil {
+			return err
+		}
+		var err error
+		if filter.Since, filter.Until, err = timeRange(filter.Since, filter.Until); err != nil {
+			return err
+		}
+		items, err := s.deps.Store.ProductBlocks(tx, request.ProductID, filter, after, limit+1)
+		if len(items) > limit {
+			last := items[limit-1]
+			result.Next, items = &ports.BlockPosition{At: last.CreatedAt, ID: last.ID}, items[:limit]
+		}
+		result.Items = items
+		return err
+	})
+	return result, s.refused(ctx, request, "security.block.read", "AccessBlock", err)
+}
+
+// timeRange cuts the ends of a range to the microsecond the store keeps, and
+// refuses one that ends where it begins or before.
+func timeRange(since, until *time.Time) (*time.Time, *time.Time, error) {
+	cut := func(instant *time.Time) *time.Time {
+		if instant == nil {
+			return nil
+		}
+		at := instant.UTC().Truncate(time.Microsecond)
+		return &at
+	}
+	since, until = cut(since), cut(until)
+	if since != nil && until != nil && !since.Before(*until) {
+		return nil, nil, domain.ErrInvalid
+	}
+	return since, until, nil
 }

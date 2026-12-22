@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	catalog "go.idp.xyz/idp-api-fabric/internal/apicatalog/application"
 	registrydomain "go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
@@ -181,6 +182,15 @@ func (w workbench) disabled(ctx context.Context, product string, targets []publi
 	return disabled, nil
 }
 
+// stored is an end of a range of time cut to the microsecond the store keeps.
+func stored(instant *time.Time) *time.Time {
+	if instant == nil {
+		return nil
+	}
+	at := instant.UTC().Truncate(time.Microsecond)
+	return &at
+}
+
 // gathered are facts of one page as their contexts gave them, with the
 // releases and revisions they name and do not describe yet.
 type gathered struct {
@@ -206,6 +216,10 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 	if err != nil {
 		return none, err
 	}
+	since, until := stored(query.OccurredSince), stored(query.OccurredBefore)
+	if since != nil && until != nil && !since.Before(*until) {
+		return none, publicationdomain.ErrInvalid
+	}
 	readsReleases, err := w.releaseReaders(ctx, query.Request)
 	if err != nil {
 		return none, err
@@ -228,6 +242,9 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 		}
 	}
 	wanted := func(kind httptransport.ProductActivityKind) bool { return query.Kind == "" || query.Kind == kind }
+	// Nobody is said to have performed an import, a check or a failed route,
+	// so none of them is anybody's.
+	byAnyone := query.PerformedBy == httptransport.Principal{}
 	got := gathered{previous: map[string]string{}}
 	var before *registryports.Position
 	var checkedBefore *checkports.Position
@@ -239,8 +256,8 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 	}
 	limit := size + 1
 
-	if wanted(httptransport.ProductActivityKindREVISIONIMPORTED) {
-		revisions, err := w.registry.Imported(ctx, product, revisioned, before, limit)
+	if byAnyone && wanted(httptransport.ProductActivityKindREVISIONIMPORTED) {
+		revisions, err := w.registry.Imported(ctx, product, revisioned, since, until, before, limit)
 		if err != nil {
 			return none, err
 		}
@@ -251,8 +268,8 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 			})
 		}
 	}
-	if wanted(httptransport.ProductActivityKindCHECKCOMPLETED) {
-		checks, err := w.checks.Completed(ctx, product, checked, checkedBefore, limit)
+	if byAnyone && wanted(httptransport.ProductActivityKindCHECKCOMPLETED) {
+		checks, err := w.checks.Completed(ctx, product, checked, since, until, checkedBefore, limit)
 		if err != nil {
 			return none, err
 		}
@@ -265,7 +282,8 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 		}
 	}
 	if wanted(httptransport.ProductActivityKindRELEASEPREPARED) {
-		releases, err := w.registry.Prepared(ctx, product, released, before, limit)
+		releases, err := w.registry.Prepared(ctx, product, released, since, until,
+			registrydomain.Principal(query.PerformedBy), before, limit)
 		if err != nil {
 			return none, err
 		}
@@ -277,9 +295,10 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 		}
 	}
 	operations := wanted(httptransport.ProductActivityKindPUBLICATIONCHANGED)
-	failures := wanted(httptransport.ProductActivityKindROUTEFAILED)
+	failures := byAnyone && wanted(httptransport.ProductActivityKindROUTEFAILED)
 	if operations || failures {
-		changed, failed, err := w.publications.Facts(ctx, publicationRequestIn(query.Request), ids, operations, failures, changedBefore, limit)
+		changed, failed, err := w.publications.Facts(ctx, publicationRequestIn(query.Request), ids, operations, failures,
+			publicationports.FactFilter{Since: since, Until: until, By: publicationdomain.Principal(query.PerformedBy)}, changedBefore, limit)
 		if err != nil {
 			return none, err
 		}

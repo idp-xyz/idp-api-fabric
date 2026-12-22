@@ -892,6 +892,21 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `reference_cycle` | 引用成环 |
 | `reference_too_deep` | 引用链超过 16 层 |
 
+### 11.21 动态的时间和操作人筛选、产品级访问阻断列表（ADR-0013，0.47.0）
+
+本节记录管理 API 0.47.0 的变更，决定见 [ADR-0013](../decisions/ADR-0013.md)，权限见 F05 §6.24。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `GET /v1/products/{product_id}/activity`（`listProductActivity`） | 在 §11.20 的参数之外，可选 `occurred_since`、`occurred_before`、`performed_by_issuer`、`performed_by_subject` | 同 §11.20 |
+| `GET /v1/products/{product_id}/access-blocks`（`listProductAccessBlocks`） | 可选 `status`（`BLOCK_ACTIVE`、`CLEARED`）、`target_id`、`api_asset_id`、`release_id`、`created_since`、`created_before`、`page_size`（1–100，默认 50）、`page_token` | 200：`items`（`AccessBlock`，新的在前）、可选 `next_page_token` |
+
+- **时间范围。** `…_since` 含、`…_before` 不含，截到微秒；起不早于止答 422 `REQUEST_UNPROCESSABLE`。与 `listAuditRecords` 相同。
+- **操作人。** 两个参数可单独或一起给，按原值比较。只列 `performed_by` 匹配的事实：`REVISION_IMPORTED`、`CHECK_COMPLETED`、`ROUTE_FAILED` 没有 `performed_by`，这时不出现。
+- **翻页。** 筛选在分页之前；跟随 `page_token` 时保持筛选不变。不返回总数。
+- **阻断列表。** 含文档目标和网关路由目标上的阻断，同一时刻按 `access_block_id` 倒序。`api_asset_id`、`release_id` 只匹配阻断自己写明的值：整个目标或整个资产的阻断虽然盖住某个 Release，并不写它。不属于这个产品的 `target_id` 得到空列表。`listAccessBlocks` 不变，仍按代数翻页。
+- **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

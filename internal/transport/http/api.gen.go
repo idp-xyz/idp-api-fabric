@@ -1086,6 +1086,24 @@ func (e WorkspaceRole) Valid() bool {
 	}
 }
 
+// Defines values for ListProductAccessBlocksParamsStatus.
+const (
+	ListProductAccessBlocksParamsStatusBLOCKACTIVE ListProductAccessBlocksParamsStatus = "BLOCK_ACTIVE"
+	ListProductAccessBlocksParamsStatusCLEARED     ListProductAccessBlocksParamsStatus = "CLEARED"
+)
+
+// Valid indicates whether the value is a known member of the ListProductAccessBlocksParamsStatus enum.
+func (e ListProductAccessBlocksParamsStatus) Valid() bool {
+	switch e {
+	case ListProductAccessBlocksParamsStatusBLOCKACTIVE:
+		return true
+	case ListProductAccessBlocksParamsStatusCLEARED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAssetsParamsReleasePending.
 const (
 	ListAssetsParamsReleasePendingTrue ListAssetsParamsReleasePending = true
@@ -2245,6 +2263,14 @@ type Product struct {
 // ProductStatus A suspended product takes no new work; what it holds is kept
 type ProductStatus string
 
+// ProductAccessBlockList defines model for ProductAccessBlockList.
+type ProductAccessBlockList struct {
+	Items []AccessBlock `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
 // ProductActivity defines model for ProductActivity.
 type ProductActivity struct {
 	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
@@ -2854,11 +2880,48 @@ type ListProductsParams struct {
 	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
 }
 
+// ListProductAccessBlocksParams defines parameters for ListProductAccessBlocks.
+type ListProductAccessBlocksParams struct {
+	Status *ListProductAccessBlocksParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// TargetID Only the blocks on this publication or gateway route target
+	TargetID   *Identifier `form:"target_id,omitempty" json:"target_id,omitempty"`
+	APIAssetID *Identifier `form:"api_asset_id,omitempty" json:"api_asset_id,omitempty"`
+	ReleaseID  *Identifier `form:"release_id,omitempty" json:"release_id,omitempty"`
+
+	// CreatedSince Only the blocks placed at this instant or after it
+	CreatedSince *time.Time `form:"created_since,omitempty" json:"created_since,omitempty"`
+
+	// CreatedBefore Only the blocks placed before this instant
+	CreatedBefore *time.Time `form:"created_before,omitempty" json:"created_before,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListProductAccessBlocksParamsStatus defines parameters for ListProductAccessBlocks.
+type ListProductAccessBlocksParamsStatus string
+
 // ListProductActivityParams defines parameters for ListProductActivity.
 type ListProductActivityParams struct {
 	WorkspaceID *Identifier          `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
 	APIAssetID  *Identifier          `form:"api_asset_id,omitempty" json:"api_asset_id,omitempty"`
 	Kind        *ProductActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// OccurredSince Only the facts of this instant or after it
+	OccurredSince *time.Time `form:"occurred_since,omitempty" json:"occurred_since,omitempty"`
+
+	// OccurredBefore Only the facts before this instant
+	OccurredBefore *time.Time `form:"occurred_before,omitempty" json:"occurred_before,omitempty"`
+
+	// PerformedByIssuer Only the facts performed by principals under this issuer. It is asked for alone, or with performed_by_subject.
+	PerformedByIssuer *Reference `form:"performed_by_issuer,omitempty" json:"performed_by_issuer,omitempty"`
+
+	// PerformedBySubject Only the facts performed by this subject, under any issuer unless performed_by_issuer says which
+	PerformedBySubject *Reference `form:"performed_by_subject,omitempty" json:"performed_by_subject,omitempty"`
 
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
@@ -3210,6 +3273,9 @@ type ServerInterface interface {
 	// GetProduct Read a product
 	// (GET /v1/products/{product_id})
 	GetProduct(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// ListProductAccessBlocks List the access blocks of a product, newest first
+	// (GET /v1/products/{product_id}/access-blocks)
+	ListProductAccessBlocks(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductAccessBlocksParams)
 	// ListProductActivity List what happened to the API assets of the product, newest first
 	// (GET /v1/products/{product_id}/activity)
 	ListProductActivity(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductActivityParams)
@@ -3527,6 +3593,139 @@ func (siw *ServerInterfaceWrapper) GetProduct(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListProductAccessBlocks operation middleware
+func (siw *ServerInterfaceWrapper) ListProductAccessBlocks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProductAccessBlocksParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "target_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target_id", r.URL.Query(), &params.TargetID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "target_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "target_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "api_asset_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "api_asset_id", r.URL.Query(), &params.APIAssetID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "api_asset_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "release_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "release_id", r.URL.Query(), &params.ReleaseID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "release_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "release_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "created_since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_since", r.URL.Query(), &params.CreatedSince, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "created_before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "created_before", r.URL.Query(), &params.CreatedBefore, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "created_before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "created_before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProductAccessBlocks(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProductActivity operation middleware
 func (siw *ServerInterfaceWrapper) ListProductActivity(w http.ResponseWriter, r *http.Request) {
 
@@ -3580,6 +3779,58 @@ func (siw *ServerInterfaceWrapper) ListProductActivity(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "occurred_since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "occurred_since", r.URL.Query(), &params.OccurredSince, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "occurred_since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "occurred_since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "occurred_before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "occurred_before", r.URL.Query(), &params.OccurredBefore, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "occurred_before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "occurred_before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "performed_by_issuer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "performed_by_issuer", r.URL.Query(), &params.PerformedByIssuer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "performed_by_issuer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "performed_by_issuer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "performed_by_subject" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "performed_by_subject", r.URL.Query(), &params.PerformedBySubject, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "performed_by_subject"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "performed_by_subject", Err: err})
 		}
 		return
 	}
@@ -7024,6 +7275,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/audit-records", wrapper.ListAuditRecords)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/release-board", wrapper.GetReleaseBoard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/activity", wrapper.ListProductActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/access-blocks", wrapper.ListProductAccessBlocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.ListAssets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.RegisterAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}", wrapper.GetAsset)
@@ -7568,6 +7820,129 @@ func (response GetProductdefaultApplicationProblemPlusJSONResponse) VisitGetProd
 	return err
 }
 
+type ListProductAccessBlocksRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    ListProductAccessBlocksParams
+}
+
+type ListProductAccessBlocksResponseObject interface {
+	VisitListProductAccessBlocksResponse(w http.ResponseWriter) error
+}
+
+type ListProductAccessBlocks200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListProductAccessBlocks200JSONResponse struct {
+	Body    ProductAccessBlockList
+	Headers ListProductAccessBlocks200ResponseHeaders
+}
+
+func (response ListProductAccessBlocks200JSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocks400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListProductAccessBlocks400ApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocks401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListProductAccessBlocks401ApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocks403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductAccessBlocks403ApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocks404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductAccessBlocks404ApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocks422ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductAccessBlocks422ApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductAccessBlocksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListProductAccessBlocksdefaultApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProductActivityRequestObject struct {
 	ProductID ProductID `json:"product_id"`
 	Params    ListProductActivityParams
@@ -7656,6 +8031,20 @@ func (response ListProductActivity404ApplicationProblemPlusJSONResponse) VisitLi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivity422ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductActivity422ApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15791,6 +16180,9 @@ type StrictServerInterface interface {
 	// GetProduct Read a product
 	// (GET /v1/products/{product_id})
 	GetProduct(ctx context.Context, request GetProductRequestObject) (GetProductResponseObject, error)
+	// ListProductAccessBlocks List the access blocks of a product, newest first
+	// (GET /v1/products/{product_id}/access-blocks)
+	ListProductAccessBlocks(ctx context.Context, request ListProductAccessBlocksRequestObject) (ListProductAccessBlocksResponseObject, error)
 	// ListProductActivity List what happened to the API assets of the product, newest first
 	// (GET /v1/products/{product_id}/activity)
 	ListProductActivity(ctx context.Context, request ListProductActivityRequestObject) (ListProductActivityResponseObject, error)
@@ -16148,6 +16540,33 @@ func (sh *strictHandler) GetProduct(w http.ResponseWriter, r *http.Request, prod
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProductResponseObject); ok {
 		if err := validResponse.VisitGetProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProductAccessBlocks operation middleware
+func (sh *strictHandler) ListProductAccessBlocks(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductAccessBlocksParams) {
+	var request ListProductAccessBlocksRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListProductAccessBlocks(ctx, request.(ListProductAccessBlocksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProductAccessBlocks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProductAccessBlocksResponseObject); ok {
+		if err := validResponse.VisitListProductAccessBlocksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

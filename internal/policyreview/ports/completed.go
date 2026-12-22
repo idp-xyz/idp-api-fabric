@@ -21,6 +21,9 @@ type CompletedCheck struct {
 // nothing of anyone.
 type CompletedChecks interface {
 	// Completed are the checks of the assets behind the position, newest
-	// first, by the instant they were concluded and then identifier.
-	Completed(ctx context.Context, product string, assets []domain.RevisionRef, before *Position, limit int) ([]CompletedCheck, error)
+	// first, by the instant they were concluded and then identifier: those
+	// concluded at since or after and earlier than until, either of them nil
+	// for no bound.
+	Completed(ctx context.Context, product string, assets []domain.RevisionRef, since, until *time.Time,
+		before *Position, limit int) ([]CompletedCheck, error)
 }

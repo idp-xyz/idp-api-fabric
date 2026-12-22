@@ -51,9 +51,13 @@ type Store interface {
 	ChangedSlots(ctx context.Context, targets, assets []string) ([]ChangedSlot, error)
 	// OperationFacts are the slot operations of the assets behind the
 	// position, newest first.
-	OperationFacts(ctx context.Context, productID string, assets []string, before *FactPosition, limit int) ([]OperationFact, error)
+	OperationFacts(ctx context.Context, productID string, assets []string, filter FactFilter,
+		before *FactPosition, limit int) ([]OperationFact, error)
 	Block(ctx context.Context, target domain.Target, id string) (domain.AccessBlock, bool, error)
 	Blocks(ctx context.Context, target domain.Target, after int64, limit int) ([]domain.AccessBlock, error)
+	// ProductBlocks are the access blocks on every target of the product
+	// that the filter keeps, behind the position, newest first.
+	ProductBlocks(ctx context.Context, productID string, filter BlockFilter, after *BlockPosition, limit int) ([]domain.AccessBlock, error)
 	PutBlock(context.Context, domain.AccessBlock) (domain.AccessBlock, bool, error)
 	HasActiveRelease(context.Context, domain.AccessBlock) (bool, error)
 	ClearBlock(context.Context, domain.AccessBlock) error

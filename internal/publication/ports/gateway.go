@@ -46,8 +46,10 @@ type GatewayStore interface {
 	// keyed by, at once, by the identifier of the slot.
 	SlotRouteViews(ctx context.Context, slots map[string]domain.GatewayTarget) (map[string][]domain.RouteView, error)
 	// FailedRoutes are the routes of the assets whose latest submission
-	// failed, behind the position, newest first.
-	FailedRoutes(ctx context.Context, productID string, assets []string, before *FactPosition, limit int) ([]FailedRoute, error)
+	// failed, behind the position, newest first: those that ended at since
+	// or after and earlier than until, either of them nil for no bound.
+	FailedRoutes(ctx context.Context, productID string, assets []string, since, until *time.Time,
+		before *FactPosition, limit int) ([]FailedRoute, error)
 }
 
 // GatewayRelease is what a gateway route target hands over of a release:

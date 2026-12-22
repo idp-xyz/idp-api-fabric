@@ -36,7 +36,7 @@ WHERE s.target_id = ANY($1::text[]::uuid[]) AND s.api_asset_id = ANY($2::text[]:
 	})
 }
 
-func (s *Store) OperationFacts(ctx context.Context, productID string, assets []string,
+func (s *Store) OperationFacts(ctx context.Context, productID string, assets []string, filter ports.FactFilter,
 	before *ports.FactPosition, limit int) ([]ports.OperationFact, error) {
 	if len(assets) == 0 {
 		return nil, nil
@@ -55,7 +55,12 @@ JOIN publication.target t ON t.target_id = s.target_id
 JOIN publication.operation o ON o.slot_id = s.slot_id
 WHERE s.product_id = $1 AND s.api_asset_id = ANY($2::text[]::uuid[])
   AND ($3::timestamptz IS NULL OR (o.occurred_at, o.operation_id) < ($3, $4::uuid))
-ORDER BY o.occurred_at DESC, o.operation_id DESC LIMIT $5`, productID, assets, at, id, limit)
+  AND ($6::timestamptz IS NULL OR o.occurred_at >= $6)
+  AND ($7::timestamptz IS NULL OR o.occurred_at < $7)
+  AND ($8 = '' OR o.actor_issuer = $8)
+  AND ($9 = '' OR o.actor_subject = $9)
+ORDER BY o.occurred_at DESC, o.operation_id DESC LIMIT $5`, productID, assets, at, id, limit,
+		filter.Since, filter.Until, filter.By.Issuer, filter.By.Subject)
 	if err != nil {
 		return nil, err
 	}
