@@ -1,10 +1,9 @@
 import { targetName } from "./board-model.js";
 import { blockWords } from "./board-model.js";
-import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timestamp } from "./workbench.js";
+import { timeText } from "./evidence.js";
+import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment } from "./workbench.js";
 
-// Fabric's words for how far a route was handed to the gateway. The
-// gateway's own words for what it did with the route are shown as they are,
-// never translated (ADR-0009 §7).
+// Fabric's words for how far a route was handed to the gateway.
 const submitted = {
   PENDING: "未提交", SUBMITTED: "已提交", REJECTED: "网关拒收", UNSENT_SUPERSEDED: "未提交即被取代", STOPPED: "停住",
 };
@@ -16,6 +15,13 @@ const pauses = {
   GENERATION_UNCERTAIN: "网关正在对账一条路由，代次未定",
   IDENTITY_REJECTED: "网关不认 Fabric 的身份",
 };
+// The gateway's states of a route in the reader's words; its own word stands
+// under them, and alone where it is one not listed here.
+const gatewayStates = {
+  DRAFT: "草稿", VALIDATED: "已校验", APPROVED: "已批准", STAGED: "已暂存", APPLYING: "应用中", OBSERVING: "观察中", ACTIVE: "已生效",
+  REJECTED: "已拒绝", CANCELED: "已取消", FAILED: "失败", PARTIAL: "部分完成", UNKNOWN: "未知", SUPERSEDED: "已被替换",
+  WITHDRAW_REQUESTED: "撤回中", REVOKING: "撤销中", REVOKED: "已撤销",
+};
 const actions = { ACTIVATE: "发布", RESTORE: "恢复", RESUBMIT: "重提", REDELIVER: "重新下发" };
 // The actions that hand over the release the slot points at name none.
 const keepsRelease = action => action === "RESUBMIT" || action === "REDELIVER";
@@ -25,6 +31,56 @@ const keepsRelease = action => action === "RESUBMIT" || action === "REDELIVER";
 const inEffect = (latest, releaseID) => Boolean(latest && latest.release_id === releaseID && latest.gateway_state === "ACTIVE" &&
   latest.desired_digest && latest.desired_digest === latest.observed_digest);
 const short = digest => digest ? digest.replace(/^sha256:/, "").slice(0, 12) : "—";
+// The table is not on the first screen, which reads this module for the form
+// of a pool-base: it is loaded with the first route table.
+let tables;
+const loadTables = () => tables ||= import("./table.js").catch(error => {
+  tables = undefined;
+  throw error;
+});
+
+// routeTable lists the routes of one slot as the gateway was last read to hold
+// them.
+function routeTable({ dataTable, idText }, { caption, versionOf }) {
+  const columns = [
+    { id: "operation", header: "操作", card: "head", rowHeader: true, cell: route => {
+      const box = node("div", "", "dt-stacked");
+      box.append(node("strong", route.method + " " + route.operation_id), node("small", "第 " + route.line + " 行"));
+      return box;
+    } },
+    { id: "intent", header: "意图", cell: route => idText(route.intent_id) },
+    { id: "submission", header: "提交", cell: ({ latest_submission: latest }) => {
+      if (!latest) return "—";
+      const box = node("div", "", "dt-stacked");
+      box.append(badge(latest.status, submitted[latest.status] || latest.status));
+      if (latest.last_error) box.append(node("small", latest.last_error));
+      return box;
+    } },
+    { id: "gateway", header: "网关状态", cell: ({ latest_submission: latest }) => {
+      const state = latest?.gateway_state;
+      if (!state) return "—";
+      const box = node("div", "", "dt-stacked");
+      box.title = state;
+      box.append(badge(state, gatewayStates[state] || state), ...gatewayStates[state] ? [node("small", state)] : []);
+      return box;
+    } },
+    { id: "digest", header: "摘要是否一致", cell: ({ latest_submission: latest }) => {
+      if (!latest?.desired_digest) return "—";
+      const same = latest.desired_digest === latest.observed_digest;
+      const box = node("div", "", "dt-stacked");
+      const digests = node("small", short(latest.desired_digest) + (same ? " = " : " ≠ ") + short(latest.observed_digest));
+      digests.title = "应有 " + latest.desired_digest + "，读到 " + (latest.observed_digest || "无");
+      box.append(same ? node("span", "一致", "mut") : badge("FAIL", "不一致"), digests);
+      return box;
+    } },
+    { id: "read", header: "读取时间", cell: ({ latest_submission: latest }) => latest?.read_at ? timeText(latest.read_at) : "—" },
+    { id: "release", header: "生效版本", cell: route => route.in_effect_release_id ? versionOf(route.in_effect_release_id) : "—" },
+  ];
+  return dataTable({
+    id: "contract-routes", caption, columns, rowId: route => route.line, stack: "56rem",
+    page: { size: 25, noun: "条" }, empty: { text: "没有路由。" },
+  });
+}
 
 // routesFromPoolBase reads what a gateway route target copies from the
 // read-only catalog (pool-base) of its gateway-fabric process: the pool, the
@@ -100,7 +156,7 @@ export function poolBaseForm({ title, existing, submit, signal, environment: pre
         ["凭证绑定", parsed.configuration.credential_binding_ref],
         ["上游", parsed.configuration.upstream_hostname + ":" + parsed.configuration.upstream_port + " · " + parsed.configuration.upstream_tls],
         ["路由", parsed.configuration.routes.map(route => route.method + " " + route.operation_id).join("，")],
-      ], "facts grid"));
+      ], "facts compact"));
       status.textContent = "";
     } catch (error) {
       status.textContent = error instanceof SyntaxError ? "不是合法的 JSON。" : error.message;
@@ -165,6 +221,7 @@ export function gatewayPanel({
     status.setAttribute("role", "status");
     const about = node("div");
     const routes = node("div");
+    let table;
     const action = node("select");
     const redelivery = node("p", "把当前 Release 的全部路由重新交给网关", "hint wide");
     redelivery.id = "gateway-redelivery" + suffix;
@@ -232,43 +289,8 @@ export function gatewayPanel({
         ["暂停", slot.paused ? badge("PAUSED", pauses[slot.paused] || slot.paused) : "否"],
         ["提交阻断", slot.blocked ? badge("BLOCKED", blockWords("GATEWAY_ROUTE").state) : "无"],
         ["目标引用", node("code", target.gateway_target_ref)],
-      ], "facts grid"));
-      const table = node("table", "", "data gateway-route-table");
-      const head = node("tr");
-      for (const title of ["行", "操作", "提交", "网关状态", "摘要", "读取时间", "生效的 Release"]) head.append(node("th", title));
-      table.append(node("thead"), node("tbody"));
-      table.tHead.append(head);
-      for (const route of slot.routes) {
-        const latest = route.latest_submission;
-        const row = node("tr");
-        const operation = node("div", "", "asset-name");
-        operation.append(node("strong", route.method + " " + route.operation_id), node("small", route.intent_id, "muted"));
-        const submission = node("div", "", "inline");
-        if (latest) {
-          submission.append(badge(latest.status, submitted[latest.status] || latest.status));
-          if (latest.last_error) submission.append(node("small", latest.last_error, "muted"));
-        }
-        const cells = [
-          String(route.line), operation, latest ? submission : "—",
-          latest?.gateway_state ? badge(latest.gateway_state, latest.gateway_state) : "—",
-          latest?.desired_digest ? short(latest.desired_digest) + (latest.desired_digest === latest.observed_digest ? " = " : " ≠ ") + short(latest.observed_digest) : "—",
-          latest?.read_at ? timestamp(latest.read_at) : "—",
-          route.in_effect_release_id ? versionOf(route.in_effect_release_id) : "—",
-        ];
-        for (const value of cells) {
-          const cell = node("td");
-          cell.append(value);
-          row.append(cell);
-        }
-        table.tBodies[0].append(row);
-      }
-      const wrap = node("div", "", "table-wrap");
-      wrap.append(table);
-      // A wide table scrolls sideways, so the keyboard has to reach it.
-      wrap.tabIndex = 0;
-      wrap.setAttribute("role", "group");
-      wrap.setAttribute("aria-label", "路由明细");
-      routes.replaceChildren(wrap);
+      ], "facts compact"));
+      table.setRows(slot.routes);
       ownerTools.replaceChildren();
       if (!owner) return;
       if (slot.paused) {
@@ -308,7 +330,12 @@ export function gatewayPanel({
     }
 
     async function read() {
-      slot = await api(slotPath, { signal });
+      const [answered, loaded] = await Promise.all([api(slotPath, { signal }), loadTables()]);
+      if (!table) {
+        table = routeTable(loaded, { caption: targetName(target) + "的路由", versionOf });
+        routes.replaceChildren(table.element);
+      }
+      slot = answered;
       slotsByTarget.set(target.gateway_route_target_id, slot);
       reportSlots();
       show();
@@ -378,6 +405,7 @@ export function gatewayPanel({
       const chosen = release.value;
       fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
       if (releases.some(item => item.release_id === chosen)) release.value = chosen;
+      table?.refresh();
       sync();
     };
     refills.push(refill);

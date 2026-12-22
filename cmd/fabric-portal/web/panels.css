@@ -247,7 +247,7 @@ h4.card-title { font-size: 15px; }
   .debug-headers dd { margin-bottom: 6px; }
 }
 .artifact-download { min-width: 0; }
-.publication-target > .artifact-download, .history > button { margin-top: 12px; }
+.publication-target > .artifact-download { margin-top: 12px; }
 .settings-fields, .settings-owner {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 10px 14px; min-width: 0; margin: 0; padding: 0; border: 0;
@@ -322,18 +322,19 @@ h4.card-title { font-size: 15px; }
   grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
 }
 .operation-form .wide { grid-column: 1 / -1; }
-.history h5 { margin: 18px 0 10px; color: var(--muted); font-size: 12.5px; }
-.timeline { margin: 0; padding: 0; list-style: none; }
-.timeline li { position: relative; display: grid; gap: 1px; margin-left: 6px; padding: 0 0 14px 18px; border-left: 2px solid var(--line); }
-.timeline li:last-child { padding-bottom: 0; border-left-color: transparent; }
-.timeline li::before {
-  content: ""; position: absolute; top: 5px; left: -7px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 0 0 3px var(--pane);
-}
-.timeline li[data-action="WITHDRAW"]::before { background: var(--amber); }
-.timeline li[data-action="RESTORE"]::before { background: var(--teal); }
-.timeline strong { font-size: 13px; }
-.timeline small { font-size: 12px; overflow-wrap: anywhere; }
+.history-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 18px 0 10px; }
+.history h5 { color: var(--muted); font-size: 12.5px; }
+.history > .hint { margin: 0 0 8px; }
+.history > .hint:empty { display: none; }
+/* The pager follows the width of the history, as that of a table does. */
+.history-list { container: dt / inline-size; }
+.history-reason { width: 40%; }
+.history-action small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.paged { container: dt / inline-size; min-width: 0; }
+.paged .pager select { display: none; }
+/* A button that cannot be used keeps no coloured edge. */
+.operation-form > button:disabled, .release-form > button:disabled { border-color: var(--line); }
+.findings-more { justify-self: start; margin-top: 6px; }
 .slot-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .slot-list li { display: grid; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .slot-list li:last-child { border-bottom: 0; }
@@ -383,7 +384,6 @@ h4.card-title { font-size: 15px; }
 /* Gateway routes: a route table beside the slot of an external provider API. */
 .gateway-routes { margin-top: 24px; }
 .gateway-form textarea { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
-.gateway-route-table td .inline { flex-wrap: wrap; gap: 6px; }
 .gateway-routes details { margin-top: 12px; }
 .gateway-routes details > summary { cursor: pointer; font-weight: 600; }
 

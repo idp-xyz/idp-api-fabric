@@ -513,7 +513,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     }
   } else {
     bodyPane.append(node("p", "契约没有为 " + operation.method + " " + operation.path + " 声明请求体（requestBody）。调试台只发送契约声明的内容，所以这个接口不能带请求体。" +
-      "要调试带请求体的调用，先在契约里为它声明 requestBody，导入新修订并准备 Release。", "notice"));
+      "要调试带请求体的调用，先在契约里为它声明 requestBody，导入新草稿并生成版本。", "notice"));
   }
 
   const views = [
