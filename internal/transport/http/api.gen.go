@@ -150,6 +150,51 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for BoardPlacementRouteSummary.
+const (
+	BoardPlacementRouteSummaryALLACTIVE      BoardPlacementRouteSummary = "ALL_ACTIVE"
+	BoardPlacementRouteSummaryINPROGRESS     BoardPlacementRouteSummary = "IN_PROGRESS"
+	BoardPlacementRouteSummaryNEEDSATTENTION BoardPlacementRouteSummary = "NEEDS_ATTENTION"
+	BoardPlacementRouteSummaryNOTPUBLISHED   BoardPlacementRouteSummary = "NOT_PUBLISHED"
+)
+
+// Valid indicates whether the value is a known member of the BoardPlacementRouteSummary enum.
+func (e BoardPlacementRouteSummary) Valid() bool {
+	switch e {
+	case BoardPlacementRouteSummaryALLACTIVE:
+		return true
+	case BoardPlacementRouteSummaryINPROGRESS:
+		return true
+	case BoardPlacementRouteSummaryNEEDSATTENTION:
+		return true
+	case BoardPlacementRouteSummaryNOTPUBLISHED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BoardPlacementVisibility.
+const (
+	BoardPlacementVisibilityACTIVE    BoardPlacementVisibility = "ACTIVE"
+	BoardPlacementVisibilityEMPTY     BoardPlacementVisibility = "EMPTY"
+	BoardPlacementVisibilityWITHDRAWN BoardPlacementVisibility = "WITHDRAWN"
+)
+
+// Valid indicates whether the value is a known member of the BoardPlacementVisibility enum.
+func (e BoardPlacementVisibility) Valid() bool {
+	switch e {
+	case BoardPlacementVisibilityACTIVE:
+		return true
+	case BoardPlacementVisibilityEMPTY:
+		return true
+	case BoardPlacementVisibilityWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CheckRuleSeverity.
 const (
 	CheckRuleSeverityBLOCK CheckRuleSeverity = "BLOCK"
@@ -711,6 +756,33 @@ func (e ProductStatus) Valid() bool {
 	}
 }
 
+// Defines values for ProductActivityKind.
+const (
+	ProductActivityKindCHECKCOMPLETED     ProductActivityKind = "CHECK_COMPLETED"
+	ProductActivityKindPUBLICATIONCHANGED ProductActivityKind = "PUBLICATION_CHANGED"
+	ProductActivityKindRELEASEPREPARED    ProductActivityKind = "RELEASE_PREPARED"
+	ProductActivityKindREVISIONIMPORTED   ProductActivityKind = "REVISION_IMPORTED"
+	ProductActivityKindROUTEFAILED        ProductActivityKind = "ROUTE_FAILED"
+)
+
+// Valid indicates whether the value is a known member of the ProductActivityKind enum.
+func (e ProductActivityKind) Valid() bool {
+	switch e {
+	case ProductActivityKindCHECKCOMPLETED:
+		return true
+	case ProductActivityKindPUBLICATIONCHANGED:
+		return true
+	case ProductActivityKindRELEASEPREPARED:
+		return true
+	case ProductActivityKindREVISIONIMPORTED:
+		return true
+	case ProductActivityKindROUTEFAILED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProductRole.
 const (
 	ProductRoleInternalAuditor  ProductRole = "internal_auditor"
@@ -873,6 +945,99 @@ func (e ReviewStatus) Valid() bool {
 	case ReviewStatusREJECTED:
 		return true
 	case ReviewStatusWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SourceFaultCode.
+const (
+	SourceFaultCodeBothOpenapiAndAsyncapi   SourceFaultCode = "both_openapi_and_asyncapi"
+	SourceFaultCodeBundleTooLarge           SourceFaultCode = "bundle_too_large"
+	SourceFaultCodeDuplicateFilePath        SourceFaultCode = "duplicate_file_path"
+	SourceFaultCodeDuplicateKey             SourceFaultCode = "duplicate_key"
+	SourceFaultCodeEntrypointMissing        SourceFaultCode = "entrypoint_missing"
+	SourceFaultCodeExternalReference        SourceFaultCode = "external_reference"
+	SourceFaultCodeInfoIncomplete           SourceFaultCode = "info_incomplete"
+	SourceFaultCodeInvalidFileCount         SourceFaultCode = "invalid_file_count"
+	SourceFaultCodeInvalidFilePath          SourceFaultCode = "invalid_file_path"
+	SourceFaultCodeInvalidJSON              SourceFaultCode = "invalid_json"
+	SourceFaultCodeInvalidReference         SourceFaultCode = "invalid_reference"
+	SourceFaultCodeInvalidReferencePointer  SourceFaultCode = "invalid_reference_pointer"
+	SourceFaultCodeInvalidYaml              SourceFaultCode = "invalid_yaml"
+	SourceFaultCodeMultipleDocuments        SourceFaultCode = "multiple_documents"
+	SourceFaultCodeNestingTooDeep           SourceFaultCode = "nesting_too_deep"
+	SourceFaultCodeNonStringKey             SourceFaultCode = "non_string_key"
+	SourceFaultCodeNotUTF8                  SourceFaultCode = "not_utf8"
+	SourceFaultCodeReferenceBaseUnsupported SourceFaultCode = "reference_base_unsupported"
+	SourceFaultCodeReferenceCycle           SourceFaultCode = "reference_cycle"
+	SourceFaultCodeReferenceFileMissing     SourceFaultCode = "reference_file_missing"
+	SourceFaultCodeReferenceTooDeep         SourceFaultCode = "reference_too_deep"
+	SourceFaultCodeReferenceUnresolved      SourceFaultCode = "reference_unresolved"
+	SourceFaultCodeSpecVersionMissing       SourceFaultCode = "spec_version_missing"
+	SourceFaultCodeTooManyNodes             SourceFaultCode = "too_many_nodes"
+	SourceFaultCodeTooManyReferences        SourceFaultCode = "too_many_references"
+	SourceFaultCodeUnsupportedYamlTag       SourceFaultCode = "unsupported_yaml_tag"
+	SourceFaultCodeYamlAlias                SourceFaultCode = "yaml_alias"
+)
+
+// Valid indicates whether the value is a known member of the SourceFaultCode enum.
+func (e SourceFaultCode) Valid() bool {
+	switch e {
+	case SourceFaultCodeBothOpenapiAndAsyncapi:
+		return true
+	case SourceFaultCodeBundleTooLarge:
+		return true
+	case SourceFaultCodeDuplicateFilePath:
+		return true
+	case SourceFaultCodeDuplicateKey:
+		return true
+	case SourceFaultCodeEntrypointMissing:
+		return true
+	case SourceFaultCodeExternalReference:
+		return true
+	case SourceFaultCodeInfoIncomplete:
+		return true
+	case SourceFaultCodeInvalidFileCount:
+		return true
+	case SourceFaultCodeInvalidFilePath:
+		return true
+	case SourceFaultCodeInvalidJSON:
+		return true
+	case SourceFaultCodeInvalidReference:
+		return true
+	case SourceFaultCodeInvalidReferencePointer:
+		return true
+	case SourceFaultCodeInvalidYaml:
+		return true
+	case SourceFaultCodeMultipleDocuments:
+		return true
+	case SourceFaultCodeNestingTooDeep:
+		return true
+	case SourceFaultCodeNonStringKey:
+		return true
+	case SourceFaultCodeNotUTF8:
+		return true
+	case SourceFaultCodeReferenceBaseUnsupported:
+		return true
+	case SourceFaultCodeReferenceCycle:
+		return true
+	case SourceFaultCodeReferenceFileMissing:
+		return true
+	case SourceFaultCodeReferenceTooDeep:
+		return true
+	case SourceFaultCodeReferenceUnresolved:
+		return true
+	case SourceFaultCodeSpecVersionMissing:
+		return true
+	case SourceFaultCodeTooManyNodes:
+		return true
+	case SourceFaultCodeTooManyReferences:
+		return true
+	case SourceFaultCodeUnsupportedYamlTag:
+		return true
+	case SourceFaultCodeYamlAlias:
 		return true
 	default:
 		return false
@@ -1181,6 +1346,101 @@ type AuditRecordList struct {
 
 // AuditResourceType What was attempted on, such as RoleAssignment.
 type AuditResourceType = string
+
+// BoardAsset defines model for BoardAsset.
+type BoardAsset struct {
+	Asset APIAsset `json:"asset"`
+
+	// Blocks The access blocks in force that stop a publication of this asset, also where it has no slot; absent for a caller who is given no placements. Each pair of target and release once, the whole asset first.
+	Blocks       *[]BoardBlock     `json:"blocks,omitempty"`
+	Placements   *[]BoardPlacement `json:"placements,omitempty"`
+	ReleaseCount *int              `json:"release_count,omitempty"`
+
+	// Releases The five releases prepared last, newest first
+	Releases *[]BoardRelease `json:"releases,omitempty"`
+
+	// WorkspaceName The display name of the workspace of the asset, for every caller who is given the item, also one who may not list workspaces
+	WorkspaceName *string `json:"workspace_name,omitempty"`
+}
+
+// BoardBlock What an access block stops on a target: without release_id the whole target or the whole asset on it, with it that release only. Nothing of who made it or why.
+type BoardBlock struct {
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID *Identifier `json:"release_id,omitempty"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
+}
+
+// BoardDestination audience and portal_key are of a portal target; gateway_pool, gateway_key, api_asset_id and paused of a gateway route target.
+type BoardDestination struct {
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID *Identifier `json:"api_asset_id,omitempty"`
+
+	// Audience Who a product documents its APIs for. public is anybody, signed in or not; partner is the external developers of the organizations the product gives access to; internal is the engineers of IDP. What each of them may read is a rule of the platform, the same for every product, so a product names no audience of its own.
+	Audience *Audience `json:"audience,omitempty"`
+
+	// Disabled Given, as true, for a portal target whose audience configuration was removed: nothing is published there and nothing there is served
+	Disabled *bool `json:"disabled,omitempty"`
+
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment           `json:"environment"`
+	GatewayKey  *string               `json:"gateway_key,omitempty"`
+	GatewayPool *string               `json:"gateway_pool,omitempty"`
+	Kind        PublicationTargetKind `json:"kind"`
+	Paused      *GatewayPause         `json:"paused,omitempty"`
+	PortalKey   *string               `json:"portal_key,omitempty"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
+}
+
+// BoardPlacement The slot of the asset on a destination. changed_at and changed_by are those of its last operation. route_summary, paused and routes are of a gateway route target only.
+type BoardPlacement struct {
+	// ActiveReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ActiveReleaseID *Identifier `json:"active_release_id,omitempty"`
+	Blocked         bool        `json:"blocked"`
+	ChangedAt       *time.Time  `json:"changed_at,omitempty"`
+
+	// ChangedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	ChangedBy  *Principal            `json:"changed_by,omitempty"`
+	Generation int64                 `json:"generation"`
+	Kind       PublicationTargetKind `json:"kind"`
+	Paused     *GatewayPause         `json:"paused,omitempty"`
+
+	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	RevisionID       *Identifier                 `json:"revision_id,omitempty"`
+	RevisionSequence *int64                      `json:"revision_sequence,omitempty"`
+	RouteSummary     *BoardPlacementRouteSummary `json:"route_summary,omitempty"`
+	Routes           *[]GatewayRouteState        `json:"routes,omitempty"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID   Identifier               `json:"target_id"`
+	Version    *string                  `json:"version,omitempty"`
+	Visibility BoardPlacementVisibility `json:"visibility"`
+}
+
+// BoardPlacementRouteSummary defines model for BoardPlacement.RouteSummary.
+type BoardPlacementRouteSummary string
+
+// BoardPlacementVisibility defines model for BoardPlacement.Visibility.
+type BoardPlacementVisibility string
+
+// BoardRelease defines model for BoardRelease.
+type BoardRelease struct {
+	PreparedAt time.Time `json:"prepared_at"`
+
+	// PreparedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	PreparedBy Principal `json:"prepared_by"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID Identifier `json:"release_id"`
+
+	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	RevisionID       Identifier `json:"revision_id"`
+	RevisionSequence *int64     `json:"revision_sequence,omitempty"`
+	Version          string     `json:"version"`
+}
 
 // Brand How a product presents itself to the developers it documents its APIs for: the name, the logo and the colour a portal of the product is made up with. Fabric keeps a brand and shows it; it renders nothing with it.
 type Brand struct {
@@ -1903,6 +2163,9 @@ type OverviewCheck struct {
 
 	// Status The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
 	Status CheckRunStatus `json:"status"`
+
+	// Summary The summary of the check, as CheckRun.summary counts it
+	Summary CheckRunSummary `json:"summary"`
 }
 
 // OverviewRelease The release of an asset that was prepared last, as listContractReleases lists it, whichever revision it was prepared from
@@ -1946,8 +2209,11 @@ type Problem struct {
 	Detail     *string `json:"detail,omitempty"`
 	ErrorCode  string  `json:"error_code"`
 	Instance   *string `json:"instance,omitempty"`
-	Status     int     `json:"status"`
-	Title      string  `json:"title"`
+
+	// SourceFault With CONTRACT_SOURCE_INVALID, which requirement of an import the bundle breaks and where
+	SourceFault *SourceFault `json:"source_fault,omitempty"`
+	Status      int          `json:"status"`
+	Title       string       `json:"title"`
 
 	// TraceID Ties the problem to the log lines and the audit record of the request
 	TraceID *string `json:"trace_id,omitempty"`
@@ -1978,6 +2244,67 @@ type Product struct {
 
 // ProductStatus A suspended product takes no new work; what it holds is kept
 type ProductStatus string
+
+// ProductActivity defines model for ProductActivity.
+type ProductActivity struct {
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
+	Action *PublicationAction `json:"action,omitempty"`
+
+	// ActivityID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ActivityID Identifier `json:"activity_id"`
+
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID Identifier `json:"api_asset_id"`
+	AssetName  string     `json:"asset_name"`
+
+	// CheckRunID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	CheckRunID *Identifier `json:"check_run_id,omitempty"`
+
+	// CheckStatus The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
+	CheckStatus *CheckRunStatus `json:"check_status,omitempty"`
+	Destination *struct {
+		// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+		Environment Environment           `json:"environment"`
+		Kind        PublicationTargetKind `json:"kind"`
+
+		// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		TargetID Identifier `json:"target_id"`
+	} `json:"destination,omitempty"`
+	Kind       ProductActivityKind `json:"kind"`
+	OccurredAt time.Time           `json:"occurred_at"`
+
+	// PerformedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	PerformedBy     *Principal `json:"performed_by,omitempty"`
+	PreviousVersion *string    `json:"previous_version,omitempty"`
+
+	// Reason The reason of the operation, or of a failed route what went wrong
+	Reason *string `json:"reason,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID *Identifier `json:"release_id,omitempty"`
+
+	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	RevisionID       *Identifier `json:"revision_id,omitempty"`
+	RevisionSequence *int64      `json:"revision_sequence,omitempty"`
+
+	// RouteOperationID The operationId of the route that failed, as GatewayRouteState names it
+	RouteOperationID *string `json:"route_operation_id,omitempty"`
+	Version          *string `json:"version,omitempty"`
+
+	// WorkspaceID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	WorkspaceID Identifier `json:"workspace_id"`
+}
+
+// ProductActivityKind defines model for ProductActivityKind.
+type ProductActivityKind string
+
+// ProductActivityList defines model for ProductActivityList.
+type ProductActivityList struct {
+	Items []ProductActivity `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
 
 // ProductList One page of the products the caller may read, oldest first.
 type ProductList struct {
@@ -2180,6 +2507,15 @@ type PublishedDestinationResult struct {
 // Reference A reference into another system, compared for equality and never interpreted: 1 to 255 characters, without control characters.
 type Reference = string
 
+// ReleaseBoard defines model for ReleaseBoard.
+type ReleaseBoard struct {
+	Destinations []BoardDestination `json:"destinations"`
+	Items        []BoardAsset       `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
 // ReleasePreparation defines model for ReleasePreparation.
 type ReleasePreparation struct {
 	// CheckRunID A recorded check of the revision, which the release rests on
@@ -2258,6 +2594,21 @@ type ReleaseProvenanceWaiver struct {
 
 	// RuleID The identifier a rule has in the policy of a check, as in F04-GOV-013
 	RuleID ReviewRuleID `json:"rule_id"`
+}
+
+// ReleasePublication defines model for ReleasePublication.
+type ReleasePublication struct {
+	// Destinations One portal target, one gateway route target or one of each. The same target twice or two of one kind are refused (422).
+	Destinations []PublishDestination `json:"destinations"`
+
+	// Reason Recorded with the operation of every destination; required where a destination is returned to an earlier release
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ReleasePublicationResult defines model for ReleasePublicationResult.
+type ReleasePublicationResult struct {
+	Destinations []PublishedDestinationResult `json:"destinations"`
+	Release      ContractRelease              `json:"release"`
 }
 
 // ReleaseWaiver One rule that did not pass in the check of a release and that whoever prepared the release let stand, and why. A waiver is part of the release it was given with and holds for nothing else.
@@ -2384,6 +2735,24 @@ type RevisionCompatibility struct {
 	Truncated      bool                        `json:"truncated"`
 }
 
+// SourceFault One requirement of an import that a bundle breaks: the first one found. It carries nothing of a file but the keys a pointer is made of.
+type SourceFault struct {
+	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+	Code SourceFaultCode `json:"code"`
+
+	// File The path of the file in the uploaded bundle
+	File *string `json:"file,omitempty"`
+
+	// Line The line of the file, counting from 1
+	Line *int `json:"line,omitempty"`
+
+	// Pointer A JSON Pointer into the file, absent where it would be longer than 256 bytes
+	Pointer *string `json:"pointer,omitempty"`
+}
+
+// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+type SourceFaultCode string
+
 // Workspace defines model for Workspace.
 type Workspace struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -2485,6 +2854,19 @@ type ListProductsParams struct {
 	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
 }
 
+// ListProductActivityParams defines parameters for ListProductActivity.
+type ListProductActivityParams struct {
+	WorkspaceID *Identifier          `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
+	APIAssetID  *Identifier          `form:"api_asset_id,omitempty" json:"api_asset_id,omitempty"`
+	Kind        *ProductActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
 // ListAssetsParams defines parameters for ListAssets.
 type ListAssetsParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -2531,6 +2913,12 @@ type ListContractReleasesParams struct {
 
 	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
 	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// PublishReleaseParams defines parameters for PublishRelease.
+type PublishReleaseParams struct {
+	// IdempotencyKey A stable retry key of the publish. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
 // ListRevisionsParams defines parameters for ListRevisions.
@@ -2686,6 +3074,17 @@ type ChangePublicationSlotParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// GetReleaseBoardParams defines parameters for GetReleaseBoard.
+type GetReleaseBoardParams struct {
+	WorkspaceID *Identifier `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
 // ListProductRolesParams defines parameters for ListProductRoles.
 type ListProductRolesParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -2745,6 +3144,9 @@ type PublishContractJSONRequestBody = ContractPublication
 
 // PrepareContractReleaseJSONRequestBody defines body for PrepareContractRelease for application/json ContentType.
 type PrepareContractReleaseJSONRequestBody = ReleasePreparation
+
+// PublishReleaseJSONRequestBody defines body for PublishRelease for application/json ContentType.
+type PublishReleaseJSONRequestBody = ReleasePublication
 
 // ImportRevisionJSONRequestBody defines body for ImportRevision for application/json ContentType.
 type ImportRevisionJSONRequestBody = ContractSourceUpload
@@ -2808,6 +3210,9 @@ type ServerInterface interface {
 	// GetProduct Read a product
 	// (GET /v1/products/{product_id})
 	GetProduct(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// ListProductActivity List what happened to the API assets of the product, newest first
+	// (GET /v1/products/{product_id}/activity)
+	ListProductActivity(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductActivityParams)
 	// ListAssets List API assets the caller can read
 	// (GET /v1/products/{product_id}/assets)
 	ListAssets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListAssetsParams)
@@ -2838,6 +3243,9 @@ type ServerInterface interface {
 	// GetContractReleaseProvenance Read where a release came from
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/provenance)
 	GetContractReleaseProvenance(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, releaseID ContractReleaseID)
+	// PublishRelease Put an existing release on one or two destinations
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish)
+	PublishRelease(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, releaseID ContractReleaseID, params PublishReleaseParams)
 	// ListRevisions List draft revision metadata for an API asset
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/revisions)
 	ListRevisions(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListRevisionsParams)
@@ -2952,6 +3360,9 @@ type ServerInterface interface {
 	// ChangePublicationSlot Activate, withdraw or restore a release with compare-and-swap
 	// (POST /v1/products/{product_id}/publication-targets/{publication_target_id}/assets/{api_asset_id}/operations)
 	ChangePublicationSlot(w http.ResponseWriter, r *http.Request, productID ProductID, publicationTargetID PublicationTargetID, apiAssetID CheckAssetID, params ChangePublicationSlotParams)
+	// GetReleaseBoard Read which release of each API asset is on which destination
+	// (GET /v1/products/{product_id}/release-board)
+	GetReleaseBoard(w http.ResponseWriter, r *http.Request, productID ProductID, params GetReleaseBoardParams)
 	// ListProductRoles List the role assignments of a product
 	// (GET /v1/products/{product_id}/role-assignments)
 	ListProductRoles(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductRolesParams)
@@ -3107,6 +3518,100 @@ func (siw *ServerInterfaceWrapper) GetProduct(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProduct(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProductActivity operation middleware
+func (siw *ServerInterfaceWrapper) ListProductActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProductActivityParams
+
+	// ------------- Optional query parameter "workspace_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace_id", r.URL.Query(), &params.WorkspaceID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "api_asset_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "api_asset_id", r.URL.Query(), &params.APIAssetID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "api_asset_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProductActivity(w, r, productID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3659,6 +4164,78 @@ func (siw *ServerInterfaceWrapper) GetContractReleaseProvenance(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetContractReleaseProvenance(w, r, productID, apiAssetID, releaseID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishRelease operation middleware
+func (siw *ServerInterfaceWrapper) PublishRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "release_id" -------------
+	var releaseID ContractReleaseID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "release_id", r.PathValue("release_id"), &releaseID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "release_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PublishReleaseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishRelease(w, r, productID, apiAssetID, releaseID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5660,6 +6237,74 @@ func (siw *ServerInterfaceWrapper) ChangePublicationSlot(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetReleaseBoard operation middleware
+func (siw *ServerInterfaceWrapper) GetReleaseBoard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReleaseBoardParams
+
+	// ------------- Optional query parameter "workspace_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace_id", r.URL.Query(), &params.WorkspaceID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReleaseBoard(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProductRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListProductRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -6377,6 +7022,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/products/{product_id}/role-assignments/{role_assignment_id}", wrapper.RevokeProductRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/role-assignments/{role_assignment_id}", wrapper.GetProductRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/audit-records", wrapper.ListAuditRecords)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/release-board", wrapper.GetReleaseBoard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/activity", wrapper.ListProductActivity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.ListAssets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.RegisterAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}", wrapper.GetAsset)
@@ -6407,6 +7054,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases", wrapper.ListContractReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases", wrapper.PrepareContractRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}", wrapper.GetContractRelease)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish", wrapper.PublishRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/artifact", wrapper.GetContractReleaseArtifact)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/provenance", wrapper.GetContractReleaseProvenance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/publication-targets", wrapper.ListPublicationTargets)
@@ -6909,6 +7557,115 @@ type GetProductdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetProductdefaultApplicationProblemPlusJSONResponse) VisitGetProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivityRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    ListProductActivityParams
+}
+
+type ListProductActivityResponseObject interface {
+	VisitListProductActivityResponse(w http.ResponseWriter) error
+}
+
+type ListProductActivity200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListProductActivity200JSONResponse struct {
+	Body    ProductActivityList
+	Headers ListProductActivity200ResponseHeaders
+}
+
+func (response ListProductActivity200JSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivity400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListProductActivity400ApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivity401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListProductActivity401ApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivity403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductActivity403ApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivity404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProductActivity404ApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListProductActivitydefaultApplicationProblemPlusJSONResponse) VisitListProductActivityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -8179,6 +8936,174 @@ type GetContractReleaseProvenancedefaultApplicationProblemPlusJSONResponse struc
 }
 
 func (response GetContractReleaseProvenancedefaultApplicationProblemPlusJSONResponse) VisitGetContractReleaseProvenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishReleaseRequestObject struct {
+	ProductID  ProductID         `json:"product_id"`
+	APIAssetID CheckAssetID      `json:"api_asset_id"`
+	ReleaseID  ContractReleaseID `json:"release_id"`
+	Params     PublishReleaseParams
+	Body       *PublishReleaseJSONRequestBody
+}
+
+type PublishReleaseResponseObject interface {
+	VisitPublishReleaseResponse(w http.ResponseWriter) error
+}
+
+type PublishRelease200ResponseHeaders struct {
+	CacheControl string
+}
+
+type PublishRelease200JSONResponse struct {
+	Body    ReleasePublicationResult
+	Headers PublishRelease200ResponseHeaders
+}
+
+func (response PublishRelease200JSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishRelease400ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishRelease401ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease403ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease404ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease409ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease409ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease412ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease412ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease422ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease422ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishRelease503ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishRelease503ApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishReleasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishReleasedefaultApplicationProblemPlusJSONResponse) VisitPublishReleaseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -13179,6 +14104,115 @@ func (response ChangePublicationSlotdefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type GetReleaseBoardRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    GetReleaseBoardParams
+}
+
+type GetReleaseBoardResponseObject interface {
+	VisitGetReleaseBoardResponse(w http.ResponseWriter) error
+}
+
+type GetReleaseBoard200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetReleaseBoard200JSONResponse struct {
+	Body    ReleaseBoard
+	Headers GetReleaseBoard200ResponseHeaders
+}
+
+func (response GetReleaseBoard200JSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseBoard400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetReleaseBoard400ApplicationProblemPlusJSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseBoard401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReleaseBoard401ApplicationProblemPlusJSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseBoard403ApplicationProblemPlusJSONResponse Problem
+
+func (response GetReleaseBoard403ApplicationProblemPlusJSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseBoard404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetReleaseBoard404ApplicationProblemPlusJSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReleaseBoarddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetReleaseBoarddefaultApplicationProblemPlusJSONResponse) VisitGetReleaseBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProductRolesRequestObject struct {
 	ProductID ProductID `json:"product_id"`
 	Params    ListProductRolesParams
@@ -14757,6 +15791,9 @@ type StrictServerInterface interface {
 	// GetProduct Read a product
 	// (GET /v1/products/{product_id})
 	GetProduct(ctx context.Context, request GetProductRequestObject) (GetProductResponseObject, error)
+	// ListProductActivity List what happened to the API assets of the product, newest first
+	// (GET /v1/products/{product_id}/activity)
+	ListProductActivity(ctx context.Context, request ListProductActivityRequestObject) (ListProductActivityResponseObject, error)
 	// ListAssets List API assets the caller can read
 	// (GET /v1/products/{product_id}/assets)
 	ListAssets(ctx context.Context, request ListAssetsRequestObject) (ListAssetsResponseObject, error)
@@ -14787,6 +15824,9 @@ type StrictServerInterface interface {
 	// GetContractReleaseProvenance Read where a release came from
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/provenance)
 	GetContractReleaseProvenance(ctx context.Context, request GetContractReleaseProvenanceRequestObject) (GetContractReleaseProvenanceResponseObject, error)
+	// PublishRelease Put an existing release on one or two destinations
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish)
+	PublishRelease(ctx context.Context, request PublishReleaseRequestObject) (PublishReleaseResponseObject, error)
 	// ListRevisions List draft revision metadata for an API asset
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/revisions)
 	ListRevisions(ctx context.Context, request ListRevisionsRequestObject) (ListRevisionsResponseObject, error)
@@ -14901,6 +15941,9 @@ type StrictServerInterface interface {
 	// ChangePublicationSlot Activate, withdraw or restore a release with compare-and-swap
 	// (POST /v1/products/{product_id}/publication-targets/{publication_target_id}/assets/{api_asset_id}/operations)
 	ChangePublicationSlot(ctx context.Context, request ChangePublicationSlotRequestObject) (ChangePublicationSlotResponseObject, error)
+	// GetReleaseBoard Read which release of each API asset is on which destination
+	// (GET /v1/products/{product_id}/release-board)
+	GetReleaseBoard(ctx context.Context, request GetReleaseBoardRequestObject) (GetReleaseBoardResponseObject, error)
 	// ListProductRoles List the role assignments of a product
 	// (GET /v1/products/{product_id}/role-assignments)
 	ListProductRoles(ctx context.Context, request ListProductRolesRequestObject) (ListProductRolesResponseObject, error)
@@ -15105,6 +16148,33 @@ func (sh *strictHandler) GetProduct(w http.ResponseWriter, r *http.Request, prod
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProductResponseObject); ok {
 		if err := validResponse.VisitGetProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProductActivity operation middleware
+func (sh *strictHandler) ListProductActivity(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductActivityParams) {
+	var request ListProductActivityRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListProductActivity(ctx, request.(ListProductActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProductActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProductActivityResponseObject); ok {
+		if err := validResponse.VisitListProductActivityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -15401,6 +16471,42 @@ func (sh *strictHandler) GetContractReleaseProvenance(w http.ResponseWriter, r *
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetContractReleaseProvenanceResponseObject); ok {
 		if err := validResponse.VisitGetContractReleaseProvenanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishRelease operation middleware
+func (sh *strictHandler) PublishRelease(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, releaseID ContractReleaseID, params PublishReleaseParams) {
+	var request PublishReleaseRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.ReleaseID = releaseID
+	request.Params = params
+
+	var body PublishReleaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PublishRelease(ctx, request.(PublishReleaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishRelease")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishReleaseResponseObject); ok {
+		if err := validResponse.VisitPublishReleaseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -16538,6 +17644,33 @@ func (sh *strictHandler) ChangePublicationSlot(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangePublicationSlotResponseObject); ok {
 		if err := validResponse.VisitChangePublicationSlotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReleaseBoard operation middleware
+func (sh *strictHandler) GetReleaseBoard(w http.ResponseWriter, r *http.Request, productID ProductID, params GetReleaseBoardParams) {
+	var request GetReleaseBoardRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetReleaseBoard(ctx, request.(GetReleaseBoardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReleaseBoard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReleaseBoardResponseObject); ok {
+		if err := validResponse.VisitGetReleaseBoardResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

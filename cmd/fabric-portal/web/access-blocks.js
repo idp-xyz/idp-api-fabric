@@ -1,3 +1,4 @@
+import { targetName } from "./board-model.js";
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, node, productPath, segment, timestamp } from "./workbench.js";
 import { readDetails } from "./evidence.js";
 
@@ -15,7 +16,7 @@ function blockScope(block) {
 // targets: a security admin blocks a target, an asset on it or one release,
 // and a security reviewer clears the block, who may be the one who placed it
 // (CR-0004). It reads nothing until it is first shown.
-export function accessBlockPanel({ product, productName, canBlock, canClear, signal }) {
+export function accessBlockPanel({ product, productName, canBlock, canClear, signal, removed = async () => [] }) {
   const targetPath = productPath(product) + "/publication-targets";
   const panel = node("section", "", "access-blocks");
   const heading = node("h2", "访问阻断与解除", "visually-hidden");
@@ -109,7 +110,7 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
     const selected = targets.find(item => item.publication_target_id === target.value);
     return [
       ["产品", productName],
-      ["发布目标", selected.portal_key + " / " + selected.audience + " / " + selected.environment],
+      ["发布目标", targetName(selected)],
     ];
   }
 
@@ -173,7 +174,7 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
       run(async () => {
         const values = [...targetContext(), ...blockScope(block), ["阻断编号", block.access_block_id], ["解除理由", supplied]];
         if (!(await confirmChange("确认解除阻断", values, "确认解除", signal,
-          "请先撤销受影响的发布。解除后由发布人单独恢复。"))) return;
+          "请先撤下受影响的发布。解除后由发布人单独恢复。"))) return;
         note("正在解除源站阻断…");
         const result = await api(blocksPath() + "/" + segment(block.access_block_id) + "/clearance", { signal, data: { reason: supplied } });
         remember(result);
@@ -211,8 +212,9 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
       const selected = target.value;
       note("正在读取发布目标…");
       targets = await list(targetPath, signal);
-      fill(target, targets, "publication_target_id",
-        item => item.portal_key + " / " + item.audience + " / " + item.environment, "请选择目标");
+      const gone = await removed();
+      fill(target, targets, "publication_target_id", item => targetName(item) +
+        (gone.includes(item.publication_target_id) ? "，受众已停用" : ""), "请选择目标");
       if (targets.some(item => item.publication_target_id === selected)) target.value = selected;
       await readPage(false);
       if (!target.value) note(targets.length ? "" : "此产品尚未登记发布目标。");

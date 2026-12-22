@@ -73,6 +73,10 @@ func (o assetOverviews) Of(ctx context.Context, product catalogdomain.ProductID,
 	for _, check := range latest {
 		checked[catalogdomain.AssetID(check.Revision.AssetID)] = catalogdomain.OverviewCheck{
 			ID: check.ID, Status: catalogdomain.CheckStatus(check.Status), CompletedAt: check.CompletedAt,
+			Summary: catalogdomain.CheckSummary{
+				Pass: check.Summary.Pass, Warn: check.Summary.Warn, Fail: check.Summary.Fail,
+				Unknown: check.Summary.Unknown, NotRun: check.Summary.NotRun, Findings: check.Summary.Findings,
+			},
 		}
 	}
 	for asset, overview := range overviews {

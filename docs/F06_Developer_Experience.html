@@ -171,7 +171,7 @@
 </table></div>
 <h2 id="section-3">3. 产品信息架构、站点地图与优先级</h2>
 <figure aria-label="双门户信息架构" class="architecture-figure"><div class="fig-label">EXPERIENCE MODEL · 双门户信息架构</div><div class="fig-head"><strong>以用户任务组织导航</strong><small>F06 · 设计模型 / 非运行系统证据</small></div><div class="fig-grid cols-2"><div class="fig-box"><b>Engineering</b><small>总览 / Catalog / Revision / Governance</small></div><div class="fig-box"><b>Control</b><small>Review / Release / Publication / Audit</small></div><div class="fig-box"><b>Developer</b><small>Quickstart / API Reference / Versions / Guides</small></div><div class="fig-box"><b>V1 extension</b><small>Applications / Grants / Sandbox / SDK/Webhook</small></div></div><figcaption>外部门户只使用本产品批准且允许可见的契约投影。</figcaption></figure>
-<p>按业务任务组织导航：内部以“发现 → 修订 → 检查 → 准备 Release → 发布 → 运营”为主链；外部以“了解 → 学习 → 查找接口 → 获取授权 → 测试 → 上线”为主链。内部主页提供角色待办和异常，不以各种指标替代待办列表。</p>
+<p>按业务任务组织导航：内部以“发现 → 修订 → 检查 → 准备 Release → 发布 → 运营”为主链；外部以“了解 → 学习 → 查找接口 → 获取授权 → 测试 → 上线”为主链。内部主页是发布板：每行一个 API，每列一个去向，直接看出哪个版本在哪里生效、哪里出了问题；要处理的排在前面，不以各种指标代替。</p>
 <h2 id="section-4">4. F06-A 内部门户：页面清单与深度要求</h2>
 <div aria-label="可横向滚动的 F06 页面与体验规范表" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
@@ -186,10 +186,10 @@
 <tbody>
 <tr>
 <td>IN-01</td>
-<td>工作台 Dashboard</td>
+<td>发布板</td>
 <td>MVP</td>
-<td>查看检查失败、已检查待准备 Release、被阻断的发布</td>
-<td>Product, Worklist, CheckRun, Publication</td>
+<td>看每个 API 的草稿和版本在哪个去向生效，拖放或用菜单发布、升级、退回；筛出要处理、有新草稿、生产落后于沙箱的</td>
+<td>Release Board（ADR-0012）</td>
 </tr>
 <tr>
 <td>IN-02</td>
@@ -202,14 +202,14 @@
 <td>IN-03</td>
 <td>API Catalog</td>
 <td>MVP</td>
-<td>搜索/过滤/定位 API、Owner、生命周期</td>
-<td>Asset Index（服务端授权过滤）</td>
+<td>找到 API：发布板上的搜索和筛选、全局搜索、契约视图顶部的切换；不另设目录列表</td>
+<td>Release Board（服务端授权过滤）</td>
 </tr>
 <tr>
 <td>IN-04</td>
-<td>API Detail &amp; Revision</td>
+<td>契约（API Detail &amp; Revision）</td>
 <td>MVP</td>
-<td>比较 Revision、来源和制品摘要</td>
+<td>任选两个草稿或版本，按接口和字段看改动；看文档、试调、原文；出处和摘要在技术详情</td>
 <td>Contract Registry</td>
 </tr>
 <tr>
@@ -242,9 +242,9 @@
 </tr>
 <tr>
 <td>IN-09</td>
-<td>Product / Role Administration</td>
-<td>V1</td>
-<td>管理成员、授权、角色和策略</td>
+<td>权限（Product / Role Administration）</td>
+<td>V1，已实现</td>
+<td>产品所有者按人和角色授予、撤销成员与产品角色；平台管理员指定所有者、任命审计员；其他人看自己的角色</td>
 <td>Product/Workspace/Auth Projection</td>
 </tr>
 <tr>
@@ -263,6 +263,7 @@
 </tr>
 </tbody>
 </table></div>
+<p>发布板（IN-01）和它读的是同一份数据的还有两个视图：<strong>关系图</strong>画出团队、API、版本和去向之间的连线，也能拖放发布；<strong>动态</strong>按时间列出导入、检查、生成版本、发布和路由失败。动态按各条事实原来的读取权限显示，不是审计记录；审计记录（IN-08）只给审计员，在设置里。契约视图（IN-04、IN-05）合了接口文档、修订、比较和检查。</p>
 <h2 id="section-5">5. F06-A 核心交互流程与异常恢复</h2>
 <figure aria-label="内部检查与发布工作流" class="architecture-figure"><div class="fig-label">EXPERIENCE MODEL · 内部检查与发布工作流</div><div class="fig-head"><strong>设计态流程；演示动作不写入后端</strong><small>F06 · 设计模型 / 非运行系统证据</small></div><div class="fig-grid cols-2"><div class="fig-box"><b>Submit</b><small>源信息 + Commit + Revision</small></div><div class="fig-box"><b>Inspect</b><small>Lint · Breaking Diff · Security Scan</small></div><div class="fig-box"><b>Prepare</b><small>检查门禁 + 豁免理由（CR-0001）</small></div><div class="fig-box"><b>Publish</b><small>immutable Release + Slot CAS</small></div><div class="fig-box"><b>Recover</b><small>AccessBlock → Remove/Restore → Reconcile</small></div></div><figcaption>门禁拒绝、检查过期、CAS 冲突和撤销未知状态均为独立可操作状态。</figcaption></figure>
 <h3 id="section-5-1">5.1 契约检查、准备 Release 与发布</h3>
@@ -324,11 +325,11 @@
 </table></div>
 <h3 id="section-5-3">5.3 准备 Release 及发布对话框</h3>
 <p>对话框必须明确显示不可逆后果、面向的产品和受众、制品摘要与生效环境；确认按钮根据风险采用二次确认和 Step-up（具体授权由 F05/F07；CR-0001 后不再要求发布人与作者分离）。提交后保留请求关联标识，在网络错误时先查询最终状态再决定重试，不能依靠无限重复点击。</p>
-<p>内部门户已实现的发布页（ADR-0011）对“二次确认”的做法不同：提交前页面旁列出点了之后会发生什么，按钮写明发到哪里，不再弹确认对话框；网络错误时用同一个请求键查结果。撤销、恢复和手动准备 Release 仍在资产详情的「技术详情」里，带确认对话框。</p>
+<p>内部门户的发布面板（ADR-0011、ADR-0012）对“二次确认”的做法不同：拖放、菜单和键盘都只是打开右侧面板，不会直接发布；面板列出现在和之后的版本、契约改动和发到哪里，按钮写明发哪个版本，不再弹确认对话框。退回旧版本，或者改动可能影响现有调用方时，必须写明原因。网络错误时用同一个请求键查结果。撤下、恢复、重新下发和访问阻断在去向的面板里，要再点一次确认才执行。</p>
 <h2 id="section-6">6. F06-A 工作台、Catalog 与数据密集型交互</h2>
 <ul>
-<li>工作台首屏展示<strong>待处理任务、风险警报、最近变更、产品范围</strong>；统计卡片不作为唯一信息来源。</li>
-<li>Catalog 默认服务器端分页/过滤/搜索；每条记录展示 <code>APIAsset ID</code>、Owner、领域、类型、生命周期、当前发布与最近检查结果；不得将不可见记录下载到浏览器再过滤。</li>
+<li>首屏是发布板：有问题的 API 和去向直接标出，左侧导航显示要处理的个数；最近变更在动态里。不用统计卡片。</li>
+<li>发布板按页读取，服务端只给调用方看得到的 API；搜索和筛选在已读到的内容上进行。不得把调用方不可见的记录下载到浏览器再过滤。<code>APIAsset ID</code>、领域和生命周期在契约视图的技术详情里。</li>
 <li>工作表格支持列排序、条件、清空、分页、行级操作、键盘导航、空结果、加载与错误；大数据量状态与筛选参数可链接分享但不可泄露敏感筛选值。</li>
 <li>比较页支持并排/内联差异，明确“规则告警”和“确认的破坏性变更”区别；不凭颜色区分影响。</li>
 <li>审计记录如实展示行动人（签发方和主体）和关联 ID（CR-0002：内部使用，不脱敏）；导出需要额外权限，且查询页面不使审计事件可被编辑。</li>
@@ -377,6 +378,14 @@
 <td>按策略执行</td>
 <td>Break-glass 可审计</td>
 <td>AccessBlock 优先并保持 UNKNOWN 状态</td>
+</tr>
+<tr>
+<td>授予和撤销成员、产品角色</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>拒绝</td>
+<td>产品所有者；平台管理员只能指定所有者、任命和撤销审计员</td>
+<td>撤销和改自己的权限要确认；最后一个所有者不能撤销</td>
 </tr>
 <tr>
 <td>查看其他 Product 的私有 API</td>

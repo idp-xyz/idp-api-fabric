@@ -95,6 +95,31 @@ type Change struct {
 	ReleaseID          string
 	Reason             string
 	IdempotencyKey     string
+	// CompareAtAdmission lets an activation replace a release whose revision
+	// the check did not compare with: the two revisions are compared when the
+	// release is admitted, and a change that is not compatible takes a reason
+	// (ADR-0012 §2). Only the publication of an existing release asks it.
+	CompareAtAdmission bool
+}
+
+// Compatible is the classification of a change that takes no reason.
+const Compatible = "COMPATIBLE"
+
+// ReasonRequired refuses an activation that gives no reason for a change that
+// takes one.
+type ReasonRequired struct{ Classification string }
+
+func (e *ReasonRequired) Error() string {
+	return "a change classified " + e.Classification + " requires a reason"
+}
+
+// Explains says whether an activation with this reason may make a change of
+// the classification, empty where the check of the release compared it.
+func Explains(reason, classification string) error {
+	if classification == "" || classification == Compatible || reason != "" {
+		return nil
+	}
+	return &ReasonRequired{Classification: classification}
 }
 
 // The forms a request is held to. The contract of the API states the same

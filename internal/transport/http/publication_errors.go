@@ -11,8 +11,18 @@ import (
 	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
 
+// publishReasonRequired is the code of every refusal that a reason lifts.
+const publishReasonRequired = "PUBLISH_REASON_REQUIRED"
+
 func publicationProblem(err error) (Problem, bool) {
+	var unexplained *domain.ReasonRequired
 	switch {
+	case errors.Is(err, ErrRollbackReason):
+		return problem(http.StatusConflict, publishReasonRequired,
+			"A reason is required: a destination served this release before and is being returned to it."), true
+	case errors.As(err, &unexplained):
+		return problem(http.StatusConflict, publishReasonRequired,
+			"A reason is required: the change from the release a destination served last is classified "+unexplained.Classification+"."), true
 	case errors.Is(err, registry.ErrReleaseNotFound):
 		return problem(http.StatusNotFound, "RELEASE_NOT_FOUND", ""), true
 	case errors.Is(err, registry.ErrReleaseConflict):

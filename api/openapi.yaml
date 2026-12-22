@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.45.0
+  version: 0.46.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -735,6 +735,134 @@ paths:
         '422':
           $ref: '#/components/responses/Problem'
         '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/release-board:
+    get:
+      operationId: getReleaseBoard
+      summary: Read which release of each API asset is on which destination
+      description: >-
+        A page of the assets of the product with their releases and with what
+        each destination serves of them (ADR-0012). The assets, their order,
+        the workspace filter and who is refused are those of listAssets, and a
+        page takes the same number of queries whatever it holds.
+
+
+        Each member says what the single reads answer the same caller, and no
+        more, but for two things: workspace_name, which whoever is given an
+        item is told, and blocks, which whoever is given placements is told
+        also where the asset has no slot and for a release that is in none. releases and release_count are those of listContractReleases and
+        are absent for a caller who may not list them; placements are those of
+        listAssetPublications and getGatewayRouteSlot and are absent for a
+        caller who may not read them. A caller who reads slots and not releases
+        (a product security role) gets placements without version, revision_id
+        and revision_sequence. revision_sequence is present only for a caller
+        who reads the revisions of the workspace, as listRevisions says.
+        Refusals of the single reads are not recorded for what the board
+        leaves out.
+
+
+        destinations is complete on every page: every portal target of the
+        product, and the gateway route targets of the assets the caller reads.
+        An asset without a placement on a portal target has generation 0 and
+        is EMPTY there.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: query
+          name: workspace_id
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of the board
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleaseBoard'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/activity:
+    get:
+      operationId: listProductActivity
+      summary: List what happened to the API assets of the product, newest first
+      description: >-
+        Revisions imported, checks concluded, releases prepared, slot
+        operations and failed gateway routes of the assets of the product in
+        one list, newest first; facts of one instant are ordered by
+        activity_id (ADR-0012). Whoever may not list the assets is refused as
+        by listAssets, and an api_asset_id the caller does not read is 404 as
+        in getAsset.
+
+
+        Each fact is listed only for a caller who reads it now through its own
+        read: revisions and checks as listRevisions and listRevisionChecks,
+        releases as listContractReleases, slot operations and routes as
+        listPublicationOperations and getGatewayRouteSlot. A member a fact
+        takes from another read (version, revision_id, revision_sequence) is
+        absent where the caller does not read that. performed_by is that of a
+        release or of a slot operation: the reads of a revision and of a check
+        say nothing of who made it, so neither does this list.
+
+
+        ROUTE_FAILED is not stored as an event: it is what the latest
+        submission of a route of a slot says now. It is listed while that
+        submission is REJECTED or STOPPED, or the gateway's last word for it
+        is FAILED, REJECTED or CANCELED, at the instant the submission ended.
+        It is no longer listed once the route is submitted again. UNKNOWN and
+        PARTIAL routes, which the gateway still reconciles, are not listed.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: query
+          name: workspace_id
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: api_asset_id
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: kind
+          schema:
+            $ref: '#/components/schemas/ProductActivityKind'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of activity
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductActivityList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
@@ -2394,6 +2522,102 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish:
+    post:
+      operationId: publishRelease
+      summary: Put an existing release on one or two destinations
+      description: >-
+        Puts a release that is prepared already on its destinations, in one
+        transaction: all of them change or none does (ADR-0012). It promotes a
+        release to another environment and returns a destination to an earlier
+        one. The caller is a publisher of the asset's workspace; no author role
+        is needed. Nothing is checked again.
+
+
+        For each destination the server chooses the operation of
+        changePublicationSlot or changeGatewayRouteSlot. A release the slot
+        served before and that is not the last one it served is a rollback:
+        RESTORE, which requires a reason. Every other release is an ACTIVATE:
+        one never served there, and the last one a withdrawn slot served. A
+        release that is active already is refused (409
+        RELEASE_ALREADY_ACTIVE). A destination that was never served is
+        published to from generation 0.
+
+
+        An ACTIVATE is admitted as the single operation is, with one
+        difference. Where the check of the release did not compare its
+        revision with the revision the slot served last, the two are compared
+        now, in the same transaction. A COMPATIBLE change is admitted; a
+        BREAKING, RISKY or UNKNOWN one only with a reason, which the operation
+        keeps. The comparison is not stored. Revisions of different
+        specifications cannot be compared (409
+        COMPATIBILITY_BASELINE_MISMATCH). The single operations and
+        publishContract still refuse such a release with that code. Every
+        other admission of the two operations applies and is answered with its
+        own code.
+
+
+        A missing reason answers 409 PUBLISH_REASON_REQUIRED, for a rollback
+        and for a change that is not compatible alike, and nothing changes on
+        any destination. The detail says which: that a destination served the
+        release before and is being returned to it, or the classification of
+        the change. Send the request again with a reason.
+
+
+        A retry with the same Idempotency-Key and the same release, reason and
+        destinations answers what was recorded; anything else under the key is
+        refused (409 IDEMPOTENCY_CONFLICT). The work goes on if the caller
+        goes away and ends within 20 seconds; when it could not end in time
+        the answer is 503 OUTCOME_UNCERTAIN, and a retry with the same key is
+        safe.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - $ref: '#/components/parameters/ContractReleaseId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key of the publish. Reusing it with changed input is a conflict.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReleasePublication'
+      responses:
+        '200':
+          description: The release is on every destination
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReleasePublicationResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/artifact:
     get:
       operationId: getContractReleaseArtifact
@@ -3718,6 +3942,271 @@ components:
           $ref: '#/components/schemas/Identifier'
         operation:
           $ref: '#/components/schemas/PublicationOperation'
+    ReleasePublication:
+      type: object
+      additionalProperties: false
+      required: [destinations]
+      properties:
+        reason:
+          description: >-
+            Recorded with the operation of every destination; required where a
+            destination is returned to an earlier release
+          type: string
+          minLength: 1
+          maxLength: 500
+        destinations:
+          description: >-
+            One portal target, one gateway route target or one of each. The
+            same target twice or two of one kind are refused (422).
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/PublishDestination'
+    ReleasePublicationResult:
+      type: object
+      additionalProperties: false
+      required: [release, destinations]
+      properties:
+        release:
+          $ref: '#/components/schemas/ContractRelease'
+        destinations:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/PublishedDestinationResult'
+    ReleaseBoard:
+      type: object
+      additionalProperties: false
+      required: [destinations, items]
+      properties:
+        destinations:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardDestination'
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/BoardAsset'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    BoardDestination:
+      description: >-
+        audience and portal_key are of a portal target; gateway_pool,
+        gateway_key, api_asset_id and paused of a gateway route target.
+      type: object
+      additionalProperties: false
+      required: [kind, target_id, environment]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PublicationTargetKind'
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        audience:
+          $ref: '#/components/schemas/Audience'
+        portal_key:
+          type: string
+        gateway_pool:
+          type: string
+        gateway_key:
+          type: string
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        paused:
+          $ref: '#/components/schemas/GatewayPause'
+        disabled:
+          description: >-
+            Given, as true, for a portal target whose audience configuration
+            was removed: nothing is published there and nothing there is
+            served
+          type: boolean
+    BoardBlock:
+      description: >-
+        What an access block stops on a target: without release_id the whole
+        target or the whole asset on it, with it that release only. Nothing
+        of who made it or why.
+      type: object
+      additionalProperties: false
+      required: [target_id]
+      properties:
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+    BoardAsset:
+      type: object
+      additionalProperties: false
+      required: [asset]
+      properties:
+        asset:
+          $ref: '#/components/schemas/APIAsset'
+        workspace_name:
+          description: >-
+            The display name of the workspace of the asset, for every caller
+            who is given the item, also one who may not list workspaces
+          type: string
+        releases:
+          description: The five releases prepared last, newest first
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/BoardRelease'
+        release_count:
+          type: integer
+          minimum: 0
+        blocks:
+          description: >-
+            The access blocks in force that stop a publication of this asset,
+            also where it has no slot; absent for a caller who is given no
+            placements. Each pair of target and release once, the whole asset
+            first.
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardBlock'
+        placements:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardPlacement'
+    BoardRelease:
+      type: object
+      additionalProperties: false
+      required: [release_id, revision_id, version, prepared_at, prepared_by]
+      properties:
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        revision_id:
+          $ref: '#/components/schemas/Identifier'
+        revision_sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        version:
+          type: string
+        prepared_at:
+          type: string
+          format: date-time
+        prepared_by:
+          $ref: '#/components/schemas/Principal'
+    BoardPlacement:
+      description: >-
+        The slot of the asset on a destination. changed_at and changed_by are
+        those of its last operation. route_summary, paused and routes are of a
+        gateway route target only.
+      type: object
+      additionalProperties: false
+      required: [kind, target_id, generation, visibility, blocked]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PublicationTargetKind'
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        visibility:
+          type: string
+          enum: [EMPTY, ACTIVE, WITHDRAWN]
+        active_release_id:
+          $ref: '#/components/schemas/Identifier'
+        version:
+          type: string
+        revision_id:
+          $ref: '#/components/schemas/Identifier'
+        revision_sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        blocked:
+          type: boolean
+        changed_at:
+          type: string
+          format: date-time
+        changed_by:
+          $ref: '#/components/schemas/Principal'
+        route_summary:
+          type: string
+          enum: [NOT_PUBLISHED, ALL_ACTIVE, IN_PROGRESS, NEEDS_ATTENTION]
+        paused:
+          $ref: '#/components/schemas/GatewayPause'
+        routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayRouteState'
+    ProductActivityKind:
+      type: string
+      enum: [REVISION_IMPORTED, CHECK_COMPLETED, RELEASE_PREPARED, PUBLICATION_CHANGED, ROUTE_FAILED]
+    ProductActivityList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProductActivity'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    ProductActivity:
+      type: object
+      additionalProperties: false
+      required: [activity_id, kind, occurred_at, api_asset_id, asset_name, workspace_id]
+      properties:
+        activity_id:
+          $ref: '#/components/schemas/Identifier'
+        kind:
+          $ref: '#/components/schemas/ProductActivityKind'
+        occurred_at:
+          type: string
+          format: date-time
+        performed_by:
+          $ref: '#/components/schemas/Principal'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        asset_name:
+          type: string
+        workspace_id:
+          $ref: '#/components/schemas/Identifier'
+        revision_id:
+          $ref: '#/components/schemas/Identifier'
+        revision_sequence:
+          type: integer
+          format: int64
+          minimum: 1
+        check_run_id:
+          $ref: '#/components/schemas/Identifier'
+        check_status:
+          $ref: '#/components/schemas/CheckRunStatus'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        version:
+          type: string
+        destination:
+          type: object
+          additionalProperties: false
+          required: [kind, target_id, environment]
+          properties:
+            kind:
+              $ref: '#/components/schemas/PublicationTargetKind'
+            target_id:
+              $ref: '#/components/schemas/Identifier'
+            environment:
+              $ref: '#/components/schemas/Environment'
+        action:
+          $ref: '#/components/schemas/PublicationAction'
+        previous_version:
+          type: string
+        reason:
+          description: The reason of the operation, or of a failed route what went wrong
+          type: string
+        route_operation_id:
+          description: The operationId of the route that failed, as GatewayRouteState names it
+          type: string
     ReleaseWaiver:
       description: >-
         One rule that did not pass in the check of a release and that whoever
@@ -5496,7 +5985,7 @@ components:
       description: The check of the latest revision that was concluded last, as listRevisionChecks lists it
       type: object
       additionalProperties: false
-      required: [check_run_id, status, completed_at]
+      required: [check_run_id, status, completed_at, summary]
       properties:
         check_run_id:
           $ref: '#/components/schemas/Identifier'
@@ -5505,6 +5994,9 @@ components:
         completed_at:
           type: string
           format: date-time
+        summary:
+          description: The summary of the check, as CheckRun.summary counts it
+          $ref: '#/components/schemas/CheckRunSummary'
     OverviewRelease:
       description: >-
         The release of an asset that was prepared last, as listContractReleases
@@ -5810,3 +6302,59 @@ components:
         check_run_id:
           description: The check that stopped a publish, for the caller to read what failed
           type: string
+        source_fault:
+          description: >-
+            With CONTRACT_SOURCE_INVALID, which requirement of an import the
+            bundle breaks and where
+          $ref: '#/components/schemas/SourceFault'
+    SourceFault:
+      description: >-
+        One requirement of an import that a bundle breaks: the first one
+        found. It carries nothing of a file but the keys a pointer is made of.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          description: >-
+            entrypoint_missing: the entrypoint is not among the files.
+            invalid_file_path: a path is not a .yaml, .yml or .json path of
+            safe characters within 200. invalid_file_count: no file or more
+            than 16. duplicate_file_path. bundle_too_large: over 40 KiB
+            together. not_utf8. invalid_json: a .json file is not JSON.
+            invalid_yaml: a file is not a YAML or JSON document.
+            multiple_documents: a file holds more than one.
+            nesting_too_deep: more than 64 levels. too_many_nodes: more than
+            8192 nodes in the files together. yaml_alias.
+            unsupported_yaml_tag: a tag that is no JSON type.
+            non_string_key: a key is not a string, as an unquoted 200.
+            duplicate_key. reference_base_unsupported: $id, $anchor,
+            $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef.
+            both_openapi_and_asyncapi. spec_version_missing: no openapi or
+            asyncapi version string. info_incomplete: info.title or
+            info.version is not a non-empty string. invalid_reference: a $ref
+            is not a non-empty string of at most 1024 bytes.
+            too_many_references: more than 512. external_reference: a $ref
+            leaves the bundle. reference_file_missing: a $ref names a file
+            that was not uploaded. invalid_reference_pointer: the fragment is
+            no JSON Pointer. reference_unresolved: the pointer leads nowhere.
+            reference_cycle. reference_too_deep: more than 16 references in a
+            chain.
+          type: string
+          enum: [entrypoint_missing, invalid_file_path, invalid_file_count, duplicate_file_path, bundle_too_large, not_utf8,
+            invalid_json, invalid_yaml, multiple_documents, nesting_too_deep, too_many_nodes, yaml_alias,
+            unsupported_yaml_tag, non_string_key, duplicate_key, reference_base_unsupported, both_openapi_and_asyncapi,
+            spec_version_missing, info_incomplete, invalid_reference, too_many_references, external_reference,
+            reference_file_missing, invalid_reference_pointer, reference_unresolved, reference_cycle, reference_too_deep]
+        file:
+          description: The path of the file in the uploaded bundle
+          type: string
+          maxLength: 200
+        line:
+          description: The line of the file, counting from 1
+          type: integer
+          minimum: 1
+        pointer:
+          description: A JSON Pointer into the file, absent where it would be longer than 256 bytes
+          type: string
+          maxLength: 256

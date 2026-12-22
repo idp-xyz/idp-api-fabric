@@ -31,7 +31,7 @@ const actions = {
   "publication.target.create": "登记发布目标",
   "publication.target.read": "读取发布目标",
   "publication.activate": "发布",
-  "publication.withdraw": "撤销发布",
+  "publication.withdraw": "撤下发布",
   "publication.restore": "恢复发布",
   "publication.read": "读取发布",
   "publication.history": "读取发布历史",

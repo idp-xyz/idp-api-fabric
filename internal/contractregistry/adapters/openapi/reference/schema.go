@@ -24,19 +24,22 @@ type field struct {
 	Description string `json:"description,omitempty"`
 	Note        string `json:"note,omitempty"`
 	Required    bool   `json:"required,omitempty"`
+	// Limits is set only by ReadWithLimits.
+	Limits *limits `json:"limits,omitempty"`
 }
 
 type schemaWalk struct {
 	rows      []field
 	open      map[*openapi3.Schema]bool
 	truncated bool
+	limited   bool // rows carry their limits
 }
 
-func schemaFieldsOf(ref *openapi3.SchemaRef) []field {
+func schemaFieldsOf(ref *openapi3.SchemaRef, limited bool) []field {
 	if ref == nil || ref.Value == nil {
 		return nil
 	}
-	walk := schemaWalk{open: map[*openapi3.Schema]bool{}}
+	walk := schemaWalk{open: map[*openapi3.Schema]bool{}, limited: limited}
 	walk.field(ref.Value, "", false, 0)
 	if walk.truncated {
 		walk.rows = append(walk.rows, field{Note: "Further fields are omitted; see the source bundle."})
@@ -50,6 +53,9 @@ func (w *schemaWalk) field(s *openapi3.Schema, name string, required bool, depth
 		return
 	}
 	row := field{Depth: depth, Name: name, Type: schemaType(s), Description: s.Description, Required: required, Note: schemaNote(s)}
+	if w.limited {
+		row.Limits = fieldLimits(s)
+	}
 	if w.open[s] {
 		row.Note = "Repeats an enclosing schema."
 		w.rows = append(w.rows, row)

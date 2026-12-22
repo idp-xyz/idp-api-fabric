@@ -40,6 +40,18 @@ type Store interface {
 	LatestRelease(ctx context.Context, slotID string) (string, error)
 	Apply(ctx context.Context, slot domain.Slot, op domain.Operation, keyDigest string) error
 	HasBlock(ctx context.Context, target domain.Target, assetID, releaseID string) (bool, error)
+	// BlockedScopes are what the access blocks in force stop of each of the
+	// assets, each pair of target and release once, the whole asset first.
+	// They cover exactly the slots Blocked answers true for.
+	BlockedScopes(ctx context.Context, productID string, assets []string) ([]BlockedScope, error)
+	// Blocked says of each reference whether HasBlock would, at once.
+	Blocked(ctx context.Context, productID string, refs []SlotRef) ([]bool, error)
+	// ChangedSlots are the slots of the targets on the assets that have
+	// taken an operation.
+	ChangedSlots(ctx context.Context, targets, assets []string) ([]ChangedSlot, error)
+	// OperationFacts are the slot operations of the assets behind the
+	// position, newest first.
+	OperationFacts(ctx context.Context, productID string, assets []string, before *FactPosition, limit int) ([]OperationFact, error)
 	Block(ctx context.Context, target domain.Target, id string) (domain.AccessBlock, bool, error)
 	Blocks(ctx context.Context, target domain.Target, after int64, limit int) ([]domain.AccessBlock, error)
 	PutBlock(context.Context, domain.AccessBlock) (domain.AccessBlock, bool, error)
@@ -145,8 +157,10 @@ type Authority interface {
 	// prepared on. Where previousID names a release of another revision,
 	// the check compared the revision with that one. Whether the check
 	// would be made the same way under the policy and the tools of today
-	// is not asked.
-	Admission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string) error
+	// is not asked. With compare, a check that compared with something else
+	// is let pass and the two revisions are compared now: the classification
+	// is returned, empty where the check had compared them.
+	Admission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string, compare bool) (classification string, err error)
 }
 
 type AuditEntry struct {

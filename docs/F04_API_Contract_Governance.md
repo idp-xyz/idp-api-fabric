@@ -843,6 +843,55 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **时限。** 调用方断开后工作照常进行，上限 20 秒；超时答 503 `OUTCOME_UNCERTAIN`，用同一个键重试是安全的。
 - **升级。** 没有数据库迁移，直接更换 API 和门户代理进程。
 
+### 11.20 发布看板、发布已有 Release 和产品动态（ADR-0012，0.46.0）
+
+本节记录管理 API 0.46.0 的变更，决定见 [ADR-0012](../decisions/ADR-0012.md)，权限见 F05 §6.23。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `GET /v1/products/{product_id}/release-board`（`getReleaseBoard`） | 可选 `workspace_id`、`page_size`（1–100，默认 50）、`page_token` | 200：`destinations`、`items`（各带 `asset`、可选 `releases`、`release_count`、`placements`）、可选 `next_page_token` |
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish`（`publishRelease`） | 请求头 `Idempotency-Key`；请求体可选 `reason`、`destinations`（一到两项，同 `publishContract`） | 200：`release`、`destinations`（各带槽位操作） |
+| `GET /v1/products/{product_id}/activity`（`listProductActivity`） | 可选 `workspace_id`、`api_asset_id`、`kind`、`page_size`、`page_token` | 200：`items`（新的在前）、可选 `next_page_token` |
+
+- **看板。** 可见范围和顺序同 `listAssets`。`releases` 是最新五个；门户目标上没有槽位的资产不列 `placements` 项，按代数 0、空处理；资产登记的每个网关路由目标都列出。
+- **发布已有 Release。** 槽位提供过它且它不是最近提供的那个时执行 `RESTORE`，必须有理由；其余执行 `ACTIVATE`。已在提供答 409 `RELEASE_ALREADY_ACTIVE`。幂等、事务和 20 秒时限同 §11.19。
+- **发布已有 Release 的基线。** `ACTIVATE` 时检查没和槽位最近提供的修订比较过的，在同一事务里现比：`COMPATIBLE` 放行，`BREAKING`、`RISKY`、`UNKNOWN` 必须有理由，理由记在槽位操作上；规范不同无法比较时答 409 `COMPATIBILITY_BASELINE_MISMATCH`。比较结果不存储。`publishContract` 和单个槽位操作仍按原规则拒绝，其他准入和拒绝码不变。
+- **缺理由。** 回退和不兼容变更都答 409 `PUBLISH_REASON_REQUIRED`，`detail` 分别说明“这个去向提供过它、正在退回”或变更分类；任何去向都不改变。
+- **动态。** `kind` 为 `REVISION_IMPORTED`、`CHECK_COMPLETED`、`RELEASE_PREPARED`、`PUBLICATION_CHANGED`、`ROUTE_FAILED`。同一时刻按 `activity_id` 排序。`ROUTE_FAILED` 只在某条路由最近一次提交为 `REJECTED`、`STOPPED`，或网关状态为 `FAILED`、`REJECTED`、`CANCELED` 时出现，时间是这次提交结束的时间。
+- **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
+- **页面走查后补的字段。** 看板每项带 `workspace_name`（可选，工作区存在时一定给出）；资产概览的 `latest_check` 带 `summary`（必有，同 `CheckRun.summary`，旧版本服务端没有）；422 `CONTRACT_SOURCE_INVALID` 带 `source_fault`：`code` 必有，`file`、`line`（从 1 起）、`pointer`（超过 256 字节时省略）在已知时给出。`error_code`、状态和 `detail` 不变，导入规则不变。
+- **配置已删除的去向和阻断。** 看板的门户去向在受众配置删除后带 `disabled: true`；拿到 `placements` 的人每项带 `blocks`（可能为空数组）：`{target_id, release_id?}`，没有 `release_id` 表示整个去向或其上的整个资产，同一对只列一次、宽的在前，含没有槽位的去向；网关路由去向只在它所属的资产上列出。
+
+| `source_fault.code` | 含义 |
+|---|---|
+| `entrypoint_missing` | 上传的文件里没有入口文件 |
+| `invalid_file_path` | 路径不是安全字符组成、200 以内的 `.yaml`、`.yml`、`.json` |
+| `invalid_file_count` | 没有文件，或超过 16 个 |
+| `duplicate_file_path` | 两个文件同一路径 |
+| `bundle_too_large` | 合计超过 40 KiB |
+| `not_utf8` | 文件不是 UTF-8 |
+| `invalid_json` | `.json` 文件不是合法 JSON |
+| `invalid_yaml` | 不是可读的 YAML 或 JSON 文档（含空文件） |
+| `multiple_documents` | 一个文件里有多个文档 |
+| `nesting_too_deep` | 嵌套超过 64 层 |
+| `too_many_nodes` | 全部文件合计超过 8192 个节点 |
+| `yaml_alias` | 用了 YAML 别名 |
+| `unsupported_yaml_tag` | 用了 JSON 类型以外的 YAML 标签 |
+| `non_string_key` | 键不是字符串，例如不加引号的 `200` |
+| `duplicate_key` | 同一映射里键重复 |
+| `reference_base_unsupported` | 用了 `$id`、`$anchor`、`$dynamicAnchor`、`$dynamicRef`、`$recursiveAnchor` 或 `$recursiveRef` |
+| `both_openapi_and_asyncapi` | 入口同时声明了两种规范 |
+| `spec_version_missing` | 入口没有字符串形式的 `openapi` 或 `asyncapi` 版本 |
+| `info_incomplete` | `info.title` 或 `info.version` 缺失或不是非空字符串 |
+| `invalid_reference` | `$ref` 不是非空字符串，或超过 1024 字节 |
+| `too_many_references` | `$ref` 超过 512 个 |
+| `external_reference` | `$ref` 指向包外 |
+| `reference_file_missing` | `$ref` 指向的文件没有上传 |
+| `invalid_reference_pointer` | `#` 之后不是 JSON Pointer |
+| `reference_unresolved` | 指针在目标文件里指不到东西 |
+| `reference_cycle` | 引用成环 |
+| `reference_too_deep` | 引用链超过 16 层 |
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

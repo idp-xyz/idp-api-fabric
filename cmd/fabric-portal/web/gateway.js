@@ -1,3 +1,5 @@
+import { targetName } from "./board-model.js";
+import { blockWords } from "./board-model.js";
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timestamp } from "./workbench.js";
 
 // Fabric's words for how far a route was handed to the gateway. The
@@ -49,7 +51,7 @@ function routesFromPoolBase(text) {
 // poolBaseForm reads the pool-base an owner pastes and submits what a target
 // takes of it: to register a target for the asset, or to replace the
 // configuration of one on the version read.
-function poolBaseForm({ title, existing, submit, signal }) {
+export function poolBaseForm({ title, existing, submit, signal, environment: preset = "sandbox" }) {
   const box = node("form", "", "form gateway-form");
   const text = node("textarea");
   text.rows = 8;
@@ -68,6 +70,7 @@ function poolBaseForm({ title, existing, submit, signal }) {
   const environment = node("select");
   environment.add(new Option("沙箱 sandbox", "sandbox"));
   environment.add(new Option("生产 production", "production"));
+  environment.value = preset;
   const fields = node("div", "", "form operation-form");
   const textField = field("pool-base", text, "gateway-pool-base");
   textField.classList.add("wide");
@@ -157,7 +160,7 @@ export function gatewayPanel({
     const targetPath = root + "/gateway-route-targets/" + segment(target.gateway_route_target_id);
     const slotPath = targetPath + "/assets/" + segment(asset.api_asset_id);
     const refresh = button("刷新", "small ghost", "refresh");
-    const box = card(target.gateway_pool + " / " + target.gateway_key, { level: "h4", className: "publication-target", actions: [refresh] });
+    const box = card(targetName(target), { level: "h4", className: "publication-target", actions: [refresh] });
     const status = node("p", "", "status-line");
     status.setAttribute("role", "status");
     const about = node("div");
@@ -227,7 +230,7 @@ export function gatewayPanel({
         ["槽位代数", String(slot.generation)],
         ["Fabric 记的池代次", String(target.gateway_generation)],
         ["暂停", slot.paused ? badge("PAUSED", pauses[slot.paused] || slot.paused) : "否"],
-        ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],
+        ["提交阻断", slot.blocked ? badge("BLOCKED", blockWords("GATEWAY_ROUTE").state) : "无"],
         ["目标引用", node("code", target.gateway_target_ref)],
       ], "facts grid"));
       const table = node("table", "", "data gateway-route-table");
@@ -261,6 +264,10 @@ export function gatewayPanel({
       }
       const wrap = node("div", "", "table-wrap");
       wrap.append(table);
+      // A wide table scrolls sideways, so the keyboard has to reach it.
+      wrap.tabIndex = 0;
+      wrap.setAttribute("role", "group");
+      wrap.setAttribute("aria-label", "路由明细");
       routes.replaceChildren(wrap);
       ownerTools.replaceChildren();
       if (!owner) return;
@@ -335,7 +342,7 @@ export function gatewayPanel({
         }
         const verb = actions[change.action];
         if (!(await confirmChange("确认" + verb, [
-          ["产品", productName], ["网关路由目标", target.gateway_pool + " / " + target.gateway_key], ["API 资产", asset.display_name],
+          ["产品", productName], ["网关路由目标", targetName(target)], ["API 资产", asset.display_name],
           ["Release", versionOf(change.release_id || slot.active_release_id)], ["预期槽位代数", String(change.expected_generation)],
           ["路由", routesSent(change) + " 条，由 Worker 逐条提交给网关"],
         ], "确认" + verb, signal))) return;

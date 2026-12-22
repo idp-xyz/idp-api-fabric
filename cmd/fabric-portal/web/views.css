@@ -1,0 +1,128 @@
+/* The map, the activity and the permission views. */
+.map-view { container: map / inline-size; }
+.activity-view, .people-view { container: view / inline-size; max-width: 1200px; }
+.view-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.pane { min-width: 0; margin-bottom: 14px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
+
+/* The map: a nested list laid out as four columns, with lines behind it. */
+.map {
+  position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, 1fr);
+  column-gap: clamp(20px, 4cqi, 64px); padding: 20px; border-radius: 12px; background: var(--pane);
+}
+.map ul { margin: 0; padding: 0; list-style: none; }
+.map-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.map-lines path { fill: none; stroke: var(--field-line); stroke-opacity: .6; stroke-width: 1.5; }
+.map-lines path.bad { stroke: var(--bad); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 6 4; }
+.map-heads, .map-body, .map-teams, .map-team, .map-apis, .map-api { display: grid; grid-template-columns: subgrid; }
+.map-heads, .map-body { grid-column: 1 / -1; }
+.map-heads { margin-bottom: 16px; }
+.map-heads h2 { font-size: 14px; }
+.map-heads p { font-size: 13px; }
+.map-teams { grid-column: 1 / 4; align-content: start; row-gap: 26px; }
+.map-team { grid-column: 1 / -1; }
+.map-team > .map-node { position: sticky; top: 0; align-self: start; z-index: 1; }
+.map.dense path:not(.bad):not(.hot) { stroke-opacity: .3; }
+.map-apis { grid-column: 2 / 4; row-gap: 16px; }
+.map-api { grid-column: 1 / -1; align-items: center; }
+.map-own { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.map-versions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.map-leaf { position: relative; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; padding-right: 4px; background: var(--pane); }
+.map-leaf small { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.25; }
+.map-leaf small.map-of { color: var(--mut); }
+.map-leaf small.bad { font-weight: 600; }
+.map-leaf .chip { flex: none; }
+.map button.map-node { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.map-node { position: relative; width: 100%; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--pane); text-align: left; overflow-wrap: anywhere; }
+.map-node b { font-weight: 600; }
+.map-node small { color: var(--mut); font-size: 13px; font-weight: 400; }
+.map-node small.bad { color: var(--bad); font-weight: 600; }
+.map-node.trouble { border-color: var(--bad); }
+.map-more { min-height: 26px; padding: 0 2px; border: 0; background: var(--pane); color: var(--act); font-size: 13px; font-weight: 400; }
+.map .map-dests { position: sticky; top: 0; grid-column: 4; display: flex; flex-direction: column; align-self: start; gap: 14px; }
+.map-dest { border-style: dashed; }
+.map-where { display: none; }
+/* Pointed at or focused: only what leads to and from it keeps its strength.
+   The rest is greyed, not faded away, so that it can still be read. */
+.map.focusing .map-node:not(.hot) :is(b, small) { color: var(--mut); font-weight: 400; }
+.map.focusing .map-node.hot { border-color: var(--act); box-shadow: 0 0 0 1px var(--act); }
+.map.focusing .map-leaf:not(.hot) .chip { border-color: var(--line); background: var(--pane); color: var(--mut); }
+.map.focusing path { stroke-opacity: .12; }
+.map.focusing path.hot { stroke: var(--act); stroke-opacity: 1; stroke-width: 2.6; }
+.map.focusing path.hot.bad { stroke: var(--bad); }
+/* The node aimed at while something is carried. */
+.map .map-node.can.over :is(b, small) { color: var(--onact) !important; }
+.map-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; }
+
+/* Where there is no room for the lines, the list itself. */
+@container map (max-width: 46rem) {
+  .map { display: block; padding: 12px; }
+  .map-lines, .map-heads, .map .map-dests, .map-said { display: none; }
+  .map-body, .map-team, .map-api { display: block; }
+  .map-leaf small.map-of { display: none; }
+  .map-teams, .map-apis { display: flex; flex-direction: column; gap: 14px; }
+  .map-team > .map-node { position: static; margin-bottom: 10px; }
+  .map-apis { padding-left: 10px !important; border-left: 2px solid var(--line); }
+  .map-versions { margin-top: 6px; padding-left: 10px !important; border-left: 2px solid var(--line); }
+  .map-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+}
+
+/* Activity */
+.events { margin: 0 0 14px; padding: 0; list-style: none; }
+.activity-view h2 { padding: 4px 0; font-size: 16px; }
+.event { display: grid; grid-template-columns: 46px 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); }
+.event-mark { display: flex; color: var(--mut); }
+.event-mark.bad { color: var(--bad); }
+.event-text { min-width: 0; overflow-wrap: anywhere; }
+.event-text p { margin: 0; }
+.event-text p + p { font-size: 13px; }
+.event-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.activity-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+@container view (max-width: 40rem) {
+  .event { grid-template-columns: 42px 18px minmax(0, 1fr); }
+  .event-acts { grid-column: 3; justify-content: flex-start; }
+}
+
+/* Permissions */
+.people-content[aria-busy="true"] { cursor: progress; }
+.people-view .pane h2 { margin-bottom: 12px; }
+.pool { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pool .chip { min-height: 36px; font-family: var(--ui); }
+.matrix-scroll { max-width: 100%; margin-bottom: 18px; overflow-x: auto; }
+.matrix { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.matrix th, .matrix td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
+.matrix thead th { font-weight: 700; vertical-align: top; }
+.matrix thead th > * { display: block; }
+.matrix thead small { font-size: 13px; font-weight: 400; line-height: 1.35; }
+.matrix thead th[data-drop] { border: 1.5px solid transparent; border-bottom-color: var(--line); border-radius: 9px; }
+.matrix tr > :first-child { width: 22%; text-align: left; }
+.matrix .matrix-end { width: 52px; }
+.matrix input[type="checkbox"] { width: 24px; height: 24px; }
+.person-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.person-name small { font-size: 12px; font-weight: 400; }
+.add-person { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.add-person .field { flex: 1 1 12rem; }
+.own-roles { margin: 0; padding: 0; list-style: none; }
+.own-roles li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.own-roles small { flex-basis: 100%; font-size: 13px; }
+/* One card for each member, its roles named beside their boxes. */
+@container view (max-width: 46rem) {
+  .matrix, .matrix thead, .matrix tbody, .matrix th, .matrix td { display: block; width: auto; }
+  .matrix thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .matrix thead :is(.matrix-corner, .matrix-end) { display: none; }
+  .matrix thead th { text-align: left; }
+  .matrix thead th[data-drop] { border-color: var(--line); }
+  .matrix tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .matrix tbody :is(th, td) { border: 0; text-align: left; }
+  .matrix tr > :first-child { grid-column: 1 / -1; width: auto; padding-right: 52px; }
+  .matrix tbody td[data-l] { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+  .matrix tbody td[data-l]::after { content: attr(data-l); font-size: 13px; }
+  .matrix tbody td.matrix-end { position: absolute; top: 8px; right: 0; width: auto; }
+}
+
+@media (max-width: 40rem) {
+  /* The five views fit the bar: the keys of a keyboard are left out. */
+  #rail button[data-f="rail-help"], #app.open #rail button[data-f="rail-help"] { display: none; }
+  #rail button, #app.open #rail button { flex-basis: 40px; }
+  .map-more { min-height: 44px; }
+  .matrix input[type="checkbox"] { width: 28px; height: 28px; }
+}

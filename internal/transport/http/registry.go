@@ -188,8 +188,27 @@ func registryProblem(err error) (Problem, bool) {
 		return problem(http.StatusUnprocessableEntity, "UNSUPPORTED_SPEC_VERSION",
 			"An HTTP asset takes an OpenAPI 3.1.2 contract and an event asset an AsyncAPI 3.1.0 one."), true
 	case errors.Is(err, domain.ErrInvalidSource):
-		return problem(http.StatusUnprocessableEntity, "CONTRACT_SOURCE_INVALID", "The source bundle violates the import requirements."), true
+		refused := problem(http.StatusUnprocessableEntity, "CONTRACT_SOURCE_INVALID", "The source bundle violates the import requirements.")
+		var fault *domain.SourceFault
+		if errors.As(err, &fault) {
+			refused.SourceFault = showSourceFault(*fault)
+		}
+		return refused, true
 	default:
 		return Problem{}, false
 	}
+}
+
+func showSourceFault(fault domain.SourceFault) *SourceFault {
+	shown := &SourceFault{Code: SourceFaultCode(fault.Code)}
+	if fault.File != "" {
+		shown.File = &fault.File
+	}
+	if fault.Line > 0 {
+		shown.Line = &fault.Line
+	}
+	if fault.Pointer != "" {
+		shown.Pointer = &fault.Pointer
+	}
+	return shown
 }

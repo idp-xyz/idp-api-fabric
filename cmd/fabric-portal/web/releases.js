@@ -156,7 +156,11 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
       if (!signal.aborted) note(error.message, true);
     } finally {
       working = false;
-      if (!signal.aborted) sync();
+      // The disabled button lost the focus behind the dialog.
+      if (!signal.aborted) {
+        sync();
+        if (document.activeElement === document.body) version.focus();
+      }
     }
   };
   check.onchange = () => {

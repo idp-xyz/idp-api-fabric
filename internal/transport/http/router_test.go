@@ -822,7 +822,7 @@ func TestTheTransportIsWiredCompletelyOrNotAtAll(t *testing.T) {
 	complete := Config{
 		Logger: logger, Build: buildinfo.Info{}, Verifier: tokens{}, Governance: newGovernance(),
 		Catalog: unusedCatalog{}, Registry: unusedRegistry{}, PolicyReview: unusedPolicyReview{},
-		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Audit: unusedAudit{},
+		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Workbench: unusedWorkbench{}, Audit: unusedAudit{},
 	}
 	if _, err := NewHandler(complete); err != nil {
 		t.Fatalf("a complete wiring was refused: %v", err)
@@ -838,6 +838,7 @@ func TestTheTransportIsWiredCompletelyOrNotAtAll(t *testing.T) {
 		"the Releases":    func(c *Config) { c.Releases = nil },
 		"Publication":     func(c *Config) { c.Publication = nil },
 		"publishing":      func(c *Config) { c.Publishing = nil },
+		"the workbench":   func(c *Config) { c.Workbench = nil },
 		"the audit trail": func(c *Config) { c.Audit = nil },
 	} {
 		incomplete := complete

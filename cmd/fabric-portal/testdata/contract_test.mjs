@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
+  placesOf, readRoute, standingOf, writeRoute,
+} from "../web/contract-model.js";
+
+const field = (depth, name, type, extra = {}) => ({ depth, name, type, ...extra });
+const body = fields => ({ required: true, contents: [{ media_type: "application/json", fields }] });
+const op = (method, path, extra = {}) => ({ method, path, ...extra });
+
+test("the note of a schema is said as limits, and any other note as written", () => {
+  assert.deepEqual(noteParts("One of: a, b. Read-only."), { limits: ["枚举值 a | b", "只读"], note: "" });
+  assert.deepEqual(noteParts("Always 1. Deprecated."), { limits: ["固定值 1", "已弃用"], note: "" });
+  assert.deepEqual(noteParts("Repeats an enclosing schema."), { limits: [], note: "与外层结构相同，不再展开。" });
+  assert.deepEqual(noteParts("something else"), { limits: [], note: "something else" });
+});
+
+test("a field is keyed by where it is, and the note that closes a cut list is kept apart", () => {
+  const { rows, closing } = bodyRows([
+    field(0, "", "object"), field(1, "items", "array of object"), field(2, "name", "string", { required: true }),
+    field(1, "name", "string"), field(1, "name", "integer"), { depth: 0, note: "Further fields are omitted; see the source bundle." },
+  ]);
+  assert.deepEqual(rows.map(row => row.key), ["$", "/items", "/items/name", "/name", "/name~1"]);
+  assert.deepEqual(rows.map(row => row.parent), ["", "$", "/items", "$", "$"]);
+  assert.equal(rows[2].required, true);
+  assert.equal(rows[0].required, null);
+  assert.equal(closing, "其余字段从略，见契约原文。");
+});
+
+test("fields added, changed and removed are told apart, a removed one where it stood", () => {
+  const before = bodyRows([field(0, "", "object"), field(1, "a", "string", { required: true }), field(1, "gone", "object"),
+    field(2, "inner", "string"), field(1, "z", "string")]).rows;
+  const after = bodyRows([field(0, "", "object"), field(1, "a", "integer", { description: "count" }), field(1, "new", "string"),
+    field(1, "z", "string")]).rows;
+  const rows = diffRows(before, after);
+  assert.deepEqual(rows.map(row => [row.key, row.change]), [
+    ["$", ""], ["/a", "changed"], ["/gone", "removed"], ["/gone/inner", "removed"], ["/new", "added"], ["/z", ""],
+  ]);
+  assert.deepEqual(rows[1].differences.map(item => item.label), ["类型", "必填", "说明"]);
+  assert.deepEqual(rows[1].differences[0], { label: "类型", before: "string", after: "integer" });
+});
+
+test("an operation is compared by its parameters, bodies, answers and what it asks of a caller", () => {
+  const before = op("POST", "/v1/a", {
+    summary: "A", parameters: [{ name: "q", in: "query", type: "string", required: false }],
+    request_body: body([field(0, "", "object"), field(1, "x", "string")]),
+    responses: [{ code: "200", contents: [{ media_type: "application/json", fields: [field(0, "", "object")], examples: [{ value: 1 }] }] },
+      { code: "404" }],
+  });
+  assert.equal(diffOperation(before, structuredClone(before)).changed, false);
+  const after = structuredClone(before);
+  after.parameters[0].required = true;
+  after.parameters.push({ name: "h", in: "header", type: "string" });
+  after.responses = [{ ...after.responses[0], contents: [{ ...after.responses[0].contents[0], examples: [{ value: 2 }] }] }, { code: "201" }];
+  after.credentials = [{ header: "Authorization" }];
+  const difference = diffOperation(before, after);
+  assert.deepEqual(difference.sections.map(section => [section.id, section.change]), [
+    ["param:query", "changed"], ["param:header", "added"], ["body:application/json", ""],
+    ["response:200:application/json", "changed"], ["response:201:", "added"], ["response:404:", "removed"],
+  ]);
+  assert.deepEqual(difference.notes, ["认证要求有变化"]);
+  assert.equal(difference.changed, true);
+  // Without another side nothing is marked.
+  assert.ok(diffOperation(null, after).sections.every(section => !section.change && section.rows.every(row => !row.change)));
+  assert.equal(operationSections(null).length, 0);
+});
+
+test("operations are marked against the other side, and a breaking change says so", () => {
+  const from = [op("GET", "/a"), op("POST", "/b"), op("DELETE", "/c"), op("GET", "/d", { summary: "d" })];
+  const to = [op("GET", "/a"), op("POST", "/b"), op("GET", "/d", { summary: "D" }), op("GET", "/e")];
+  const comparison = { changes: [{ classification: "BREAKING", code: "REQUEST_SCHEMA_TIGHTENED", pointer: "/paths/~1b/post/requestBody" }] };
+  const list = listOperations(from, to, comparison);
+  assert.deepEqual(list.map(item => [item.key, item.tag]),
+    [["GET /a", ""], ["POST /b", "break"], ["GET /d", "edit"], ["GET /e", "add"], ["DELETE /c", "remove"]]);
+  assert.deepEqual(addedAndRemoved(list, comparison).map(item => item.key), ["GET /e", "DELETE /c"]);
+  assert.deepEqual(addedAndRemoved(list, { changes: [{ code: "PATH_ADDED", pointer: "/paths/~1e" }] }).map(item => item.key), ["DELETE /c"]);
+  assert.ok(listOperations(null, to).every(item => !item.tag));
+  assert.deepEqual(changePlace("/paths/~1v1~1a~0b/get/x"), { path: "/v1/a~b", method: "GET" });
+  assert.equal(changePlace("/components/schemas"), null);
+});
+
+const at = day => "2026-12-" + String(day).padStart(2, "0") + "T00:00:00Z";
+const revisions = [1, 2, 3, 4].map(n => ({ revision_id: "r" + n, revision_sequence: n, created_at: at(n * 3) }));
+const release = (id, revision_id, day) => ({ release_id: id, revision_id, version: id, prepared_at: at(day), prepared_by: { subject: "x" } });
+const releases = [release("1.0.0", "r1", 4), release("1.1.0", "r2", 7)];
+const item = (placements = []) => ({ asset: { api_asset_id: "a" }, placements });
+const destinations = [
+  { kind: "GATEWAY_ROUTE", target_id: "gs", environment: "sandbox", api_asset_id: "a" },
+  { kind: "GATEWAY_ROUTE", target_id: "gp", environment: "production", api_asset_id: "a" },
+  { kind: "PORTAL", target_id: "ds", environment: "sandbox", audience: "internal" },
+];
+const placed = (dest, active_release_id, extra = {}) => ({
+  kind: dest.startsWith("g") ? "GATEWAY_ROUTE" : "PORTAL", target_id: dest, generation: 1, visibility: "ACTIVE", active_release_id,
+  route_summary: "ALL_ACTIVE", ...extra,
+});
+
+test("drafts are the revisions no version was prepared from, the newest first, with who and what was checked", () => {
+  const activity = [
+    { kind: "REVISION_IMPORTED", revision_id: "r4", performed_by: { subject: "y" } },
+    { kind: "CHECK_COMPLETED", revision_id: "r1", check_status: "PASS" },
+    { kind: "CHECK_COMPLETED", revision_id: "r1", check_status: "FAIL" },
+  ];
+  const entries = entriesOf(revisions, releases, activity, { status: "WARN" }, "r4");
+  assert.deepEqual(entries.map(entry => entry.label), ["草稿 4", "草稿 3", "1.1.0", "1.0.0"]);
+  assert.deepEqual([entries[0].by.subject, entries[0].check, entries[3].check, entries[3].sequence], ["y", "WARN", "PASS", 1]);
+});
+
+test("the two sides start at what production serves, else the sandbox, else the one before", () => {
+  const entries = entriesOf(revisions, releases);
+  const pair = placements => defaultPair(entries, item(placements), destinations);
+  assert.deepEqual(pair([placed("gp", "1.0.0"), placed("gs", "1.1.0")]), { from: "release:1.0.0", to: "revision:r4" });
+  assert.deepEqual(pair([placed("gs", "1.1.0")]), { from: "release:1.1.0", to: "revision:r4" });
+  assert.deepEqual(pair([]), { from: "revision:r3", to: "revision:r4" });
+  // What production serves is the newest: the one before is compared with.
+  const served = entriesOf(revisions.slice(0, 2), releases);
+  assert.deepEqual(defaultPair(served, item([placed("gp", "1.1.0")]), destinations), { from: "release:1.0.0", to: "release:1.1.0" });
+  // A caller who reads no placements, and an API with one revision.
+  assert.deepEqual(defaultPair(entries, { asset: {} }, destinations), { from: "revision:r3", to: "revision:r4" });
+  assert.deepEqual(defaultPair(entries.slice(0, 1), item(), destinations), { from: null, to: "revision:r4" });
+  assert.deepEqual(defaultPair([], item(), destinations), { from: null, to: null });
+});
+
+test("where a version is in effect says blocked and unfinished routes", () => {
+  const entries = entriesOf(revisions, releases);
+  const version = entries.find(entry => entry.label === "1.1.0");
+  const places = placesOf(version, item([
+    placed("gs", "1.1.0", { route_summary: "NEEDS_ATTENTION" }), placed("gp", "1.0.0"), placed("ds", "1.1.0", { blocked: true }),
+  ]), destinations);
+  assert.deepEqual(places.map(place => [place.name, place.state]), [["沙箱网关", "pending"], ["沙箱文档", "blocked"]]);
+  assert.equal(placesOf(version, { asset: {} }, destinations), null);
+  assert.deepEqual(placesOf(entries[0], item(), destinations), []);
+});
+
+test("only a version in effect is the documentation of the API", () => {
+  const version = { kind: "version" };
+  const live = { name: "沙箱网关", state: "live" };
+  assert.equal(standingOf({ kind: "draft" }, []).state, "REVISION");
+  assert.equal(standingOf(version, null).state, "UNKNOWN");
+  assert.equal(standingOf(version, [live, { name: "生产网关", state: "blocked" }]).state, "EFFECTIVE");
+  assert.match(standingOf(version, [live, { name: "生产网关", state: "blocked" }]).text, /在生产网关的发布被访问阻断/);
+  assert.equal(standingOf(version, [{ name: "沙箱网关", state: "pending" }]).state, "PREPARED");
+  assert.equal(standingOf(version, []).state, "PREPARED");
+  assert.match(standingOf(version, [], [{ where: "生产网关", by: "2.0.0" }]).text, /在生产网关被 2\.0\.0 替换/);
+  assert.equal(standingOf(version, [], [{ where: "沙箱文档", by: "" }]).state, "WITHDRAWN");
+});
+
+test("the route keeps the sides, the operation and the tab, and reads the addresses of before", () => {
+  const state = { productID: "p", assetID: "a", from: "release:x", to: "revision:y", op: "GET /v1/a b", tab: "try" };
+  const hash = writeRoute(state);
+  const params = hash.slice(1).split("/").map(decodeURIComponent).slice(1);
+  assert.deepEqual(readRoute(params), state);
+  assert.deepEqual(readRoute(["p", "a", "docs"]), { productID: "p", assetID: "a", from: "", to: "", op: "", tab: "" });
+  assert.equal(readRoute(["docs"]).assetID, "");
+  assert.equal(writeRoute({ productID: "", assetID: "" }), "#contract");
+});
+
+test("the limits of fields and parameters are said, and a change of one marks its row", () => {
+  const schema = (limits, type = "string") => bodyRows([field(0, "", "object"), field(1, "a", type, { limits })]).rows;
+  const all = { format: "x", min_length: 1, max_length: 9, pattern: "<b>", minimum: 0, exclusive_maximum: 5, multiple_of: 2, min_items: 1,
+    max_items: 3, unique_items: true, default: "", items: { format: "uuid", enum: ["p", "q"], minimum: 1, default: "p" } };
+  assert.deepEqual(schema(all)[1].limits, ["最短 1", "最长 9", "正则 <b>", "≥ 0", "< 5", "2 的倍数", "至少 1 项", "至多 3 项", "元素不重复",
+    '默认值 ""', "元素：格式 uuid", "元素：枚举值 p | q", "元素：≥ 1", "元素：默认值 p"]);
+  for (const [before, after] of [[{ max_length: 4 }, { max_length: 5 }], [undefined, { pattern: "x" }], [{ items: { max_length: 1 } }, undefined],
+    [{ pattern: "a…", digest: "1" }, { pattern: "a…", digest: "2" }], [{ items: { digest: "1" } }, { items: { digest: "2" } }]]) {
+    const row = diffRows(schema(before), schema(after))[1];
+    assert.equal(row.change, "changed", JSON.stringify([before, after]));
+    assert.deepEqual(row.differences.map(item => item.label), ["限制"]);
+  }
+  assert.equal(diffRows(schema({ max_length: 4, digest: "1" }), schema({ max_length: 4, digest: "1" }))[1].change, "");
+  const parameter = limits => operationSections(op("GET", "/a", { parameters: [{ name: "n", in: "query", type: "integer", minimum: 3, maximum: 8, limits }] }))[0].rows[0];
+  assert.deepEqual(parameter({ exclusive_minimum: 3 }).limits, ["≤ 8", "> 3"]);
+  assert.deepEqual(parameter(undefined).limits, ["≥ 3", "≤ 8"]);
+});
+
+test("a block of one release is said of the version, where it is not in effect too", () => {
+  const entries = entriesOf(revisions, releases);
+  const version = entries.find(entry => entry.label === "1.0.0");
+  const shown = item([placed("gs", "1.1.0"), placed("ds", "1.1.0")]);
+  shown.blocks = [{ target_id: "gs", release_id: version.releaseID }];
+  const barred = barredFrom(version, shown, destinations, []);
+  assert.deepEqual(barred.map(place => place.name), ["沙箱网关"]);
+  assert.match(standingOf(version, [], [], barred).text, /这个版本在沙箱网关已停止提交/);
+  assert.match(standingOf(version, [], [{ where: "沙箱网关", by: "1.1.0" }], barred).text, /这个版本在沙箱网关已停止提交/);
+  assert.deepEqual(barredFrom(entries.find(entry => entry.label === "1.1.0"), shown, destinations, []), []);
+});

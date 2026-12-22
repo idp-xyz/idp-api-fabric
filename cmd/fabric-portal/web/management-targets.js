@@ -1,8 +1,9 @@
+import { targetName } from "./board-model.js";
 import { api, button, card, confirmChange, facts, field, fill, list, node, productPath, segment, timestamp } from "./workbench.js";
 import { readDetails } from "./evidence.js";
 import { liveStatus, selectControl, setStatus, settingsForm, textControl } from "./management-fields.js";
 
-const audiences = { internal: "内部", partner: "合作方", public: "公开" };
+const audiences = { internal: "内部", partner: "伙伴", public: "公开" };
 const environments = { sandbox: "沙箱", production: "生产" };
 const scopeLabel = item => audiences[item.audience] + " / " + environments[item.environment];
 const docsControl = (value = "") => textControl(2048, { type: "url", value, required: false });
@@ -98,10 +99,12 @@ export function publicationSettings({ product, productName, signal }) {
     return entry;
   }
 
-  function renderTarget(item) {
+  // A target whose audience configuration is no longer listed serves nothing.
+  function renderTarget(item, configList) {
     const entry = node("li", "", "settings-record");
     const label = node("div", "", "settings-record-title");
-    label.append(node("strong", item.portal_key), node("span", scopeLabel(item), "muted"));
+    label.append(node("strong", targetName(item)), node("span", scopeLabel(item) + (configList.some(config => config.audience_config_id === item.audience_config_id)
+      ? "" : "，受众已停用"), "muted"));
     const detail = readDetails("查看目标", current => api(targetPath + "/" + segment(item.publication_target_id), { signal: current }),
       target => facts([
         ["门户键", target.portal_key], ["受众与环境", scopeLabel(target)], ["目标 ID", target.publication_target_id],
@@ -125,7 +128,7 @@ export function publicationSettings({ product, productName, signal }) {
       if (configList.some(config => config.audience_config_id === selected)) binding.value = selected;
       addTarget.hidden = !configList.length;
       configs.replaceChildren(...configList.map(renderConfig));
-      targets.replaceChildren(...targetList.map(renderTarget));
+      targets.replaceChildren(...targetList.map(item => renderTarget(item, configList)));
       setStatus(configStatus, configList.length ? "" : "还没有受众配置。");
       setStatus(targetStatus, targetList.length ? "" : configList.length ? "还没有发布目标。" : "添加受众配置后可登记发布目标。");
     } catch (error) {

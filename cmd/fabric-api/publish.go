@@ -58,12 +58,18 @@ type contractPublisher struct {
 	limit        time.Duration
 }
 
-// Publish goes on when the caller goes away, so that what it started ends one
-// way or the other, and it ends within the limit.
 func (p contractPublisher) Publish(ctx context.Context, command httptransport.PublishContract) (httptransport.PublishedContract, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), p.limit)
+	return bounded(ctx, p.limit, func(ctx context.Context) (httptransport.PublishedContract, error) {
+		return p.publish(ctx, command)
+	})
+}
+
+// bounded runs a publish. It goes on when the caller goes away, so that what
+// it started ends one way or the other, and it ends within the limit.
+func bounded[T any](ctx context.Context, limit time.Duration, publish func(context.Context) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 	defer cancel()
-	result, err := p.publish(ctx, command)
+	result, err := publish(ctx)
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		// What failed when the time ran out is not what is wrong with the
 		// request, and the commit may have gone either way. The cause is
@@ -100,8 +106,7 @@ func (p contractPublisher) publish(ctx context.Context, command httptransport.Pu
 		return result, nil
 	}
 	// The same request sent twice at once may have committed in between.
-	if errors.Is(err, registry.ErrReleaseConflict) || errors.Is(err, publicationdomain.ErrGeneration) ||
-		errors.Is(err, publicationdomain.ErrIdempotency) {
+	if errors.Is(err, registry.ErrReleaseConflict) || committedMeanwhile(err) {
 		if _, replayed, again := p.recorded(ctx, command); again == nil && replayed != nil {
 			return *replayed, nil
 		}
@@ -111,6 +116,12 @@ func (p contractPublisher) publish(ctx context.Context, command httptransport.Pu
 		err = &httptransport.CheckStopped{CheckRunID: execution.Run.ID, Err: err}
 	}
 	return none, err
+}
+
+// committedMeanwhile says the refusal is one that the same request, sent at
+// the same time and committed first, causes.
+func committedMeanwhile(err error) bool {
+	return errors.Is(err, publicationdomain.ErrGeneration) || errors.Is(err, publicationdomain.ErrIdempotency)
 }
 
 func valueOrZero(result *httptransport.PublishedContract) httptransport.PublishedContract {
@@ -126,15 +137,24 @@ func validatePublish(command httptransport.PublishContract) error {
 	if err := registrydomain.ValidateReleaseVersion(command.Version); err != nil {
 		return err
 	}
+	// The release is not prepared yet; the revision stands in for it.
+	return validateDestinations(command.Destinations, func(destination httptransport.ContractDestination) publicationdomain.Change {
+		return activation(command, destination, command.RevisionID)
+	})
+}
+
+// validateDestinations takes one destination of each kind and holds the
+// change of each to its form.
+func validateDestinations(destinations []httptransport.ContractDestination,
+	change func(httptransport.ContractDestination) publicationdomain.Change) error {
 	targets := map[string]bool{}
 	kinds := map[publicationdomain.TargetKind]bool{}
-	for _, destination := range command.Destinations {
+	for _, destination := range destinations {
 		if targets[destination.TargetID] || kinds[destination.Kind] {
 			return publicationdomain.ErrInvalid
 		}
 		targets[destination.TargetID], kinds[destination.Kind] = true, true
-		// The release is not prepared yet; the revision stands in for it.
-		if err := activation(command, destination, command.RevisionID).Validate(); err != nil {
+		if err := change(destination).Validate(); err != nil {
 			return err
 		}
 	}
@@ -166,11 +186,23 @@ func checkTargetOf(command httptransport.PublishContract, revisionID string) che
 // it answers the publish from what they recorded, or refuses the key.
 func (p contractPublisher) recorded(ctx context.Context, command httptransport.PublishContract) (
 	[]publication.SlotRecord, *httptransport.PublishedContract, error) {
+	return recordedOn(command.Destinations, func(destination httptransport.ContractDestination) (publication.SlotRecord, error) {
+		return p.publications.SlotRecord(ctx, publicationRequestOf(command, destination), destination.Kind, command.IdempotencyKey, "")
+	}, func(records []publication.SlotRecord) (httptransport.PublishedContract, error) {
+		return p.replay(ctx, command, records)
+	})
+}
+
+// recordedOn reads what each destination recorded, and replays the publish if
+// any recorded its key.
+func recordedOn[T any](destinations []httptransport.ContractDestination,
+	read func(httptransport.ContractDestination) (publication.SlotRecord, error),
+	replay func([]publication.SlotRecord) (T, error)) ([]publication.SlotRecord, *T, error) {
 	for attempt := 1; ; attempt++ {
-		records := make([]publication.SlotRecord, 0, len(command.Destinations))
+		records := make([]publication.SlotRecord, 0, len(destinations))
 		found := false
-		for _, destination := range command.Destinations {
-			record, err := p.publications.SlotRecord(ctx, publicationRequestOf(command, destination), destination.Kind, command.IdempotencyKey)
+		for _, destination := range destinations {
+			record, err := read(destination)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -180,7 +212,7 @@ func (p contractPublisher) recorded(ctx context.Context, command httptransport.P
 		if !found {
 			return records, nil, nil
 		}
-		result, err := p.replay(ctx, command, records)
+		result, err := replay(records)
 		// The slots are read one after the other. A publish that committed
 		// in between shows on some and not on others, and on all of them
 		// when they are read again.
@@ -202,22 +234,17 @@ func (p contractPublisher) replay(ctx context.Context, command httptransport.Pub
 	records []publication.SlotRecord) (httptransport.PublishedContract, error) {
 	var none, result httptransport.PublishedContract
 	releaseID := ""
-	for i, destination := range command.Destinations {
-		record := records[i]
-		if !record.Found || !record.Keyed.Matches(activation(command, destination, record.Keyed.ReleaseID),
-			publicationdomain.Principal(command.Caller)) || (releaseID != "" && releaseID != record.Keyed.ReleaseID) {
-			return none, publicationdomain.ErrIdempotency
-		}
-		for _, keyed := range record.KeyedTargets {
-			if !slices.ContainsFunc(command.Destinations, func(d httptransport.ContractDestination) bool { return d.TargetID == keyed }) {
-				return none, publicationdomain.ErrIdempotency
-			}
-		}
-		releaseID = record.Keyed.ReleaseID
-		result.Destinations = append(result.Destinations, httptransport.PublishedDestination{
-			Kind: destination.Kind, TargetID: destination.TargetID, Operation: record.Keyed,
-		})
+	if len(records) > 0 {
+		releaseID = records[0].Keyed.ReleaseID
 	}
+	destinations, err := replayed(command.Destinations, records, publicationdomain.Principal(command.Caller),
+		func(destination httptransport.ContractDestination, _ publicationdomain.Operation) publicationdomain.Change {
+			return activation(command, destination, releaseID)
+		})
+	if err != nil {
+		return none, err
+	}
+	result.Destinations = destinations
 	release, err := p.releases.GetRelease(ctx, command.ScopeQuery, releaseID)
 	if err != nil {
 		return none, err
@@ -231,6 +258,30 @@ func (p contractPublisher) replay(ctx context.Context, command httptransport.Pub
 	result.Release = release
 	result.Check, err = p.checks.Get(ctx, checkTargetOf(command, release.RevisionID), release.Evidence.CheckRunID)
 	return result, err
+}
+
+// replayed are the operations recorded under the key, if each destination
+// recorded the change that change says the request makes of it, by the same
+// caller, and no other destination recorded one.
+func replayed(destinations []httptransport.ContractDestination, records []publication.SlotRecord, caller publicationdomain.Principal,
+	change func(httptransport.ContractDestination, publicationdomain.Operation) publicationdomain.Change) (
+	[]httptransport.PublishedDestination, error) {
+	result := make([]httptransport.PublishedDestination, 0, len(destinations))
+	for i, destination := range destinations {
+		record := records[i]
+		if !record.Found || !record.Keyed.Matches(change(destination, record.Keyed), caller) {
+			return nil, publicationdomain.ErrIdempotency
+		}
+		for _, keyed := range record.KeyedTargets {
+			if !slices.ContainsFunc(destinations, func(d httptransport.ContractDestination) bool { return d.TargetID == keyed }) {
+				return nil, publicationdomain.ErrIdempotency
+			}
+		}
+		result = append(result, httptransport.PublishedDestination{
+			Kind: destination.Kind, TargetID: destination.TargetID, Operation: record.Keyed,
+		})
+	}
+	return result, nil
 }
 
 // baseline is the revision the check compares with: the one of the release a
@@ -259,48 +310,69 @@ func (p contractPublisher) baseline(ctx context.Context, command httptransport.P
 }
 
 // apply prepares the release and activates it on every destination in one
-// transaction, and then records the refusals the use cases made in it.
-//
-// The locks are taken in one order by every publish: first the version of the
-// release, and its artifact, as they are inserted; then the slot of each
-// destination in the order of the target identifiers, each behind a shared
-// lock of the caller's grants and of the target. Two publishes therefore wait
-// for each other in one direction only, and every other change of a slot
-// locks a single slot.
+// transaction.
 func (p contractPublisher) apply(ctx context.Context, command httptransport.PublishContract,
 	run checkdomain.CheckRun) (httptransport.PublishedContract, error) {
-	order := make([]int, len(command.Destinations))
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortFunc(order, func(a, b int) int {
-		return cmp.Compare(command.Destinations[a].TargetID, command.Destinations[b].TargetID)
-	})
-
-	result := httptransport.PublishedContract{
-		Check: run, Destinations: make([]httptransport.PublishedDestination, len(command.Destinations)),
-	}
-	held := &heldRefusals{}
-	err := p.transactions.WithinTransaction(context.WithValue(ctx, heldRefusalsKey{}, held), func(tx context.Context) error {
+	result := httptransport.PublishedContract{Check: run}
+	destinations, err := p.change(ctx, command.Destinations, func(tx context.Context) error {
 		prepared, err := p.releases.Prepare(tx, registry.PrepareRelease{
 			ScopeQuery: command.ScopeQuery, RevisionID: command.RevisionID, CheckRunID: run.ID,
 			Waivers: command.Waivers, Version: command.Version,
 		})
-		if err != nil {
-			return err
-		}
 		result.Release = prepared.Release
+		return err
+	}, func(destination httptransport.ContractDestination) (publicationdomain.Request, publicationdomain.Change) {
+		return publicationRequestOf(command, destination), activation(command, destination, result.Release.ID)
+	})
+	if err != nil {
+		return httptransport.PublishedContract{}, err
+	}
+	result.Destinations = destinations
+	return result, nil
+}
+
+// change runs before, if there is one, and then the change of every
+// destination in one transaction, and records the refusals the use cases made
+// in it afterwards. The destinations it returns are in the order given.
+//
+// The locks are taken in one order by every publish: first the version of the
+// release, and its artifact, if it inserts them; then the slot of each
+// destination in the order of the target identifiers, each behind a shared
+// lock of the caller's grants and of the target. Two publishes therefore wait
+// for each other in one direction only, and every other change of a slot
+// locks a single slot.
+func (p contractPublisher) change(ctx context.Context, destinations []httptransport.ContractDestination,
+	before func(context.Context) error,
+	changeOf func(httptransport.ContractDestination) (publicationdomain.Request, publicationdomain.Change)) (
+	[]httptransport.PublishedDestination, error) {
+	order := make([]int, len(destinations))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		return cmp.Compare(destinations[a].TargetID, destinations[b].TargetID)
+	})
+
+	result := make([]httptransport.PublishedDestination, len(destinations))
+	held := &heldRefusals{}
+	err := p.transactions.WithinTransaction(context.WithValue(ctx, heldRefusalsKey{}, held), func(tx context.Context) error {
+		if before != nil {
+			if err := before(tx); err != nil {
+				return err
+			}
+		}
 		for _, i := range order {
-			destination := command.Destinations[i]
+			destination := destinations[i]
 			change := p.publications.ChangeSlot
 			if destination.Kind == publicationdomain.KindGatewayRoute {
 				change = p.publications.ChangeGatewaySlot
 			}
-			operation, err := change(tx, publicationRequestOf(command, destination), activation(command, destination, prepared.Release.ID))
+			request, of := changeOf(destination)
+			operation, err := change(tx, request, of)
 			if err != nil {
 				return err
 			}
-			result.Destinations[i] = httptransport.PublishedDestination{
+			result[i] = httptransport.PublishedDestination{
 				Kind: destination.Kind, TargetID: destination.TargetID, Operation: operation,
 			}
 		}
@@ -315,8 +387,5 @@ func (p contractPublisher) apply(ctx context.Context, command httptransport.Publ
 			err = fmt.Errorf("%w: %w: %v", err, publication.ErrRefusalNotAudited, audit)
 		}
 	}
-	if err != nil {
-		return httptransport.PublishedContract{}, err
-	}
-	return result, nil
+	return result, err
 }

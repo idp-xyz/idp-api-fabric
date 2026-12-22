@@ -31,14 +31,15 @@ func TestPortalServesEveryFileOfTheWorkbench(t *testing.T) {
 	}
 }
 
-// What the publish page decides without a page is tested in JavaScript, where
-// Node.js is installed.
-func TestPublishPageLogic(t *testing.T) {
+// What publishing and the release board decide without a page is tested in
+// JavaScript, where Node.js is installed.
+func TestPortalPageLogic(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	out, err := exec.CommandContext(t.Context(), node, "--test", "testdata/publish_test.mjs").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), node, "--test", "testdata/publish_test.mjs", "testdata/board_test.mjs",
+		"testdata/contract_test.mjs").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

@@ -2,9 +2,11 @@ package application
 
 import (
 	"context"
+	"math"
 	"slices"
 
 	"go.idp.xyz/idp-api-fabric/internal/productgovernance/domain"
+	"go.idp.xyz/idp-api-fabric/internal/productgovernance/ports"
 )
 
 // PublicationScope records the grants for release records, evidence, slots,
@@ -95,4 +97,12 @@ func (s *ProductGovernance) HoldPublicationConfig(ctx context.Context, product d
 		return domain.AudienceConfig{}, ErrAudienceConfigNotFound
 	}
 	return config, nil
+}
+
+// ConfigsInForce are the audience configurations of the product that are not
+// removed, for a read that says which publication targets they still stand
+// behind (ADR-0012). Like WorkspaceNames it asks nothing of a caller: whoever
+// uses it has listed those targets to the caller.
+func (s *ProductGovernance) ConfigsInForce(ctx context.Context, productID domain.ProductID) ([]domain.AudienceConfig, error) {
+	return s.deps.AudienceConfigs.List(ctx, productID, ports.Page{Limit: math.MaxInt32})
 }

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 
 	"go.idp.xyz/idp-api-fabric/internal/productgovernance/domain"
@@ -179,6 +180,22 @@ func (s *ProductGovernance) ListWorkspaces(ctx context.Context, query ListWorksp
 		return Page[domain.Workspace]{}, fmt.Errorf("list the workspaces: %w", err)
 	}
 	return pageOf(workspaces, size, ports.PositionOfWorkspace), nil
+}
+
+// WorkspaceNames are the display names of the workspaces of the product, for
+// a read that names the workspace of an asset it lists (ADR-0012). It asks
+// nothing of a caller: whoever uses it has listed those assets to the caller,
+// and hands on the names of their workspaces only.
+func (s *ProductGovernance) WorkspaceNames(ctx context.Context, productID domain.ProductID) (map[domain.WorkspaceID]string, error) {
+	workspaces, err := s.deps.Workspaces.List(ctx, productID, ports.Page{Limit: math.MaxInt32})
+	if err != nil {
+		return nil, fmt.Errorf("list the workspaces: %w", err)
+	}
+	names := make(map[domain.WorkspaceID]string, len(workspaces))
+	for _, workspace := range workspaces {
+		names[workspace.ID] = workspace.DisplayName
+	}
+	return names, nil
 }
 
 // ListMemberships asks for a page of the memberships of one workspace.

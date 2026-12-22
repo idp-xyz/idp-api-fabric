@@ -52,7 +52,7 @@ func (s releaseAuthority) Check(ctx context.Context, revision registrydomain.Rev
 	for _, waiver := range waivers {
 		given = append(given, checkdomain.ReleaseWaiver(waiver))
 	}
-	verified, err := s.check(ctx, revision, checkRunID, given, true, nil)
+	verified, err := s.check(ctx, revision, checkRunID, given, true, nil, false)
 	if err != nil {
 		return registrydomain.CheckEvidence{}, nil, err
 	}
@@ -65,9 +65,9 @@ func (s releaseAuthority) Check(ctx context.Context, revision registrydomain.Rev
 
 // check verifies the check a release of the revision rests on: as a release
 // is prepared on it (preparing), or as the check a release recorded, against
-// the baseline if there is one.
+// the baseline if there is one, which anyBaseline lets it not have compared.
 func (s releaseAuthority) check(ctx context.Context, revision registrydomain.Revision, checkRunID string,
-	waivers []checkdomain.ReleaseWaiver, preparing bool, baseline *checkdomain.ComparisonBaseline) (checks.VerifiedCheck, error) {
+	waivers []checkdomain.ReleaseWaiver, preparing bool, baseline *checkdomain.ComparisonBaseline, anyBaseline bool) (checks.VerifiedCheck, error) {
 	var provider string
 	if preparing {
 		// A release is gated on the policy of today of its asset, which
@@ -80,7 +80,7 @@ func (s releaseAuthority) check(ctx context.Context, revision registrydomain.Rev
 	}
 	return s.checks.VerifyReleaseCheck(ctx, checks.ReleaseCheck{
 		Revision: checkRevision(revision), CheckRunID: checkRunID, InputDigest: revision.RefClosureDigest,
-		Waivers: waivers, Preparing: preparing, Baseline: baseline, ProviderID: provider,
+		Waivers: waivers, Preparing: preparing, Baseline: baseline, AnyBaseline: anyBaseline, ProviderID: provider,
 	})
 }
 
@@ -220,10 +220,11 @@ func (s publicationAuthority) Artifact(ctx context.Context, request publicationd
 // Admission verifies a release that is put on a slot: the release and its
 // artifact are what was recorded, and its check is the one it was prepared
 // on. Where previousID names a release of another revision, the check
-// compared the revision with that one.
-func (s publicationAuthority) Admission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string) error {
-	_, _, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID)
-	return err
+// compared the revision with that one, or with compare the two are compared
+// now.
+func (s publicationAuthority) Admission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string, compare bool) (string, error) {
+	_, _, classification, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID, compare)
+	return string(classification), err
 }
 
 // ProviderAsset reads the provider of an asset of the product, for a gateway
@@ -240,12 +241,12 @@ func (s publicationAuthority) ProviderAsset(ctx context.Context, productID, asse
 // gateway route target hands over of it: the check it rests on and the
 // operations its contract serves, from the artifact verified against its
 // digest. An artifact that is not an OpenAPI source serves no operation.
-func (s publicationAuthority) GatewayAdmission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string) (publicationports.GatewayRelease, error) {
-	release, artifact, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID)
+func (s publicationAuthority) GatewayAdmission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string, compare bool) (publicationports.GatewayRelease, error) {
+	release, artifact, classification, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID, compare)
 	if err != nil {
 		return publicationports.GatewayRelease{}, err
 	}
-	admitted := publicationports.GatewayRelease{CheckRunID: release.Evidence.CheckRunID}
+	admitted := publicationports.GatewayRelease{CheckRunID: release.Evidence.CheckRunID, Compatibility: string(classification)}
 	source, err := registrydomain.ReadArtifact(artifact.Payload)
 	if err != nil || source.Format != registrydomain.ArtifactFormat {
 		return admitted, err
@@ -286,33 +287,62 @@ func (s publicationAuthority) release(ctx context.Context, asset registrydomain.
 
 // verify reads a release and verifies that the check it rests on is the one
 // it recorded, and that it compared the revision with the one of the release
-// the slot served last, if previousID names one of another revision. Whether
-// the check would be made the same way under the policy and the tools of
-// today is not asked: that was asked when the release was prepared. It
-// hands on what it finds as it is.
-func (s publicationAuthority) verify(ctx context.Context, asset registrydomain.AssetRef, releaseID, previousID string) (registrydomain.Release, publicationports.Artifact, error) {
+// the slot served last, if previousID names one of another revision. With
+// compare, a check that did not is let pass and the two revisions are
+// classified instead. Whether the check would be made the same way under the
+// policy and the tools of today is not asked: that was asked when the release
+// was prepared. It hands on what it finds as it is.
+func (s publicationAuthority) verify(ctx context.Context, asset registrydomain.AssetRef, releaseID, previousID string, compare bool) (
+	registrydomain.Release, publicationports.Artifact, checkdomain.Compatibility, error) {
+	none := func(err error) (registrydomain.Release, publicationports.Artifact, checkdomain.Compatibility, error) {
+		return registrydomain.Release{}, publicationports.Artifact{}, "", err
+	}
 	release, revision, artifact, err := s.release(ctx, asset, releaseID)
 	if err != nil {
-		return registrydomain.Release{}, publicationports.Artifact{}, err
+		return none(err)
 	}
+	var previous registrydomain.Release
 	var baseline *checkdomain.ComparisonBaseline
 	if previousID != "" && previousID != release.ID {
-		previous, err := s.releases.FindRelease(ctx, asset, previousID)
-		if err != nil {
-			return registrydomain.Release{}, publicationports.Artifact{}, err
+		if previous, err = s.releases.FindRelease(ctx, asset, previousID); err != nil {
+			return none(err)
 		}
 		if previous.RevisionID != release.RevisionID {
 			baseline = &checkdomain.ComparisonBaseline{RevisionID: previous.RevisionID, InputDigest: previous.InputDigest}
 		}
 	}
-	verified, err := s.check(ctx, revision, release.Evidence.CheckRunID, nil, false, baseline)
+	verified, err := s.check(ctx, revision, release.Evidence.CheckRunID, nil, false, baseline, compare)
 	if err != nil {
-		return registrydomain.Release{}, publicationports.Artifact{}, err
+		return none(err)
 	}
 	if release.Evidence != evidenceOf(verified) {
-		return registrydomain.Release{}, publicationports.Artifact{}, checkdomain.ErrCheckRunDamaged
+		return none(checkdomain.ErrCheckRunDamaged)
 	}
-	return release, artifact, nil
+	var classification checkdomain.Compatibility
+	if verified.ComparedOther {
+		if classification, err = s.classify(ctx, asset, previous, revision); err != nil {
+			return none(err)
+		}
+	}
+	return release, artifact, classification, nil
+}
+
+// classify compares the revision of a release with the revision of the one it
+// replaces.
+func (s publicationAuthority) classify(ctx context.Context, asset registrydomain.AssetRef, previous registrydomain.Release,
+	revision registrydomain.Revision) (checkdomain.Compatibility, error) {
+	baseline, baselineFiles, err := s.releases.RevisionSource(ctx, asset, previous.RevisionID)
+	if err != nil {
+		return "", err
+	}
+	if baseline.RefClosureDigest != previous.InputDigest {
+		return "", registrydomain.ErrArtifactDamaged
+	}
+	candidate, files, err := s.releases.RevisionSource(ctx, asset, revision.ID)
+	if err != nil {
+		return "", err
+	}
+	return s.checks.Classify(sourceOfRevision(baseline, baselineFiles), sourceOfRevision(candidate, files))
 }
 
 func (a auditTrail) recordPublication(ctx context.Context, entry publicationports.AuditEntry) error {

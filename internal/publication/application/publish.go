@@ -21,14 +21,20 @@ type SlotRecord struct {
 	// put the release of Keyed under the same key: the destinations of the
 	// publish that recorded it.
 	KeyedTargets []string
+	// Active is the release the slot points at, and Served says the slot
+	// served the release asked about before.
+	Active string
+	Served bool
 }
 
 // SlotRecord reads what the slot of a target of the given kind holds for a
 // publish, as a publisher of the asset. It is authorized as the activation
 // of a release on the slot is, and a refusal is put on record as one of an
 // activation, so that a caller who may not publish is refused before
-// anything is written for it.
-func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, kind domain.TargetKind, idempotencyKey string) (SlotRecord, error) {
+// anything is written for it. releaseID is the release a publish puts on the
+// slot, empty where it is not prepared yet.
+func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, kind domain.TargetKind,
+	idempotencyKey, releaseID string) (SlotRecord, error) {
 	if kind == domain.KindGatewayRoute {
 		if err := s.gatewayReady(); err != nil {
 			return SlotRecord{}, err
@@ -64,6 +70,12 @@ func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, ki
 		if result.Found {
 			result.KeyedTargets, err = s.deps.Store.KeyedTargets(tx, request, digest, result.Keyed.ReleaseID)
 			if err != nil {
+				return err
+			}
+		}
+		result.Active = slot.ActiveReleaseID
+		if releaseID != "" {
+			if result.Served, err = s.deps.Store.PriorRelease(tx, slot.ID, releaseID); err != nil {
 				return err
 			}
 		}
