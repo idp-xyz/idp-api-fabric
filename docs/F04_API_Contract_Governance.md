@@ -860,6 +860,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **动态。** `kind` 为 `REVISION_IMPORTED`、`CHECK_COMPLETED`、`RELEASE_PREPARED`、`PUBLICATION_CHANGED`、`ROUTE_FAILED`。同一时刻按 `activity_id` 排序。`ROUTE_FAILED` 只在某条路由最近一次提交为 `REJECTED`、`STOPPED`，或网关状态为 `FAILED`、`REJECTED`、`CANCELED` 时出现，时间是这次提交结束的时间。
 - **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
 - **页面走查后补的字段。** 看板每项带 `workspace_name`（可选，工作区存在时一定给出）；资产概览的 `latest_check` 带 `summary`（必有，同 `CheckRun.summary`，旧版本服务端没有）；422 `CONTRACT_SOURCE_INVALID` 带 `source_fault`：`code` 必有，`file`、`line`（从 1 起）、`pointer`（超过 256 字节时省略）在已知时给出。`error_code`、状态和 `detail` 不变，导入规则不变。
+- **配置已删除的去向和阻断。** 看板的门户去向在受众配置删除后带 `disabled: true`；拿到 `placements` 的人每项带 `blocks`（可能为空数组）：`{target_id, release_id?}`，没有 `release_id` 表示整个去向或其上的整个资产，同一对只列一次、宽的在前，含没有槽位的去向；网关路由去向只在它所属的资产上列出。
 
 | `source_fault.code` | 含义 |
 |---|---|

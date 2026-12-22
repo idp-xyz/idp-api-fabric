@@ -30,6 +30,9 @@ type Board struct {
 	Targets    []domain.Target
 	Gateways   []domain.GatewayTarget
 	Placements map[string][]Placement
+	// Blocks are what access blocks stop of each asset that has Placements,
+	// whether it has a slot there or not.
+	Blocks map[string][]ports.BlockedScope
 }
 
 // readable are the assets of the product whose slots the caller reads, as
@@ -57,7 +60,7 @@ func (s *Publication) Board(ctx context.Context, request domain.Request, assets 
 		if err != nil {
 			return err
 		}
-		board = Board{Placements: map[string][]Placement{}}
+		board = Board{Placements: map[string][]Placement{}, Blocks: map[string][]ports.BlockedScope{}}
 		asked := make([]string, 0, len(assets))
 		for _, asset := range assets {
 			if reads[asset] {
@@ -77,6 +80,25 @@ func (s *Publication) Board(ctx context.Context, request domain.Request, assets 
 				if reads[gateway.AssetID] {
 					board.Gateways = append(board.Gateways, gateway)
 				}
+			}
+		}
+		scopes, err := s.deps.Store.BlockedScopes(tx, request.ProductID, asked)
+		if err != nil {
+			return err
+		}
+		// A block of a whole gateway route target covers any asset, and the
+		// target is a destination of one: to the others it is not named.
+		routedTo := make(map[string]string, len(board.Gateways))
+		for _, gateway := range board.Gateways {
+			routedTo[gateway.ID] = gateway.AssetID
+		}
+		portals := make(map[string]bool, len(board.Targets))
+		for _, target := range board.Targets {
+			portals[target.ID] = true
+		}
+		for _, scope := range scopes {
+			if portals[scope.TargetID] || routedTo[scope.TargetID] == scope.AssetID {
+				board.Blocks[scope.AssetID] = append(board.Blocks[scope.AssetID], scope)
 			}
 		}
 		return s.place(tx, request, asked, &board)

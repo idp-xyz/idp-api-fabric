@@ -40,6 +40,10 @@ type Store interface {
 	LatestRelease(ctx context.Context, slotID string) (string, error)
 	Apply(ctx context.Context, slot domain.Slot, op domain.Operation, keyDigest string) error
 	HasBlock(ctx context.Context, target domain.Target, assetID, releaseID string) (bool, error)
+	// BlockedScopes are what the access blocks in force stop of each of the
+	// assets, each pair of target and release once, the whole asset first.
+	// They cover exactly the slots Blocked answers true for.
+	BlockedScopes(ctx context.Context, productID string, assets []string) ([]BlockedScope, error)
 	// Blocked says of each reference whether HasBlock would, at once.
 	Blocked(ctx context.Context, productID string, refs []SlotRef) ([]bool, error)
 	// ChangedSlots are the slots of the targets on the assets that have

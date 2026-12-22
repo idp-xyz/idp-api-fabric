@@ -116,7 +116,11 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 		}
 	}
 
-	page := httptransport.ReleaseBoardPage{Targets: board.Targets, Gateways: board.Gateways, Next: listed.Next}
+	disabled, err := w.disabled(ctx, product, board.Targets)
+	if err != nil {
+		return none, err
+	}
+	page := httptransport.ReleaseBoardPage{Targets: board.Targets, Gateways: board.Gateways, Disabled: disabled, Next: listed.Next}
 	for _, view := range listed.Items {
 		id := string(view.Asset.ID)
 		row := httptransport.BoardRow{View: view, WorkspaceName: workspaces[governancedomain.WorkspaceID(view.Asset.WorkspaceID)]}
@@ -132,6 +136,7 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 			}
 		}
 		if placements, reads := board.Placements[id]; reads {
+			row.Blocks = append([]publicationports.BlockedScope{}, board.Blocks[id]...)
 			row.Placements = make([]httptransport.BoardSlot, 0, len(placements))
 			for _, placement := range placements {
 				slot := httptransport.BoardSlot{Placement: placement}
@@ -148,6 +153,32 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 		page.Items = append(page.Items, row)
 	}
 	return page, nil
+}
+
+// disabled are the portal targets whose audience configuration is not in
+// force any more, compared as the admission compares them (servingTarget).
+// Whether the partner portal of a partner or public target is configured is
+// not said.
+func (w workbench) disabled(ctx context.Context, product string, targets []publicationdomain.Target) (map[string]bool, error) {
+	if len(targets) == 0 {
+		return nil, nil
+	}
+	configs, err := w.governance.ConfigsInForce(ctx, governancedomain.ProductID(product))
+	if err != nil {
+		return nil, err
+	}
+	type pair struct{ audience, environment string }
+	inForce := make(map[string]pair, len(configs))
+	for _, config := range configs {
+		inForce[string(config.ID)] = pair{string(config.Audience), string(config.Environment)}
+	}
+	disabled := map[string]bool{}
+	for _, target := range targets {
+		if inForce[target.AudienceConfigID] != (pair{target.Audience, target.Environment}) {
+			disabled[target.ID] = true
+		}
+	}
+	return disabled, nil
 }
 
 // gathered are facts of one page as their contexts gave them, with the

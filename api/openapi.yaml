@@ -750,8 +750,9 @@ paths:
 
 
         Each member says what the single reads answer the same caller, and no
-        more, but for workspace_name: whoever is given an item is told the
-        name of the workspace of its asset. releases and release_count are those of listContractReleases and
+        more, but for two things: workspace_name, which whoever is given an
+        item is told, and blocks, which whoever is given placements is told
+        also where the asset has no slot and for a release that is in none. releases and release_count are those of listContractReleases and
         are absent for a caller who may not list them; placements are those of
         listAssetPublications and getGatewayRouteSlot and are absent for a
         caller who may not read them. A caller who reads slots and not releases
@@ -4017,6 +4018,25 @@ components:
           $ref: '#/components/schemas/Identifier'
         paused:
           $ref: '#/components/schemas/GatewayPause'
+        disabled:
+          description: >-
+            Given, as true, for a portal target whose audience configuration
+            was removed: nothing is published there and nothing there is
+            served
+          type: boolean
+    BoardBlock:
+      description: >-
+        What an access block stops on a target: without release_id the whole
+        target or the whole asset on it, with it that release only. Nothing
+        of who made it or why.
+      type: object
+      additionalProperties: false
+      required: [target_id]
+      properties:
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
     BoardAsset:
       type: object
       additionalProperties: false
@@ -4038,6 +4058,15 @@ components:
         release_count:
           type: integer
           minimum: 0
+        blocks:
+          description: >-
+            The access blocks in force that stop a publication of this asset,
+            also where it has no slot; absent for a caller who is given no
+            placements. Each pair of target and release once, the whole asset
+            first.
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardBlock'
         placements:
           type: array
           items:

@@ -11,6 +11,7 @@ import (
 	governanceports "go.idp.xyz/idp-api-fabric/internal/productgovernance/ports"
 	publication "go.idp.xyz/idp-api-fabric/internal/publication/application"
 	publicationdomain "go.idp.xyz/idp-api-fabric/internal/publication/domain"
+	publicationports "go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
 
 // Workbench reads what a workbench shows of a product: which release of each
@@ -33,12 +34,18 @@ type ReleaseBoardPage struct {
 	Gateways []publicationdomain.GatewayTarget
 	Items    []BoardRow
 	Next     *ports.Position
+	// Disabled are the portal targets whose audience configuration is
+	// removed.
+	Disabled map[string]bool
 }
 
 // BoardRow is an asset of the board. Releases and Placements are nil for a
 // caller that does not read them.
 type BoardRow struct {
-	View catalog.AssetView
+	// Blocks are what access blocks stop of the asset; nil for a caller who
+	// reads no placement of it.
+	Blocks []publicationports.BlockedScope
+	View   catalog.AssetView
 	// WorkspaceName is the display name of the workspace of the asset.
 	WorkspaceName string
 	Releases      []registryports.ReleaseSummary
@@ -132,6 +139,10 @@ func showBoard(page ReleaseBoardPage) (ReleaseBoard, error) {
 			Kind: PublicationTargetKind(publicationdomain.KindPortal), TargetID: target.ID, Environment: Environment(target.Environment),
 			Audience: &audience, PortalKey: optionalString(target.PortalKey),
 		})
+		if page.Disabled[target.ID] {
+			disabled := true
+			board.Destinations[len(board.Destinations)-1].Disabled = &disabled
+		}
 	}
 	for _, gateway := range page.Gateways {
 		board.Destinations = append(board.Destinations, BoardDestination{
@@ -146,6 +157,13 @@ func showBoard(page ReleaseBoardPage) (ReleaseBoard, error) {
 			return ReleaseBoard{}, err
 		}
 		item := BoardAsset{Asset: asset}
+		if row.Blocks != nil {
+			blocks := make([]BoardBlock, len(row.Blocks))
+			for i, block := range row.Blocks {
+				blocks[i] = BoardBlock{TargetID: block.TargetID, ReleaseID: optionalString(block.ReleaseID)}
+			}
+			item.Blocks = &blocks
+		}
 		if row.WorkspaceName != "" {
 			item.WorkspaceName = &row.WorkspaceName
 		}
