@@ -75,6 +75,7 @@ test("what a gateway serves counts the routes that did not take effect", () => {
 
 test("a refusal is said in words, and an unknown one says so", () => {
   assert.ok(refusalWords("GATEWAY_TARGET_PAUSED").known);
+  assert.ok(refusalWords("PUBLISH_REASON_REQUIRED").known);
   assert.match(refusalWords("RELEASE_VERSION_CONFLICT", { version: "1.0.0" }).title, /1\.0\.0/);
   assert.equal(refusalWords("SOMETHING_NEW").known, false);
 });

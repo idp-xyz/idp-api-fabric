@@ -214,6 +214,7 @@ function describeError(status, code, trace) {
     RELEASE_CHECK_INCOMPLETE: "检查中有必需规则未执行，不能准备 Release。",
     CHECK_RUN_NOT_FOUND: "此修订没有该检查记录。",
     RELEASE_VERSION_CONFLICT: "此版本已用于另一个 Release。",
+    PUBLISH_REASON_REQUIRED: "这次发布要写明原因。",
     COMPATIBILITY_BASELINE_MISMATCH: "槽位上次生效的是另一修订。请以该修订为兼容性对比基线检查，在该检查上准备 Release 后再发布。",
     ACCESS_BLOCK_EXISTS: "此范围已有访问阻断。",
     ACCESS_BLOCK_CLEARED: "此阻断已解除，请刷新记录。",

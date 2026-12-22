@@ -212,6 +212,24 @@ export function isOlder(item, releaseID, placement) {
   return index < 0 && served >= 0;
 }
 
+// reasonRequired says why publishing a version to the destinations selected
+// needs a reason (publishRelease): "back" where one of them returns to an
+// older release, "incompatible" where the contract is not compatible with what
+// one of them serves, "asked" where the server has said so, or "". compared is
+// what comparing with the revision one destination serves found: {revisionID,
+// classification}, or null while that is not known. A destination serving
+// another revision is left to the server. A draft needs none.
+export function reasonRequired(item, held, selected, compared, asked = false) {
+  if (held.draft) return "";
+  const served = selected.map(dest => placementOf(item, dest)).filter(placement => placement && servedRelease(placement));
+  if (served.some(placement => servedRelease(placement) !== held.releaseID && isOlder(item, held.releaseID, placement))) return "back";
+  const revisionOf = placement => placement.revision_id ||
+    item.releases?.find(release => release.release_id === placement.active_release_id)?.revision_id;
+  if (compared && compared.classification !== "COMPATIBLE" &&
+    served.some(placement => revisionOf(placement) === compared.revisionID)) return "incompatible";
+  return asked ? "asked" : "";
+}
+
 export const maxDestinations = 2;
 
 // planDestinations is the choice of destinations of a plan: the one aimed at

@@ -3,13 +3,21 @@
 // run going (publish-run.js). A batch is one run after another.
 import {
   batchKinds, batchPlan, destinationName, inSandbox, isOlder, maxDestinations, placementOf,
-  planDestinations, servedRelease, suggestFor, versionOf,
+  planDestinations, reasonRequired, servedRelease, suggestFor, versionOf,
 } from "./board-model.js";
 import { blockers, ruleEntry, ruleText } from "./checks.js";
 import { pooled } from "./pool.js";
 import { publishBody, versionCheck } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment } from "./workbench.js";
+
+// What the label of the reason says, by why one is required.
+const reasonLabels = {
+  "": "说明（选填，会写进发布记录）",
+  back: "说明（必填，退回旧版本要写明原因）",
+  incompatible: "说明（必填，这次改动可能影响现有调用方，要写明原因）",
+  asked: "说明（必填，这次发布要写明原因）",
+};
 
 export function planPanels(context, find) {
   const runKey = run => "run:" + run.assetID + ":" + run.targets.join(",");
@@ -184,7 +192,19 @@ export function planPanels(context, find) {
     reason.autocomplete = "off";
     reason.value = values.reason || "";
     reason.placeholder = back ? "例如：新版本有问题" : "例如：新增查询包裹接口";
-    form.append(caution, field("说明（选填，会写进发布记录）", reason, reason.id));
+    const reasonError = node("small", "", "field-note field-error");
+    reasonError.id = "plan-reason-error";
+    reason.setAttribute("aria-describedby", reasonError.id);
+    const reasonBox = field(reasonLabels[""], reason, reason.id);
+    const reasonLabel = reasonBox.querySelector("label");
+    reasonBox.append(reasonError);
+    form.append(caution, reasonBox);
+    let compared = null;
+    const needsReason = () => reasonRequired({ ...item, releases }, held, selected(), compared, values.required);
+    const clearReasonError = () => {
+      reason.removeAttribute("aria-invalid");
+      reasonError.textContent = "";
+    };
 
     const submit = node("button", "", "go wide");
     submit.type = "submit";
@@ -206,6 +226,15 @@ export function planPanels(context, find) {
 
     function refresh() {
       const to = selected();
+      // Only the label and the states change, so that what was typed and the
+      // focus stay.
+      const why = needsReason();
+      if (reasonLabel.textContent !== reasonLabels[why]) reasonLabel.textContent = reasonLabels[why];
+      if (why) reason.setAttribute("aria-required", "true");
+      else {
+        reason.removeAttribute("aria-required");
+        clearReasonError();
+      }
       for (const box of boxes) box.input.disabled = box.disabled || !box.input.checked && to.length >= maxDestinations;
       const production = to.some(dest => dest.environment === "production");
       const untried = held.draft || !inSandbox({ ...item, releases }, destinations, held.releaseID);
@@ -230,6 +259,7 @@ export function planPanels(context, find) {
     }
 
     for (const box of boxes) box.input.onchange = refresh;
+    reason.oninput = clearReasonError;
     versionInput.oninput = () => {
       showVersion();
       refresh();
@@ -247,13 +277,31 @@ export function planPanels(context, find) {
           return;
         }
       }
-      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id) };
+      if (needsReason() && !reason.value.trim()) {
+        reasonError.textContent = "请写一句原因。";
+        reason.setAttribute("aria-invalid", "true");
+        reason.focus();
+        return;
+      }
+      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id), required: values.required };
       const run = send(row, held, to, { ...chosen, releases, revisionID });
       run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
       openRun(run);
     };
     handle.body.replaceChildren(form);
     refresh();
+    // Back from a refusal for want of a reason: that is what there is to do.
+    if (values.required) reason.focus();
+
+    // The comparison may show that a reason is needed. One that cannot be read
+    // is not guessed at.
+    if (!held.draft) {
+      comparison?.then(result => {
+        if (signal.aborted || !result) return;
+        compared = { revisionID: from, classification: result.classification };
+        refresh();
+      }, () => {});
+    }
 
     if (held.draft) {
       // The suggestion follows how the contract compares; a version typed
@@ -337,13 +385,16 @@ export function planPanels(context, find) {
         if (run.halted) add("刷新状态", "wide", () => context.runs.watch(run), "reread");
         add("完成", "", () => handle.close(), "done");
       } else if (run.state === "refused" || run.state === "stale") {
-        const plan = run.plan;
+        const asked = run.refusal?.code === "PUBLISH_REASON_REQUIRED";
+        // A batch sends no reason and keeps no plan; asked for one, this run
+        // is finished by itself.
+        const plan = run.plan || asked && run.reasonPlan;
         if (plan) {
           add("返回修改", "go wide", () => {
             run.stop();
             openPlan(plan.productID, plan.assetID, plan.held, plan.aimed, {
               note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。" : "",
-              values: plan.values,
+              values: asked ? { ...plan.values, required: true } : plan.values,
             });
           }, "back");
         }
@@ -585,6 +636,12 @@ export function planPanels(context, find) {
       if (!row || entry.dests.some(dest => !placementOf(row.item, dest) || running(entry.item.asset.api_asset_id)(dest))) continue;
       entry.run = send(row, entry.held, entry.dests, { version: entry.version, releases: entry.releases, revisionID: entry.revisionID });
       entry.run.batch = true;
+      if (!entry.held.draft) {
+        entry.run.reasonPlan = {
+          productID: row.ps.product.product_id, assetID: row.item.asset.api_asset_id, held: entry.held, aimed: entry.dests[0],
+          values: { targets: entry.dests.map(dest => dest.target_id) },
+        };
+      }
       const stop = entry.run.subscribe(() => current.draw());
       current.draw();
       await entry.run.settled;
