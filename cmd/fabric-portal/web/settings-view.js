@@ -6,9 +6,10 @@
 // name=value.
 import { permissions as permitted } from "./access.js";
 import { readsEvidence } from "./evidence.js";
+import { filterField } from "./filters.js";
 import { readQuery, writeQuery } from "./route-model.js";
 import { scopeOf } from "./scope.js";
-import { field, node } from "./workbench.js";
+import { node } from "./workbench.js";
 
 const pages = [
   { id: "product", label: "产品", page: scope => scope.productPage(), offered: of => of.product && (of.administrator || of.owner) },
@@ -50,8 +51,9 @@ function create(context) {
   nav.append(items);
   const main = node("div", "", "settings-main");
   const heading = node("h2", "", "visually-hidden");
-  const workspace = field("工作区", scope.workspaceSelect, "settings-workspace");
-  workspace.classList.add("settings-workspace");
+  scope.workspaceSelect.dataset.f = "settings-workspace";
+  const workspace = node("div", "", "filters");
+  workspace.append(filterField("工作区", scope.workspaceSelect, "settings-workspace"));
   const body = node("div");
   main.append(heading, workspace, body);
   nav.hidden = workspace.hidden = true;

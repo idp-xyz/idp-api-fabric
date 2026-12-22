@@ -29,13 +29,10 @@ export function peoplePage(context, element) {
   const productSelect = node("select");
   productSelect.setAttribute("aria-label", "产品");
   productSelect.dataset.f = "people-product";
-  const again = button("", "ib", "refresh");
-  again.setAttribute("aria-label", "刷新权限");
-  again.title = "刷新";
   const primary = button("添加成员", "primary", "plus");
   primary.dataset.f = "people-add";
   primary.hidden = true;
-  top.append(node("h1", "成员和权限"), productSelect, again, primary);
+  top.append(node("h1", "成员和权限"), productSelect, primary);
   const notice = node("p", "", "notice error");
   notice.setAttribute("role", "alert");
   notice.hidden = true;
@@ -342,7 +339,7 @@ export function peoplePage(context, element) {
     made.table.element.classList.add("people-table");
     made.bar = filterBar({
       label: "查找" + caption, search, filters: [filterField("角色", role)],
-      tools: [roleHelp(roles), made.table.columnsButton],
+      tools: [roleHelp(roles), made.table.columnsButton, refresher()],
       clear: () => {
         set("");
         role.value = "";
@@ -360,6 +357,18 @@ export function peoplePage(context, element) {
     made.table.setState(state.table);
     lists[tab] = made;
     return made;
+  }
+
+  function refresher() {
+    const again = button("", "ib", "refresh");
+    again.dataset.f = "people-refresh";
+    again.setAttribute("aria-label", "刷新权限");
+    again.title = "刷新";
+    again.onclick = () => {
+      say();
+      load();
+    };
+    return again;
   }
 
   // narrow applies what was typed or chosen, from the first page.
@@ -387,7 +396,7 @@ export function peoplePage(context, element) {
   const pool = node("div", "", "pool");
   const membersFault = node("p", "", "notice error");
   const membersList = node("div");
-  members.append(node("h2", "工作区成员", "visually-hidden"), workspaceBar, membersFault, pool, membersList);
+  members.append(node("h2", "工作区成员", "visually-hidden"), membersFault, pool, membersList);
 
   const memberRows = () => rowsOf(data.memberships.get(chosen.workspace) || [], "member", "membership_id");
 
@@ -504,7 +513,8 @@ export function peoplePage(context, element) {
       membersList.replaceChildren(nothing);
       return;
     }
-    workspaceBar.replaceChildren(workspaceSwitch());
+    const picker = workspaceSwitch();
+    workspaceBar.replaceChildren(...picker.matches(".seg") ? [node("span", "工作区", "mut")] : [], picker);
     const workspace = chosen.workspace;
     const failed = data.failed.get(workspace);
     membersFault.hidden = !failed;
@@ -643,6 +653,9 @@ export function peoplePage(context, element) {
     return [id, control];
   });
 
+  const head = node("div", "", "people-head");
+  head.append(tabs, workspaceBar);
+
   function draw() {
     const focused = element.contains(document.activeElement) ? document.activeElement.dataset.f : "";
     // The controls of the same sort: remove buttons, people to add, boxes.
@@ -660,11 +673,13 @@ export function peoplePage(context, element) {
       for (const [id, control] of tabControls) control.setAttribute("aria-pressed", String(id === chosen.tab));
       if (chosen.tab === "roles") {
         drawRoles();
-        parts = [tabs, roles];
+        workspaceBar.hidden = true;
+        parts = [head, roles];
         offer = data.rolesError ? "" : "授予产品角色";
       } else {
         drawMembers();
-        parts = [tabs, members];
+        workspaceBar.hidden = !workspaceBar.childElementCount;
+        parts = [head, members];
         offer = data.workspaces.length && !data.failed.has(chosen.workspace) ? "添加成员" : "";
       }
     } else {
@@ -721,10 +736,6 @@ export function peoplePage(context, element) {
   }
 
   productSelect.onchange = () => context.navigate("people/" + productSelect.value);
-  again.onclick = () => {
-    say();
-    load();
-  };
 
   return {
     start(params) {

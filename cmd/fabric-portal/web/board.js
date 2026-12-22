@@ -110,7 +110,7 @@ function create(context) {
   again.setAttribute("aria-label", "刷新发布板");
   again.title = "刷新";
   again.onclick = () => context.board.refresh();
-  top.append(heading, productSelect, search, importer, again);
+  top.append(heading, productSelect, search, importer);
   const segments = node("div", "", "seg");
   segments.setAttribute("role", "group");
   segments.setAttribute("aria-label", "快速筛选");
@@ -136,7 +136,7 @@ function create(context) {
   const columnsSlot = node("div");
   // The range is the only field, so it stays where a search box would: it
   // does not fold behind a button on a phone.
-  const filterRow = filterBar({ label: "筛选发布板", search: changedRange, tools: [regroup, columnsSlot], clear: () => clear() });
+  const filterRow = filterBar({ label: "筛选发布板", search: changedRange, tools: [regroup, columnsSlot, again], clear: () => clear() });
   const tools = node("div", "", "board-tools");
   tools.append(segments, filterRow.element);
   const notices = node("div", "", "board-notices");

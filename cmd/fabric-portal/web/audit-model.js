@@ -19,7 +19,7 @@ export const actionGroups = [
   ["API 与版本", {
     "asset.create": "登记 API", "asset.read": "读取 API", "asset.search": "搜索 API",
     "revision.create": "导入草稿", "revision.read": "读取草稿", "revision.check": "运行检查", "review.read": "读取历史评审",
-    "release.prepare": "准备版本", "release.read": "读取版本出处", "release.download": "下载版本制品",
+    "release.prepare": "生成版本", "release.read": "读取版本出处", "release.download": "下载版本制品",
   }],
   ["发布", {
     "publication.target.create": "登记发布目标", "publication.target.read": "读取发布目标",

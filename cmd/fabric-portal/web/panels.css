@@ -371,10 +371,10 @@ h4.card-title { font-size: 15px; }
 
 /* Settings: the pages beside their navigation, and the forms of the settings
    and permissions. */
-.settings-view { container: settings / inline-size; max-width: 1400px; }
+.settings-view { container: settings / inline-size; }
 .settings-view a { color: var(--act); text-underline-offset: 3px; }
 .settings-view .top h1 { white-space: nowrap; }
-.set-actions-slot:empty, .set-actions-slot > :empty { display: none; }
+.set-actions-slot:not(:has(button, a)) { display: none; }
 .set-actions-slot, .set-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .settings-main { min-width: 0; }
 .settings-nav ul { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 14px; padding: 0 0 8px; border-bottom: 1px solid var(--line); list-style: none; }
@@ -386,8 +386,7 @@ h4.card-title { font-size: 15px; }
   .settings-frame:not(.alone) .settings-nav { position: sticky; top: 0; }
   .settings-frame:not(.alone) .settings-nav ul { flex-direction: column; margin: 0; padding: 0; border: 0; }
 }
-.settings-workspace { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.settings-workspace select { width: auto; max-width: 16rem; }
+.settings-workspace select { max-width: 16rem; }
 .set-page > div:empty { display: none; }
 .set-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .set-page > .filters { margin-bottom: -2px; }

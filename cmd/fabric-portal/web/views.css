@@ -1,7 +1,6 @@
 /* The map, the activity and the permission views. */
 .map-view { container: map / inline-size; }
-.activity-view { container: view / inline-size; max-width: 1200px; }
-.people-view { max-width: 1200px; }
+.activity-view { container: view / inline-size; }
 .view-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pane { min-width: 0; margin-bottom: 14px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
 
@@ -77,7 +76,6 @@
 }
 
 /* Activity: a row on one line, two where the sentence is long. */
-.activity-view { max-width: 1400px; }
 .activity-view .filters-fields .act-api { flex: 1 1 auto; max-width: 16rem; }
 .activity-view .act-api input { width: 8.5rem; }
 .activity-view .dt-table tbody :is(td, th) { height: 42px; padding-block: 3px; }
@@ -114,9 +112,11 @@
 .people-own + .people-pane { margin-top: 14px; }
 .people-view a { color: var(--act); text-underline-offset: 3px; }
 .people-tabs small, .people-workspaces .seg small { margin-left: 6px; color: var(--mut); font-weight: 400; }
-.people-workspaces { margin-bottom: 10px; }
-.people-workspaces:empty { display: none; }
-.people-workspaces .seg { margin: 0; }
+.people-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.people-head .seg { margin: 0; }
+.people-workspaces { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.people-workspaces small { font-size: 12px; }
+.people-workspaces[hidden] { display: none; }
 .workspace-pick { gap: 8px; }
 .workspace-pop { width: 19rem; max-width: calc(100vw - 16px); }
 .workspace-pop input { width: 100%; }
