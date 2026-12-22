@@ -1,12 +1,12 @@
 /* Status, notices, empty and loading states */
 .notice {
   margin: 12px 0; padding: 11px 14px; border: 1px solid var(--line); border-radius: 9px;
-  background: var(--soft); color: var(--act); font-size: 13px; overflow-wrap: anywhere;
+  background: var(--soft); color: var(--ink); font-size: 13px; overflow-wrap: anywhere;
 }
 .notice.error, .publication-error:not(:empty) { border-color: var(--bad); background: var(--soft); color: var(--bad); }
 .notice.ok { border-color: var(--line); background: var(--teal-soft); color: var(--ok); }
 .notice:empty, .status-line:empty, .loading:empty, .empty:empty { display: none; }
-.status-line { margin: 10px 0 0; font-size: 13px; color: var(--act); overflow-wrap: anywhere; }
+.status-line { margin: 10px 0 0; font-size: 13px; color: var(--mut); overflow-wrap: anywhere; }
 .status-line.publication-error { padding: 10px 13px; border: 1px solid var(--bad); border-radius: 9px; }
 .loading { display: flex; align-items: center; gap: 10px; margin: 10px 0; color: var(--muted); font-size: 13px; }
 .loading::before {
