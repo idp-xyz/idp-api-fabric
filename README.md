@@ -97,9 +97,9 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.45.0 按 [ADR-0011](decisions/ADR-0011.md) 第 1–4 条增加 `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`：一次请求完成检查、准备 Release，并发布到一个门户目标、一个网关路由目标或两者。调用方须同时是作者和发布人。检查单独提交；Release 和各去向的槽位在一个事务里，全部成功或全部不变。原有三个接口不变，没有数据库迁移。见 F04 §11.19、F05 §6.22。
 
-管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。门户页面尚未使用这三个操作。看板每项带工作区名称，资产概览的最新检查带各结论的计数，导入被拒时 `source_fault` 指出原因和位置。
+管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。看板每项带工作区名称，资产概览的最新检查带各结论的计数，导入被拒时 `source_fault` 指出原因和位置。
 
-内部门户的发布页用这个接口：在资产详情点「发布」，选「发布新契约」或「重新下发当前内容」和要发到的网关、文档门户，点一次，页面随后逐条显示网关每条路由的结果，没有生效的可以重试。原来的「准备 Release」「发布」「网关路由」收在资产详情的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
+内部门户按这些接口重新设计（2026-12-22），左侧五个视图：「发布板」列出每个 API 的草稿、版本和在各去向的状态，把草稿或版本拖到去向上就能发布、升级或退回，每个拖放都有菜单和键盘的做法；「关系图」画出团队、API、版本和去向的连线；「契约」按接口和字段比较任意两个版本；「动态」按时间列出发生过的事；「权限」按人和角色授权。原来逐步操作的「准备 Release」「发布」「网关路由」收在契约页的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 
 ## 阅读入口
 
@@ -112,7 +112,7 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 - [docs/F06_Developer_Experience.html](docs/F06_Developer_Experience.html) — F06 双门户设计（八幅图）。
 - [docs/F07_Engineering_and_Quality.html](docs/F07_Engineering_and_Quality.html) — F07 Go/DDD、工程实现、质量、证据设计（九幅图）。
 - [docs/F08_Delivery_and_Acceptance.html](docs/F08_Delivery_and_Acceptance.html) — F08 实施路线图、六道门禁与真实验收设计（九幅图）。
-- [内部门户检查与发布工作台运行说明](cmd/fabric-portal/README.md)
+- [内部门户运行说明](cmd/fabric-portal/README.md)
 - [从契约仓库导入修订（fabric-import）](cmd/fabric-import/README.md)：CI 在合并后把契约文件连同 Git 来源导入为新修订
 - [CargoPai 合作方授权读取运行说明](cmd/fabric-api/PARTNER.md)
 - [内部工程门户原型](portal/prototypes/internal-engineering.html) · [CargoPai Developers 原型](portal/prototypes/cargopai-developers.html) — 离线 Local Mock。
@@ -281,14 +281,15 @@ python scripts/verify_manifest.py
 - [F06-A 内部交互原型](portal/prototypes/internal-engineering.html) · [F06-B CargoPai 外部门户](portal/prototypes/cargopai-developers.html) · [共享 Token 样式](portal/prototypes/shared.css)。全部为 LOCAL_MOCK。
 - [页面清单](docs/F06_Page_Inventory.csv)：21 页/共享视图；[需求追溯](tests/acceptance/F06_experience_trace.csv)：89 行；[体验场景](tests/acceptance/F06_experience_scenarios.csv)：32 行，状态 NOT_RUN。
 - 页面清单的 `status` 列：`MOCK/NOT_RUN` 只有离线原型；`IMPLEMENTED/NOT_RUN` 和 `PARTIAL/NOT_RUN` 表示已有完整或部分实现，斜杠后面是真实验收，仍未执行。下列内部门户的状态以 main 为准。
-  - IN-01 已实现：[内部门户](cmd/fabric-portal/README.md)的「工作台」汇总当前 Workspace 最新检查失败的资产、已检查但还没准备 Release 的修订和被访问阻断的发布，每项打开资产详情。CR-0001 之后没有待审核。
-  - IN-02 已实现：产品和 Workspace 两个选择框，列表来自服务端按角色和成员关系过滤的结果；切换产品时中止上一产品的请求，清空工作台和目录；加载中、没有可见产品或 Workspace 时有文字提示。加载时显示的是文字，不是骨架屏。
-  - IN-03 已实现：Workspace 维护人在「API 目录」登记 API 资产；目录按关键字、类型、最近检查结论和“已检查、未准备 Release”筛选，筛选和分页在服务端；列出领域、类型、生命周期、最新修订、最近检查和最新 Release。
-  - IN-04 已实现：作者在资产详情导入 OpenAPI 文件或整个文件夹为新修订（上传，Git 来源由 CI 经接口声明）；资产详情按从新到旧列出修订及其源文件摘要和引用闭包摘要，选中修订显示它的检查、Release 及豁免；CR-0001 之前的评审列为只读的「历史评审」。
-  - IN-05 已实现：检查详情按类别列出每条规则的结论、级别、可否豁免、工具和发现，检查列表标明是否带兼容性对比基线；修订面板的「兼容性比较」用 `compareRevisionCompatibility` 比较该修订与同一资产的另一修订，列出整体判定和每处变化的分类、代码和 JSON Pointer，判定用文字标明。不显示源文件的并排差异。
+  - IN-01 已实现：[内部门户](cmd/fabric-portal/README.md)的首页是「发布板」，列出调用者能看到的每个 API 的草稿、版本和它们在哪个去向生效；拖放、菜单或键盘发布、升级和退回；可只看要处理、有新草稿、生产落后于沙箱的。CR-0001 之后没有待审核。
+  - IN-02 已实现：发布板一次列出全部有权查看的产品，可按产品筛选；「关系图」「权限」和「设置」各有产品或工作区选择框，列表来自服务端按角色和成员关系过滤的结果；加载中、没有可见产品或工作区时有文字提示。
+  - IN-03 已实现：不另设目录页。Workspace 维护人把契约文件拖到发布板空白处或点「导入契约」登记 API 资产；找 API 用发布板的搜索和筛选、全局搜索（Ctrl/⌘K）和契约页顶部的切换器。
+  - IN-04 已实现：作者在发布板或契约页导入 OpenAPI、AsyncAPI 文件或整个文件夹为新草稿（Git 来源由 CI 经接口声明）；契约页任选两个草稿或版本，按接口和字段列出改动，并有原文、试调和出处；摘要、引用闭包和 CR-0001 之前的「历史评审」在「技术详情」。
+  - IN-05 已实现：检查详情按类别列出每条规则的结论、级别、可否豁免、工具和发现，检查列表标明是否带兼容性对比基线；契约页的「全部改动」用 `compareRevisionCompatibility` 比较任意两个草稿或版本，列出整体判定和每处变化，判定用文字标明；字段级的改动在「字段和改动」里并列显示。
   - IN-06 已实现，页面改为「检查与准备 Release」（编号不变，原为 Review & Approval）：作者运行检查，可选对比基线；发布人选定检查，逐条填写豁免理由后准备 Release，有不可豁免的规则没通过时不能提交。不设评审人。门户里看不到审计证据。
-  - IN-07 已实现：资产详情的「发布」按钮打开发布页，一次完成检查、准备 Release 和发布；「技术详情」里按内部目标显示槽位和最近操作，带代次发布、撤销和恢复；「访问阻断与解除」建立和解除访问阻断。
+  - IN-07 已实现：把草稿或版本放到去向上，在右侧面板核对后发布，一次完成检查、准备 Release 和发布；网关可重新下发，文档可撤下和恢复，安全管理员可阻断、安全评审人可解除；契约页的「技术详情」保留按目标带代次的逐个操作。
   - IN-08 已实现：「审计记录」供产品的审计员查询本产品的审计记录，最新的在前、按天分组；可按操作、结果、操作人、关联 ID、时间范围、签发方和资源筛选，筛选和分页在服务端；操作人如实显示（CR-0002），记录只读，不提供导出。
+  - IN-09 已实现：「权限」按人和角色授予、撤销成员与产品角色；平台管理员指定产品所有者、任命审计员；其他人只看自己的角色。
   - EX-03 部分实现：[CargoPai Developers](cmd/fabric-developer-portal/README.md) 展示一个资产的操作、参数、请求体和响应的 Schema，cURL、Go、TypeScript 示例，响应码说明和搜索（PR #70）。只展示一项资产，不显示发布时间和环境。
 
 **F08 已完成交付设计**：见 `docs/F08_Delivery_and_Acceptance.md`，真实测试与具名批准仍需实施，Mock 和静态校验不能充当运行验证。
