@@ -345,11 +345,6 @@ dialog::backdrop { background: #0c0f1299; }
 #help dt kbd { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
 #help dd { margin: 0; }
 
-/* The views of one asset and of the settings */
-.legacy-view { max-width: 1400px; }
-.legacy-view > .scope { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
-.scope .field { display: flex; align-items: center; gap: 8px; }
-.scope .field select { width: auto; max-width: 16rem; }
 
 @media (max-width: 102.5rem) {
   #app.open { grid-template-columns: 60px minmax(0, 1fr) 404px; }

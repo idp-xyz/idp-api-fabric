@@ -42,16 +42,32 @@ export function productRules(role, { owner, administrator }) {
 const bySubject = (a, b) => a.principal.subject.localeCompare(b.principal.subject, "zh-CN") || a.principal.issuer.localeCompare(b.principal.issuer);
 
 // rowsOf makes one row for each principal of the assignments: what it holds,
-// role by role, with the id that revokes it.
+// role by role, with the id that revokes it, and since when the oldest of
+// these is in force.
 export function rowsOf(assignments, key, idKey) {
   const rows = new Map();
   for (const item of assignments) {
     const id = principalKey(item[key]);
-    if (!rows.has(id)) rows.set(id, { id, principal: item[key], held: new Map() });
-    rows.get(id).held.set(item.role, item[idKey]);
+    if (!rows.has(id)) rows.set(id, { id, principal: item[key], held: new Map(), since: undefined });
+    const row = rows.get(id);
+    row.held.set(item.role, item[idKey]);
+    if (item.granted_at && (!row.since || new Date(item.granted_at) < new Date(row.since))) row.since = item.granted_at;
   }
   return [...rows.values()].sort(bySubject);
 }
+
+// matches tells whether what was typed names the principal, by its subject or
+// its issuer.
+export function matches(principal, query) {
+  const wanted = query.trim().toLowerCase();
+  return !wanted || principal.subject.toLowerCase().includes(wanted) || principal.issuer.toLowerCase().includes(wanted);
+}
+
+export const filterPeople = (rows, { q = "", role = "" }) =>
+  rows.filter(row => matches(row.principal, q) && (!role || row.held.has(role)));
+
+// The people of a workspace are counted once, whatever they hold in it.
+export const headcount = memberships => new Set((memberships || []).map(item => principalKey(item.member))).size;
 
 // columnsOf is the workspace roles to show: that of reviewers only while
 // somebody has it.
