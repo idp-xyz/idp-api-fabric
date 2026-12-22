@@ -381,7 +381,7 @@ export function barredFrom(entry, item, destinations, places) {
 // where it was withdrawn. barred is barredFrom's list.
 export function standingOf(entry, places, gone = [], barred = []) {
   if (entry.kind === "draft") {
-    return { state: "REVISION", badge: "未发布", text: "这是还没有准备 Release 的修订，内容可能还会变化，不是正式文档。" };
+    return { state: "REVISION", badge: "未发布", text: "这份草稿还没有生成版本，不是正式文档。导入后内容不再改变，但发布前可能被更新的草稿取代。" };
   }
   if (!places) return { state: "UNKNOWN", badge: "发布状态未知", text: "当前身份读不到此 API 的发布状态，无法确认这个版本是否已生效。" };
   const names = state => places.filter(place => place.state === state).map(place => place.name);
@@ -404,9 +404,87 @@ export function standingOf(entry, places, gone = [], barred = []) {
   return gone[0].by ? { state: "REPLACED", badge: "已被替换", text: past } : { state: "WITHDRAWN", badge: "已撤下", text: past };
 }
 
+// --- long lists ------------------------------------------------------------
+
+const two = value => String(value).padStart(2, "0");
+
+// shortTime is a time as a narrow list says it; the year only when it is
+// another one.
+export function shortTime(value, now = new Date()) {
+  const at = new Date(value);
+  const day = two(at.getMonth() + 1) + "-" + two(at.getDate());
+  return (at.getFullYear() === now.getFullYear() ? day : at.getFullYear() + "-" + day) + " " + two(at.getHours()) + ":" + two(at.getMinutes());
+}
+
+export const entryKinds = ["", "version", "draft"];
+
+// filterEntries is the drafts and versions of a kind whose name holds the
+// text, made within [since, before).
+export function filterEntries(entries, { kind = "", text = "", since = null, before = null } = {}) {
+  const sought = text.trim().toLowerCase();
+  return entries.filter(entry => (!kind || entry.kind === kind) && (!sought || entry.label.toLowerCase().includes(sought)) &&
+    (!since || new Date(entry.at) >= since) && (!before || new Date(entry.at) < before));
+}
+
+// pageOf is one page of a list, the last one where the list ends before it.
+export function pageOf(items, index, size) {
+  const at = Math.max(0, Math.min(index, Math.ceil(items.length / size) - 1));
+  return { index: at, items: items.slice(at * size, (at + 1) * size) };
+}
+
+// filterOperations is the operations of listOperations a filter keeps: all,
+// those that differ ("changed") or those of one kind of difference, and of
+// them those whose method, path or name holds the text.
+export function filterOperations(list, show = "", text = "") {
+  const sought = text.trim().toLowerCase();
+  return list.filter(item => {
+    const operation = item.operation || item.before;
+    return (!show || (show === "changed" ? Boolean(item.tag) : item.tag === show)) &&
+      (!sought || [operation.method, operation.path, operation.summary].join(" ").toLowerCase().includes(sought));
+  });
+}
+
+const groupedAbove = 20;
+
+// pathsOf says how the operations of a contract are listed: the part all their
+// paths start with, which each row leaves out, and, for a long list of more
+// than one resource, the first segment after it, which heads each group.
+export function pathsOf(list) {
+  const split = list.map(item => (item.operation || item.before).path.split("/").filter(Boolean));
+  let common = 0;
+  // The last segment of the shortest path stays, so that no row is left empty.
+  const limit = Math.min(...split.map(parts => parts.length)) - 1;
+  while (common < limit && split.every(parts => parts[common] === split[0][common] && !parts[common].startsWith("{"))) common++;
+  const prefix = common ? "/" + split[0].slice(0, common).join("/") : "";
+  const groups = split.map(parts => parts[common]?.startsWith("{") ? "" : parts[common] || "");
+  return {
+    prefix, grouped: list.length > groupedAbove && new Set(groups).size > 1,
+    rows: list.map((item, index) => ({ item, group: groups[index], path: (item.operation || item.before).path.slice(prefix.length) })),
+  };
+}
+
+// The operations of a publication slot are numbered by its generation, one
+// each. historyWindow is what to ask for to have a page of them, the newest
+// page first: the page_size operations after after_generation.
+export function historyWindow(generation, index, size) {
+  const end = Math.max(0, generation - index * size);
+  const after = Math.max(0, end - size);
+  return { after, size: end - after };
+}
+
+// historyReached says whether a search back to since has read far enough:
+// read holds the operations read so far, oldest first, and start is the
+// generation they begin after.
+export function historyReached(read, start, since, most, generation) {
+  return start === 0 || generation - start >= most || Boolean(since && read.length && new Date(read[0].occurred_at) < since);
+}
+
 // --- the route -------------------------------------------------------------
 
 export const tabs = ["fields", "changes", "try", "source"];
+// What filters the lists of the view: kind, find, range, since, until and page
+// of the drafts and versions, ops and seek of the operations.
+const listNames = ["kind", "find", "range", "since", "until", "page", "ops", "seek"];
 const short = key => key.replace(/^release:/, "v.").replace(/^revision:/, "r.");
 const long = text => text.replace(/^v\./, "release:").replace(/^r\./, "revision:");
 
@@ -422,11 +500,12 @@ export function readRoute(params) {
     if (name === "from" || name === "to") state[name] = long(value);
     else if (name === "op") state.op = value;
     else if (name === "tab" && tabs.includes(value)) state.tab = value;
+    else if (listNames.includes(name) && value) state.list = { ...state.list, [name]: value };
   }
   return state;
 }
 
-export function writeRoute({ productID, assetID, from, to, op, tab }) {
+export function writeRoute({ productID, assetID, from, to, op, tab, list = {} }) {
   const parts = ["contract"];
   if (productID && assetID) {
     parts.push(productID, assetID);
@@ -434,6 +513,7 @@ export function writeRoute({ productID, assetID, from, to, op, tab }) {
     if (to) parts.push("to=" + short(to));
     if (op) parts.push("op=" + op);
     if (tab && tab !== "fields") parts.push("tab=" + tab);
+    for (const name of listNames) if (list[name]) parts.push(name + "=" + list[name]);
   }
   return "#" + parts.map(encodeURIComponent).join("/");
 }

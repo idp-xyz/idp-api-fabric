@@ -23,11 +23,11 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
   version.maxLength = 64;
   version.autocomplete = "off";
   version.spellcheck = false;
-  const submit = node("button", "准备 Release", "primary");
+  const submit = node("button", "生成版本", "primary");
   submit.type = "submit";
   const message = node("p", "", "status-line");
   message.setAttribute("role", "status");
-  form.append(field("依据的检查", check, "release-check"), compared, rules, field("版本", version, "release-version"), submit, message);
+  form.append(field("依据的检查", check, "release-check"), compared, rules, field("版本号", version, "release-version"), submit, message);
 
   let checks = [];
   let detail = null;
@@ -57,8 +57,8 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
   function showRules() {
     const { waivable, unwaivable } = blockers(detail);
     const baseline = detail.check_run.compatibility?.baseline.revision_id;
-    compared.textContent = baseline ? "兼容性对比基线：修订 #" + (sequenceOf(baseline) ?? "?") + "。" :
-      "此检查未做兼容性对比。替换另一修订已发布的 Release 时，须以那个修订为基线检查。";
+    compared.textContent = baseline ? "兼容性对比基线：草稿 " + (sequenceOf(baseline) ?? "?") + "。" :
+      "此检查未做兼容性对比。替换由另一份草稿生成、已发布的版本时，须以那份草稿为基线检查。";
     blocked = unwaivable.length > 0;
     reasons = [];
     if (blocked) {
@@ -69,7 +69,7 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
         }));
       }
       rules.replaceChildren(node("p", "这次检查有 " + unwaivable.length +
-        " 条不可豁免的规则没有通过，所以不能准备 Release。请按下面的说明修改契约，重新导入并检查后再准备。", "notice error"), list);
+        " 条不可豁免的规则没有通过，所以不能生成版本。请按下面的说明修改契约，重新导入并检查后再生成。", "notice error"), list);
       return;
     }
     if (!waivable.length) {
@@ -137,20 +137,20 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
       const values = [
         ["产品", productName],
         ["API 资产", asset.display_name],
-        ["修订", "#" + revision.revision_sequence],
+        ["草稿", "草稿 " + revision.revision_sequence],
         ["检查", checkReading(run).label + " · " + timestamp(run.completed_at)],
         ["版本", chosen],
         ["豁免规则", reasons.length ? reasons.map(({ rule }) => ruleText(rule).name + "（" + rule.rule_id + "）").join("，") : "无"],
       ];
-      if (!(await confirmChange("确认准备 Release", values, "确认准备", signal,
-        "Release 记录所依据的检查和豁免理由，准备后不能更改。"))) return;
-      note("正在准备 Release…");
+      if (!(await confirmChange("确认生成版本", values, "确认生成", signal,
+        "版本记录所依据的检查和豁免理由，生成后不能更改。"))) return;
+      note("正在生成版本…");
       const data = { revision_id: revision.revision_id, check_run_id: run.check_run_id, version: chosen };
       if (waivers.length) data.waivers = waivers;
       const { status, body } = await api(releasePath, { signal, data, withStatus: true });
       version.value = "";
       for (const { input } of reasons) input.value = "";
-      note(status === 200 ? "相同修订、检查和豁免的 Release " + body.version + " 已有记录。" : "Release " + body.version + " 已就绪。");
+      note(status === 200 ? "同一草稿、检查和豁免的版本 " + body.version + " 已有记录。" : "版本 " + body.version + " 已就绪。");
       await onPrepared(body);
     } catch (error) {
       if (!signal.aborted) note(error.message, true);
@@ -174,7 +174,7 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
     // given one, or else the latest.
     setChecks(items, chosen) {
       checks = items;
-      fill(check, checks, "check_run_id", label, checks.length ? "" : "此修订还没有检查");
+      fill(check, checks, "check_run_id", label, checks.length ? "" : "这份草稿还没有检查");
       if (checks.some(item => item.check_run_id === chosen)) check.value = chosen;
       choose();
     },

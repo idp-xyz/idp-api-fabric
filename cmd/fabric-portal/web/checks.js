@@ -1,4 +1,4 @@
-import { badge, facts, methodTag, node, statuses, timestamp } from "./workbench.js";
+import { badge, button, facts, methodTag, node, statuses, timestamp } from "./workbench.js";
 
 const categories = {
   SECURITY_MANDATORY: "安全", INTEGRITY_MANDATORY: "完整性", CONTRACT_COMPATIBILITY: "兼容性", QUALITY: "质量",
@@ -27,7 +27,7 @@ const ruleTexts = {
   },
   "F04-GOV-003": {
     name: "每个接口都有固定的标识",
-    meaning: "每个接口要有 operationId。不同修订之间靠它认出同一个接口，所以定下后不要改。",
+    meaning: "每个接口要有 operationId。不同草稿和版本之间靠它认出同一个接口，所以定下后不要改。",
     fix: "给下面列出的接口补上 operationId 后重新导入。",
   },
   "F04-GOV-004": {
@@ -76,23 +76,23 @@ const ruleTexts = {
     fix: "检查 $ref 指向的位置是否存在、是否互相循环；引用太多时把契约拆小。",
   },
   "F04-GOV-013": {
-    name: "与基线修订兼容",
-    meaning: "与选作基线的修订对比，看有没有会让现有调用方出错的变化。",
+    name: "与基线兼容",
+    meaning: "与选作基线的草稿或版本对比，看有没有会让现有调用方出错的变化。",
     fix: "把下面列出的变化改回兼容的写法后重新导入；确实要做不兼容的变更时，发布时填写理由豁免。",
     unknown: "对比结果是“有风险”或“无法判断”，需要人来确认：看「兼容性比较」里列出的变化，可以接受的话，发布时填写理由豁免。",
     notRun: "运行检查时没有选兼容性对比基线，所以没有执行。",
   },
   "F04-GOV-014": {
-    name: "来源、修订和 Release 的摘要一致",
-    outside: "不在检查中执行：准备 Release 时绑定修订的摘要，读出制品时重新核对。",
+    name: "来源、草稿和版本的摘要一致",
+    outside: "不在检查中执行：生成版本时绑定草稿的摘要，读出制品时重新核对。",
   },
   "F04-GOV-015": {
     name: "发布范围、并发更新和访问阻断已核对",
     outside: "不在检查中执行：每次发布时核对发布目标、资产和槽位代数，读取时检查访问阻断。",
   },
   "F04-GOV-016": {
-    name: "Release 所依据的检查、策略和豁免相符",
-    outside: "不在检查中执行：准备 Release 时核对所依据的检查、现行策略和豁免。",
+    name: "版本所依据的检查、策略和豁免相符",
+    outside: "不在检查中执行：生成版本时核对所依据的检查、现行策略和豁免。",
   },
   "F04-GOV-017": {
     name: "示例和说明展示前经过 HTML 清理",
@@ -108,7 +108,7 @@ const ruleTexts = {
   },
   "F04-GOV-020": {
     name: "不支持的规范和无法解析的内容不会发布",
-    outside: "不在检查中执行：导入时只接受受支持的规范，规范版本或格式判断不了的契约不能准备 Release。",
+    outside: "不在检查中执行：导入时只接受受支持的规范，规范版本或格式判断不了的契约不能生成版本。",
   },
   "F04-GOV-025": {
     name: "评审人是独立的授权人员",
@@ -241,11 +241,16 @@ function findingView(finding, names) {
   return found;
 }
 
+// Findings beyond these are folded away where the page offers to show them.
+const foldedAbove = 5;
+const unfoldedAtOnce = 20;
+
 // ruleEntry is a rule of a check as the page lists it: its result, its name
 // and, in small print, the identifier the registry gives it. A rule that did
 // not pass also says what it asks for and what to do, and lists what was
-// found, no more than limit of it; more says where the rest is.
-export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity, more = "" } = {}) {
+// found, no more than limit of it; more says where the rest is, or, with
+// unfold, the rest is shown a part at a time.
+export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity, more = "", unfold = false } = {}) {
   const text = ruleText(rule);
   const entry = node("li");
   entry.dataset.state = rule.status;
@@ -267,9 +272,33 @@ export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity
     explain("为什么没有结论：", text.unknown ||
       "契约里有检查读不明白的地方，通常是文件格式或引用有问题。先处理其他没有通过的规则，重新导入后再检查。");
   } else if (text.fix) explain("怎么处理：", text.fix);
-  if (rule.status === "WARN") explain("", "这是警告，不妨碍准备 Release。");
+  if (rule.status === "WARN") explain("", "这是警告，不妨碍生成版本。");
   for (const finding of findings.slice(0, limit)) entry.append(findingView(finding, names));
-  if (findings.length > limit) explain("", "还有 " + (findings.length - limit) + " 处。" + more);
+  if (findings.length <= limit) return entry;
+  if (!unfold) {
+    explain("", "还有 " + (findings.length - limit) + " 处。" + more);
+    return entry;
+  }
+  let shown = limit;
+  const rest = button("", "small ghost findings-more");
+  const words = node("span");
+  rest.append(words);
+  const say = () => {
+    const left = findings.length - shown;
+    words.textContent = "再显示 " + Math.min(left, unfoldedAtOnce) + " 处（还有 " + left + " 处）";
+  };
+  rest.onclick = () => {
+    const added = findings.slice(shown, shown + unfoldedAtOnce).map(finding => findingView(finding, names));
+    shown += added.length;
+    rest.before(...added);
+    // The focus moves on to what was brought.
+    added[0].tabIndex = -1;
+    added[0].focus({ preventScroll: true });
+    if (shown >= findings.length) rest.remove();
+    else say();
+  };
+  say();
+  entry.append(rest);
   return entry;
 }
 
@@ -311,8 +340,8 @@ function conclusionNote(check) {
   const notRun = check.outcomes.filter(rule => rule.status === "NOT_RUN");
   if (status === "PASS" || status === "WARN") {
     if (!notRun.length) return null;
-    return node("p", "另有 " + notRun.length + " 条规则不在检查中执行：它们在准备 Release、发布等环节把关，或者现在不适用，" +
-      "各条的说明见下面。检查“" + statuses[status] + "”只说明契约文档的规则，不代表 Release、发布或渲染也已通过。", "check-note");
+    return node("p", "另有 " + notRun.length + " 条规则不在检查中执行：它们在生成版本、发布等环节把关，或者现在不适用，" +
+      "各条的说明见下面。检查“" + statuses[status] + "”只说明契约文档的规则，不代表生成版本、发布或渲染也已通过。", "check-note");
   }
   if (status !== "UNKNOWN") return null;
   const results = [summary.pass + " 条通过"];
@@ -324,13 +353,13 @@ function conclusionNote(check) {
   const missing = notRun.filter(rule => !elsewhere.includes(rule) && rule.severity === "BLOCK");
   if (notRun.length) {
     text += "另有 " + notRun.length + " 条规则没有在检查中执行" +
-      (elsewhere.length === notRun.length ? "：它们在准备 Release、发布等环节把关，或者这次不适用，各条的说明见下面。" : "。");
+      (elsewhere.length === notRun.length ? "：它们在生成版本、发布等环节把关，或者这次不适用，各条的说明见下面。" : "。");
   }
   text += "检查负责的规则只要有一条没有执行或没有结论，Fabric 就把整次检查记为“未知”，而不是“通过”。";
-  if (before) text += "这次检查是在管理 API 0.42.0 之前完成的，那时在检查之外执行的规则也算在内；所依据的策略已经不是现行的，准备 Release 前要重新运行检查。";
+  if (before) text += "这次检查是在管理 API 0.42.0 之前完成的，那时在检查之外执行的规则也算在内；所依据的策略已经不是现行的，生成版本前要重新运行检查。";
   else if (summary.unknown) text += "没有结论的规则要先处理，见下面标为“未知”的规则。";
-  else if (missing.length) text += "其中 " + missing.length + " 条本应在检查中执行，准备 Release 会因此被拒绝。";
-  else text += "这不妨碍准备 Release。";
+  else if (missing.length) text += "其中 " + missing.length + " 条本应在检查中执行，生成版本会因此被拒绝。";
+  else text += "这不妨碍生成版本。";
   return node("p", text, "check-note");
 }
 
@@ -367,7 +396,7 @@ export function checkDetail(check, names) {
     ["规则结论", counts],
     ["策略摘要", node("code", run.policy_digest, "digest")],
     ["输入摘要", node("code", run.input_digest, "digest")],
-  ], "facts grid"));
+  ], "facts compact"));
   const note = conclusionNote(check);
   if (note) box.append(note);
 
@@ -380,7 +409,7 @@ export function checkDetail(check, names) {
       const traits = [severities[rule.severity] || rule.severity, rule.waivable ? "可豁免" : "不可豁免"];
       if (rule.finding_count) traits.push(rule.finding_count + " 项发现");
       if (rule.tool) traits.push(rule.tool.name + " " + rule.tool.version);
-      list.append(ruleEntry(rule, check.findings.filter(item => item.rule_id === rule.rule_id), { names, traits }));
+      list.append(ruleEntry(rule, check.findings.filter(item => item.rule_id === rule.rule_id), { names, traits, limit: foldedAbove, unfold: true }));
     }
     box.append(list);
   }

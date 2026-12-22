@@ -2,26 +2,66 @@
    line of drafts and versions. Colours are the tokens of app.css. */
 .contract-view { max-width: 1500px; }
 .contract-view > .top h1 { min-width: 0; margin-right: 0; overflow-wrap: anywhere; }
-.contract-view > .top .origin { margin-right: auto; color: var(--mut); font-size: 13px; }
-.contract-view > .top select { margin-left: auto; max-width: 18rem; }
-.contract-view > .top .origin ~ select { margin-left: 0; }
+.contract-view > .top .origin { color: var(--mut); font-size: 13px; }
+.api-switch { margin-left: auto; white-space: nowrap; }
 
-.work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 232px; border-radius: 12px; background: var(--pane); }
-.work.no-ops { grid-template-columns: minmax(0, 1fr) 232px; }
+.work { display: grid; grid-template-columns: 270px minmax(0, 1fr) 256px; border-radius: 12px; background: var(--pane); }
+.work.no-ops { grid-template-columns: minmax(0, 1fr) 256px; }
 .work > * { min-width: 0; padding: 16px; }
 .work h2 { font-size: 14px; margin: 0 0 10px; }
-.work-ops { border-right: 1px solid var(--line); }
-.work-middle { display: flex; flex-direction: column; gap: 14px; }
-.work-line { border-left: 1px solid var(--line); }
+/* The middle draws the lines between the three, as the lists beside it are only
+   as tall as what they hold. */
+.work-middle { display: flex; flex-direction: column; gap: 14px; border-inline: 1px solid var(--line); }
+.work.no-ops .work-middle { border-left: 0; }
+/* The two lists stay in view and scroll on their own, so that neither makes
+   the page longer than what is read in the middle. */
+.work-ops, .work-line { position: sticky; top: calc(8px - var(--main-top, 0px)); align-self: start; max-height: calc(100dvh - 88px); }
+.work-ops, .ops-body { display: flex; flex-direction: column; min-height: 0; }
+.work-ops > h2 { flex: none; }
+.work-line { overflow: auto; overscroll-behavior: contain; container: dt / inline-size; }
 
-.ops { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.work-ops input { width: 100%; margin-bottom: 8px; }
-.op { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px; width: 100%; min-height: 42px; padding: 4px 8px; border-color: transparent; text-align: left; justify-items: start; }
-.op-method { font: 600 12px var(--mono); }
+/* Without the contract the list of versions is all there is. */
+.work.only-list, #app.open .work.only-list { grid-template-columns: minmax(0, 1fr); }
+.work.only-list .work-middle { display: none; }
+.work.only-list .work-line { position: static; max-height: none; }
+.work.only-list .tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 8px; }
+.work.only-list .line-filters { flex-direction: row; flex-wrap: wrap; }
+.work.only-list .line-filters > input { width: 14rem; }
+.work.only-list .line-filters .date-trigger { flex: none; }
+.ops-toggle { display: none; }
+.ops-body { gap: 8px; }
+.ops-body > :is(input, select) { flex: none; width: 100%; min-width: 0; }
+.ops-body > p { margin: 0; }
+.ops-prefix { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
+.ops-prefix code { font-size: 12px; }
+/* The room around is for the focus ring of a row. */
+.ops { position: relative; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 3px 4px; }
+.ops ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.work .ops .ops-group { position: sticky; top: -3px; z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 8px 4px; background: var(--pane); color: var(--mut); font: 600 12px var(--mono); overflow-wrap: anywhere; }
+.ops-group small { font: 400 12px var(--ui); }
+.ops section ul { scroll-margin-top: 30px; }
+.op { display: grid; grid-template-columns: 2.9rem minmax(0, 1fr) auto; gap: 6px; align-items: center; justify-items: start; width: 100%; min-height: 44px; padding: 5px 8px; border-color: transparent; text-align: left; font-weight: 400; scroll-margin-top: 32px; }
+.op-method { font: 600 11.5px var(--mono); color: var(--mut); }
+.op-method[data-method="GET"] { color: var(--ok); }
+.op-method[data-method="POST"] { color: var(--warn); }
+.op-method:is([data-method="PUT"], [data-method="PATCH"]) { color: var(--act); }
+.op-method[data-method="DELETE"] { color: var(--bad); }
+.op-words { display: flex; flex-direction: column; min-width: 0; max-width: 100%; line-height: 1.35; }
 .op-name { overflow-wrap: anywhere; }
-.op .tag { min-width: 0; }
+.op-path { overflow: hidden; color: var(--mut); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.op .tag { min-width: 0; font-size: 12px; }
 .op[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--pane); }
-.op[aria-current] .tag { color: var(--pane); }
+.op[aria-current] :is(.tag, .op-method, .op-path) { color: var(--pane); }
+
+.picker-pop { width: 22rem; max-width: calc(100vw - 16px); max-height: min(30rem, calc(100dvh - 16px)); }
+.picker-pop > p { margin: 0; }
+.picker-pop input { flex: none; width: 100%; }
+.picker-list { min-height: 0; overflow: auto; margin: 0 -4px; padding: 3px 4px; }
+.picker-head { margin: 6px 0 2px; color: var(--mut); font-size: 12px; font-weight: 700; }
+.picker-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; width: 100%; min-height: 34px; padding: 4px 8px; border: 0; background: none; text-align: left; font-weight: 400; }
+.picker-item:hover { background: var(--soft); }
+.picker-item small { color: var(--mut); font-size: 12px; }
+.picker-item[aria-current] { background: var(--acts); font-weight: 600; }
 
 .cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
 .cmp-box { min-height: 74px; padding: 8px 12px; border: 1.5px dashed var(--line); border-radius: 10px; }
@@ -43,7 +83,8 @@
 .fields-section h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .fields-section h3 code, .fields-section h3 .mut { font-weight: 400; font-size: 13px; }
 .fields-section[data-change="removed"] > h3 > span:first-child { text-decoration: line-through; }
-.fields-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fields-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.fields-head > .copy { margin-left: auto; }
 .fields-section .seg { margin: 0; }
 .fields-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
@@ -88,12 +129,29 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 .work-panel .source-preview { width: 100%; }
 .work-panel > .debug { min-width: 0; }
 
+.line-kinds { margin: 0 0 8px; }
+.work-line .line-kinds button { flex: 1; padding: 0 8px; }
+.work-line .line-kinds { width: 100%; }
+.line-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 12px; }
+.line-filters > input { width: 100%; min-width: 0; }
+.line-filters .date-trigger { flex: 1; min-width: 0; }
 .tl { margin: 0; padding: 0; list-style: none; }
-.tl li { position: relative; margin-left: 5px; padding: 0 0 16px 16px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
-.tl li::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
-.tl p { margin: 2px 0 0; font-size: 13px; }
-.tl-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tl li { position: relative; margin-left: 5px; padding: 0 0 8px 14px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.tl li:last-child { border-left-color: transparent; padding-bottom: 2px; }
+.tl li::before { content: ""; position: absolute; left: -6px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.tl p { margin: 0; font-size: 12px; line-height: 1.45; }
+.tl-top { display: flex; align-items: center; gap: 6px; }
+.tl-top .ib { margin-left: auto; }
+.tl-role { color: var(--mut); font-size: 12px; white-space: nowrap; }
+.tl-meta { color: var(--mut); font-variant-numeric: tabular-nums; }
 .tl-places { font-weight: 600; }
+.tl-pinned { margin-bottom: 10px; padding: 8px 4px 2px 4px; border-radius: 9px; background: var(--soft); }
+.line-none { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+/* The pager stays at the foot of the column, however tall the page of the list
+   is. */
+.work-line .pager { position: sticky; bottom: -16px; margin: 0 -16px -6px; padding: 8px 16px 10px; background: var(--pane); }
+/* One page size, so nothing to choose. */
+.work-line .pager select { display: none; }
 .chip[aria-current] { box-shadow: 0 0 0 3px var(--act); }
 
 .check-list { margin: 0; padding: 0; list-style: none; }
@@ -105,23 +163,54 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 .technical-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 12px; min-width: 0; }
 .technical-body > button { align-self: flex-start; }
 .contract-view code.digest { overflow-wrap: anywhere; }
+/* A card for each target, one under another: a route table needs the width. */
+.asset-technical .targets { grid-template-columns: minmax(0, 1fr); }
+.asset-technical .operation-form { max-width: 52rem; }
+/* The page's box and the cards of the targets: no third box between them. */
+.asset-technical .technical-body > .record-details { padding: 0; border: 0; }
+.gateway-routes .dt { margin-top: 12px; }
+.gateway-routes .id-text code { max-width: 28ch; }
+/* Label and value, in as many columns as there is room for. */
+.technical-body, .asset-technical .publication-target { container: facts / inline-size; }
+.asset-technical .facts.compact { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-content: start; align-items: center; }
+.asset-technical .facts.compact dd { min-width: 0; margin: 0; font-weight: 400; }
+.asset-technical .facts.compact .id-text code { max-width: 40ch; }
+@container facts (min-width: 56rem) {
+  .asset-technical .facts.compact { grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); }
+}
 
 @media (max-width: 102.5rem) {
-  #app.open .work { grid-template-columns: 190px minmax(0, 1fr) 210px; }
-  #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr) 210px; }
+  #app.open .work { grid-template-columns: 230px minmax(0, 1fr) 230px; }
+  #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr) 230px; }
 }
 @media (max-width: 77.5rem) {
-  .work, #app.open .work { grid-template-columns: 200px minmax(0, 1fr); }
+  .work, #app.open .work { grid-template-columns: 230px minmax(0, 1fr); }
   .work.no-ops, #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr); }
-  .work-line { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
-  .work-line .tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .work-middle { border-right: 0; }
+  .work-line { grid-column: 1 / -1; position: static; max-height: none; border-top: 1px solid var(--line); }
+  .work-line .tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); column-gap: 8px; }
+  .work-line .tl li:last-child { border-left-color: var(--line); }
+  .line-kinds, .work-line .line-kinds { width: max-content; max-width: 100%; }
+  .line-filters { flex-direction: row; flex-wrap: wrap; }
+  .line-filters > input { width: 14rem; }
+  .line-filters .date-trigger { flex: none; }
+  .work-line .pager { position: static; justify-content: flex-start; margin: 0; padding: 8px 0 0; }
 }
 @media (max-width: 62rem) {
   .work, #app.open .work, .work.no-ops, #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr); }
   .work > * { padding: 12px; }
-  .work-ops { border-right: 0; border-bottom: 1px solid var(--line); }
-  .ops { max-height: 36vh; overflow: auto; }
-  .contract-view > .top select { margin-left: 0; max-width: 100%; }
+  /* The operations fold to the one on show, so that it is what comes first. */
+  .work-ops { position: static; max-height: none; border-bottom: 1px solid var(--line); }
+  .work-middle { border-inline: 0; }
+  .work-ops > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .ops-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 44px; text-align: left; }
+  .ops-toggle .ops-chosen { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ops-toggle small { white-space: nowrap; font-weight: 400; }
+  .ops-toggle .icon { flex: none; }
+  .work-ops.plain .ops-toggle { display: none; }
+  .work-ops:not(.open, .plain) .ops-body { display: none; }
+  .work-ops.open .ops-body { margin-top: 8px; }
+  .ops { max-height: 50dvh; }
 }
 @media (max-width: 48rem) {
   .cmp { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
@@ -136,9 +225,23 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
   .fields tr[data-change] td::before { color: var(--ink); }
 }
 @media (max-width: 40rem) {
-  .contract-view > .top h1 { flex: 1; order: -2; }
-  .contract-view > .top .ib { order: -1; margin-left: auto; }
-  .contract-view > .top .origin { order: -1; flex-basis: 100%; }
-  .contract-view > .top select { flex: 1 1 100%; max-width: 100%; }
+  /* Back, then the name, then what can be done: each on its own line. */
+  .contract-view > .top .ib { order: -3; margin-left: -10px; }
+  .contract-view > .top h1 { order: -2; flex: 1 1 calc(100% - 60px); font-size: 22px; }
+  .contract-view > .top .origin { order: -1; flex-basis: 100%; margin-top: -8px; }
+  .contract-view > .top > button:not(.ib) { flex: 1 1 auto; white-space: nowrap; }
+  .api-switch { margin-left: 0; }
+  .cmp { gap: 4px; }
+  .cmp-box { min-height: 0; }
+  /* Boxes within boxes leave a phone no room. */
+  .asset-technical { padding: 12px; }
+  .asset-technical .publication-target { padding: 12px; }
+  .asset-technical .facts.compact { gap: 6px 12px; padding: 12px; }
+  .work-line .tl, .work.only-list .tl { grid-template-columns: minmax(0, 1fr); }
+  .work.only-list .line-filters > input { width: 100%; }
+  .line-filters { flex-direction: column; }
+  .line-filters > input { width: 100%; }
+  .line-filters .date-trigger { flex: 1; }
+  .tl-top .ib { margin-right: -6px; }
   .field-toggle { width: 32px; height: 32px; min-height: 32px; }
 }

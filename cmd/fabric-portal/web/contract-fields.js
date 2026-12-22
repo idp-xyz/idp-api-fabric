@@ -264,12 +264,19 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
       const change = responses.find(item => item.code === code && item.change)?.change;
       return { label: code + (change ? " · " + changeWords[change] : ""), name: "HTTP " + code + (change ? "，" + changeWords[change] : ""), code };
     });
-    const chooser = switcher("响应状态", options, ({ code }) => {
+    const draw = ({ code }) => {
       content.replaceChildren(...responses.filter(item => item.code === code).map(item => sectionView({ ...item, title: "状态 " + code })));
-    }, "seg");
-    section.append(chooser.group, content);
+    };
+    // With one status there is nothing to choose between.
+    if (options.length === 1) {
+      section.append(content);
+      draw(options[0]);
+    } else {
+      const chooser = switcher("响应状态", options, draw, "seg");
+      section.append(chooser.group, content);
+      chooser.select(options.find(option => /^2/.test(option.code)) || options[0]);
+    }
     box.append(section);
-    chooser.select(options.find(option => /^2/.test(option.code)) || options[0]);
   }
   if (entry.operation && operation.samples?.length) box.append(samplesView(operation.samples));
   if (gateway) box.append(gatewayView(operation.responses || []));
