@@ -2,61 +2,161 @@
 // Run by TestPortalViewLogic, or: node --test cmd/fabric-portal/testdata/views_test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activityWords, canGoBack, dayLabel, mergeActivity, peopleOf } from "../web/activity-model.js";
+import {
+  activityFeed, activityWords, canGoBack, dayLabel, filterCount, peopleOf, pickerLabels, readFilters, requestParams, writeFilters,
+} from "../web/activity-model.js";
+import * as blocks from "../web/access-block-model.js";
 import { mapGraph, mapLimit, related, takers } from "../web/map-model.js";
 import { columnsOf, poolOf, productRules, rowsOf } from "../web/people-model.js";
 
-const at = (id, occurred_at, extra = {}) => ({ activity_id: id, occurred_at, ...extra });
-const ids = items => items.map(item => item.activity_id);
-const stream = (more, ...items) => ({ more, items });
+// A small generator, so that a failing run can be had again.
+function random(seed) {
+  return () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+}
 
-test("nothing is shown that an unread item of another product could come before", () => {
-  const a = stream(true, at("a3", "2026-12-20T00:00:00Z"), at("a2", "2026-12-18T00:00:00Z"));
-  const b = stream(true, at("b3", "2026-12-21T00:00:00Z"), at("b2", "2026-12-10T00:00:00Z"));
-  const merged = mergeActivity([a, b]);
-  assert.deepEqual(ids(merged.items), ["b3", "a3", "a2"]);
-  assert.deepEqual(merged.next, [0]);
-  assert.equal(merged.held, 1);
-});
+// Sources as the server pages them: newest first, some pages empty though more
+// follow. Instants repeat across and within sources, some a microsecond apart.
+function sources(next) {
+  const some = n => Math.floor(next() * n);
+  return Array.from({ length: 1 + some(4) }, (_, s) => {
+    const items = Array.from({ length: some(60) }, (_, n) => ({
+      activity_id: s + "-" + n,
+      occurred_at: "2026-12-0" + (1 + some(3)) + "T0" + some(3) + ":00:00" + ["", ".000001", ".000002", ".5"][some(4)] + "Z",
+    })).sort((a, b) => micros(b) - micros(a));
+    const pages = [];
+    for (let at = 0; at < items.length;) {
+      const length = next() < .2 ? 0 : 1 + some(9);
+      pages.push(items.slice(at, at += length));
+    }
+    return { pages };
+  });
+}
 
-test("a stream read to its end holds nothing back", () => {
-  const merged = mergeActivity([stream(false, at("a", "2026-12-01T00:00:00Z")), stream(true, at("b", "2026-12-21T00:00:00Z"))]);
-  assert.deepEqual(ids(merged.items), ["b"]);
-  assert.deepEqual(merged.next, [1]);
-  const done = mergeActivity([stream(false, at("a", "2026-12-01T00:00:00Z")), stream(false, at("b", "2026-12-21T00:00:00Z"))]);
-  assert.deepEqual(ids(done.items), ["b", "a"]);
-  assert.deepEqual([done.next, done.held], [[], 0]);
-});
+const micros = item => Date.parse(item.occurred_at) * 1000 + Number(/\.(\d+)/.exec(item.occurred_at)?.[1].padEnd(6, "0").slice(3) || 0);
 
-test("a stream with more and nothing read yet holds everything, and is read next", () => {
-  const merged = mergeActivity([stream(true), stream(true, at("b", "2026-12-21T00:00:00Z"))]);
-  assert.deepEqual([ids(merged.items), merged.next, merged.held], [[], [0], 1]);
-});
+const fetchPage = (source, token) => {
+  const at = Number(token || 0);
+  return Promise.resolve({ items: source.pages[at] || [], next_page_token: at + 1 < source.pages.length ? String(at + 1) : "" });
+};
 
-test("reading page after page never puts an item above one already shown", () => {
-  const day = n => "2026-12-" + String(n).padStart(2, "0") + "T00:00:00Z";
-  const source = [[20, 19, 11, 10, 9, 2], [18, 17, 16, 15, 3], [21, 1]].map((days, s) => days.map(n => at(s + "-" + n, day(n))));
-  const streams = source.map(all => ({ all, items: all.slice(0, 2), more: all.length > 2 }));
-  let shown = [];
-  for (let round = 0; round < 20; round++) {
-    const merged = mergeActivity(streams);
-    assert.deepEqual(ids(merged.items).slice(0, shown.length), shown);
-    shown = ids(merged.items);
-    if (!merged.next.length) break;
-    for (const index of merged.next) {
-      const one = streams[index];
-      one.items = one.all.slice(0, one.items.length + 2);
-      one.more = one.items.length < one.all.length;
+// The order the whole list has: by instant, then by source, then as sent.
+const whole = list => list.flatMap((source, s) => source.pages.flat().map((item, n) => ({ item, s, n })))
+  .sort((a, b) => micros(b.item) - micros(a.item) || a.s - b.s || a.n - b.n).map(entry => entry.item.activity_id);
+
+async function readAll(feed, size) {
+  const found = [];
+  for (let index = 0; ; index++) {
+    const page = await feed.page(index, size);
+    assert.equal(page.index, index);
+    assert.ok(page.items.length === size || !page.more, "a page with more after it is full");
+    found.push(...ids(page.items));
+    if (!page.more) return found;
+  }
+}
+
+test("pages of several products neither repeat, skip nor turn back, however they are turned", async () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const next = random(seed);
+    const list = sources(next);
+    const size = 1 + Math.floor(next() * 30);
+    const want = whole(list);
+    assert.deepEqual(await readAll(activityFeed(list, fetchPage), size), want, "seed " + seed);
+    // Any page first, then others and another size, on one feed.
+    const feed = activityFeed(list, fetchPage);
+    for (let turn = 0; turn < 6; turn++) {
+      const index = Math.floor(next() * 8);
+      const wide = next() < .5 ? size : 25;
+      const page = await feed.page(index, wide);
+      const at = Math.min(index, Math.max(0, Math.ceil(want.length / wide) - 1));
+      assert.equal(page.index, at, "seed " + seed);
+      assert.deepEqual(ids(page.items), want.slice(at * wide, (at + 1) * wide), "seed " + seed);
+      assert.equal(page.more, want.length > (at + 1) * wide, "seed " + seed);
     }
   }
-  assert.equal(shown.length, source.flat().length);
+});
+
+const stream = (...pages) => ({ pages });
+const at = (id, day) => ({ activity_id: id, occurred_at: "2026-12-" + String(day).padStart(2, "0") + "T00:00:00Z" });
+const ids = items => items.map(item => item.activity_id);
+const failing = (broken, fails) => (source, token) => source === broken && fails(token)
+  ? Promise.reject(Object.assign(new Error("读不到"), { status: 500 })) : fetchPage(source, token);
+
+test("a product never read is left out, and comes back in its place when read again", async () => {
+  const a = stream([at("a3", 20), at("a1", 2)]);
+  const b = stream([at("b2", 10)]);
+  let down = true;
+  const feed = activityFeed([a, b], failing(b, () => down));
+  assert.deepEqual(ids((await feed.page(0, 25)).items), ["a3", "a1"]);
+  assert.deepEqual(feed.sources().map(source => [source.error, source.read]), [["", true], ["读不到", false]]);
+  down = false;
+  feed.retry();
+  assert.deepEqual(ids((await feed.page(0, 25)).items), ["a3", "b2", "a1"]);
+});
+
+test("a product that fails later holds back what is older than what was read of it", async () => {
+  const a = stream([at("a3", 20)], [at("a2", 18), at("a1", 2)]);
+  const b = stream([at("b3", 19), at("b2", 10)]);
+  let down = true;
+  const feed = activityFeed([a, b], failing(a, token => down && Boolean(token)));
+  const page = await feed.page(0, 2);
+  assert.deepEqual([ids(page.items), page.more], [["a3"], false]);
+  assert.equal(feed.sources()[0].error, "读不到");
+  down = false;
+  feed.retry();
+  assert.deepEqual(ids((await feed.page(0, 2)).items), ["a3", "b3"]);
+  assert.deepEqual(ids((await feed.page(2, 2)).items), ["a1"]);
+});
+
+test("a product the caller may not read is left out as a whole", async () => {
+  const a = stream([at("a", 20)]);
+  const b = stream([at("b", 10)]);
+  const feed = activityFeed([a, b], (source, token) => source === b
+    ? Promise.reject(Object.assign(new Error("no"), { status: 403 })) : fetchPage(source, token));
+  assert.deepEqual(ids((await feed.page(0, 25)).items), ["a"]);
+  assert.deepEqual(feed.sources().map(source => source.denied), [false, true]);
+});
+
+test("a page given up on changes nothing, and a list that does not move on says so", async () => {
+  const a = stream([at("a2", 20)], [at("a1", 10)]);
+  const feed = activityFeed([a], fetchPage);
+  const given = new AbortController();
+  const first = feed.page(0, 25, given.signal);
+  given.abort();
+  await assert.rejects(first);
+  assert.deepEqual(ids((await feed.page(0, 25)).items), ["a2", "a1"]);
+  const stuck = activityFeed([a], () => Promise.resolve({ items: [], next_page_token: "same" }));
+  await stuck.page(0, 25);
+  assert.match(stuck.sources()[0].error, /分页无法继续/);
+});
+
+test("the filters are kept in the address, the last 30 days unsaid", () => {
+  assert.deepEqual(readFilters({}), { kind: "", by: "", issuer: "", range: { preset: "30d" } });
+  assert.equal(readFilters({ range: "all" }).range, null);
+  assert.deepEqual(readFilters({ range: "nonsense", kind: "nonsense", issuer: "i" }), readFilters({}));
+  const written = writeFilters(readFilters({}));
+  assert.ok(Object.values(written).every(value => !value));
+  assert.equal(writeFilters(readFilters({ range: "all" })).range, "all");
+  const some = { kind: "CHECK_COMPLETED", by: "a/b", issuer: "https://sso", range: { since: "2026-12-01T00:00", until: "" } };
+  assert.deepEqual(readFilters(writeFilters(some)), some);
+  assert.equal(filterCount(readFilters({}), ""), 0);
+  assert.equal(filterCount(some, "asset"), 4);
+});
+
+test("the server is asked for a half-open range and the performer", () => {
+  const params = requestParams(readFilters({ since: "2026-12-01T00:00", until: "2026-12-01T23:59", by: "bo", issuer: "i", kind: "ROUTE_FAILED" }), "a");
+  assert.equal(params.get("api_asset_id"), "a");
+  assert.equal(params.get("kind"), "ROUTE_FAILED");
+  assert.equal(params.get("occurred_since"), new Date(2026, 11, 1).toISOString());
+  assert.equal(params.get("occurred_before"), new Date(2026, 11, 2).toISOString());
+  assert.deepEqual([params.get("performed_by_subject"), params.get("performed_by_issuer")], ["bo", "i"]);
+  assert.equal(requestParams(readFilters({ range: "all" }), "").toString(), "");
 });
 
 test("entries read plain sentences", () => {
   const change = { kind: "PUBLICATION_CHANGED", action: "ACTIVATE", version: "1.4.0", destination: { kind: "GATEWAY_ROUTE", environment: "sandbox" } };
-  assert.equal(activityWords(change).text, "把 1.4.0 发到沙箱网关");
-  assert.equal(activityWords({ ...change, previous_version: "1.3.0", reason: "新接口" }).text, "把 1.4.0 发到沙箱网关，替换 1.3.0，原因：新接口");
-  assert.equal(activityWords({ ...change, action: "WITHDRAW" }, "生产文档").text, "从生产文档撤下了 1.4.0");
+  assert.equal(activityWords(change).text, "发布了 1.4.0");
+  assert.equal(activityWords({ ...change, previous_version: "1.3.0", reason: "新接口" }).text, "发布了 1.4.0，替换 1.3.0，原因：新接口");
+  assert.equal(activityWords({ ...change, action: "WITHDRAW" }).text, "撤下了 1.4.0");
   assert.deepEqual(activityWords({ kind: "CHECK_COMPLETED", check_status: "FAIL", revision_sequence: 3 }),
     { icon: "alert", text: "草稿 3 检查没通过", bad: true });
   assert.equal(activityWords({ kind: "REVISION_IMPORTED", revision_sequence: 4 }).text, "导入了草稿 4");
@@ -80,7 +180,10 @@ test("only the newest change of a destination that is still in effect is gone ba
 
 test("people and days are named from what was read", () => {
   const person = { issuer: "i", subject: "lin" };
-  assert.deepEqual(peopleOf([{ performed_by: person }, { performed_by: person }, {}]), [["i\nlin", "lin"]]);
+  assert.deepEqual(peopleOf([person, person, null, undefined]), [["i\nlin", "lin"]]);
+  assert.deepEqual(peopleOf([person, { issuer: "j", subject: "lin" }]).map(([, name]) => name), ["lin（i）", "lin（j）"]);
+  assert.deepEqual([...pickerLabels([{ id: "1", name: "订单", key: "a" }, { id: "2", name: "订单", key: "b" }, { id: "3", name: "账单", key: "c" }])],
+    [["订单（a）", "1"], ["订单（b）", "2"], ["账单", "3"]]);
   const now = new Date(2026, 11, 22, 12);
   assert.equal(dayLabel(new Date(2026, 11, 22, 1), now), "今天");
   assert.equal(dayLabel(new Date(2026, 11, 21, 23), now), "昨天");
@@ -172,14 +275,39 @@ test("the matrix and the pool are made of whom the product knows", () => {
 });
 
 test("an entry names what was withdrawn and says a failed route in words", () => {
-  const withdrawn = activityWords({ kind: "PUBLICATION_CHANGED", action: "WITHDRAW", previous_version: "1.0.0" }, "沙箱文档");
-  assert.equal(withdrawn.text, "从沙箱文档撤下了 1.0.0");
-  const failed = activityWords({ kind: "ROUTE_FAILED", version: "1.0.0", reason: "binding" }, "沙箱网关");
+  const withdrawn = activityWords({ kind: "PUBLICATION_CHANGED", action: "WITHDRAW", previous_version: "1.0.0" });
+  assert.equal(withdrawn.text, "撤下了 1.0.0");
+  const failed = activityWords({ kind: "ROUTE_FAILED", version: "1.0.0", reason: "binding" });
   assert.match(failed.text, /账号凭证设置/);
   assert.doesNotMatch(failed.text, /binding/);
 });
 
 test("an entry without a version reads as a sentence", () => {
-  const words = activityWords({ kind: "PUBLICATION_CHANGED", action: "ACTIVATE" }, "沙箱网关");
-  assert.equal(words.text, "把一个版本发到沙箱网关");
+  const words = activityWords({ kind: "PUBLICATION_CHANGED", action: "ACTIVATE" });
+  assert.equal(words.text, "发布了一个版本");
+});
+
+test("the block filters open on those in force and are kept in the address", () => {
+  const opens = blocks.readFilters({});
+  assert.deepEqual(opens, { status: "active", target: "", api: "", range: null });
+  assert.ok(Object.values(blocks.writeFilters(opens)).every(value => !value));
+  assert.equal(blocks.requestParams(opens).toString(), "status=BLOCK_ACTIVE");
+  assert.equal(blocks.requestParams(blocks.readFilters({ status: "all" })).toString(), "");
+  const id = "0f0f0f0f-0f0f-0f0f-0f0f-0f0f0f0f0f0f";
+  const some = blocks.readFilters({ status: "cleared", target: id, api: id, since: "2026-12-01T00:00" });
+  assert.deepEqual(blocks.readFilters(blocks.writeFilters(some)), some);
+  assert.equal(blocks.filterCount(some), 4);
+  const params = blocks.requestParams(some);
+  assert.deepEqual([params.get("status"), params.get("target_id"), params.get("api_asset_id")], ["CLEARED", id, id]);
+  assert.equal(params.get("created_since"), new Date(2026, 11, 1).toISOString());
+  assert.deepEqual(blocks.readFilters({ status: "x", target: "not-an-id", api: "x" }), opens);
+  assert.deepEqual(["target", "asset", "release"], [{}, { api_asset_id: id }, { api_asset_id: id, release_id: id }].map(blocks.blockLevel));
+});
+
+test("the versions in effect are offered where the releases cannot be listed", () => {
+  const one = item("a", { releases: undefined, placements: [
+    place(destinations[0], "r1"), place(destinations[2], "r1"), { ...place(destinations[2], "r2"), visibility: "WITHDRAWN" },
+  ] });
+  assert.deepEqual(blocks.servedReleases(one, destinations), [{ id: "r1", version: "1.0.0", where: ["沙箱网关", "沙箱文档"] }]);
+  assert.deepEqual(blocks.servedReleases(undefined, destinations), []);
 });

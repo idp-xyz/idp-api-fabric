@@ -1,6 +1,5 @@
 // The product and workspace the settings work in, and the panels built for
 // them.
-import { accessBlockPanel } from "./access-blocks.js";
 import { readsEvidence } from "./evidence.js";
 import { managementPanel } from "./management.js";
 import { historyOf } from "./request-history.js";
@@ -159,14 +158,11 @@ function createScope(context) {
     blocks() {
       const { securityAdmin, securityReviewer } = roles();
       if (!securityAdmin && !securityReviewer) return null;
-      productPanels.blocks ||= accessBlockPanel({
-        product, productName: productName(), canBlock: securityAdmin, canClear: securityReviewer, signal: productPanels.controller.signal,
-        // The board knows which targets lost their audience.
-        removed: async () => {
-          if (!context.board.product(product)?.read) await context.board.refresh(product);
-          return context.board.product(product)?.removed || [];
-        },
-      });
+      const id = product;
+      const name = productName();
+      const { signal } = productPanels.controller;
+      productPanels.blocks ||= lazyPanel(() => import("./access-blocks.js").then(({ accessBlockPanel }) =>
+        accessBlockPanel({ context, product: id, productName: name, canBlock: securityAdmin, canClear: securityReviewer, signal })));
       return productPanels.blocks;
     },
 

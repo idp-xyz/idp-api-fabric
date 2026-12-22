@@ -66,20 +66,36 @@
   .map-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 }
 
-/* Activity */
-.events { margin: 0 0 14px; padding: 0; list-style: none; }
-.activity-view h2 { padding: 4px 0; font-size: 16px; }
-.event { display: grid; grid-template-columns: 46px 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); }
-.event-mark { display: flex; color: var(--mut); }
+/* Activity: a row on one line, two where the sentence is long. */
+.activity-view { max-width: 1400px; }
+.activity-view .filters-fields .act-api { flex: 1 1 auto; max-width: 16rem; }
+.activity-view .act-api input { width: 8.5rem; }
+.activity-view .dt-table tbody :is(td, th) { height: 42px; padding-block: 3px; }
+.activity-view .dt-table tbody .dt-group th { height: 28px; }
+.activity-view .dt-table .act-at { width: 1%; }
+.activity-view .dt-table :is(.act-who, .act-where, .act-product) { width: 1%; white-space: nowrap; }
+.activity-view .dt-table .act-acts { width: 1%; text-align: right; white-space: nowrap; }
+.act-event-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.act-event-line p { display: -webkit-box; min-width: 0; margin: 0; overflow: hidden; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.act-event-line .row-link { display: inline; min-height: 24px; padding-block: 2px; font-size: inherit; line-height: inherit; vertical-align: baseline; }
+.activity-view .act-who .row-link { min-width: 24px; }
+.event-mark { display: flex; flex: none; color: var(--mut); }
 .event-mark.bad { color: var(--bad); }
-.event-text { min-width: 0; overflow-wrap: anywhere; }
-.event-text p { margin: 0; }
-.event-text p + p { font-size: 13px; }
-.event-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.activity-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-@container view (max-width: 40rem) {
-  .event { grid-template-columns: 42px 18px minmax(0, 1fr); }
-  .event-acts { grid-column: 3; justify-content: flex-start; }
+.act-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.act-buttons .ib { width: 32px; height: 32px; min-height: 32px; }
+.activity-view .dt.cards .dt-table tbody :is(td, th) { width: auto; min-height: 24px; height: auto; }
+.activity-view .dt.cards .dt-table tbody td:has(.act-none) { display: none; }
+/* Who, where and whose on one line: each says what it is by its words. */
+.activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product) { display: block; flex: 0 1 auto; color: var(--mut); }
+.activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product)::before { content: none; }
+.activity-view .dt.cards .dt-table tbody td.act-acts:empty, .activity-view .dt.cards .dt-table tbody td.act-acts:not(:has(button)) { display: none; }
+.activity-view .dt.cards .act-event-line { align-items: flex-start; }
+.activity-view .dt.cards .event-mark { padding-top: 1px; }
+@media (max-width: 40rem) {
+  .activity-view .filters-fields .act-api { max-width: none; }
+  .activity-view .act-api input { width: auto; }
+  .act-buttons .ib { width: 44px; height: 44px; }
+  .activity-view .act-who .row-link { min-height: 32px; }
 }
 
 /* Permissions */
