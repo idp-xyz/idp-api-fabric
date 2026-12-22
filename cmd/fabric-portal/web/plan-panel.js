@@ -3,13 +3,13 @@
 // run going (publish-run.js). A batch is one run after another.
 import {
   batchKinds, batchPlan, destinationName, inSandbox, isOlder, maxDestinations, placementOf,
-  planDestinations, reasonRequired, servedRelease, suggestFor, versionOf,
+  nothingServed, planDestinations, reasonRequired, restores, servedRelease, suggestFor, versionOf,
 } from "./board-model.js";
 import { blockers, ruleEntry, ruleText } from "./checks.js";
 import { pooled } from "./pool.js";
 import { publishBody, versionCheck } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
-import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment } from "./workbench.js";
+import { api, assetPath, button, field, icon, list, loading, methodTag, node, productPath, revisionPath, segment } from "./workbench.js";
 import { pathCode } from "./ui.js";
 
 // What the label of the reason says, by why one is required.
@@ -18,6 +18,7 @@ const reasonLabels = {
   back: "说明（必填，退回旧版本要写明原因）",
   incompatible: "说明（必填，这次改动可能影响现有调用方，要写明原因）",
   asked: "说明（必填，这次发布要写明原因）",
+  restore: "说明（必填，这个版本以前在这里用过，再换回去要写明原因）",
 };
 
 export function planPanels(context, find) {
@@ -120,7 +121,7 @@ export function planPanels(context, find) {
     // Now and after.
     const move = node("div", "", "move");
     const now = node("div");
-    now.append(node("p", "现在"), node("span", served ? versionOf({ ...item, releases }, served, placement) : "还没有版本", "mono"));
+    now.append(node("p", "现在"), node("span", served ? versionOf({ ...item, releases }, served, placement) : nothingServed(placement), "mono"));
     const after = node("div");
     after.append(node("p", held.draft ? "新版本" : "之后"));
     const versionInput = node("input");
@@ -166,7 +167,7 @@ export function planPanels(context, find) {
       }
     } else if (held.draft) form.append(node("p", "发布时先检查契约，没通过就停下，什么都不改。", "mut"));
 
-    form.append(changesSection(comparison, { back }));
+    form.append(changesSection(comparison, { back, ...placement.visibility === "WITHDRAWN" ? { none: "这里的内容已经撤下，没有可以对比的。" } : {} }));
 
     // Where.
     const choices = planDestinations({ ...item, releases }, destinations, held, aimed, running(assetID));
@@ -179,7 +180,7 @@ export function planPanels(context, find) {
       input.checked = values.targets ? values.targets.includes(choice.dest.target_id) && !choice.disabled : choice.checked;
       input.disabled = choice.disabled;
       const text = node("span", destinationName(choice.dest, destinations));
-      text.append(node("small", choice.why || (choice.served ? "现在是 " + versionOf({ ...item, releases }, choice.served, choice.placement) : "还没有版本")));
+      text.append(node("small", choice.why || (choice.served ? "现在是 " + versionOf({ ...item, releases }, choice.served, choice.placement) : nothingServed(choice.placement))));
       label.append(input, text);
       where.append(label);
       return { ...choice, input };
@@ -204,7 +205,19 @@ export function planPanels(context, find) {
     reasonBox.append(reasonError);
     form.append(caution, reasonBox);
     let compared = null;
-    const needsReason = () => reasonRequired({ ...item, releases }, held, selected(), compared, values.required);
+    // The destinations that served this version before, read in the background
+    // as they are chosen. A history that cannot be read is left to the server.
+    const history = new Map();
+    const lookBack = dest => {
+      history.set(dest.target_id, false);
+      servedBefore(productID, assetID, item, dest, held.releaseID, signal).then(found => {
+        if (signal.aborted || !found) return;
+        history.set(dest.target_id, true);
+        refresh();
+      }, () => {});
+    };
+    const needsReason = () => reasonRequired({ ...item, releases }, held, selected(), compared, values.required,
+      selected().some(dest => history.get(dest.target_id)));
     const clearReasonError = () => {
       reason.removeAttribute("aria-invalid");
       reasonError.textContent = "";
@@ -230,6 +243,7 @@ export function planPanels(context, find) {
 
     function refresh() {
       const to = selected();
+      if (!held.draft) for (const dest of to) if (!history.has(dest.target_id)) lookBack(dest);
       // Only the label and the states change, so that what was typed and the
       // focus stay.
       const why = needsReason();
@@ -523,6 +537,37 @@ export function planPanels(context, find) {
     return form;
   }
 
+  // servedBefore reads a slot's history to say whether putting the release
+  // there again is a restoration, which takes a reason.
+  function servedBefore(productID, assetID, item, dest, releaseID, signal) {
+    const path = productPath(productID) + (dest.kind === "GATEWAY_ROUTE" ? "/gateway-route-targets/" : "/publication-targets/") +
+      segment(dest.target_id) + "/assets/" + segment(assetID) + "/operations";
+    return restores(async (after, size) => (await api(path + "?after_generation=" + after + "&page_size=" + size, { signal })).items,
+      placementOf(item, dest), releaseID);
+  }
+
+  // promotionReason says whether the server would ask why this release goes to
+  // production. A batch has nowhere to write it, so such an API is left out.
+  // What cannot be read is left to the server.
+  async function promotionReason(productID, assetID, entry, releases, revisionID, signal) {
+    const item = { ...entry.row.item, releases };
+    let compared = null;
+    let restored = false;
+    for (const dest of entry.dests) {
+      const placement = placementOf(item, dest);
+      const served = servedRelease(placement);
+      const from = served ? placement.revision_id || releases.find(release => release.release_id === served)?.revision_id : "";
+      if (from && from !== revisionID && (!compared || compared.classification === "COMPATIBLE")) {
+        const found = await compareRevisions(productID, assetID, from, revisionID, signal).catch(() => null);
+        if (found) {
+          compared = { revisionID: from, classification: found.classification };
+        }
+      }
+      restored ||= await servedBefore(productID, assetID, item, dest, entry.held.releaseID, signal).catch(() => false);
+    }
+    return reasonRequired(item, entry.held, entry.dests, compared, false, restored);
+  }
+
   // --- a batch ---------------------------------------------------------------
 
   async function openBatch(kind, rows) {
@@ -544,7 +589,9 @@ export function planPanels(context, find) {
         const releases = await readReleases(productID, assetID, handle.signal);
         if (!entry.held.draft) {
           const release = releases.find(item => item.release_id === entry.held.releaseID);
-          return { ...entry, row, releases, revisionID: release?.revision_id, version: release?.version || entry.version };
+          const why = release && await promotionReason(productID, assetID, { ...entry, row }, releases, release.revision_id, handle.signal);
+          return { ...entry, row, releases, revisionID: release?.revision_id, version: release?.version || entry.version,
+            why: why ? "这次发布要写明原因，请单独发布" : "" };
         }
         const placement = placementOf(row.item, entry.dests[0]);
         let comparison = null;
@@ -583,6 +630,9 @@ export function planPanels(context, find) {
         text.append(node("strong", entry.item.asset.display_name),
           node("p", (entry.held.draft ? "生成 " : "") + entry.version + "，发到" +
             entry.dests.map(dest => destinationName(dest, entry.row.destinations)).join("和"), "mut"));
+        for (const { dest, why } of entry.unsent) {
+          text.append(node("p", "不发到" + destinationName(dest, entry.row.destinations) + "：" + why, "mut"));
+        }
         const state = entry.run?.state;
         if (state) text.append(node("p", outcomes[state] + (state === "refused" ? "：" + entry.run.title : ""), state === "done" ? "ok" :
           ["failed", "refused", "unknown", "stale"].includes(state) ? "bad" : "mut"));

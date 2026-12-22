@@ -1,9 +1,9 @@
+import { targetName } from "./board-model.js";
 import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timestamp } from "./workbench.js";
 import { artifactDownload } from "./evidence.js";
 
 const actions = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复" };
 const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤下" };
-export const targetName = target => target.portal_key + " / " + target.audience + " / " + target.environment;
 
 // publicationPanel shows where one API asset stands on each internal
 // publication target of its product and lets a publisher activate, withdraw
@@ -55,7 +55,7 @@ export function publicationPanel({
   function targetPanel(target) {
     const suffix = "-" + target.publication_target_id;
     const refresh = button("刷新", "small ghost", "refresh");
-    const box = card(target.portal_key + " / " + target.environment, { level: "h4", className: "publication-target", actions: [refresh] });
+    const box = card(targetName(target), { level: "h4", className: "publication-target", actions: [refresh] });
     const status = node("p", "", "status-line");
     status.setAttribute("role", "status");
     const action = node("select");

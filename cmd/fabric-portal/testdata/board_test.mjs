@@ -5,11 +5,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readsProduct } from "../web/access.js";
 import { offersSettings } from "../web/settings-view.js";
-import { queue } from "../web/pool.js";
+import { describeError, describeSourceFault } from "../web/workbench.js";
 import {
   draftCheckWords,
+  restores,
+  targetName,
   releaseName,
-  baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, slotState, suggestFor,
+  baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, nothingServed, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
 import { createRunner } from "../web/publish-run.js";
@@ -112,6 +114,10 @@ test("a batch takes what it can and says why it leaves the others", () => {
   assert.deepEqual(production.take.map(entry => [entry.version, entry.dests.length]), [["1.1.0", 2]]);
   assert.deepEqual(production.skip.map(entry => entry.why), ["沙箱还没有版本", "需要发布人角色"]);
   assert.equal(batchPlan("sandbox", rows).take[0].revisionID, "v3");
+  // A destination that takes nothing is named, not silently left out.
+  const held = batchPlan("production", [{ item: item([at(gateway("sandbox"), "r2"), at(portal("sandbox"), "r2"),
+    at(portal("production"), "r1", { blocked: true })]), destinations, permissions: all }]);
+  assert.deepEqual(held.take[0].unsent.map(one => [one.dest.kind, one.why]), [["PORTAL", "被访问阻断，需要安全评审人解除"]]);
 });
 
 // A runner over a server that answers as told, with its own clock.
@@ -236,9 +242,10 @@ test("the board is read by those the server gives it to", () => {
 
 test("a check without a comparison is not said to be unknown", () => {
   assert.equal(draftCheckWords(null), "还没检查");
-  assert.equal(draftCheckWords({ status: "FAIL" }, "无失败"), "检查没通过");
-  assert.equal(draftCheckWords({ status: "UNKNOWN" }, "无失败"), "检查无失败");
-  assert.equal(draftCheckWords({ status: "UNKNOWN" }, "2 条无结论"), "检查有 2 条无结论");
+  const summary = unknown => ({ pass: 1, warn: 0, fail: 0, unknown, not_run: 1 });
+  assert.equal(draftCheckWords({ status: "FAIL", summary: summary(0) }), "检查没通过");
+  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(0) }), "检查无失败");
+  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(2) }), "检查有 2 条无结论");
   assert.equal(draftCheckWords({ status: "UNKNOWN" }), "检查没有全部得出结论");
 });
 
@@ -277,21 +284,62 @@ test("settings are offered to those a tab has something for", () => {
   assert.equal(offersSettings(false, [caller([], [{ workspace_id: "w", roles: ["internal_author"] }])]), true);
 });
 
-test("a queue runs no more than its limit at a time, in order", async () => {
-  const run = queue(2);
-  const started = [];
-  const release = [];
-  const all = [0, 1, 2].map(index => run(() => new Promise(resolve => {
-    started.push(index);
-    release.push(() => resolve(index));
-  })));
-  await new Promise(setImmediate);
-  assert.deepEqual(started, [0, 1]);
-  release[0]();
-  await new Promise(setImmediate);
-  assert.deepEqual(started, [0, 1, 2]);
-  release[1]();
-  release[2]();
-  assert.deepEqual(await Promise.all(all), [0, 1, 2]);
-  await assert.rejects(run(() => Promise.reject(new Error("no"))), /no/);
+test("a refused import says what is wrong, where and what to do", () => {
+  assert.equal(describeSourceFault({ code: "yaml_alias", file: "openapi.yaml", line: 12, pointer: "/paths" }),
+    "没法导入：openapi.yaml 第 12 行，用了 YAML 别名（*名称）。把被引用的内容直接写在这里，或改用 $ref。");
+  assert.equal(describeSourceFault({ code: "reference_cycle", file: "a.yaml", pointer: "/components/schemas/A" }),
+    "没法导入：a.yaml 位置 /components/schemas/A，引用互相指向，形成了循环。断开其中一处引用。");
+  assert.match(describeSourceFault({ code: "something_new", file: "a.yaml", line: 3 }), /^没法导入：a\.yaml 第 3 行，有一处不符合导入要求。/);
+  assert.match(describeSourceFault({ code: "constructor" }), /^没法导入：有一处不符合导入要求。/);
+});
+
+test("a release a slot served before, but not last, is restored", async () => {
+  const history = ["r1", "r2", "r1"].map((release_id, index) => ({ generation: index + 1, release_id }));
+  const read = async (after, size) => history.slice(after, after + size);
+  const placement = { generation: 3, visibility: "ACTIVE", active_release_id: "r1" };
+  assert.equal(await restores(read, placement, "r2"), true);
+  assert.equal(await restores(read, placement, "r1"), false);
+  assert.equal(await restores(read, placement, "r3"), false);
+  assert.equal(await restores(read, { generation: 0 }, "r2"), false);
+  // Withdrawn: the release served last goes back without a reason.
+  const withdrawn = [...history, { generation: 4, action: "WITHDRAW", release_id: "r1" }];
+  const gone = { generation: 4, visibility: "WITHDRAWN" };
+  assert.equal(await restores(async (after, size) => withdrawn.slice(after, after + size), gone, "r1"), false);
+  // A long history is read newest first and only as far as the limit.
+  const long = Array.from({ length: 700 }, (unused, index) => ({ generation: index + 1, release_id: index === 0 ? "old" : index === 450 ? "mid" : "new" }));
+  const reads = [];
+  const page = async (after, size) => (reads.push(after), long.slice(after, after + size));
+  const full = { generation: 700, visibility: "ACTIVE", active_release_id: "new" };
+  assert.equal(await restores(page, full, "mid"), true);
+  assert.deepEqual(reads, [600, 500, 400]);
+  assert.equal(await restores(page, full, "old"), false);
+});
+
+test("operators' pages name a target as the board does, with its key", () => {
+  assert.equal(targetName({ environment: "sandbox", audience: "internal", portal_key: "engineering" }), "沙箱文档（engineering）");
+  assert.equal(targetName({ environment: "production", gateway_pool: "egress", gateway_key: "wanb" }), "生产网关（egress / wanb）");
+});
+
+test("a refused write is said in words, not only as a code", () => {
+  for (const code of ["PRODUCT_KEY_TAKEN", "WORKSPACE_KEY_TAKEN", "AUDIENCE_CONFIG_EXISTS", "REQUEST_INVALID",
+    "REQUEST_UNPROCESSABLE", "IDEMPOTENCY_CONFLICT", "INTERNAL_ERROR"]) {
+    assert.doesNotMatch(describeError(400, code, "t"), /^请求失败/, code);
+  }
+});
+
+test("a withdrawn destination that is also blocked says both", () => {
+  assert.equal(slotState({ kind: "PORTAL", visibility: "WITHDRAWN", blocked: true }).text, "已撤下，并且已阻断访问");
+  assert.equal(slotState({ kind: "PORTAL", visibility: "WITHDRAWN", blocked: false }).text, "已撤下");
+});
+
+test("a destination with nothing in effect says whether it was withdrawn", () => {
+  assert.equal(nothingServed({ visibility: "WITHDRAWN" }), "已撤下");
+  assert.equal(nothingServed({ visibility: "EMPTY" }), "还没有版本");
+});
+
+test("a contract that points at another file is told what to upload and what to remove", () => {
+  assert.match(describeSourceFault({ code: "reference_file_missing", file: "openapi.yaml", line: 415 }),
+    /第 415 行，.*没有一起上传。.*一起上传.*整个文件夹/);
+  assert.match(describeSourceFault({ code: "reference_base_unsupported", file: "a.schema.json", line: 3 }),
+    /a\.schema\.json 第 3 行，.*\$id.*副本里删掉这一行/);
 });

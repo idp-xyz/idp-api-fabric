@@ -8,11 +8,8 @@ import {
   assetDestinations, batchKinds, behind, canTake, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
   filters, matches, needsAttention, placementOf, publishable, sandboxRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
-import { checkReading } from "./checks.js";
-import { readsEvidence } from "./evidence.js";
 import { droppedFiles, hasFiles } from "./import-drop.js";
-import { button, icon, list, node, revisionPath } from "./workbench.js";
-import { queue } from "./pool.js";
+import { button, icon, node } from "./workbench.js";
 
 let actions;
 // What the board was left at, kept while other views are on show.
@@ -79,9 +76,6 @@ function setup(context) {
 }
 
 let redraw;
-const readings = new Map();
-// The checks behind the drafts are read a few at a time, however many rows ask.
-const reading = queue();
 
 function create(context) {
   const element = node("div", "", "board-view");
@@ -262,28 +256,6 @@ function create(context) {
     return group;
   }
 
-  // The reading of a check whose status is UNKNOWN, read once for each check
-  // where the caller can read it.
-  function readingOf(row, draft) {
-    const { item, ps, permissions } = row;
-    const check = draft.check;
-    if (check?.status !== "UNKNOWN" || !readsEvidence(permissions.workspace, permissions.owner)) return "";
-    if (readings.has(check.check_run_id)) return readings.get(check.check_run_id);
-    readings.set(check.check_run_id, "");
-    reading(async () => {
-      try {
-        const runs = await list(revisionPath(ps.product.product_id, item.asset.api_asset_id, draft.revisionID) + "/check-runs", context.signal);
-        const found = runs.find(run => run.check_run_id === check.check_run_id);
-        if (!found) return;
-        readings.set(check.check_run_id, checkReading(found).label);
-        later();
-      } catch {
-        readings.delete(check.check_run_id);
-      }
-    });
-    return "";
-  }
-
   function draftCell(row) {
     const { item, ps } = row;
     const draft = draftOf(item);
@@ -298,7 +270,7 @@ function create(context) {
     const control = chip(row, { draft: draft.revisionID, label: "草稿 " + draft.sequence, kind: "new", place: "draft" });
     control.onclick = () => actions.openDraft(ps.product.product_id, id);
     const failed = draft.check?.status === "FAIL";
-    const words = checking ? "正在检查…" : draftCheckWords(draft.check, readingOf(row, draft));
+    const words = checking ? "正在检查…" : draftCheckWords(draft.check);
     box.append(control, node("small", words, failed ? "bad" : ""));
     return box;
   }

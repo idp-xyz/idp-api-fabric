@@ -5,7 +5,7 @@
 //   #contract/<product>/<asset>    one API; then from=, to=, op= and tab=
 //   .../docs                       the same view, as old links name it
 import { readsProduct } from "./access.js";
-import { assetDestinations, destinationName, placementOf } from "./board-model.js";
+import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
 import { fieldsView } from "./contract-fields.js";
 import {
@@ -682,7 +682,8 @@ function create(context) {
       if (places?.length) row.append(node("p", places.map(placeWords).join("、"), "tl-places"));
       else if (places === null) row.append(node("p", "读不到生效位置", "mut"));
       const words = [];
-      if (item.check) words.push(checkWords[item.check] || statuses[item.check] || item.check);
+      if (item.summary) words.push(draftCheckWords({ status: item.check, summary: item.summary }));
+      else if (item.check) words.push(checkWords[item.check] || statuses[item.check] || item.check);
       if (item.release?.review_id) words.push("旧审批");
       else if (item.release?.waivers?.length) words.push("放行 " + item.release.waivers.length + " 条规则");
       if (words.length) row.append(node("p", words.join("，"), item.check === "FAIL" ? "bad" : "mut"));

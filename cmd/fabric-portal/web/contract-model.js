@@ -313,6 +313,10 @@ export function entriesOf(revisions, releases, activity = [], latestCheck = null
       by: imported.get(revision.revision_id), check: checked.get(revision.revision_id) || "", revision,
     });
   }
+  // The latest check says more than its status, where the server gives it.
+  for (const entry of entries) {
+    if (entry.revisionID === latestRevision && latestCheck?.summary && entry.check === latestCheck.status) entry.summary = latestCheck.summary;
+  }
   return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (b.sequence || 0) - (a.sequence || 0));
 }
 

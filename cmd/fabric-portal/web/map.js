@@ -7,7 +7,7 @@
 import { readsProduct } from "./access.js";
 import { destinationName } from "./board-model.js";
 import { mapGraph, mapLimit, refusal, related, takers } from "./map-model.js";
-import { button, list, node, productPath } from "./workbench.js";
+import { button, node } from "./workbench.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
 // What the map was left at, kept while other views are on show.
@@ -39,7 +39,6 @@ function create(context) {
   const content = node("div", "", "map-content");
   element.append(top, notices, content);
 
-  const teams = new Map(); // product id → Map of workspace id → name, or a promise of it
   let graph;
   let map;
   let lines;
@@ -50,17 +49,6 @@ function create(context) {
   let dirty = false;
 
   const resize = new ResizeObserver(() => wire());
-
-  function teamNames(productID) {
-    if (!teams.has(productID)) {
-      teams.set(productID, new Map());
-      list(productPath(productID) + "/workspaces", context.signal).then(items => {
-        teams.set(productID, new Map(items.map(item => [item.workspace_id, item.display_name])));
-        later();
-      }, () => {});
-    }
-    return teams.get(productID);
-  }
 
   const columnOf = key => graph?.destinations.find(column => column.key === key);
 
@@ -413,7 +401,7 @@ function create(context) {
     const parts = [];
     search.hidden = !state?.items.length;
     if (state?.items.length) {
-      graph = mapGraph(state, { teams: teamNames(chosen.product), query: chosen.query, all: chosen.all, open: chosen.open });
+      graph = mapGraph(state, { query: chosen.query, all: chosen.all, open: chosen.open });
       if (graph.teams.length) {
         const drawn = chart(state);
         map = drawn.root;

@@ -271,6 +271,10 @@ export function importForm({ path, kind, signal, onImported }) {
     }
   };
   // preload fills the form with files dropped elsewhere.
-  form.preload = take;
+  // With the reason the server refused them, where it did.
+  form.preload = async (given, refusal = "") => {
+    await take(given);
+    if (refusal && !signal.aborted) say(status, refusal, true);
+  };
   return form;
 }

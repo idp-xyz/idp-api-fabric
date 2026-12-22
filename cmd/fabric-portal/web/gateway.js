@@ -1,3 +1,4 @@
+import { targetName } from "./board-model.js";
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timestamp } from "./workbench.js";
 
 // Fabric's words for how far a route was handed to the gateway. The
@@ -158,7 +159,7 @@ export function gatewayPanel({
     const targetPath = root + "/gateway-route-targets/" + segment(target.gateway_route_target_id);
     const slotPath = targetPath + "/assets/" + segment(asset.api_asset_id);
     const refresh = button("刷新", "small ghost", "refresh");
-    const box = card(target.gateway_pool + " / " + target.gateway_key, { level: "h4", className: "publication-target", actions: [refresh] });
+    const box = card(targetName(target), { level: "h4", className: "publication-target", actions: [refresh] });
     const status = node("p", "", "status-line");
     status.setAttribute("role", "status");
     const about = node("div");
@@ -340,7 +341,7 @@ export function gatewayPanel({
         }
         const verb = actions[change.action];
         if (!(await confirmChange("确认" + verb, [
-          ["产品", productName], ["网关路由目标", target.gateway_pool + " / " + target.gateway_key], ["API 资产", asset.display_name],
+          ["产品", productName], ["网关路由目标", targetName(target)], ["API 资产", asset.display_name],
           ["Release", versionOf(change.release_id || slot.active_release_id)], ["预期槽位代数", String(change.expected_generation)],
           ["路由", routesSent(change) + " 条，由 Worker 逐条提交给网关"],
         ], "确认" + verb, signal))) return;

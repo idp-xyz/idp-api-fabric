@@ -3,7 +3,6 @@
 // read and checked as on the asset page (imports.js), and a draft that was
 // imported is checked at once by an author.
 import { baselineRevision, draftCheckWords, draftOf } from "./board-model.js";
-import { checkReading } from "./checks.js";
 import { assetForm, entryOf, importForm, pickedFiles, readSources, sendSources, sourceFaults } from "./imports.js";
 import { api, assetPath, button, field, fill, list, loading, node, productPath, revisionPath, segment } from "./workbench.js";
 
@@ -56,7 +55,7 @@ export function importer(context, find, { onChange }) {
       const answer = await api(revisionPath(productID, assetID, revisionID) + "/check-runs" +
         (baseline ? "?baseline_revision_id=" + segment(baseline) : ""), { post: true });
       await context.board.refresh(productID);
-      return draftCheckWords(answer.check_run, checkReading(answer.check_run).label);
+      return draftCheckWords(answer.check_run);
     } finally {
       checking.delete(assetID);
       onChange();
@@ -85,7 +84,7 @@ export function importer(context, find, { onChange }) {
 
   // importInPanel shows the import form, for files that need a choice or have
   // something wrong with them.
-  function importInPanel(row, files) {
+  function importInPanel(row, files, refusal) {
     const productID = row.ps.product.product_id;
     const assetID = row.item.asset.api_asset_id;
     const handle = context.openPanel({ title: "导入契约", subtitle: row.item.asset.display_name, key: "import:" + assetID });
@@ -97,7 +96,7 @@ export function importer(context, find, { onChange }) {
       },
     });
     handle.body.append(form);
-    if (files?.length) form.preload(files);
+    if (files?.length) form.preload(files, refusal);
   }
 
   async function importTo(productID, assetID, dropped) {
@@ -118,9 +117,9 @@ export function importer(context, find, { onChange }) {
       const { revision, created } = await sendSources(assetPath(productID, assetID) + "/revisions", read.files, entry.path);
       await imported(productID, assetID, revision, created);
     } catch (error) {
-      // The form keeps the files, to try again.
-      importInPanel(row, dropped.files);
-      context.toast("没有导入：" + error.message);
+      // The form keeps the files, to try again, and says why.
+      importInPanel(row, dropped.files, error.message);
+      context.toast("没有导入，原因见右侧面板。");
     }
   }
 

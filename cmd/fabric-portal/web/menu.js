@@ -6,7 +6,7 @@ export function createMenu(element) {
 
   function close(restore = true) {
     if (element.hidden) return false;
-    element.hidden = true;
+    element.hidden = element.parentElement.hidden = true;
     element.replaceChildren();
     if (restore) back?.focus?.({ preventScroll: true });
     return true;
@@ -35,7 +35,7 @@ export function createMenu(element) {
       return control;
     }));
     element.setAttribute("aria-label", title || "可以做的事");
-    element.hidden = false;
+    element.hidden = element.parentElement.hidden = false;
     element.style.left = Math.max(8, Math.min(x, innerWidth - element.offsetWidth - 8)) + "px";
     element.style.top = Math.max(8, Math.min(y, innerHeight - element.offsetHeight - 8)) + "px";
     element.querySelector("button:not(:disabled)")?.focus();

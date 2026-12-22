@@ -445,10 +445,28 @@ export function detailPanels(context, find, { plans, importing }) {
     try {
       const releases = await readReleases(productID, assetID, handle.signal);
       const box = node("ul", "", "versions-list");
+      // Where the panel covers the board there is nothing to drag onto.
+      const cover = matchMedia("(max-width: 40rem)");
       for (const release of releases) {
         const item = node("li");
         const text = node("div");
-        text.append(node("strong", release.version, "mono"), node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
+        let name = node("strong", release.version, "mono");
+        if (row.permissions.publisher) {
+          // The version itself is what is dragged, as on the board.
+          name = node("button", release.version, "chip old");
+          name.type = "button";
+          Object.assign(name.dataset, { product: productID, asset: assetID, release: release.release_id, f: "versions-" + release.release_id });
+          const offer = () => {
+            if (cover.matches) delete name.dataset.drag;
+            else name.dataset.drag = "";
+            name.setAttribute("aria-label", release.version + "。回车选去向" + (cover.matches ? "" : "，空格拿起后可放到发布板的格子上"));
+          };
+          offer();
+          cover.addEventListener("change", offer, { signal: handle.signal });
+          name.setAttribute("aria-haspopup", "menu");
+          name.onclick = () => choose(release.release_id, name, releases);
+        }
+        text.append(name, node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
         item.append(text);
         if (row.permissions.publisher) {
           const control = button("发到…", "small");

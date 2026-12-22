@@ -109,6 +109,8 @@ test("the map shows the latest versions and every served one, and joins the gate
   ];
   const graph = mapGraph({ items, destinations });
   const [team] = graph.teams;
+  assert.equal(team.name, "工作区（名称读不到）");
+  assert.equal(mapGraph({ items: items.map(one => ({ ...one, workspace_name: "工程组" })), destinations }).teams[0].name, "工程组");
   assert.deepEqual(team.apis.map(api => api.id), ["a", "b"]);
   assert.deepEqual(team.apis[0].versions.map(version => version.releaseID), ["r3", "r2", "r1"]);
   assert.deepEqual(team.apis[1].versions.map(version => version.releaseID), ["r3", "r2"]);

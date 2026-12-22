@@ -2,6 +2,7 @@
 // says, what can be dropped where, and what a batch takes. Tested by
 // testdata/board_test.mjs.
 import { inEffect, routeProgress, suggestVersion } from "./publish.js";
+import { checkReading } from "./checks.js";
 
 const environments = ["sandbox", "test", "staging", "production"];
 const environmentNames = { sandbox: "沙箱", test: "测试", staging: "预发", production: "生产" };
@@ -51,6 +52,14 @@ export function destinationName(dest, all = []) {
   return label + "（" + (dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool + " / " + dest.gateway_key) + "）";
 }
 
+// targetName names one target where operators tell targets apart: the board's
+// name of the destination, with the key.
+export function targetName(target) {
+  const gateway = Boolean(target.gateway_pool);
+  return destinationName({ ...target, kind: gateway ? "GATEWAY_ROUTE" : "PORTAL" }) +
+    "（" + (gateway ? target.gateway_pool + " / " + target.gateway_key : target.portal_key) + "）";
+}
+
 // placementOf is where an asset stands on a destination: an empty slot where
 // none is listed, or null where the caller cannot read slots.
 export function placementOf(item, dest) {
@@ -62,6 +71,9 @@ export function placementOf(item, dest) {
 // The release a placement hands out, or none.
 export const servedRelease = placement => placement &&
   (placement.visibility === "ACTIVE" || placement.kind === "GATEWAY_ROUTE") ? placement.active_release_id || "" : "";
+
+// nothingServed says why a destination has no version in effect.
+export const nothingServed = placement => placement?.visibility === "WITHDRAWN" ? "已撤下" : "还没有版本";
 
 export const unreadableVersion = "（版本号读不到）";
 
@@ -86,7 +98,7 @@ export function versionOf(item, releaseID, placement) {
 export function slotState(placement) {
   if (!placement) return { state: "unreadable", text: "读不到状态", bars: [] };
   if (placement.visibility === "WITHDRAWN") {
-    return { state: "withdrawn", text: "已撤下", bars: [], blocked: placement.blocked };
+    return { state: "withdrawn", text: placement.blocked ? "已撤下，并且已阻断访问" : "已撤下", bars: [], blocked: placement.blocked };
   }
   const release = placement.active_release_id;
   if (placement.kind === "PORTAL") {
@@ -135,14 +147,15 @@ export function draftOf(item) {
 
 // draftCheckWords says what the check of a draft came to. UNKNOWN alone does
 // not tell a rule that could not be judged from one that was not run, such as
-// the comparison of a first draft; the reading of its summary (checks.js
-// checkReading) does, where it is known.
-export function draftCheckWords(check, reading = "") {
+// the comparison of a first draft; its summary does, where the server gives it
+// (checkReading).
+export function draftCheckWords(check) {
   if (!check) return "还没检查";
   if (check.status === "FAIL") return "检查没通过";
   if (check.status === "PASS") return "检查通过";
   if (check.status === "WARN") return "检查有警告";
-  if (!reading || reading === "未知") return "检查没有全部得出结论";
+  if (!check.summary) return "检查没有全部得出结论";
+  const reading = checkReading(check).label;
   return (reading.startsWith("无") ? "检查" : "检查有 ") + reading;
 }
 
@@ -234,17 +247,40 @@ export function isOlder(item, releaseID, placement) {
   return index < 0 && served >= 0;
 }
 
+// restores says that the server would take publishing releaseID to a slot as a
+// restoration, which takes a reason: the slot served it before, did not serve it
+// last and does not serve it now. A withdrawal keeps the release served last.
+// read(after, size) answers the slot's operations after a generation, oldest
+// first. They are read newest first, and no further back than the limit: what
+// is older is left to the server.
+export async function restores(read, placement, releaseID, limit = 500) {
+  const generation = placement?.generation || 0;
+  if (!generation || placement.active_release_id === releaseID && placement.visibility !== "WITHDRAWN") return false;
+  let last = "";
+  for (let end = generation; end > Math.max(0, generation - limit);) {
+    const after = Math.max(0, end - 100);
+    const items = await read(after, end - after);
+    last ||= items.findLast(operation => operation.release_id)?.release_id || "";
+    if (last === releaseID) return false;
+    if (items.some(operation => operation.release_id === releaseID)) return true;
+    end = after;
+  }
+  return false;
+}
+
 // reasonRequired says why publishing a version to the destinations selected
 // needs a reason (publishRelease): "back" where one of them returns to an
-// older release, "incompatible" where the contract is not compatible with what
+// older release, "restore" where one of them served this release before
+// (restored), "incompatible" where the contract is not compatible with what
 // one of them serves, "asked" where the server has said so, or "". compared is
 // what comparing with the revision one destination serves found: {revisionID,
 // classification}, or null while that is not known. A destination serving
 // another revision is left to the server. A draft needs none.
-export function reasonRequired(item, held, selected, compared, asked = false) {
+export function reasonRequired(item, held, selected, compared, asked = false, restored = false) {
   if (held.draft) return "";
   const served = selected.map(dest => placementOf(item, dest)).filter(placement => placement && servedRelease(placement));
   if (served.some(placement => servedRelease(placement) !== held.releaseID && isOlder(item, held.releaseID, placement))) return "back";
+  if (restored) return "restore";
   const revisionOf = placement => placement.revision_id ||
     item.releases?.find(release => release.release_id === placement.active_release_id)?.revision_id;
   if (compared && compared.classification !== "COMPATIBLE" &&
@@ -327,6 +363,12 @@ export function batchPlan(kind, rows) {
     const leave = why => skip.push({ name, why });
     const of = assetDestinations(destinations, item.asset).filter(dest => dest.environment === kind && publishable(dest));
     const draft = kind === "sandbox";
+    // The destinations of an API that is taken which it is not sent to,
+    // because they take nothing now.
+    const held = () => of.flatMap(dest => {
+      const why = blockedBy(placementOf(item, dest), running(dest));
+      return why ? [{ dest, why }] : [];
+    });
     if (!permissions.publisher) leave("需要发布人角色");
     else if (draft && !permissions.author) leave("发布草稿需要作者角色");
     else if (!of.length) leave("没有" + environmentName(kind) + "去向");
@@ -336,7 +378,7 @@ export function batchPlan(kind, rows) {
       if (!revision) leave("没有新草稿");
       else if (revision.check?.status === "FAIL") leave("草稿的检查没通过");
       else if (!open.length) leave(blockedBy(placementOf(item, of[0]), running(of[0])));
-      else take.push({ item, held: { assetID: item.asset.api_asset_id, draft: true }, revisionID: revision.revisionID, dests: open });
+      else take.push({ item, held: { assetID: item.asset.api_asset_id, draft: true }, revisionID: revision.revisionID, dests: open, unsent: held() });
     } else {
       const sandbox = sandboxRelease(item, destinations);
       const troubled = assetDestinations(destinations, item.asset).some(dest => dest.environment === "sandbox" &&
@@ -351,7 +393,7 @@ export function batchPlan(kind, rows) {
             !(servedRelease(placement) && older(item, sandbox, placement));
         }).slice(0, maxDestinations);
         if (!open.length) leave("生产已经是最新，或现在不能发");
-        else take.push({ item, held: { assetID: item.asset.api_asset_id, releaseID }, version: versionOf(item, releaseID, sandbox), dests: open });
+        else take.push({ item, held: { assetID: item.asset.api_asset_id, releaseID }, version: versionOf(item, releaseID, sandbox), dests: open, unsent: held() });
       }
     }
   }

@@ -60,14 +60,14 @@ function apiOf(item, destinations, open) {
 
 // mapGraph is the map of one product's board: the teams with their APIs and
 // versions, the destinations, and the edges [from, to, bad].
-export function mapGraph({ items, destinations }, { teams = new Map(), query = "", all = false, open = new Set() } = {}) {
+export function mapGraph({ items, destinations }, { query = "", all = false, open = new Set() } = {}) {
   const found = items.filter(item => matches(item, query)).toSorted((a, b) =>
     weight(a, destinations) - weight(b, destinations) || a.asset.display_name.localeCompare(b.asset.display_name, "zh-CN"));
   const shown = all || query.trim() ? found : found.slice(0, mapLimit);
   const groups = new Map();
   for (const item of shown) {
     const id = item.asset.workspace_id;
-    if (!groups.has(id)) groups.set(id, { id, node: "t:" + id, name: teams.get(id) || "工作区（名称读不到）", apis: [] });
+    if (!groups.has(id)) groups.set(id, { id, node: "t:" + id, name: item.workspace_name || "工作区（名称读不到）", apis: [] });
     groups.get(id).apis.push(apiOf(item, destinations, open.has(item.asset.api_asset_id)));
   }
   const nodes = columns(destinations).map(column => {

@@ -25,7 +25,9 @@
   <p id="drag-hint" aria-hidden="true" hidden></p>
   <div id="say" class="visually-hidden" role="status" aria-live="assertive"></div>
   <div id="ghost" aria-hidden="true" hidden></div>
-  <div id="menu" role="menu" hidden></div>
+  <!-- The pop-up menu in a landmark of its own, gone with it: it floats over the
+       page, the panel and the rail alike. -->
+  <div role="region" aria-label="菜单" hidden><div id="menu" role="menu" hidden></div></div>
   <dialog id="palette" aria-label="搜索和命令"></dialog>
   <dialog id="help" aria-labelledby="help-title"></dialog>
 </body>

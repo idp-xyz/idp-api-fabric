@@ -1,3 +1,4 @@
+import { targetName } from "./board-model.js";
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, node, productPath, segment, timestamp } from "./workbench.js";
 import { readDetails } from "./evidence.js";
 
@@ -109,7 +110,7 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
     const selected = targets.find(item => item.publication_target_id === target.value);
     return [
       ["产品", productName],
-      ["发布目标", selected.portal_key + " / " + selected.audience + " / " + selected.environment],
+      ["发布目标", targetName(selected)],
     ];
   }
 
@@ -212,7 +213,7 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
       note("正在读取发布目标…");
       targets = await list(targetPath, signal);
       fill(target, targets, "publication_target_id",
-        item => item.portal_key + " / " + item.audience + " / " + item.environment, "请选择目标");
+        targetName, "请选择目标");
       if (targets.some(item => item.publication_target_id === selected)) target.value = selected;
       await readPage(false);
       if (!target.value) note(targets.length ? "" : "此产品尚未登记发布目标。");
