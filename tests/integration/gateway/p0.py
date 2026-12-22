@@ -11,6 +11,8 @@ Not an acceptance pass.
 """
 import argparse
 import base64
+import datetime
+import http.client
 import importlib.util
 import tempfile
 import json
@@ -18,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -131,6 +134,76 @@ def register_target(product, asset, base, key):
 
 def slot_state(product, target, asset):
     return must(call("GET", f"/v1/products/{product}/gateway-route-targets/{target}/assets/{asset}", PUBLISHER), 200)
+
+
+class Probe:
+    """Calls every route of the table through the pool, each about every
+    50 ms on a connection of its own, with the caller's token of the gateway
+    stack, from start() until stop()."""
+
+    CALLS = (("GET", "whoami", None), ("POST", "parcels", b'{"ReferenceId":"probe"}'),
+             ("GET", "parcels/ABC123", None), ("DELETE", "parcels/ABC123", None))
+    EVERY = 0.05
+
+    def __init__(self, gw):
+        self.gw, self.done = gw, threading.Event()
+        self.seen = [[] for _ in self.CALLS]
+        self.threads = [threading.Thread(target=self.run, args=(i,), daemon=True) for i in range(len(self.CALLS))]
+
+    def run(self, i):
+        method, path, body = self.CALLS[i]
+        headers = {"Host": self.gw.CALLER_HOST, "Authorization": "Bearer " + self.gw.TOKEN, "X-Provider-Account": "account-blue"}
+        if body:
+            headers["Content-Type"] = "application/json"
+        while not self.done.is_set():
+            began = time.monotonic()
+            conn = http.client.HTTPConnection("127.0.0.1", self.gw.LISTEN, timeout=8)
+            try:
+                conn.request(method, "/providers/wanbexpress/v1/" + path, body=body, headers=headers)
+                answer = conn.getresponse()
+                answer.read()
+                got = answer.status
+            except (OSError, http.client.HTTPException) as e:
+                got = type(e).__name__
+            finally:
+                conn.close()
+            self.seen[i].append((time.monotonic(), got))
+            self.done.wait(max(0, self.EVERY - (time.monotonic() - began)))
+
+    def start(self):
+        for t in self.threads:
+            t.start()
+        time.sleep(1)
+        return self
+
+    def stop(self, label):
+        """The count of calls, the failures by status and the longest time a
+        route went without a 200, in ms."""
+        time.sleep(1)
+        self.done.set()
+        for t in self.threads:
+            t.join(10)
+        failures, count, gap = {}, 0, 0.0
+        for seen in self.seen:
+            count += len(seen)
+            answered = [at for at, got in seen if got == 200]
+            gap = max([gap] + [b - a for a, b in zip(answered, answered[1:])])
+            for _, got in seen:
+                if got != 200:
+                    failures[got] = failures.get(got, 0) + 1
+        report = {"requests": count, "failures": failures, "longest_gap_ms": round(gap * 1000)}
+        print("probe", label, report, flush=True)
+        return report
+
+
+def took(slot):
+    """Seconds from the queueing of the slot's last operation to the last
+    conclusion the worker recorded of it."""
+    subs = [r["latest_submission"] for r in slot["routes"] if r["latest_submission"].get("concluded_at")]
+    last = max(subs, key=lambda s: s["queued_at"])["operation_id"]
+    at = lambda v: datetime.datetime.fromisoformat(v.replace("Z", "+00:00"))
+    subs = [s for s in subs if s["operation_id"] == last]
+    return round((max(at(s["concluded_at"]) for s in subs) - min(at(s["queued_at"]) for s in subs)).total_seconds(), 1)
 
 
 def wait_summary(product, target, asset, wanted, seconds):
@@ -352,6 +425,109 @@ def main():
             must(call("PUT", target_path + "/configuration", OWNER,
                       {"expected_configuration_version": current["configuration_version"], "configuration": config}), 200)
 
+        # ADR-0011: the one-request publish, and the redelivery of the same
+        # release, with calls going through the pool all the while.
+        def active_records():
+            state = json.loads((gw.WORK / "state" / "state.json").read_text())
+            return {r["approval_ref"] for r in state.get("active", [])}
+
+        def of_operation(slot, operation):
+            return [r for r in slot["routes"] if latest(r).get("operation_id") == operation]
+
+        def all_active_of(slot, operation):
+            digests = [(latest(r).get("desired_digest"), latest(r).get("observed_digest")) for r in slot["routes"]]
+            return (slot["route_summary"] == "ALL_ACTIVE" and len(of_operation(slot, operation)) == len(slot["routes"])
+                    and all(latest(r).get("gateway_state") == "ACTIVE" for r in slot["routes"])
+                    and all(d and d == o for d, o in digests))
+
+        def redelivery():
+            before = slot_state(product, target_id, asset)
+            changed = CONTRACT.replace("'200': {description: OK}", "'200': {description: The account}", 1)
+            upload = {"entrypoint": "openapi.yaml", "files": [{"path": "openapi.yaml", "content_base64": base64.b64encode(changed.encode()).decode()}]}
+            revision = must(call("POST", asset_path + "/revisions", PUBLISHER, upload), 201)
+            count, generated = len(before["routes"]), generation()
+            probe = Probe(gw).start()
+            published = call("POST", asset_path + "/publish", PUBLISHER, {
+                "revision_id": revision["revision_id"], "version": "1.1.0", "reason": "P0: the next version in one request",
+                "destinations": [{"kind": "GATEWAY_ROUTE", "target_id": target_id, "expected_generation": before["generation"]}]},
+                {"Idempotency-Key": "p0-publish-" + STAMP})
+            body = must(published, 200)
+            release_id, operation = body["release"]["release_id"], body["destinations"][0]["operation"]
+            slot = wait_summary(product, target_id, asset, {"ALL_ACTIVE"}, 300)
+            report = probe.stop("ordinary publish")
+            approval = f"fabric-release:{release_id}/check-run:{body['check_run']['check_run_id']}"
+            check("P0-21 one request checks, prepares and activates; every route ACTIVE with it, one generation per route on both sides",
+                  operation["action"] == "ACTIVATE" and slot["active_release_id"] == release_id and all_active_of(slot, operation["operation_id"])
+                  and generation() == generated + count and gateway_generation() == generated + count and active_records() == {approval},
+                  (operation, slot["route_summary"], generation(), gateway_generation(), active_records()))
+            check("P0-22 no call through the pool fails during that publish", report["requests"] and not report["failures"], report)
+            print("ordinary publish took", took(slot), "s; generation", generated, "->", generation(), flush=True)
+
+            generated, slot_generation = generation(), slot["generation"]
+            probe = Probe(gw).start()
+            answer = change("REDELIVER", "p0-redeliver", reason="P0: the gateway generates the routes anew")
+            operation = answer[1]
+            check("P0-23 REDELIVER is 200, a new slot generation of the same release",
+                  answer[0] == 200 and operation["action"] == "REDELIVER" and operation["release_id"] == release_id
+                  and operation["generation"] == slot_generation + 1, answer)
+            slot = wait_summary(product, target_id, asset, {"ALL_ACTIVE"}, 300)
+            report = probe.stop("redelivery")
+            check("P0-24 every route is handed over again and ACTIVE with equal, non-empty digests (ALL_ACTIVE)",
+                  slot["active_release_id"] == release_id and all_active_of(slot, operation["operation_id"]), json.dumps(slot)[:1500])
+            check("P0-25 the generation rose by exactly the number of routes in Fabric and in the gateway, the approval unchanged",
+                  generation() == generated + count and gateway_generation() == generated + count and active_records() == {approval},
+                  (generated, count, generation(), gateway_generation(), active_records()))
+            check("P0-26 no call through the pool fails during the redelivery", report["requests"] and not report["failures"], report)
+            print("redelivery took", took(slot), "s; generation", generated, "->", generation(), flush=True)
+            again = change("RESUBMIT", "p0-resubmit-redelivered", reason="P0: nothing to hand over")
+            check("P0-27 RESUBMIT right after is RELEASE_ALREADY_ACTIVE",
+                  again[0] == 409 and again[1].get("error_code") == "RELEASE_ALREADY_ACTIVE", again)
+
+            # One line of the table off the gateway's catalog: the gateway
+            # refuses that route of a redelivery alone. The path is a shorter
+            # prefix of the operation's, which Fabric admits and the gateway's
+            # catalog does not hold.
+            def repath(operation_id, path):
+                """Sets the route's logical path and returns the one it had."""
+                current = must(call("GET", target_path, OWNER), 200)
+                config = current["configuration"]
+                config["routes"] = [{k: r[k] for k in ("operation_id", "method", "intent_id", "logical_path", "authz_profile", "policy_bundle_ref")}
+                                    for r in config["routes"]]
+                route = next(r for r in config["routes"] if r["operation_id"] == operation_id)
+                held, route["logical_path"] = route["logical_path"], path
+                must(call("PUT", target_path + "/configuration", OWNER,
+                          {"expected_configuration_version": current["configuration_version"], "configuration": config}), 200)
+                return held
+
+            refused_route = slot["routes"][1]["operation_id"]
+            generated = generation()
+            probe = Probe(gw).start()
+            held = repath(refused_route, "/providers/wanbexpress/v1")
+            operation = must(change("REDELIVER", "p0-redeliver-refused", reason="P0: one route off the catalog"), 200)
+            slot = slot_state(product, target_id, asset)
+            deadline = time.time() + 300
+            while time.time() < deadline and not (len(of_operation(slot, operation["operation_id"])) == count and all(
+                    latest(r)["status"] == "REJECTED" or latest(r).get("gateway_state") == "ACTIVE" for r in slot["routes"])):
+                time.sleep(2)
+                slot = slot_state(product, target_id, asset)
+            outcome = {r["operation_id"]: latest(r).get("last_error") if latest(r)["status"] == "REJECTED" else latest(r).get("gateway_state")
+                       for r in slot["routes"]}
+            check("P0-28 a redelivery with one route off the catalog: that one is refused, the others are ACTIVE and move the generation",
+                  outcome == {r["operation_id"]: "catalog" if r["operation_id"] == refused_route else "ACTIVE" for r in slot["routes"]}
+                  and slot["route_summary"] == "NEEDS_ATTENTION" and generation() == generated + count - 1
+                  and gateway_generation() == generated + count - 1, (outcome, slot["route_summary"], generation(), gateway_generation()))
+            repath(refused_route, held)
+            operation = must(change("RESUBMIT", "p0-resubmit-one", reason="P0: the line is the catalog's again"), 200)
+            slot = wait_summary(product, target_id, asset, {"ALL_ACTIVE"}, 300)
+            report = probe.stop("redelivery with a refusal and its resubmission")
+            sent = [r["operation_id"] for r in of_operation(slot, operation["operation_id"])]
+            check("P0-29 RESUBMIT sends exactly the refused route, which takes effect (ALL_ACTIVE)",
+                  sent == [refused_route] and slot["route_summary"] == "ALL_ACTIVE" and generation() == generated + count
+                  and gateway_generation() == generated + count, (sent, slot["route_summary"], generation(), gateway_generation()))
+            check("P0-30 no call through the pool fails while a route is refused and sent again",
+                  report["requests"] and not report["failures"], report)
+            print("final generation", generation(), "slot generation", slot["generation"], flush=True)
+
         upstream = base["provider"]["upstream_host"]
         configure("api.not-the-catalog.example")
         must(change("ACTIVATE", "p0-refused", release_of("1.0.2")), 200)
@@ -370,6 +546,10 @@ def main():
               (corrected["route_summary"], generation(), gateway_generation()))
         traffic = gw.gateway_call("GET", "/providers/wanbexpress/v1/parcels/ABC123")
         check("P0-20 parcels answers through the pool at the end", traffic["status"] == (200 if not P1_TOKEN_FILE else traffic["status"]), traffic)
+        if P1_TOKEN_FILE:
+            print("P0-21 to P0-30 are not run in P1: the probe would call the carrier", flush=True)
+        else:
+            redelivery()
     finally:
         for w in workers:
             w.terminate()

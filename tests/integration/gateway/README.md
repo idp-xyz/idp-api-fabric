@@ -15,6 +15,8 @@ GATEWAY_REPO=../idp-gateway \
 uv run --no-project --with cryptography --with pyjwt --with pyyaml python -I tests/integration/gateway/p0.py <product_id> <workspace_id>
 ```
 
+P0-21–P0-30 对应 [ADR-0011](../../../decisions/ADR-0011.md)：用 `POST …/publish` 一次请求发布下一版；`REDELIVER` 同一个 Release；再让路由表里一条的逻辑路径偏离网关目录，重新下发时只有它被拒，改回后 `RESUBMIT` 只送它。发布和下发期间，脚本对四条路由各约每 50ms 经池调用一次，任何非 200 都判失败，并打印请求数、按状态分的失败数和单条路由两次 200 之间的最长间隔。设置了 `P1_WANB_TOKEN_FILE` 时这一段不跑，以免反复调用承运商。
+
 脚本只做一处改动：`/etc/hosts` 里回环上游名按小写取用，因为 DNS 名不分大小写，而网关脚本的正则只认小写。结果见 `cmd/fabric-worker/README.md` 的“P0 本地联调记录”。
 
 **P1。** 设置 `P1_WANB_TOKEN_FILE` 指向一个只有属主能读（0600）的 JSON 文件 `{"account": "…", "token": "…"}`，内容是万邦沙箱的开发者账户和令牌。设置后：
