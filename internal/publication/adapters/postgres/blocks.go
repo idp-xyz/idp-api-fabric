@@ -38,6 +38,41 @@ func (s *Store) HasBlock(ctx context.Context, target domain.Target, assetID, rel
 	return blocked[0], nil
 }
 
+// assetCovered is the condition under which a block b in force stops
+// something of the asset the expression names. Both reads of what is blocked
+// take it, so that they cannot say different things.
+func assetCovered(asset string) string {
+	return "b.cleared_at IS NULL AND (b.api_asset_id IS NULL OR b.api_asset_id = " + asset + ")"
+}
+
+// BlockedScopes reads for many assets what Blocked decides for one slot.
+func (s *Store) BlockedScopes(ctx context.Context, productID string, assets []string) ([]ports.BlockedScope, error) {
+	if len(assets) == 0 {
+		return nil, nil
+	}
+	read, err := s.db.ReadExecutor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := read.Query(ctx, `SELECT DISTINCT a.asset_id, b.target_id, b.release_id
+FROM publication.access_block b
+JOIN unnest($2::text[]::uuid[]) AS a(asset_id) ON `+assetCovered("a.asset_id")+`
+WHERE b.product_id = $1
+ORDER BY a.asset_id, b.target_id, b.release_id NULLS FIRST`, productID, assets)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.BlockedScope, error) {
+		var scope ports.BlockedScope
+		var release *string
+		err := row.Scan(&scope.AssetID, &scope.TargetID, &release)
+		if release != nil {
+			scope.ReleaseID = *release
+		}
+		return scope, err
+	})
+}
+
 // Blocked is the one statement of what a block covers, for one slot and for
 // many. An empty identifier of an asset or a release is covered by no block
 // that names one.
@@ -45,9 +80,9 @@ func (s *Store) Blocked(ctx context.Context, productID string, refs []ports.Slot
 	if len(refs) == 0 {
 		return nil, nil
 	}
-	const query = `SELECT EXISTS (SELECT 1 FROM publication.access_block b
-    WHERE b.product_id = $1 AND b.target_id = r.target_id::uuid AND b.cleared_at IS NULL
-      AND (b.api_asset_id IS NULL OR b.api_asset_id = NULLIF(r.asset_id, '')::uuid)
+	query := `SELECT EXISTS (SELECT 1 FROM publication.access_block b
+    WHERE b.product_id = $1 AND b.target_id = r.target_id::uuid
+      AND ` + assetCovered("NULLIF(r.asset_id, '')::uuid") + `
       AND (b.release_id IS NULL OR b.release_id = NULLIF(r.release_id, '')::uuid))
 FROM unnest($2::text[], $3::text[], $4::text[]) WITH ORDINALITY AS r(target_id, asset_id, release_id, place)
 ORDER BY r.place`

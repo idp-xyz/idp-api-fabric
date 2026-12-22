@@ -97,7 +97,7 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.45.0 按 [ADR-0011](decisions/ADR-0011.md) 第 1–4 条增加 `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`：一次请求完成检查、准备 Release，并发布到一个门户目标、一个网关路由目标或两者。调用方须同时是作者和发布人。检查单独提交；Release 和各去向的槽位在一个事务里，全部成功或全部不变。原有三个接口不变，没有数据库迁移。见 F04 §11.19、F05 §6.22。
 
-管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。看板每项带工作区名称，资产概览的最新检查带各结论的计数，导入被拒时 `source_fault` 指出原因和位置。
+管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。看板每项带工作区名称，拿得到去向状态的人每项还带现行阻断 `blocks`，受众配置已删除的门户去向带 `disabled`，资产概览的最新检查带各结论的计数，导入被拒时 `source_fault` 指出原因和位置。
 
 内部门户按这些接口重新设计（2026-12-22），左侧五个视图：「发布板」列出每个 API 的草稿、版本和在各去向的状态，把草稿或版本拖到去向上就能发布、升级或退回，每个拖放都有菜单和键盘的做法；「关系图」画出团队、API、版本和去向的连线；「契约」按接口和字段比较任意两个版本；「动态」按时间列出发生过的事；「权限」按人和角色授权。原来逐步操作的「准备 Release」「发布」「网关路由」收在契约页的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 

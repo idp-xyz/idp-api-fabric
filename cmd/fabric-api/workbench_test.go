@@ -258,6 +258,12 @@ func TestTheBoardSaysWhatTheSingleReadsAnswer(t *testing.T) {
 			}
 			placed, has := got["placements"]
 			delete(got, "placements")
+			// Whoever is given placements is given what is blocked, and
+			// nobody else.
+			if _, blocks := got["blocks"].([]any); blocks != has {
+				t.Errorf("%s: %s has blocks %t and placements %t", subject, asset, blocks, has)
+			}
+			delete(got, "blocks")
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: %s reads\n %v\nwant\n %v", subject, asset, got, want)
 			}

@@ -47,3 +47,7 @@ type FailedRoute struct {
 	Reason           string
 	At               time.Time
 }
+
+// BlockedScope is what an access block in force stops of an asset on a
+// target: every release of it, or with a ReleaseID that release only.
+type BlockedScope struct{ AssetID, TargetID, ReleaseID string }

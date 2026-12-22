@@ -1200,7 +1200,7 @@
 </table></div>
 <ul>
 <li><strong>不放宽授权。</strong> 安全角色能读槽位、读不到 Release，看板不给版本号和修订，动态不给修订、检查和 Release 事实。</li>
-<li><strong>看板多给的一项。</strong> <code>workspace_name</code> 是唯一超出单项接口的内容：拿到某个资产的人都能看到它所在工作区的显示名，包括列不出工作区的安全角色。只有名称，没有工作区的成员和其他属性。</li>
+<li><strong>看板多给的两项。</strong> 超出单项接口的内容只有两项。<code>workspace_name</code>：拿到某个资产的人都能看到它所在工作区的显示名，包括列不出工作区的安全角色；只有名称，没有工作区的成员和其他属性。<code>blocks</code>：拿到 <code>placements</code> 的人能看到这个资产在各去向上现行的阻断，包括本来要到发布时收到 409 或在 <code>placements[].blocked</code> 里才知道的去向；只有去向编号和 Release 编号，没有理由、设置人和阻断编号。拿不到 <code>placements</code> 的人没有 <code>blocks</code>。</li>
 <li><strong>导入拒绝的定位。</strong> <code>source_fault</code> 只出现在已通过作者授权的导入请求上；除指针里的键名外不带文件内容。</li>
 <li><strong>矩阵。</strong> 没有新增条目，仍是 54 行。</li>
 </ul>

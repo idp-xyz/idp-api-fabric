@@ -1349,7 +1349,10 @@ type AuditResourceType = string
 
 // BoardAsset defines model for BoardAsset.
 type BoardAsset struct {
-	Asset        APIAsset          `json:"asset"`
+	Asset APIAsset `json:"asset"`
+
+	// Blocks The access blocks in force that stop a publication of this asset, also where it has no slot; absent for a caller who is given no placements. Each pair of target and release once, the whole asset first.
+	Blocks       *[]BoardBlock     `json:"blocks,omitempty"`
 	Placements   *[]BoardPlacement `json:"placements,omitempty"`
 	ReleaseCount *int              `json:"release_count,omitempty"`
 
@@ -1360,6 +1363,15 @@ type BoardAsset struct {
 	WorkspaceName *string `json:"workspace_name,omitempty"`
 }
 
+// BoardBlock What an access block stops on a target: without release_id the whole target or the whole asset on it, with it that release only. Nothing of who made it or why.
+type BoardBlock struct {
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID *Identifier `json:"release_id,omitempty"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
+}
+
 // BoardDestination audience and portal_key are of a portal target; gateway_pool, gateway_key, api_asset_id and paused of a gateway route target.
 type BoardDestination struct {
 	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -1367,6 +1379,9 @@ type BoardDestination struct {
 
 	// Audience Who a product documents its APIs for. public is anybody, signed in or not; partner is the external developers of the organizations the product gives access to; internal is the engineers of IDP. What each of them may read is a rule of the platform, the same for every product, so a product names no audience of its own.
 	Audience *Audience `json:"audience,omitempty"`
+
+	// Disabled Given, as true, for a portal target whose audience configuration was removed: nothing is published there and nothing there is served
+	Disabled *bool `json:"disabled,omitempty"`
 
 	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
 	Environment Environment           `json:"environment"`

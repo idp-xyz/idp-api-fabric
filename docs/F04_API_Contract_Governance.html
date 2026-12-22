@@ -2029,6 +2029,7 @@
 <li><strong>动态。</strong> <code>kind</code> 为 <code>REVISION_IMPORTED</code>、<code>CHECK_COMPLETED</code>、<code>RELEASE_PREPARED</code>、<code>PUBLICATION_CHANGED</code>、<code>ROUTE_FAILED</code>。同一时刻按 <code>activity_id</code> 排序。<code>ROUTE_FAILED</code> 只在某条路由最近一次提交为 <code>REJECTED</code>、<code>STOPPED</code>，或网关状态为 <code>FAILED</code>、<code>REJECTED</code>、<code>CANCELED</code> 时出现，时间是这次提交结束的时间。</li>
 <li><strong>升级。</strong> 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。</li>
 <li><strong>页面走查后补的字段。</strong> 看板每项带 <code>workspace_name</code>（可选，工作区存在时一定给出）；资产概览的 <code>latest_check</code> 带 <code>summary</code>（必有，同 <code>CheckRun.summary</code>，旧版本服务端没有）；422 <code>CONTRACT_SOURCE_INVALID</code> 带 <code>source_fault</code>：<code>code</code> 必有，<code>file</code>、<code>line</code>（从 1 起）、<code>pointer</code>（超过 256 字节时省略）在已知时给出。<code>error_code</code>、状态和 <code>detail</code> 不变，导入规则不变。</li>
+<li><strong>配置已删除的去向和阻断。</strong> 看板的门户去向在受众配置删除后带 <code>disabled: true</code>；拿到 <code>placements</code> 的人每项带 <code>blocks</code>（可能为空数组）：<code>{target_id, release_id?}</code>，没有 <code>release_id</code> 表示整个去向或其上的整个资产，同一对只列一次、宽的在前，含没有槽位的去向；网关路由去向只在它所属的资产上列出。</li>
 </ul>
 <div aria-label="可左右滚动的 API 治理与测试表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
