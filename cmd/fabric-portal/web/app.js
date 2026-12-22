@@ -306,5 +306,5 @@ async function start() {
 start().catch(error => {
   const retry = button("重试", "", "refresh");
   retry.onclick = () => location.reload();
-  main.replaceChildren(node("p", error.message, "notice error"), retry);
+  main.replaceChildren(node("h1", "打不开门户"), node("p", error.message, "notice error"), retry);
 });
