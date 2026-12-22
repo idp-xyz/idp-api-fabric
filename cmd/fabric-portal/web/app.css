@@ -185,6 +185,9 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 #ghost p.no { background: var(--bad); color: light-dark(#fff, #2b0705); }
 #drag-hint { position: fixed; left: 50%; bottom: 24px; z-index: 45; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 11px 17px; border-radius: 10px; background: var(--ink); color: var(--pane); box-shadow: 0 12px 34px var(--shade); }
 
+.no-access { max-width: 34rem; margin: 12vh auto 0; padding: 28px 30px; border-radius: 12px; background: var(--pane); }
+.no-access h1 { font-size: 20px; }
+.no-access > p { margin: 8px 0 18px; }
 .nothing { padding: 54px 20px; border-radius: 12px; background: var(--pane); color: var(--mut); text-align: center; }
 .new-zone { display: none; margin-top: 12px; padding: 22px; border: 2px dashed var(--act); border-radius: 12px; background: var(--acts); text-align: center; font-weight: 700; }
 .filing .new-zone { display: block; }
@@ -475,8 +478,10 @@ dialog::backdrop { background: #0c0f1299; }
 .dt-value { min-width: 0; }
 .id-text { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; }
 .id-text code { min-width: 0; max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.id-text .ib { width: 22px; height: 20px; min-height: 20px; border-radius: 4px; }
+.id-text .ib { width: 24px; height: 24px; min-height: 24px; margin-block: -3px; border-radius: 4px; }
 .id-text .icon { width: 14px; height: 14px; }
+/* Where it is the thing to read, not one of many, all of it shows. */
+.facts .id-text code { max-width: none; overflow-wrap: anywhere; white-space: normal; }
 @container dt (min-width: 68rem) {
   .id-text code { max-width: 22ch; }
 }

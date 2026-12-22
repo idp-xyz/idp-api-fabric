@@ -47,6 +47,7 @@ import { pooled } from "./pool.js";
 import { createRunner } from "./publish-run.js";
 import { settingsView } from "./settings-view.js";
 import { boardStore } from "./store.js";
+import { idText } from "./table.js";
 import { announce, toast } from "./ui.js";
 import { api, button, confirmChange, facts, icon, list, node, productPath } from "./workbench.js";
 
@@ -183,7 +184,7 @@ function renderRail() {
 function openIdentity() {
   const handle = context.openPanel({ title: "当前身份", key: "identity" });
   handle.body.append(facts([
-    ["账号", identity.principal.subject], ["签发方", identity.principal.issuer],
+    ["账号", idText(identity.principal.subject)], ["签发方", idText(identity.principal.issuer)],
     ["平台管理员", identity.administrator ? "是" : "否"],
   ], "facts compact"), readDetails("服务信息", signal => Promise.all([
     api("/healthz", { signal }), api("/version", { signal }),
@@ -217,12 +218,22 @@ function openHelp() {
   dialog.showModal();
 }
 
+// What somebody without a role in any product is told: whom to ask, and the
+// account to name.
+function noAccess() {
+  const box = node("section", "", "no-access");
+  box.append(node("h1", "还没有可以看的产品"),
+    node("p", "你已经登录，但还没有产品给你角色。把下面的账号发给产品负责人，请他们在「权限」里添加；添加后刷新这个页面。", "mut"),
+    facts([["账号", idText(identity.principal.subject)], ["签发方", idText(identity.principal.issuer)]], "facts compact"));
+  return box;
+}
+
 function show() {
   const [id, ...params] = parse(location.hash);
   const shown = offered();
   const view = shown.find(item => item.id === id) || shown[0];
   if (!view) {
-    main.replaceChildren(node("p", "当前身份没有可见的产品。请找产品负责人授权。", "empty"));
+    main.replaceChildren(noAccess());
     return;
   }
   const changed = view !== current;

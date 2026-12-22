@@ -647,7 +647,7 @@ export function planPanels(context, find) {
         }
         list.append(item);
       }
-      const parts = [node("p", "一个接一个发布，一个出错不影响其他的。", "mut"), list];
+      const parts = current.items.length ? [node("p", "一个接一个发布，一个出错不影响其他的。", "mut"), list] : [];
       if (current.skip.length) {
         const left = node("ul", "", "skipped");
         left.append(...current.skip.map(item => node("li", item.name + "：" + item.why)));
@@ -657,7 +657,7 @@ export function planPanels(context, find) {
       handle.body.replaceChildren(...parts);
       let control;
       if (!current.started) {
-        control = button("发布 " + current.items.length + " 个", "go wide");
+        control = button(current.items.length ? "发布 " + current.items.length + " 个" : "没有可以发布的", "go wide");
         control.disabled = !current.items.length;
         control.onclick = run;
       } else if (current.running) {
