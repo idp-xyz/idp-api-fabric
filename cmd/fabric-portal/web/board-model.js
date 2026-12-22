@@ -3,6 +3,7 @@
 // testdata/board_test.mjs.
 import { inEffect, routeProgress, suggestVersion } from "./publish.js";
 import { checkReading } from "./checks.js";
+import { comparers } from "./table-model.js";
 
 const environments = ["sandbox", "test", "staging", "production"];
 const environmentNames = { sandbox: "沙箱", test: "测试", staging: "预发", production: "生产" };
@@ -277,6 +278,60 @@ export function matches(item, text) {
   const words = text.trim().toLowerCase();
   const { asset } = item;
   return !words || [asset.display_name, asset.asset_key, asset.domain_key, asset.provider_id || ""].join(" ").toLowerCase().includes(words);
+}
+
+// changedAt is the latest thing that happened to an asset, as far as the
+// board tells: a revision imported, a release prepared or a destination
+// changed. In milliseconds, or undefined.
+export function changedAt(item) {
+  const overview = item.asset.overview;
+  const times = [
+    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at,
+    ...(item.releases || []).map(release => release.prepared_at),
+    ...(item.placements || []).map(placement => placement.changed_at),
+  ].map(value => Date.parse(value)).filter(value => !Number.isNaN(value));
+  return times.length ? Math.max(...times) : undefined;
+}
+
+const two = value => String(value).padStart(2, "0");
+
+// shortTime is "12-20 10:41", with the year when it is not the current one.
+export function shortTime(value, now = new Date()) {
+  const at = new Date(value);
+  return (at.getFullYear() === now.getFullYear() ? "" : at.getFullYear() + "-") +
+    two(at.getMonth() + 1) + "-" + two(at.getDate()) + " " + two(at.getHours()) + ":" + two(at.getMinutes());
+}
+
+// agoText says how long ago something of the last day was, else when.
+export function agoText(value, now = new Date()) {
+  const minutes = Math.floor((now - new Date(value)) / 60000);
+  if (minutes >= 24 * 60 || minutes < -1) return shortTime(value, now);
+  if (minutes < 1) return "刚刚";
+  return minutes < 60 ? minutes + " 分钟前" : Math.floor(minutes / 60) + " 小时前";
+}
+
+// inRange takes what resolveRange gives. What has no time is in no range.
+export const inRange = (time, { since, before }) => !since && !before ||
+  time !== undefined && (!since || time >= since.getTime()) && (!before || time < before.getTime());
+
+// The columns of the board that sort, and what each sorts by.
+export const sortable = {
+  name: { kind: "text", value: row => row.item.asset.display_name },
+  changed: { kind: "time", value: row => changedAt(row.item) },
+};
+
+// pageOf is the page, from 0, on which the table shows a row, or -1. It orders
+// as the table does: what has no value last, ties as they came.
+export function pageOf(rows, sort, size, wanted) {
+  const [order] = sort;
+  const by = order && sortable[order.id];
+  const ordered = !by ? rows : rows.toSorted((a, b) => {
+    const [x, y] = [by.value(a), by.value(b)];
+    if (x === undefined || y === undefined) return (x === undefined) - (y === undefined);
+    return comparers[by.kind](x, y) * (order.desc ? -1 : 1);
+  });
+  const index = ordered.findIndex(row => row.id === wanted);
+  return index < 0 ? -1 : Math.floor(index / size);
 }
 
 const pauseReason = "网关发布已暂停，需要产品负责人核对";

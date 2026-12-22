@@ -2,19 +2,74 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, slotState, unreadableVersion, versionOf,
+  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, shortTime, slotState, unreadableVersion,
+  versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
 import { readsEvidence, readDetails } from "./evidence.js";
 import { poolBaseForm } from "./gateway.js";
+import { pager } from "./pager.js";
 import { inEffect, routeProgress } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import {
   api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timestamp,
 } from "./workbench.js";
-import { pathCode } from "./ui.js";
+import { announce, pathCode } from "./ui.js";
 
 const routeWords = { done: "生效", waiting: "排队中", running: "进行中", failed: "没生效", replaced: "生效" };
+
+// The time of something, short, with the whole of it in its title.
+function when(value) {
+  const time = node("time", shortTime(value));
+  time.dateTime = value;
+  time.title = timestamp(value);
+  return time;
+}
+
+const inPanel = 8;
+let lists = 0;
+
+// pagedList is a list of a panel: beyond a page's worth it has a search box
+// and pages. words(item) is what the box looks in. draw(items) shows them; the
+// page and what was typed stay.
+export function pagedList({ label, noun = "个", placeholder, words, render }) {
+  const id = "paged-" + ++lists;
+  const element = node("div", "", "paged");
+  const search = node("input");
+  search.type = "search";
+  search.placeholder = placeholder;
+  search.setAttribute("aria-label", placeholder);
+  search.autocomplete = "off";
+  search.dataset.f = id + "-search";
+  const items = node("ul", "", "versions-list");
+  let all = [];
+  let index = 0;
+  const bar = pager({ id, label, resize() {}, to(next) {
+    index = next;
+    draw(all);
+    announce("第 " + (index + 1) + " 页");
+  } });
+  search.oninput = () => {
+    index = 0;
+    draw(all);
+  };
+  element.append(search, items, bar.element);
+
+  function draw(next) {
+    all = next;
+    const many = all.length > inPanel;
+    search.hidden = !many;
+    const text = many ? search.value.trim().toLowerCase() : "";
+    const found = all.filter(item => words(item).toLowerCase().includes(text));
+    index = Math.min(index, Math.max(0, Math.ceil(found.length / inPanel) - 1));
+    items.replaceChildren(...found.slice(index * inPanel, (index + 1) * inPanel).map(render));
+    if (!found.length) items.append(node("li", "没有符合的。", "mut"));
+    bar.draw({ index, size: inPanel, sizes: [inPanel], noun, total: found.length });
+    bar.element.hidden ||= !many;
+  }
+
+  return { element, draw };
+}
 
 export function detailPanels(context, find, { plans, importing }) {
   const contractButton = (productID, assetID) => {
@@ -143,33 +198,41 @@ export function detailPanels(context, find, { plans, importing }) {
       return list;
     }
 
-    function otherVersions(placement) {
-      const box = node("ul", "", "versions-list");
-      const served = placement.visibility === "ACTIVE" || isGateway ? placement.active_release_id : "";
-      if (releaseError) box.append(node("li", releaseError, "mut"));
-      else if (!releases) box.append(node("li", "正在读取版本…", "mut"));
-      else {
-        const others = releases.filter(release => release.release_id !== served);
-        if (!others.length) box.append(node("li", releases.length ? "只有这一个版本。" : "还没有版本。", "mut"));
-        for (const release of others.slice(0, 6)) {
-          const item = node("li");
-          const text = node("div");
-          text.append(node("strong", release.version, "mono"), node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
-          item.append(text);
-          const answer = canTake({ ...row.item, releases }, { releaseID: release.release_id }, dest, row.permissions, row.destinations,
-            Boolean(context.runs.at(assetID, dest.target_id)?.busy()));
-          if (answer.ok) {
-            const control = button(answer.back ? "退回" : "换上", "small");
-            control.dataset.f = "take-" + release.release_id;
-            control.setAttribute("aria-label", (answer.back ? "退回到 " : "换上 ") + release.version);
-            control.onclick = () => plans.openPlan(productID, assetID, { releaseID: release.release_id }, dest);
-            item.append(control);
-          }
-          box.append(item);
-        }
-        if (others.length > 6) box.append(node("li", "更早的版本在「看契约」里。", "mut"));
+    let others;
+    function takes(release) {
+      return canTake({ ...row.item, releases }, { releaseID: release.release_id }, dest, row.permissions, row.destinations,
+        Boolean(context.runs.at(assetID, dest.target_id)?.busy()));
+    }
+
+    function otherVersion(release) {
+      const item = node("li");
+      const text = node("div");
+      const by = node("p", release.prepared_by.subject + "，", "mut");
+      by.append(when(release.prepared_at));
+      text.append(node("strong", release.version, "mono"), by);
+      item.append(text);
+      const answer = takes(release);
+      if (answer.ok) {
+        const control = button(answer.back ? "退回" : "换上", "small");
+        control.dataset.f = "take-" + release.release_id;
+        control.setAttribute("aria-label", (answer.back ? "退回到 " : "换上 ") + release.version);
+        control.onclick = () => plans.openPlan(productID, assetID, { releaseID: release.release_id }, dest);
+        item.append(control);
       }
-      return box;
+      return item;
+    }
+
+    // The versions this place does not serve.
+    function otherVersions(placement) {
+      const served = placement.visibility === "ACTIVE" || isGateway ? placement.active_release_id : "";
+      const rest = releases?.filter(release => release.release_id !== served) || [];
+      const offers = rest.some(release => takes(release).ok);
+      const note = releaseError || (!releases ? "正在读取版本…"
+        : rest.length ? "" : releases.length ? "只有这一个版本。" : "还没有版本。");
+      if (note) return { offers, box: node("p", note, "mut") };
+      others ||= pagedList({ label: "版本", placeholder: "找版本号", words: release => release.version, render: otherVersion });
+      others.draw(rest);
+      return { offers, box: others.element };
     }
 
     const blocksHere = () => (row.item.blocks || []).filter(block => block.target_id === dest.target_id);
@@ -224,8 +287,10 @@ export function detailPanels(context, find, { plans, importing }) {
             const covering = found.filter(block => block.status === "BLOCK_ACTIVE" && (!block.api_asset_id || block.api_asset_id === assetID));
             holder.replaceChildren(...covering.map(block => {
               const box = node("div", "", "warn");
+              const by = node("p", block.created_by.subject + "，", "mut");
+              by.append(when(block.created_at));
               box.append(node("p", words.record + (block.release_id ? "了一个版本" : block.api_asset_id ? "了这个 API" : "了整个发布目标") +
-                "：" + block.reason), node("p", block.created_by.subject + "，" + timestamp(block.created_at), "mut"), reasoned({
+                "：" + block.reason), by, reasoned({
                 label: words.lift.one, submit: words.lift.submit, about: afterLifting(placement, block),
                 act: async reason => {
                   await api(blocksPath + "/" + segment(block.access_block_id) + "/clearance", { data: { reason } });
@@ -299,7 +364,9 @@ export function detailPanels(context, find, { plans, importing }) {
       line.append(node("span", state.text, state.state === "failed" ? "bad" : ""));
       now.append(line);
       if (placement.changed_at) {
-        now.append(node("p", (placement.changed_by?.subject || "") + " 在 " + timestamp(placement.changed_at) + " 操作", "mut"));
+        const changed = node("p", (placement.changed_by?.subject || "") + " 在 ", "mut");
+        changed.append(when(placement.changed_at), " 操作");
+        now.append(changed);
       }
       const parts = [now];
       if (placement.paused) {
@@ -365,9 +432,9 @@ export function detailPanels(context, find, { plans, importing }) {
         } else if (placement.visibility === "WITHDRAWN" && !placement.blocked && !placement.disabled) acts.append(restore(placement));
       }
       if (publishable(dest) && !placement.disabled && row.item.releases && (row.permissions.publisher || releases?.length)) {
-        const others = otherVersions(placement);
+        const rest = otherVersions(placement);
         // Only a list that offers something is a list to change from.
-        parts.push(section(others.querySelector("button") ? "换一个版本" : releaseID ? "其他版本" : "版本", others));
+        parts.push(section(rest.offers ? "换一个版本" : releaseID ? "其他版本" : "版本", rest.box));
       }
       acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
@@ -415,7 +482,7 @@ export function detailPanels(context, find, { plans, importing }) {
     if (!draft) return;
     const handle = context.openPanel({
       title: "草稿 " + draft.sequence,
-      subtitle: row.item.asset.display_name + "，" + timestamp(draft.createdAt) + " 导入", key: "draft:" + assetID,
+      subtitle: row.item.asset.display_name + "，" + shortTime(draft.createdAt) + " 导入", key: "draft:" + assetID,
     });
     const { signal } = handle;
     const evidence = readsEvidence(row.permissions.workspace, row.permissions.owner);
@@ -432,7 +499,7 @@ export function detailPanels(context, find, { plans, importing }) {
         if (!latest) return checks.replaceChildren(node("p", "还没有检查过。", "mut"));
         const detail = await api(path + "/check-runs/" + segment(latest.check_run_id), { signal });
         const summary = node("p");
-        summary.append(checkBadge(detail.check_run), " " + timestamp(detail.check_run.completed_at));
+        summary.append(checkBadge(detail.check_run), " ", when(detail.check_run.completed_at));
         const names = operationNames(productID, assetID, draft.revisionID);
         const all = readDetails("规则和发现", () => Promise.resolve(detail),
           value => checkDetail(value, Promise.resolve({ get: key => names.get(key)?.summary })), signal);
@@ -495,10 +562,9 @@ export function detailPanels(context, find, { plans, importing }) {
     handle.body.append(loading("正在读取版本…"));
     try {
       const releases = await readReleases(productID, assetID, handle.signal);
-      const box = node("ul", "", "versions-list");
       // Where the panel covers the board there is nothing to drag onto.
       const cover = matchMedia("(max-width: 40rem)");
-      for (const release of releases) {
+      const version = release => {
         const item = node("li");
         const text = node("div");
         let name = node("strong", release.version, "mono");
@@ -507,28 +573,29 @@ export function detailPanels(context, find, { plans, importing }) {
           name = node("button", release.version, "chip old");
           name.type = "button";
           Object.assign(name.dataset, { product: productID, asset: assetID, release: release.release_id, f: "versions-" + release.release_id });
-          const offer = () => {
-            if (cover.matches) delete name.dataset.drag;
-            else name.dataset.drag = "";
-            name.setAttribute("aria-label", release.version + "。回车选去向" + (cover.matches ? "" : "，空格拿起后可放到发布板的格子上"));
-          };
-          offer();
-          cover.addEventListener("change", offer, { signal: handle.signal });
+          if (!cover.matches) name.dataset.drag = "";
+          name.setAttribute("aria-label", release.version + "。回车选去向" + (cover.matches ? "" : "，空格拿起后可放到发布板的格子上"));
           name.setAttribute("aria-haspopup", "menu");
           name.onclick = () => choose(release.release_id, name, releases);
         }
-        text.append(name, node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
+        const by = node("p", release.prepared_by.subject + "，", "mut");
+        by.append(when(release.prepared_at));
+        text.append(name, by);
         item.append(text);
         if (row.permissions.publisher) {
           const control = button("发到…", "small");
+          control.dataset.f = "send-" + release.release_id;
           control.setAttribute("aria-haspopup", "menu");
           control.setAttribute("aria-label", "把 " + release.version + " 发到…");
           control.onclick = () => choose(release.release_id, control, releases);
           item.append(control);
         }
-        box.append(item);
-      }
-      handle.body.replaceChildren(box, contractButton(productID, assetID));
+        return item;
+      };
+      const versions = pagedList({ label: "版本", placeholder: "找版本号", words: release => release.version, render: version });
+      versions.draw(releases);
+      cover.addEventListener("change", () => versions.draw(releases), { signal: handle.signal });
+      handle.body.replaceChildren(versions.element, contractButton(productID, assetID));
     } catch (error) {
       if (!handle.signal.aborted) handle.body.replaceChildren(node("p", error.message, "notice error"));
     }

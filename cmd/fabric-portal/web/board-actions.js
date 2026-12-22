@@ -23,7 +23,15 @@ export function boardActions(context) {
   const plans = planPanels(context, find);
   const importing = importer(context, find, { onChange });
   const panels = detailPanels(context, find, { plans, importing });
-  context.openDraft = panels.openDraft;
+  // What opens about one API also turns the board to its row.
+  const revealing = open => (productID, assetID, ...rest) => {
+    context.reveal?.(productID, assetID);
+    return open(productID, assetID, ...rest);
+  };
+  const openDraft = revealing(panels.openDraft);
+  const openSlot = revealing(panels.openSlot);
+  const openPlan = revealing(plans.openPlan);
+  context.openDraft = openDraft;
 
   const running = (assetID, dest) => Boolean(context.runs.at(assetID, dest.target_id)?.busy());
 
@@ -39,6 +47,7 @@ export function boardActions(context) {
   // publishFrom publishes what there is to publish of an API: its draft,
   // else what the sandbox has that production has not, else its newest version.
   function publishFrom(productID, assetID) {
+    context.reveal?.(productID, assetID);
     const row = find(productID, assetID);
     if (!row) return;
     if (!row.permissions.publisher) return context.toast("发布需要发布人角色");
@@ -216,7 +225,7 @@ export function boardActions(context) {
   });
 
   return {
-    ...panels, ...plans, publishFrom, versionMenu, slotMenu, rowMenu, dragKind,
+    ...panels, ...plans, openDraft, openSlot, openPlan, publishFrom, versionMenu, slotMenu, rowMenu, dragKind,
     openVersions: (productID, assetID) => panels.openVersions(productID, assetID,
       (releaseID, anchor, releases) => versionMenu(productID, assetID, releaseID, anchor, releases)),
     importTo: importing.importTo,
