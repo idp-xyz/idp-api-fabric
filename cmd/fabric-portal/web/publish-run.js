@@ -4,6 +4,7 @@
 // that asking again after a lost answer changes nothing twice; the gateway is
 // read every second for half a minute and then every five, and not at all
 // while the page is not looked at.
+import { blockWords } from "./board-model.js";
 import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, stillMoving } from "./publish.js";
 
 const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOMPLETE"];
@@ -284,7 +285,7 @@ export function createRunner({
     let halt = "";
     slots.forEach((slot, index) => {
       const gateway = run.gateways[index];
-      const halted = Boolean(slot.paused) || slot.blocked;
+      const halted = Boolean(slot.paused);
       const progress = slot.routes.map(route => routeProgress(route, run.operations, run.releaseID, halted));
       routeSteps(run, gateway, slot.routes, progress);
       gateway.slot = slot;
@@ -292,7 +293,7 @@ export function createRunner({
       failed += progress.filter(item => item.state === "failed").length;
       moving += progress.filter(stillMoving).length;
       replaced ||= slot.active_release_id !== run.releaseID || progress.some(item => item.state === "replaced");
-      if (slot.blocked) halt = "访问阻断需要安全评审人解除。";
+      if (slot.blocked) halt = blockWords("GATEWAY_ROUTE").refusal + "。";
       else if (slot.paused) halt = "网关发布已暂停，需要产品负责人核对并恢复。";
     });
     run.done = done;

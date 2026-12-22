@@ -38,7 +38,29 @@ export function destinationsOf(destinations, asset, column) {
     (item.kind === "GATEWAY_ROUTE" ? item.api_asset_id === asset.api_asset_id : item.audience === column.audience));
 }
 
-export const assetDestinations = (destinations, asset) => columns(destinations).flatMap(column => destinationsOf(destinations, asset, column));
+// applies says that an asset can be in effect at a destination at all: an
+// external provider API is never in a partner or public portal.
+const applies = (asset, dest) => dest.kind === "GATEWAY_ROUTE" || dest.audience === "internal" || !external(asset);
+
+export const assetDestinations = (destinations, asset) => columns(destinations)
+  .flatMap(column => destinationsOf(destinations, asset, column)).filter(dest => applies(asset, dest));
+
+// A slot that holds or held a release.
+const holds = placement => Boolean(placement && (placement.active_release_id || placement.visibility === "WITHDRAWN"));
+const slotOf = (item, dest) => item.placements?.find(entry => entry.kind === dest.kind && entry.target_id === dest.target_id);
+
+// presentTo leaves out, of the destinations of one column, those whose
+// audience was removed where an asset has nothing and another takes its place.
+export const presentTo = (item, dests) => !dests.some(dest => !dest.disabled) ? dests
+  : dests.filter(dest => !dest.disabled || holds(slotOf(item, dest)));
+
+export const itemDestinations = (destinations, item) => columns(destinations)
+  .flatMap(column => presentTo(item, destinationsOf(destinations, item.asset, column))).filter(dest => applies(item.asset, dest));
+
+// offered leaves off the board a destination whose audience was removed and
+// where no API has anything.
+export const offered = (items, destinations) => destinations.filter(dest => !dest.disabled ||
+  items.some(item => holds(slotOf(item, dest))));
 
 // publishable says that the portal publishes an asset to a destination: the
 // gateway of an external provider API, and the internal portal of any.
@@ -49,7 +71,8 @@ export function destinationName(dest, all = []) {
   const twins = all.filter(item => item.kind === dest.kind && item.environment === dest.environment &&
     (dest.kind === "PORTAL" ? item.audience === dest.audience : item.api_asset_id === dest.api_asset_id));
   if (twins.length < 2) return label;
-  return label + "（" + (dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool + " / " + dest.gateway_key) + "）";
+  return label + "（" + (dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool + " / " + dest.gateway_key) +
+    (dest.disabled ? "，已停用" : "") + "）";
 }
 
 // targetName names one target where operators tell targets apart: the board's
@@ -62,14 +85,18 @@ export function targetName(target) {
 
 // placementOf is where an asset stands on a destination: an empty slot where
 // none is listed, or null where the caller cannot read slots.
+// It carries what stands on the destination whether or not there is a slot: an
+// access block of the whole asset there, and a removed audience.
 export function placementOf(item, dest) {
   if (!item.placements) return null;
-  return item.placements.find(entry => entry.kind === dest.kind && entry.target_id === dest.target_id) ||
+  const placement = slotOf(item, dest) ||
     { kind: dest.kind, target_id: dest.target_id, generation: 0, visibility: "EMPTY", blocked: false };
+  const whole = item.blocks?.some(block => block.target_id === dest.target_id && !block.release_id);
+  return whole || dest.disabled ? { ...placement, blocked: placement.blocked || Boolean(whole), disabled: Boolean(dest.disabled) } : placement;
 }
 
 // The release a placement hands out, or none.
-export const servedRelease = placement => placement &&
+export const servedRelease = placement => placement && !placement.disabled &&
   (placement.visibility === "ACTIVE" || placement.kind === "GATEWAY_ROUTE") ? placement.active_release_id || "" : "";
 
 // nothingServed says why a destination has no version in effect.
@@ -92,24 +119,65 @@ export function versionOf(item, releaseID, placement) {
     unreadableVersion;
 }
 
+// blockWords says what an access block does to a kind of destination. On a
+// portal it hides what is there; on a gateway it only stops Fabric handing
+// changes over, and what the gateway serves keeps being served (ADR-0009 §8).
+export function blockWords(kind) {
+  if (kind === "GATEWAY_ROUTE") {
+    const state = "已停止提交";
+    return {
+      state, heading: state, empty: "还没有版本，" + state,
+      refusal: "已停止向网关提交，需要安全评审人恢复", releaseRefusal: "这个版本在这里已停止向网关提交，需要安全评审人恢复",
+      some: "有版本在这里已停止提交", record: "停止提交",
+      standing: names => "在" + names + "已停止提交。",
+      stop: {
+        label: "停止向网关提交", submit: "确认停止提交",
+        about: () => "Fabric 不再把这个 API 的变更提交给网关，还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响。要立刻停流量，请在网关控制台撤销或封禁。",
+        done: name => "已停止向网关提交 " + name + "；网关上正在服务的流量不受影响",
+      },
+      lift: { label: "恢复提交", one: "解除这条停止", submit: "确认恢复提交", done: "已恢复向网关提交" },
+    };
+  }
+  const state = "已阻断访问";
+  return {
+    state, heading: "访问已阻断", empty: "还没有版本，" + state,
+    refusal: "被访问阻断，需要安全评审人解除", releaseRefusal: "这个版本在这里被访问阻断，需要安全评审人解除",
+    some: "有版本在这里被访问阻断", record: "阻断",
+    standing: names => "在" + names + "的发布被访问阻断。",
+    stop: {
+      label: "紧急停止访问", submit: "确认停止访问",
+      about: name => "这个发布目标上的 " + name + " 马上没人能打开。要由安全角色解除后，发布人再恢复。",
+      done: name => "已停止访问 " + name,
+    },
+    lift: { label: "恢复访问", one: "解除这条阻断", submit: "确认解除", done: "已解除阻断" },
+  };
+}
+
 // slotState says what a placement is doing: empty, withdrawn, live, busy or
 // failed, in words, and route by route for a gateway. A route counts as live
 // only once the gateway was read to hold the release ACTIVE.
 export function slotState(placement) {
   if (!placement) return { state: "unreadable", text: "读不到状态", bars: [] };
+  if (placement.disabled) {
+    return { state: "disabled", text: holds(placement) ? "受众已停用，没人能打开" : "受众已停用", bars: [] };
+  }
+  if (placement.blocked && !holds(placement)) {
+    return { state: "failed", text: blockWords(placement.kind).empty, bars: [], blocked: true };
+  }
   if (placement.visibility === "WITHDRAWN") {
-    return { state: "withdrawn", text: placement.blocked ? "已撤下，并且已阻断访问" : "已撤下", bars: [], blocked: placement.blocked };
+    return { state: "withdrawn", text: placement.blocked ? "已撤下，并且" + blockWords(placement.kind).state : "已撤下", bars: [], blocked: placement.blocked };
   }
   const release = placement.active_release_id;
   if (placement.kind === "PORTAL") {
-    if (placement.blocked) return { state: "failed", text: "已阻断访问", bars: [], blocked: true };
+    if (placement.blocked) return { state: "failed", text: blockWords(placement.kind).state, bars: [], blocked: true };
     if (placement.visibility !== "ACTIVE") return { state: "empty", text: "还没有发布", bars: [] };
     return { state: "live", text: "可以查看", bars: [] };
   }
   if (!release) {
     return placement.paused ? { state: "failed", text: "发布已暂停", bars: [] } : { state: "empty", text: "还没有发布", bars: [] };
   }
-  const halted = Boolean(placement.paused) || Boolean(placement.blocked);
+  // A block cancels what was not sent yet; what was sent is still being tried.
+  const halted = Boolean(placement.paused);
   const bars = (placement.routes || []).map(route => {
     if (inEffect(route.latest_submission, release)) return "done";
     const latest = route.latest_submission;
@@ -122,7 +190,7 @@ export function slotState(placement) {
   const known = bars.length > 0;
   let state = "live";
   let text = bars.length + " 条路由生效";
-  if (placement.blocked) [state, text] = ["failed", "已阻断"];
+  if (placement.blocked) [state, text] = ["failed", blockWords(placement.kind).state];
   else if (placement.paused) [state, text] = ["failed", "发布已暂停"];
   else if (known ? failed : placement.route_summary === "NEEDS_ATTENTION") [state, text] = ["failed", failed ? failed + " 条路由没生效" : "路由需要处理"];
   else if (known ? moving : placement.route_summary === "IN_PROGRESS") [state, text] = ["busy", "正在生效…"];
@@ -184,7 +252,7 @@ export function behind(item, destinations) {
   const sandbox = sandboxRelease(item, destinations);
   if (!sandbox) return false;
   return assetDestinations(destinations, item.asset).some(dest => {
-    if (dest.environment !== "production" || !publishable(dest)) return false;
+    if (dest.environment !== "production" || !publishable(dest) || dest.disabled) return false;
     const placement = placementOf(item, dest);
     if (!placement) return false;
     const served = servedRelease(placement);
@@ -193,7 +261,7 @@ export function behind(item, destinations) {
 }
 
 export const needsAttention = (item, destinations) => draftOf(item)?.check?.status === "FAIL" ||
-  assetDestinations(destinations, item.asset).some(dest => {
+  itemDestinations(destinations, item).some(dest => {
     const placement = placementOf(item, dest);
     return placement && slotState(placement).state === "failed";
   });
@@ -213,11 +281,21 @@ export function matches(item, text) {
 
 const pauseReason = "网关发布已暂停，需要产品负责人核对";
 
-// blockedBy says why a destination takes nothing now, or "".
-export function blockedBy(placement, running = false) {
+export const disabledReason = "这个文档的受众已经停用，发不到这里；受众配置在「设置」里";
+
+// blockedBy says why a destination takes a release of an asset (or, without
+// one, a draft) nothing now, or "". Everything that offers a destination asks
+// it. The blocks of the item say which release a block is of; a server that
+// gives none says only that a slot is blocked.
+export function blockedBy(item, dest, releaseID = "", running = false) {
+  if (dest.disabled) return disabledReason;
+  const placement = placementOf(item, dest);
   if (!placement) return "读不到它现在的状态";
   if (running) return "正在发布";
-  if (placement.blocked) return "被访问阻断，需要安全评审人解除";
+  if (item.blocks) {
+    const block = item.blocks.find(entry => entry.target_id === dest.target_id && (!entry.release_id || entry.release_id === releaseID));
+    if (block) return blockWords(dest.kind)[block.release_id ? "releaseRefusal" : "refusal"];
+  } else if (placement.blocked) return blockWords(dest.kind).refusal;
   if (placement.paused) return pauseReason;
   return "";
 }
@@ -229,9 +307,9 @@ export function canTake(item, held, dest, permissions, destinations, running = f
   if (!publishable(dest)) return { ok: false, text: "伙伴和公开文档不从门户发布" };
   if (!permissions.publisher) return { ok: false, text: "需要发布人角色" };
   if (held.draft && !permissions.author) return { ok: false, text: "发布草稿还需要作者角色" };
-  const placement = placementOf(item, dest);
-  const reason = blockedBy(placement, running);
+  const reason = blockedBy(item, dest, held.releaseID, running);
   if (reason) return { ok: false, text: reason };
+  const placement = placementOf(item, dest);
   const served = servedRelease(placement);
   if (!held.draft && served === held.releaseID) return { ok: false, text: "已经是这个版本" };
   const back = !held.draft && served && isOlder(item, held.releaseID, placement);
@@ -294,14 +372,15 @@ export const maxDestinations = 2;
 // and, with it, the others of its environment that need the same. Those of
 // another environment are listed and said to go separately.
 export function planDestinations(item, destinations, held, aimed, running = () => false) {
-  const all = assetDestinations(destinations, item.asset).filter(publishable);
+  const all = itemDestinations(destinations, item).filter(publishable);
   let chosen = 1;
   return all.map(dest => {
     const placement = placementOf(item, dest);
     const served = servedRelease(placement);
     let why = "";
     if (dest.environment !== aimed.environment) why = "要分开发布";
-    else why = blockedBy(placement, running(dest)) || (!held.draft && served === held.releaseID ? "已经是这个版本" : "");
+    else why = blockedBy(item, dest, held.releaseID, running(dest)) ||
+      (!held.draft && served === held.releaseID ? "已经是这个版本" : "");
     const target = dest.kind === aimed.kind && dest.target_id === aimed.target_id;
     let checked = target && !why;
     if (!target && !why && chosen < maxDestinations) {
@@ -346,7 +425,8 @@ export function inSandbox(item, destinations, releaseID) {
 export function baselineRevision(item, destinations, revisionID) {
   const [first] = columns(destinations);
   const served = assetDestinations(destinations, item.asset).filter(dest => dest.environment === first?.environment)
-    .map(dest => placementOf(item, dest)).filter(placement => placement?.revision_id && placement.revision_id !== revisionID);
+    .map(dest => placementOf(item, dest))
+    .filter(placement => placement?.revision_id && !placement.disabled && placement.revision_id !== revisionID);
   served.sort((a, b) => Date.parse(b.changed_at || 0) - Date.parse(a.changed_at || 0));
   return served[0]?.revision_id || "";
 }
@@ -361,12 +441,12 @@ export function batchPlan(kind, rows) {
   for (const { item, destinations, permissions, running = () => false } of rows) {
     const name = item.asset.display_name;
     const leave = why => skip.push({ name, why });
-    const of = assetDestinations(destinations, item.asset).filter(dest => dest.environment === kind && publishable(dest));
+    const of = itemDestinations(destinations, item).filter(dest => dest.environment === kind && publishable(dest));
     const draft = kind === "sandbox";
     // The destinations of an API that is taken which it is not sent to,
     // because they take nothing now.
-    const held = () => of.flatMap(dest => {
-      const why = blockedBy(placementOf(item, dest), running(dest));
+    const held = releaseID => of.flatMap(dest => {
+      const why = blockedBy(item, dest, releaseID, running(dest));
       return why ? [{ dest, why }] : [];
     });
     if (!permissions.publisher) leave("需要发布人角色");
@@ -374,26 +454,28 @@ export function batchPlan(kind, rows) {
     else if (!of.length) leave("没有" + environmentName(kind) + "去向");
     else if (draft) {
       const revision = draftOf(item);
-      const open = of.filter(dest => !blockedBy(placementOf(item, dest), running(dest))).slice(0, maxDestinations);
+      const open = of.filter(dest => !blockedBy(item, dest, "", running(dest))).slice(0, maxDestinations);
       if (!revision) leave("没有新草稿");
       else if (revision.check?.status === "FAIL") leave("草稿的检查没通过");
-      else if (!open.length) leave(blockedBy(placementOf(item, of[0]), running(of[0])));
-      else take.push({ item, held: { assetID: item.asset.api_asset_id, draft: true }, revisionID: revision.revisionID, dests: open, unsent: held() });
+      else if (!open.length) leave(blockedBy(item, of[0], "", running(of[0])));
+      else take.push({ item, held: { assetID: item.asset.api_asset_id, draft: true }, revisionID: revision.revisionID, dests: open, unsent: held("") });
     } else {
       const sandbox = sandboxRelease(item, destinations);
+      // An empty slot has nothing that could be on its way, also a blocked one.
       const troubled = assetDestinations(destinations, item.asset).some(dest => dest.environment === "sandbox" &&
-        ["failed", "busy"].includes(slotState(placementOf(item, dest)).state));
+        placementOf(item, dest)?.active_release_id && ["failed", "busy"].includes(slotState(placementOf(item, dest)).state));
       if (!sandbox) leave("沙箱还没有版本");
       else if (troubled) leave("沙箱还有没生效或正在生效的内容");
       else {
         const releaseID = sandbox.active_release_id;
         const open = of.filter(dest => {
           const placement = placementOf(item, dest);
-          return !blockedBy(placement, running(dest)) && servedRelease(placement) !== releaseID &&
+          return !blockedBy(item, dest, releaseID, running(dest)) && servedRelease(placement) !== releaseID &&
             !(servedRelease(placement) && older(item, sandbox, placement));
         }).slice(0, maxDestinations);
-        if (!open.length) leave("生产已经是最新，或现在不能发");
-        else take.push({ item, held: { assetID: item.asset.api_asset_id, releaseID }, version: versionOf(item, releaseID, sandbox), dests: open, unsent: held() });
+        const closed = held(releaseID);
+        if (!open.length) leave(closed.length === of.length ? closed[0].why : "生产已经是最新，或现在不能发");
+        else take.push({ item, held: { assetID: item.asset.api_asset_id, releaseID }, version: versionOf(item, releaseID, sandbox), dests: open, unsent: closed });
       }
     }
   }

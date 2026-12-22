@@ -177,7 +177,7 @@ function create(context) {
     if (dest && publishable(dest)) {
       const placement = placementOf(found.entry, dest);
       const roles = context.roles(item.product.product_id, item.workspace_id);
-      if (roles.publisher && !blockedBy(placement) && canGoBack(item, list, servedRelease(placement))) {
+      if (roles.publisher && !blockedBy(found.entry, dest, found.entry.releases?.find(release => release.version === item.previous_version)?.release_id) && canGoBack(item, list, servedRelease(placement))) {
         act("退回到此前的 " + item.previous_version, control => goBack(item, control), item.asset_name + "，" + destinationName(dest, found.state.destinations));
       }
     }

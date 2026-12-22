@@ -220,7 +220,7 @@ export function technical(page, entry, signal) {
         ? " · 修订 #" + page.revisions.find(one => one.revision_id === item.revision_id).revision_sequence : "");
       targets.append(publicationPanel({
         product: productID, productName: page.productName, asset, releases: page.releases, publisher: permissions.publisher, signal,
-        describe, onSlotsChanged: slots(slot => slot.publication_target_id),
+        removed: context.board.product(productID)?.removed || [], describe, onSlotsChanged: slots(slot => slot.publication_target_id),
       }).element);
       if (asset.origin === "EXTERNAL_PROVIDER") {
         targets.append(gatewayPanel({

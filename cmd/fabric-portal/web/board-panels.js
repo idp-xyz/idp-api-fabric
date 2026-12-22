@@ -2,7 +2,7 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, canTake, destinationName, draftOf, placementOf, publishable, releaseName, slotState, unreadableVersion, versionOf,
+  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, releaseName, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
 import { readsEvidence, readDetails } from "./evidence.js";
@@ -118,7 +118,7 @@ export function detailPanels(context, find, { plans, importing }) {
 
     function routes(placement) {
       const list = node("ul", "", "routes");
-      const halted = Boolean(placement.paused) || placement.blocked;
+      const halted = Boolean(placement.paused);
       for (const route of placement.routes || []) {
         const latest = route.latest_submission;
         const progress = inEffect(latest, placement.active_release_id) ? { state: "done" }
@@ -168,26 +168,42 @@ export function detailPanels(context, find, { plans, importing }) {
       return box;
     }
 
-    // What the security roles do with a portal target, through the access
+    const blocksHere = () => (row.item.blocks || []).filter(block => block.target_id === dest.target_id);
+
+    // What is left for the publisher once a block is lifted. A gateway route
+    // target needs no withdrawal first (F05 §6.17), and nothing that was
+    // cancelled is handed over by itself.
+    function afterLifting(placement, block) {
+      if (!isGateway) {
+        return placement.active_release_id && (!block.release_id || block.release_id === placement.active_release_id)
+          ? "请先让发布人撤下受影响的内容；解除后由发布人单独恢复。" : "解除后这里可以照常发布。";
+      }
+      const release = placement.active_release_id;
+      return release && (placement.routes || []).some(route => !inEffect(route.latest_submission, release))
+        ? "解除后，没送到网关的路由不会自动补上，要由发布人重试或发布新版本。" : "解除后这里可以照常发布。";
+    }
+
+    // What the security roles do with a target, through the access
     // blocks (CR-0004).
     function accessControl(placement) {
       const parts = [];
+      const words = blockWords(dest.kind);
       const blocksPath = productPath(productID) + "/publication-targets/" + segment(dest.target_id) + "/access-blocks";
       if (row.permissions.securityAdmin && !placement.blocked) {
         parts.push(reasoned({
-          label: "紧急停止访问", className: "red", submit: "确认停止访问", submitClass: "red",
-          about: "这个发布目标上的 " + row.item.asset.display_name + " 马上没人能打开。要由安全角色解除后，发布人再恢复。",
+          label: words.stop.label, className: "red", submit: words.stop.submit, submitClass: "red",
+          about: words.stop.about(row.item.asset.display_name),
           act: async reason => {
             await api(blocksPath, { data: { api_asset_id: assetID, reason } });
-            context.toast("已停止访问 " + row.item.asset.display_name);
+            context.toast(words.stop.done(row.item.asset.display_name));
             await context.board.refresh(productID);
             openSlot(productID, assetID, dest);
           },
         }));
       }
-      if (row.permissions.securityReviewer && placement.blocked) {
+      if (row.permissions.securityReviewer && (placement.blocked || blocksHere().length)) {
         const holder = node("div", "", "sec");
-        const open = button("恢复访问");
+        const open = button(words.lift.label);
         open.onclick = async () => {
           open.disabled = true;
           holder.append(loading("正在读取阻断记录…"));
@@ -203,12 +219,12 @@ export function detailPanels(context, find, { plans, importing }) {
             const covering = found.filter(block => block.status === "BLOCK_ACTIVE" && (!block.api_asset_id || block.api_asset_id === assetID));
             holder.replaceChildren(...covering.map(block => {
               const box = node("div", "", "warn");
-              box.append(node("p", (block.release_id ? "阻断了一个版本" : block.api_asset_id ? "阻断了这个 API" : "阻断了整个发布目标") +
+              box.append(node("p", words.record + (block.release_id ? "了一个版本" : block.api_asset_id ? "了这个 API" : "了整个发布目标") +
                 "：" + block.reason), node("p", block.created_by.subject + "，" + timestamp(block.created_at), "mut"), reasoned({
-                label: "解除这条阻断", submit: "确认解除", about: "请先让发布人撤下受影响的内容；解除后由发布人单独恢复。",
+                label: words.lift.one, submit: words.lift.submit, about: afterLifting(placement, block),
                 act: async reason => {
                   await api(blocksPath + "/" + segment(block.access_block_id) + "/clearance", { data: { reason } });
-                  context.toast("已解除阻断");
+                  context.toast(words.lift.done);
                   await context.board.refresh(productID);
                   openSlot(productID, assetID, dest);
                 },
@@ -239,6 +255,8 @@ export function detailPanels(context, find, { plans, importing }) {
             releaseID = items.findLast(item => item.action === "WITHDRAW")?.previous_release_id;
           }
           if (!releaseID) throw new Error("找不到撤下的是哪个版本，请从下面选一个版本换上。");
+          const barred = blockedBy(row.item, dest, releaseID);
+          if (barred) throw new Error(barred);
           await operate("恢复", { action: "RESTORE", release_id: releaseID, expected_generation: placement.generation, reason }, releaseID);
         },
       });
@@ -277,10 +295,27 @@ export function detailPanels(context, find, { plans, importing }) {
         warn.append(node("strong", "网关发布已暂停"), node("p", "需要产品负责人向网关负责人核实后恢复。在「看契约」的技术详情里操作。"));
         parts.push(warn);
       }
+      if (placement.disabled) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "受众已停用"), node("p", "这个文档的受众配置已经移除：发不到这里，发布过的内容没人能打开。受众配置在「设置」里。"));
+        parts.push(warn);
+      }
+      // The blocks of one release each, where the slot itself is not blocked.
+      const barred = placement.blocked ? [] : blocksHere();
+      if (barred.length) {
+        const warn = node("div", "", "warn");
+        // The security roles are told no versions.
+        const named = barred.map(block => versionOf({ ...row.item, releases }, block.release_id));
+        warn.append(node("strong", blockWords(dest.kind).some), node("p", (named.includes(unreadableVersion)
+          ? "被阻断的版本" : "版本 " + named.join("、")) + "换不上去，需要安全评审人解除。"));
+        parts.push(warn);
+      }
       if (placement.blocked) {
         const warn = node("div", "", "warn");
-        warn.append(node("strong", "访问已阻断"), node("p", isGateway
-          ? "阻断只让 Fabric 不再提交，网关上的流量不受影响。" : placement.visibility === "WITHDRAWN"
+        warn.append(node("strong", blockWords(dest.kind).heading), node("p", isGateway
+          ? "Fabric 不再把这个 API 的变更提交给网关；网关上正在服务的流量不受影响。要立刻停流量，请在网关控制台撤销或封禁。"
+          : !placement.active_release_id && placement.visibility !== "WITHDRAWN"
+          ? "这里什么都发不进来，要等安全评审人解除阻断。" : placement.visibility === "WITHDRAWN"
           ? "等安全评审人解除阻断，之后由发布人恢复。" : "这份内容现在没人能打开。发布人先撤下它，安全评审人才能解除。"));
         parts.push(warn);
       }
@@ -293,7 +328,7 @@ export function detailPanels(context, find, { plans, importing }) {
           const see = button("看进度", "go wide");
           see.onclick = () => plans.openRun(run);
           parts.push(see);
-        } else if (row.permissions.publisher && !placement.paused && !placement.blocked) {
+        } else if (row.permissions.publisher && !blockedBy(row.item, dest, releaseID)) {
           if (missing) {
             const retry = button("重试这 " + missing + " 条", "go", "refresh");
             retry.dataset.f = "retry";
@@ -315,10 +350,10 @@ export function detailPanels(context, find, { plans, importing }) {
             label: "撤下", submit: "确认撤下", about: "撤下后这里不再提供这份文档。可以再恢复。",
             act: reason => operate("撤下", { action: "WITHDRAW", expected_generation: placement.generation, reason }, releaseID, version),
           }));
-        } else if (placement.visibility === "WITHDRAWN" && !placement.blocked) acts.append(restore(placement));
+        } else if (placement.visibility === "WITHDRAWN" && !placement.blocked && !placement.disabled) acts.append(restore(placement));
       }
-      if (publishable(dest) && row.item.releases && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
-      if (!isGateway) acts.append(...accessControl(placement));
+      if (publishable(dest) && !placement.disabled && row.item.releases && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
+      acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
       parts.push(acts);
       const technical = node("details", "", "technical");

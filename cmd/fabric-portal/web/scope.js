@@ -141,6 +141,11 @@ function createScope(context) {
       if (!securityAdmin && !securityReviewer) return null;
       productPanels.blocks ||= accessBlockPanel({
         product, productName: productName(), canBlock: securityAdmin, canClear: securityReviewer, signal: productPanels.controller.signal,
+        // The board knows which targets lost their audience.
+        removed: async () => {
+          if (!context.board.product(product)?.read) await context.board.refresh(product);
+          return context.board.product(product)?.removed || [];
+        },
       });
       return productPanels.blocks;
     },

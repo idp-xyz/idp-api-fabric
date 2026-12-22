@@ -97,7 +97,7 @@ export function routeProgress(route, operations, releaseID, stopped = false) {
   if (latest.status === "STOPPED") return failed("网关的答复表明提交的内容有误，需要工程师查看。", latest.last_error);
   if (latest.status === "UNSENT_SUPERSEDED") {
     return route.in_effect_release_id === releaseID ? { state: "done", label: "完成" }
-      : failed("交给网关之前就被取消了（可能有访问阻断）。");
+      : failed("交给网关之前就被取消了（可能是安全管理员停止了提交）。");
   }
   if (inEffect(latest, releaseID)) return { state: "done", label: "完成" };
   const state = latest.gateway_state;
@@ -127,7 +127,7 @@ export function refusalWords(code, { version = "" } = {}) {
     AUDIENCE_CONFIG_NOT_FOUND: ["这个文档门户的受众已经停用", "发不到这里。请产品负责人在「设置」里核对受众配置。"],
     PUBLICATION_TARGET_NOT_FOUND: ["这个文档门户不接受发布了", "它的受众配置可能已经停用。请产品负责人在「设置」里核对。"],
     PUBLICATION_TARGET_UNAVAILABLE: ["这个文档门户不接受发布了", "它的受众配置可能已经停用。请产品负责人在「设置」里核对。"],
-    PUBLICATION_BLOCKED: ["访问阻断拦住了这次发布", "需要安全评审人解除阻断后才能发布。"],
+    PUBLICATION_BLOCKED: ["阻断拦住了这次发布", "需要安全评审人解除阻断后才能发布。"],
     ROUTE_NOT_IN_RELEASE: ["这份契约缺少网关要用的接口", "网关登记的某个接口在这份契约里找不到。把它补回契约重新导入，或请产品负责人核对网关登记的路由。"],
     RELEASE_ALREADY_ACTIVE: ["这些地方已经是这个版本了", "没有要提交的内容。要让网关按现在的设置重新生成路由，请点开网关那一格，选「重新下发」。"],
     PRODUCT_NOT_ACTIVE: ["产品已暂停", "暂停期间不能发布。请联系产品负责人。"],

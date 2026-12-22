@@ -2,7 +2,7 @@
 // palette: every way ends in the same few panels. It also says, by toast,
 // what became of a publication whose panel is closed.
 import {
-  assetDestinations, behind, canTake, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
+  behind, blockedBy, canTake, itemDestinations, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
 } from "./board-model.js";
 import { detailPanels } from "./board-panels.js";
 import { importer } from "./import-drop.js";
@@ -28,7 +28,7 @@ export function boardActions(context) {
   const running = (assetID, dest) => Boolean(context.runs.at(assetID, dest.target_id)?.busy());
 
   // The destinations something held can go to now.
-  const targets = (row, held) => assetDestinations(row.destinations, row.item.asset).filter(publishable)
+  const targets = (row, held) => itemDestinations(row.destinations, row.item).filter(publishable)
     .map(dest => ({ dest, answer: canTake(row.item, held, dest, row.permissions, row.destinations, running(row.item.asset.api_asset_id, dest)) }));
 
   const newestDraft = row => {
@@ -87,14 +87,14 @@ export function boardActions(context) {
         items.push({ label: "把 " + versionOf(row.item, releaseID, placement) + " 发到" + destinationName(entry.dest, row.destinations),
           icon: "publish", run: () => plans.openPlan(productID, assetID, { assetID, releaseID }, entry.dest) });
       }
-      if (dest.kind === "GATEWAY_ROUTE" && !placement.paused && !placement.blocked) {
+      if (dest.kind === "GATEWAY_ROUTE" && !blockedBy(row.item, dest, releaseID)) {
         items.push({ label: "重新下发", icon: "refresh", run: () => panels.openSlot(productID, assetID, dest, { redeliver: true }) });
       }
       if (dest.kind === "PORTAL" && placement.visibility === "ACTIVE") {
         items.push({ label: "撤下", icon: "stop", run: () => panels.openSlot(productID, assetID, dest, { mode: "撤下" }) });
       }
     }
-    if (dest.kind === "PORTAL" && placement?.visibility === "WITHDRAWN" && row.permissions.publisher) {
+    if (dest.kind === "PORTAL" && placement?.visibility === "WITHDRAWN" && !placement.blocked && !dest.disabled && row.permissions.publisher) {
       items.push({ label: "恢复", icon: "history", run: () => panels.openSlot(productID, assetID, dest, { mode: "恢复" }) });
     }
     items.push({ label: "查看这里", icon: "open", run: () => panels.openSlot(productID, assetID, dest) }, contractItem(productID, assetID));

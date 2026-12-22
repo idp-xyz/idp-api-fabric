@@ -16,7 +16,7 @@ function blockScope(block) {
 // targets: a security admin blocks a target, an asset on it or one release,
 // and a security reviewer clears the block, who may be the one who placed it
 // (CR-0004). It reads nothing until it is first shown.
-export function accessBlockPanel({ product, productName, canBlock, canClear, signal }) {
+export function accessBlockPanel({ product, productName, canBlock, canClear, signal, removed = async () => [] }) {
   const targetPath = productPath(product) + "/publication-targets";
   const panel = node("section", "", "access-blocks");
   const heading = node("h2", "访问阻断与解除", "visually-hidden");
@@ -212,8 +212,9 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
       const selected = target.value;
       note("正在读取发布目标…");
       targets = await list(targetPath, signal);
-      fill(target, targets, "publication_target_id",
-        targetName, "请选择目标");
+      const gone = await removed();
+      fill(target, targets, "publication_target_id", item => targetName(item) +
+        (gone.includes(item.publication_target_id) ? "，受众已停用" : ""), "请选择目标");
       if (targets.some(item => item.publication_target_id === selected)) target.value = selected;
       await readPage(false);
       if (!target.value) note(targets.length ? "" : "此产品尚未登记发布目标。");

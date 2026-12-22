@@ -152,7 +152,8 @@ function create(context) {
       item.append(text, see);
       items.append(item);
     }
-    if (!column.there.length) items.append(node("li", "这里还没有发布任何 API。", "mut"));
+    if (column.disabled) handle.body.append(node("p", "这个文档的受众已经停用：发不到这里，发布过的内容没人能打开。", "mut"));
+    else if (!column.there.length) items.append(node("li", "这里还没有发布任何 API。", "mut"));
     if (!column.publishable) handle.body.append(node("p", "伙伴和公开文档不从门户发布。", "mut"));
     handle.body.append(items);
   }
@@ -252,7 +253,8 @@ function create(context) {
 
   function destinationItem(productID, column) {
     const item = node("li");
-    const sub = column.apis + " 个 API" + (column.bad ? "，" + column.bad + " 个有问题" : column.apis ? "，全部正常" : "");
+    const sub = column.disabled ? "受众已停用，没人能打开"
+      : column.apis + " 个 API" + (column.bad ? "，" + column.bad + " 个有问题" : column.apis ? "，全部正常" : "");
     const control = box("button", column.node, column.name, sub, column.bad > 0);
     control.classList.add("map-dest");
     control.dataset.drop = "";

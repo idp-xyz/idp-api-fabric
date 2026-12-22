@@ -10,7 +10,7 @@ const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已
 // or restore its releases there. Slots on other targets are only listed.
 // Without the asset's releases it reads them itself.
 export function publicationPanel({
-  product, productName, asset, releases: known, publisher, signal, describe = item => item.version,
+  product, productName, asset, releases: known, publisher, signal, removed = [], describe = item => item.version,
   onSlotsChanged = () => {}, onReleasesRefreshed = () => {},
 }) {
   const root = productPath(product);
@@ -64,6 +64,11 @@ export function publicationPanel({
     const reason = node("input");
     reason.maxLength = 500;
     const apply = node("button", "执行发布操作", "primary");
+    // The audience was removed: the server still takes a withdrawal only.
+    const gone = removed.includes(target.publication_target_id);
+    if (gone) {
+      for (const option of [...action.options]) if (option.value !== "WITHDRAW") option.remove();
+    }
     apply.type = "submit";
     const slotDetails = node("div");
     const slotPath = root + "/publication-targets/" + segment(target.publication_target_id) +
@@ -82,7 +87,8 @@ export function publicationPanel({
     const operationForm = node("form", "", "form operation-form");
     operationForm.append(field("操作", action, "publication-action" + suffix), releaseField, reasonField, apply);
     operationForm.hidden = !publisher;
-    box.append(status, slotDetails, download, operationForm, history);
+    box.append(status, ...gone ? [node("p", "受众已停用：发不到这里，发布过的内容没人能打开。", "hint")] : [],
+      slotDetails, download, operationForm, history);
 
     let working = false;
     let slot = null;
@@ -130,10 +136,11 @@ export function publicationPanel({
 
     function showSlot() {
       slotDetails.replaceChildren();
-      download.hidden = slot?.visibility !== "ACTIVE" || slot.blocked;
+      download.hidden = gone || slot?.visibility !== "ACTIVE" || slot.blocked;
       if (!slot) return;
       slotDetails.append(facts([
-        ["槽位状态", badge(slot.visibility, visibility[slot.visibility] || slot.visibility)],
+        ["槽位状态", gone && slot.visibility === "ACTIVE" ? "受众已停用"
+          : badge(slot.visibility, visibility[slot.visibility] || slot.visibility)],
         ["槽位代数", String(slot.generation)],
         ["当前 Release", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
         ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],

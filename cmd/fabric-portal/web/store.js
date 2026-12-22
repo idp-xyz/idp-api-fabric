@@ -3,6 +3,7 @@
 // read again. One store serves every view.
 import { readsProduct } from "./access.js";
 import { pooled } from "./pool.js";
+import { offered } from "./board-model.js";
 import { productPath, segment } from "./workbench.js";
 
 // readBoard reads every page of one product's board.
@@ -19,7 +20,8 @@ export async function readBoard(api, productID, signal) {
     if (token && seen.has(token)) throw new Error("列表分页无法继续，请刷新后重试。");
     seen.add(token);
   } while (token);
-  return { items, destinations: [...destinations.values()] };
+  const all = [...destinations.values()];
+  return { items, destinations: offered(items, all), removed: all.filter(item => item.disabled).map(item => item.target_id) };
 }
 
 export function boardStore({ api, context }) {

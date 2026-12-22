@@ -2,7 +2,7 @@
 // their versions, the destinations, the lines between them and what a line
 // leads to. Tested by testdata/views_test.mjs.
 import {
-  assetDestinations, behind, canTake, columns, destinationsOf, draftOf, matches, needsAttention, placementOf, publishable,
+  behind, canTake, columns, destinationsOf, draftOf, itemDestinations, matches, needsAttention, placementOf, presentTo, publishable,
   servedRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 
@@ -24,7 +24,7 @@ const versionLabel = (item, releaseID, placement) => {
 
 function apiOf(item, destinations, open) {
   const id = item.asset.api_asset_id;
-  const places = assetDestinations(destinations, item.asset).map(dest => {
+  const places = itemDestinations(destinations, item).map(dest => {
     const placement = placementOf(item, dest);
     const state = slotState(placement);
     return { dest, key: columnKey(dest), placement, state, releaseID: servedRelease(placement), bad: state.state === "failed" };
@@ -88,6 +88,8 @@ export function mapGraph({ items, destinations }, { query = "", all = false, ope
       apis: new Set(there.map(entry => entry.item.asset.api_asset_id)).size,
       bad: new Set(there.filter(entry => entry.state.state === "failed").map(entry => entry.item.asset.api_asset_id)).size,
       publishable: column.kind === "GATEWAY_ROUTE" || column.audience === "internal",
+      disabled: column.kind === "PORTAL" && destinations.filter(dest => dest.kind === "PORTAL" &&
+        dest.environment === column.environment && dest.audience === column.audience).every(dest => dest.disabled),
     };
   });
   const edges = [];
@@ -128,7 +130,7 @@ export function related(edges, start) {
 // takers answers what dropping something held on a destination node does: the
 // API's own targets of that column, each with what canTake says of it.
 export function takers(item, held, column, permissions, destinations, running = () => false) {
-  return destinationsOf(destinations, item.asset, column).filter(publishable)
+  return presentTo(item, destinationsOf(destinations, item.asset, column)).filter(publishable)
     .map(dest => ({ dest, answer: canTake(item, held, dest, permissions, destinations, running(dest)) }));
 }
 

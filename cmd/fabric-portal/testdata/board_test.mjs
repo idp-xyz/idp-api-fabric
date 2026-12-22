@@ -11,6 +11,7 @@ import {
   restores,
   targetName,
   releaseName,
+  blockedBy, blockWords, itemDestinations, offered, sandboxRelease, destinationName,
   baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, nothingServed, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
@@ -342,4 +343,71 @@ test("a contract that points at another file is told what to upload and what to 
     /第 415 行，.*没有一起上传。.*一起上传.*整个文件夹/);
   assert.match(describeSourceFault({ code: "reference_base_unsupported", file: "a.schema.json", line: 3 }),
     /a\.schema\.json 第 3 行，.*\$id.*副本里删掉这一行/);
+});
+
+test("a removed audience takes nothing, serves nothing and is left out where empty", () => {
+  const off = { ...portal("sandbox"), disabled: true };
+  const held = item([at(off, "r2")], { blocks: [] });
+  assert.match(canTake(held, { releaseID: "r1" }, off, all, [off]).text, /受众已经停用.*设置/);
+  assert.equal(canTake(held, { draft: true }, off, all, [off]).ok, false);
+  assert.equal(slotState(placementOf(held, off)).text, "受众已停用，没人能打开");
+  assert.equal(sandboxRelease(held, [off]), null);
+  assert.equal(baselineRevision(held, [off], "v3"), "");
+  const production = { ...portal("production"), disabled: true };
+  assert.equal(behind(item([at(gateway("sandbox"), "r2")]), [gateway("sandbox"), production]), false);
+  assert.equal(needsAttention(held, [off]), false);
+  assert.deepEqual(offered([item([])], [off, gateway("sandbox")]).map(dest => dest.kind), ["GATEWAY_ROUTE"]);
+  assert.equal(offered([held], [off]).length, 1);
+});
+
+test("an audience added again is told apart, and the new target is the one offered", () => {
+  const off = { ...portal("sandbox"), portal_key: "old", disabled: true };
+  const on = { ...portal("sandbox"), target_id: "new", portal_key: "new" };
+  assert.equal(destinationName(off, [off, on]), "沙箱文档（old，已停用）");
+  assert.equal(destinationName(on, [off, on]), "沙箱文档（new）");
+  assert.deepEqual(itemDestinations([off, on], item([])).map(dest => dest.target_id), ["new"]);
+  assert.equal(itemDestinations([off, on], item([at(off, "r1")])).length, 2);
+  const plan = planDestinations(item([at(off, "r1")]), [off, on], { releaseID: "r2" }, on);
+  assert.deepEqual(plan.filter(choice => choice.checked).map(choice => choice.dest.target_id), ["new"]);
+});
+
+test("an access block stops what it covers, also on an empty slot", () => {
+  const dest = portal("sandbox");
+  const whole = item([], { blocks: [{ target_id: dest.target_id }] });
+  assert.match(blockedBy(whole, dest, ""), /访问阻断.*安全评审人/);
+  assert.equal(slotState(placementOf(whole, dest)).text, "还没有版本，已阻断访问");
+  assert.equal(needsAttention(whole, [dest]), true);
+  assert.equal(planDestinations(whole, [dest], { releaseID: "r1" }, dest)[0].disabled, true);
+  assert.deepEqual(batchPlan("sandbox", [{ item: whole, destinations: [dest], permissions: all }]).skip.map(one => one.why),
+    ["被访问阻断，需要安全评审人解除"]);
+  const one = item([at(dest, "r2")], { blocks: [{ target_id: dest.target_id, release_id: "r1" }] });
+  assert.match(blockedBy(one, dest, "r1"), /这个版本/);
+  assert.equal(blockedBy(one, dest, "r2"), "");
+  assert.equal(blockedBy(one, dest, ""), "");
+  // A server without blocks says only that the slot is blocked.
+  assert.match(blockedBy(item([at(dest, "r2", { blocked: true })]), dest, "r1"), /访问阻断/);
+  // A partner portal never takes an external provider API: a block there is nothing to do.
+  const partner = portal("sandbox", "partner");
+  assert.equal(needsAttention(item([], { blocks: [{ target_id: partner.target_id }] }), [partner]), false);
+});
+
+test("a block is said as what it does: access on a portal, submissions on a gateway", () => {
+  const dest = gateway("sandbox");
+  const page = portal("sandbox");
+  const blocks = [{ target_id: dest.target_id }, { target_id: page.target_id }];
+  assert.equal(slotState(placementOf(item([], { blocks }), dest)).text, "还没有版本，已停止提交");
+  assert.equal(slotState(placementOf(item([], { blocks }), page)).text, "还没有版本，已阻断访问");
+  assert.equal(slotState(at(dest, "r1", { blocked: true })).text, "已停止提交");
+  assert.equal(slotState(at(page, "r1", { blocked: true })).text, "已阻断访问");
+  assert.equal(blockedBy(item([], { blocks }), dest), "已停止向网关提交，需要安全评审人恢复");
+  assert.equal(blockedBy(item([], { blocks }), page), "被访问阻断，需要安全评审人解除");
+  const one = item([], { blocks: [{ target_id: dest.target_id, release_id: "r1" }] });
+  assert.match(blockedBy(one, dest, "r1"), /这个版本.*停止向网关提交/);
+  for (const text of Object.values(blockWords("GATEWAY_ROUTE")).filter(value => typeof value === "string")) {
+    assert.doesNotMatch(text, /访问/);
+  }
+  assert.equal(blockWords("GATEWAY_ROUTE").stop.label, "停止向网关提交");
+  assert.match(blockWords("GATEWAY_ROUTE").stop.about("A"), /还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响/);
+  assert.equal(blockWords("GATEWAY_ROUTE").lift.label, "恢复提交");
+  assert.equal(blockWords("PORTAL").stop.label, "紧急停止访问");
 });

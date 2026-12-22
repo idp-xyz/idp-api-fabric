@@ -1,4 +1,5 @@
 import { targetName } from "./board-model.js";
+import { blockWords } from "./board-model.js";
 import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timestamp } from "./workbench.js";
 
 // Fabric's words for how far a route was handed to the gateway. The
@@ -229,7 +230,7 @@ export function gatewayPanel({
         ["槽位代数", String(slot.generation)],
         ["Fabric 记的池代次", String(target.gateway_generation)],
         ["暂停", slot.paused ? badge("PAUSED", pauses[slot.paused] || slot.paused) : "否"],
-        ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],
+        ["提交阻断", slot.blocked ? badge("BLOCKED", blockWords("GATEWAY_ROUTE").state) : "无"],
         ["目标引用", node("code", target.gateway_target_ref)],
       ], "facts grid"));
       const table = node("table", "", "data gateway-route-table");

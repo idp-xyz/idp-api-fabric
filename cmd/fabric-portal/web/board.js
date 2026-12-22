@@ -5,8 +5,8 @@
 import { readsProduct } from "./access.js";
 import { boardActions } from "./board-actions.js";
 import {
-  assetDestinations, batchKinds, behind, canTake, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
-  filters, matches, needsAttention, placementOf, publishable, sandboxRelease, slotState, unreadableVersion, versionOf,
+  batchKinds, behind, blockedBy, canTake, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
+  filters, itemDestinations, matches, needsAttention, placementOf, presentTo, publishable, sandboxRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 import { droppedFiles, hasFiles } from "./import-drop.js";
 import { button, icon, node } from "./workbench.js";
@@ -49,14 +49,15 @@ function setup(context) {
       }
       if (!permissions.publisher) continue;
       const sandbox = sandboxRelease(item, destinations);
-      const production = assetDestinations(destinations, asset).find(dest => dest.environment === "production" && publishable(dest) &&
+      const production = itemDestinations(destinations, item).find(dest => dest.environment === "production" && publishable(dest) &&
         sandbox && canTake(item, { releaseID: sandbox.active_release_id }, dest, permissions, destinations).ok);
       if (sandbox && production && behind(item, destinations)) {
         items.push({ title: "把 " + asset.display_name + " 升到生产", hint: "操作", icon: "right", keywords: asset.asset_key + " shengchan",
           run: () => actions.openPlan(...at, { releaseID: sandbox.active_release_id }, production) });
       }
-      for (const dest of assetDestinations(destinations, asset).filter(entry => entry.kind === "GATEWAY_ROUTE")) {
-        if (!placementOf(item, dest)?.active_release_id) continue;
+      for (const dest of itemDestinations(destinations, item).filter(entry => entry.kind === "GATEWAY_ROUTE")) {
+        const served = placementOf(item, dest)?.active_release_id;
+        if (!served || blockedBy(item, dest, served)) continue;
         items.push({ title: "重新下发 " + asset.display_name + " " + destinationName(dest, destinations), hint: "操作", icon: "refresh",
           keywords: asset.asset_key, extra: true, run: () => actions.openSlot(...at, dest, { redeliver: true }) });
       }
@@ -190,7 +191,7 @@ function create(context) {
       event.stopPropagation();
       actions.slotMenu(ps.product.product_id, item.asset.api_asset_id, dest, { x: event.clientX, y: event.clientY, anchor: event.target.closest("button") || box.querySelector("button") });
     };
-    const siblings = destinationsOf(ps.destinations, item.asset, column);
+    const siblings = presentTo(item, destinationsOf(ps.destinations, item.asset, column));
     if (siblings.length > 1) box.append(node("small", dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool, "slot-name"));
     const releaseID = placement?.active_release_id;
     // The security roles are told where an API is in effect but not which
@@ -199,7 +200,7 @@ function create(context) {
     if (shown) {
       const draftRun = chip(row, {
         releaseID, label: versionOf(item, releaseID, placement), kind: isLatest(item, releaseID) ? "" : "old",
-        where: name, place: dest.target_id, stopped: state.blocked,
+        where: name, place: dest.target_id, stopped: state.blocked || placement.disabled,
       });
       draftRun.onclick = event => {
         event.stopPropagation();
@@ -238,7 +239,7 @@ function create(context) {
     };
     if (column.kind === "GATEWAY_ROUTE" && !external(asset)) return quiet("不经网关");
     if (column.kind === "PORTAL" && column.audience !== "internal" && external(asset)) return quiet("不适用");
-    const found = destinationsOf(destinations, asset, column);
+    const found = presentTo(item, destinationsOf(destinations, asset, column));
     if (!found.length) {
       if (!permissions.owner) return quiet("未配置");
       const box = node("div", "", "slot none");
