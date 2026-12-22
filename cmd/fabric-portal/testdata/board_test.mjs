@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readsProduct } from "../web/access.js";
-import { offersSettings } from "../web/settings-view.js";
+import { offersSettings, settingsPage } from "../web/settings-view.js";
 import { describeError, describeSourceFault } from "../web/workbench.js";
 import {
   draftCheckWords,
@@ -410,4 +410,16 @@ test("a block is said as what it does: access on a portal, submissions on a gate
   assert.match(blockWords("GATEWAY_ROUTE").stop.about("A"), /还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响/);
   assert.equal(blockWords("GATEWAY_ROUTE").lift.label, "恢复提交");
   assert.equal(blockWords("PORTAL").stop.label, "紧急停止访问");
+});
+
+test("each page of the settings is offered to the roles that can use it, and old addresses still lead there", () => {
+  const of = extra => ({ product: true, ...extra });
+  assert.deepEqual(settingsPage("management", of({ owner: true, readsContracts: true })),
+    { offered: ["product", "workspaces", "audiences", "history"], id: "product" });
+  assert.deepEqual(settingsPage("audit", of({ auditor: true })), { offered: ["audit"], id: "audit" });
+  assert.deepEqual(settingsPage("audit", of({ securityReviewer: true })), { offered: ["security"], id: "security" });
+  assert.deepEqual(settingsPage(undefined, of({ administrator: true })), { offered: ["product", "register"], id: "product" });
+  // Before there is a product, an administrator can only register one.
+  assert.deepEqual(settingsPage("management", { administrator: true, product: false }), { offered: ["register"], id: "register" });
+  assert.deepEqual(settingsPage("history", of({})), { offered: [], id: "" });
 });

@@ -1,6 +1,7 @@
 /* The map, the activity and the permission views. */
 .map-view { container: map / inline-size; }
-.activity-view, .people-view { container: view / inline-size; max-width: 1200px; }
+.activity-view { container: view / inline-size; max-width: 1200px; }
+.people-view { max-width: 1200px; }
 .view-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pane { min-width: 0; margin-bottom: 14px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
 
@@ -84,45 +85,67 @@
 
 /* Permissions */
 .people-content[aria-busy="true"] { cursor: progress; }
-.people-view .pane h2 { margin-bottom: 12px; }
-.pool { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-.pool .chip { min-height: 36px; font-family: var(--ui); }
-.matrix-scroll { max-width: 100%; margin-bottom: 18px; overflow-x: auto; }
-.matrix { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.matrix th, .matrix td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
-.matrix thead th { font-weight: 700; vertical-align: top; }
-.matrix thead th > * { display: block; }
-.matrix thead small { font-size: 13px; font-weight: 400; line-height: 1.35; }
-.matrix thead th[data-drop] { border: 1.5px solid transparent; border-bottom-color: var(--line); border-radius: 9px; }
-.matrix tr > :first-child { width: 22%; text-align: left; }
-.matrix .matrix-end { width: 52px; }
-.matrix input[type="checkbox"] { width: 24px; height: 24px; }
-.person-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.person-name small { font-size: 12px; font-weight: 400; }
-.add-person { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-.add-person .field { flex: 1 1 12rem; }
-.own-roles { margin: 0; padding: 0; list-style: none; }
+.people-view .top h1 { white-space: nowrap; }
+.people-own + .people-pane { margin-top: 14px; }
+.people-view a { color: var(--act); text-underline-offset: 3px; }
+.people-tabs small, .people-workspaces .seg small { margin-left: 6px; color: var(--mut); font-weight: 400; }
+.people-workspaces { margin-bottom: 10px; }
+.people-workspaces:empty { display: none; }
+.people-workspaces .seg { margin: 0; }
+.workspace-pick { gap: 8px; }
+.workspace-pop { width: 19rem; max-width: calc(100vw - 16px); }
+.workspace-pop input { width: 100%; }
+.workspace-pop ul { max-height: 18rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.workspace-pop li button { justify-content: space-between; width: 100%; border: 0; text-align: left; }
+.workspace-pop li button:hover, .workspace-pop li button[aria-current] { background: var(--soft); }
+.workspace-pop li small { white-space: nowrap; }
+.pool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
+.pool .chip { min-height: 32px; font-family: var(--ui); }
+.pool-title { font-weight: 600; }
+.people-note { margin: 0 0 10px; font-size: 13px; }
+.role-help { width: 22rem; max-width: calc(100vw - 16px); }
+.role-help dl { margin: 0; }
+.role-help dt { font-weight: 700; }
+.role-help dd { margin: 0 0 8px; color: var(--mut); }
+.person-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.person-name small { color: var(--mut); font-size: 12px; font-weight: 400; }
+.person-name b + small { margin-left: 6px; }
+.role-head { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.35; }
+.role-head > span { color: var(--ink); }
+.role-head small { font-size: 12px; font-weight: 400; }
+.people-table .dt-table thead th.people-role { width: 13%; padding: 6px 8px; text-align: center; white-space: normal; }
+.people-table .dt-table thead th.people-role.can { border-radius: 8px; }
+.people-table .dt-table td.people-role { text-align: center; }
+.role-box { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
+.role-box input { width: 20px; height: 20px; }
+.people-table .dt-table :is(th, td).people-end { width: 52px; text-align: right; }
+@container dt (max-width: 62rem) {
+  .role-head small { display: none; }
+}
+/* As cards, the four roles of a member stand in two columns, and the role
+   columns show as places to drop on only while somebody is being carried. */
+body:not(.dragging) .people-table.dt.cards .dt-table thead th.people-role[data-drop] { display: none; }
+body.dragging .people-table.dt.cards .dt-table thead th.people-role[data-drop] { display: flex; align-items: center; width: auto; height: auto; min-height: 32px; margin-bottom: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.people-table.dt.cards .role-head small { display: none; }
+.people-table.dt.cards .dt-table tbody td.people-role { display: flex; flex: 1 0 45%; align-items: center; gap: 4px; min-height: 34px; }
+.people-table.dt.cards .dt-table tbody td.people-role::before { order: 1; color: var(--ink); font-size: 13px; }
+.people-table.dt.cards .dt-table tbody :is(th, td).people-end { width: auto; margin-left: auto; }
+.people-table.dt.cards .dt-table tbody th.people-who { flex: 1 1 calc(100% - 4rem); min-width: 0; }
+.people-own h2 { margin-bottom: 8px; font-size: 16px; }
+.own-roles { margin: 0 0 8px; padding: 0; list-style: none; }
 .own-roles li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .own-roles small { flex-basis: 100%; font-size: 13px; }
-/* One card for each member, its roles named beside their boxes. */
-@container view (max-width: 46rem) {
-  .matrix, .matrix thead, .matrix tbody, .matrix th, .matrix td { display: block; width: auto; }
-  .matrix thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .matrix thead :is(.matrix-corner, .matrix-end) { display: none; }
-  .matrix thead th { text-align: left; }
-  .matrix thead th[data-drop] { border-color: var(--line); }
-  .matrix tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .matrix tbody :is(th, td) { border: 0; text-align: left; }
-  .matrix tr > :first-child { grid-column: 1 / -1; width: auto; padding-right: 52px; }
-  .matrix tbody td[data-l] { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-  .matrix tbody td[data-l]::after { content: attr(data-l); font-size: 13px; }
-  .matrix tbody td.matrix-end { position: absolute; top: 8px; right: 0; width: auto; }
-}
 
 @media (max-width: 40rem) {
   /* The five views fit the bar: the keys of a keyboard are left out. */
   #rail button[data-f="rail-help"], #app.open #rail button[data-f="rail-help"] { display: none; }
   #rail button, #app.open #rail button { flex-basis: 40px; }
   .map-more { min-height: 44px; }
-  .matrix input[type="checkbox"] { width: 28px; height: 28px; }
+  .role-box { width: 40px; height: 40px; }
+  .role-box input { width: 24px; height: 24px; }
+  .pool .chip { min-height: 44px; }
+}
+.people-table.dt.cards .role-box { height: 36px; }
+@container dt (max-width: 62rem) {
+  .people-table .dt-table thead th.people-role { padding-inline: 2px; }
 }

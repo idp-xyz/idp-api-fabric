@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activityWords, canGoBack, dayLabel, mergeActivity, peopleOf } from "../web/activity-model.js";
 import { mapGraph, mapLimit, related, takers } from "../web/map-model.js";
-import { columnsOf, poolOf, productRules, rowsOf } from "../web/people-model.js";
+import { columnsOf, filterPeople, headcount, matches, poolOf, productRules, rowsOf } from "../web/people-model.js";
 
 const at = (id, occurred_at, extra = {}) => ({ activity_id: id, occurred_at, ...extra });
 const ids = items => items.map(item => item.activity_id);
@@ -182,4 +182,26 @@ test("an entry names what was withdrawn and says a failed route in words", () =>
 test("an entry without a version reads as a sentence", () => {
   const words = activityWords({ kind: "PUBLICATION_CHANGED", action: "ACTIVATE" }, "沙箱网关");
   assert.equal(words.text, "把一个版本发到沙箱网关");
+});
+
+test("a member is there since the oldest role it holds, and is found by subject or issuer", () => {
+  const member = (subject, issuer = "https://sso.example") => ({ issuer, subject });
+  const items = [
+    { member: member("Lin"), role: "internal_author", membership_id: "1", granted_at: "2026-12-05T00:00:00Z" },
+    { member: member("Lin"), role: "internal_reader", membership_id: "2", granted_at: "2026-11-01T00:00:00Z" },
+    { member: member("mia", "https://partner.example"), role: "internal_reader", membership_id: "3", granted_at: "2026-12-09T00:00:00Z" },
+  ];
+  const rows = rowsOf(items, "member", "membership_id");
+  assert.deepEqual(rows.map(row => [row.principal.subject, row.since]),
+    [["Lin", "2026-11-01T00:00:00Z"], ["mia", "2026-12-09T00:00:00Z"]]);
+  assert.equal(headcount(items), 2);
+  assert.equal(headcount(undefined), 0);
+  assert.ok(matches(member("Lin"), " lin "));
+  assert.ok(matches(member("Lin"), "SSO.example"));
+  assert.ok(!matches(member("Lin"), "mia"));
+  const found = filters => filterPeople(rows, filters).map(row => row.principal.subject);
+  assert.deepEqual(found({}), ["Lin", "mia"]);
+  assert.deepEqual(found({ q: "partner" }), ["mia"]);
+  assert.deepEqual(found({ role: "internal_author" }), ["Lin"]);
+  assert.deepEqual(found({ q: "mia", role: "internal_author" }), []);
 });
