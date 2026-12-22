@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.44.0
+  version: 0.45.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -2153,6 +2153,85 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/publish:
+    post:
+      operationId: publishContract
+      summary: Check a revision, prepare its release and put it on its destinations
+      description: >-
+        One request for what runRevisionCheck, prepareContractRelease and the
+        activation on each destination do (ADR-0011). The caller is both an
+        author and a publisher of the asset's workspace; neither role is
+        relaxed, and a caller who lacks one is refused (403 FORBIDDEN).
+
+
+        The server chooses the baseline of the check: for each destination the
+        revision of the release its slot served last, where that is another
+        revision than the one published. Destinations that need different
+        baselines are refused (409 COMPATIBILITY_BASELINE_AMBIGUOUS): publish
+        to them one at a time. The check is recorded whatever it concludes.
+        The release and the change of every destination then commit together,
+        or none of them does. The routes of a gateway route target are handed
+        over by the worker, as after changeGatewayRouteSlot.
+
+
+        Every refusal of the three operations is answered with its own code.
+        Where the check is what stops the publish (409 RELEASE_BLOCKED,
+        WAIVER_REQUIRED or RELEASE_CHECK_INCOMPLETE), check_run_id names it.
+
+
+        A retry with the same Idempotency-Key and the same revision, version,
+        reason, waivers and destinations answers what was recorded and checks
+        nothing again; anything else under the key is refused (409
+        IDEMPOTENCY_CONFLICT). The work goes on if the caller goes away and
+        ends within 20 seconds; when it could not end in time the answer is
+        503 OUTCOME_UNCERTAIN, and a retry with the same key is safe.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key of the publish. Reusing it with changed input is a conflict.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractPublication'
+      responses:
+        '200':
+          description: The release is on every destination
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractPublicationResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/products/{product_id}/assets/{api_asset_id}/releases:
     get:
       operationId: listContractReleases
@@ -3566,6 +3645,79 @@ components:
         version:
           type: string
           pattern: '^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$'
+    ContractPublication:
+      type: object
+      additionalProperties: false
+      required: [revision_id, version, destinations]
+      properties:
+        revision_id:
+          $ref: '#/components/schemas/Identifier'
+        version:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$'
+        reason:
+          description: Recorded with the operation of every destination
+          type: string
+          minLength: 1
+          maxLength: 500
+        waivers:
+          description: As in ReleasePreparation
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ReleaseWaiver'
+        destinations:
+          description: >-
+            One portal target, one gateway route target or one of each. The
+            same target twice or two of one kind are refused (422).
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/PublishDestination'
+    PublicationTargetKind:
+      type: string
+      enum: [PORTAL, GATEWAY_ROUTE]
+    PublishDestination:
+      type: object
+      additionalProperties: false
+      required: [kind, target_id, expected_generation]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PublicationTargetKind'
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        expected_generation:
+          description: The generation read from the slot of the asset on the target
+          type: integer
+          format: int64
+          minimum: 0
+    ContractPublicationResult:
+      type: object
+      additionalProperties: false
+      required: [check_run, release, destinations]
+      properties:
+        check_run:
+          $ref: '#/components/schemas/CheckRunOverview'
+        release:
+          $ref: '#/components/schemas/ContractRelease'
+        destinations:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/PublishedDestinationResult'
+    PublishedDestinationResult:
+      type: object
+      additionalProperties: false
+      required: [kind, target_id, operation]
+      properties:
+        kind:
+          $ref: '#/components/schemas/PublicationTargetKind'
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        operation:
+          $ref: '#/components/schemas/PublicationOperation'
     ReleaseWaiver:
       description: >-
         One rule that did not pass in the check of a release and that whoever
@@ -5654,4 +5806,7 @@ components:
           type: string
         trace_id:
           description: Ties the problem to the log lines and the audit record of the request
+          type: string
+        check_run_id:
+          description: The check that stopped a publish, for the caller to read what failed
           type: string

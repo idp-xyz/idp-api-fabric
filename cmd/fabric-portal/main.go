@@ -184,6 +184,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.Handle("POST "+asset+"/revisions", proxy)
 	mux.Handle("POST "+revision+"/check-runs", proxy)
 	mux.Handle("POST "+asset+"/releases", proxy)
+	mux.Handle("POST "+asset+"/publish", proxy)
 	mux.Handle("POST "+slot+"/operations", proxy)
 	mux.Handle("POST "+blocks, proxy)
 	mux.Handle("POST "+blocks+"/{block}/clearance", proxy)

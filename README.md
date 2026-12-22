@@ -95,6 +95,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.44.0 按 [ADR-0011](decisions/ADR-0011.md) 第 5、6 条让网关槽位可以重新下发（新动作 `REDELIVER`）：Release 不变，代数加一，把它的全部路由重新交给网关，用于网关配置变了而契约没变。重提和恢复改看每条路由最近一次提交是否已经以该 Release 生效，不再看它是否生效过。迁移 `publication/004_redeliver` 放宽操作记录的动作约束，升级先执行 `fabric-migrate -apply`，再更换 API 进程，不需要重新授权。见 F04 §11.18、F05 §6.21。
 
+管理 API 0.45.0 按 [ADR-0011](decisions/ADR-0011.md) 第 1–4 条增加 `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`：一次请求完成检查、准备 Release，并发布到一个门户目标、一个网关路由目标或两者。调用方须同时是作者和发布人。检查单独提交；Release 和各去向的槽位在一个事务里，全部成功或全部不变。原有三个接口不变，没有数据库迁移。见 F04 §11.19、F05 §6.22。
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。

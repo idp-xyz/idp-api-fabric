@@ -504,3 +504,28 @@ func TestPortalForwardsTheGatewayRouteChangesOfTheWorkflow(t *testing.T) {
 		t.Errorf("forwarded %v", forwarded)
 	}
 }
+
+func TestPortalForwardsAPublishWithTheRetryKey(t *testing.T) {
+	const publish = "/v1/products/p/assets/a/publish"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != publish || r.Header.Get("Idempotency-Key") != "publish-retry" {
+			t.Errorf("misrouted publish %s %s or wrong request headers", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, "{}")
+	}))
+	defer upstream.Close()
+	handler, err := newPortal(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api"+publish, strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "publish-retry")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	got := httptest.NewRecorder()
+	handler.ServeHTTP(got, req)
+	if got.Code != http.StatusOK {
+		t.Fatalf("POST %s returned %d", publish, got.Code)
+	}
+}
