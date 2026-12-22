@@ -18,13 +18,13 @@ export const actionGroups = [
   }],
   ["API 与版本", {
     "asset.create": "登记 API", "asset.read": "读取 API", "asset.search": "搜索 API",
-    "revision.create": "导入修订", "revision.read": "读取修订", "revision.check": "运行检查", "review.read": "读取历史评审",
+    "revision.create": "导入草稿", "revision.read": "读取草稿", "revision.check": "运行检查", "review.read": "读取历史评审",
     "release.prepare": "准备版本", "release.read": "读取版本出处", "release.download": "下载版本制品",
   }],
   ["发布", {
     "publication.target.create": "登记发布目标", "publication.target.read": "读取发布目标",
     "publication.activate": "发布", "publication.withdraw": "撤下发布", "publication.restore": "恢复发布",
-    "publication.resubmit": "重提网关路由", "publication.redeliver": "重新下发网关路由",
+    "publication.resubmit": "重试网关路由", "publication.redeliver": "重新下发网关路由",
     "publication.gateway_target.create": "登记网关目标", "publication.gateway_target.configure": "更新网关路由表",
     "publication.gateway_target.resume": "恢复网关目标",
     "publication.read": "读取发布", "publication.history": "读取发布历史", "publication.download": "下载已发布制品",
@@ -42,7 +42,7 @@ export const outcomeWords = { SUCCEEDED: "成功", DENIED: "被拒绝" };
 // Every resource_type the server records.
 export const resourceWords = {
   Product: "产品", Workspace: "工作区", Member: "成员资格", RoleAssignment: "产品角色",
-  ProductAudienceConfig: "受众配置", APIAsset: "API", ContractRevision: "契约修订", ContractRelease: "版本",
+  ProductAudienceConfig: "受众配置", APIAsset: "API", ContractRevision: "草稿", ContractRelease: "版本",
   CheckRun: "检查记录", Review: "历史评审", PublicationTarget: "发布目标", PublicationSlot: "发布槽位",
   AccessBlock: "访问阻断", AuditRecord: "审计记录",
 };
@@ -94,22 +94,4 @@ export function requestParams(filters, now = new Date()) {
   if (since) params.set("recorded_since", since.toISOString());
   if (before) params.set("recorded_before", before.toISOString());
   return params;
-}
-
-const weekdays = "日一二三四五六";
-const two = value => String(value).padStart(2, "0");
-
-// dayHeading is the day records are grouped under, "11 月 23 日 星期一".
-export function dayHeading(at, now = new Date()) {
-  return (at.getFullYear() === now.getFullYear() ? "" : at.getFullYear() + " 年 ") +
-    (at.getMonth() + 1) + " 月 " + at.getDate() + " 日 星期" + weekdays[at.getDay()];
-}
-
-// clockTime is "13:00:11", for a row under a heading that says the day.
-export const clockTime = at => two(at.getHours()) + ":" + two(at.getMinutes()) + ":" + two(at.getSeconds());
-
-// stamp is "11-23 13:00:11", with the year when it is not the current one.
-export function stamp(at, now = new Date()) {
-  return (at.getFullYear() === now.getFullYear() ? "" : at.getFullYear() + "-") + two(at.getMonth() + 1) + "-" +
-    two(at.getDate()) + " " + clockTime(at);
 }

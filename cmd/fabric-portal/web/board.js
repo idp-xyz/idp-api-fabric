@@ -5,18 +5,18 @@
 import { readsProduct } from "./access.js";
 import { boardActions } from "./board-actions.js";
 import {
-  agoText, batchKinds, behind, blockedBy, canTake, changedAt, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
+  batchKinds, behind, blockedBy, canTake, changedAt, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
   filters, inRange, itemDestinations, matches, needsAttention, pageOf, placementOf, presentTo, publishable, sandboxRelease, slotState, sortable,
   unreadableVersion, versionOf,
 } from "./board-model.js";
-import { resolveRange, readRange, writeRange } from "./date-model.js";
+import { agoText, resolveRange, readRange, writeRange } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, replaceRoute } from "./filters.js";
 import { droppedFiles, hasFiles } from "./import-drop.js";
 import { readQuery } from "./route-model.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable } from "./table.js";
-import { button, node, timestamp } from "./workbench.js";
+import { button, node, timeText } from "./workbench.js";
 
 let actions;
 const opens = { size: 25 };
@@ -230,7 +230,7 @@ function create(context) {
   }
 
   function slot(row, dest, column) {
-    const { item, ps, permissions } = row;
+    const { item, ps } = row;
     const placement = placementOf(item, dest);
     const run = context.runs.at(item.asset.api_asset_id, dest.target_id);
     let state = slotState(placement);
@@ -406,10 +406,7 @@ function create(context) {
   function changedCell(row) {
     const at = changedAt(row.item);
     if (at === undefined) return node("span", "—", "mut");
-    const time = node("time", agoText(at));
-    time.dateTime = new Date(at).toISOString();
-    time.title = timestamp(at);
-    return time;
+    return timeText(at, agoText(at));
   }
 
   function rowProps(row, line) {

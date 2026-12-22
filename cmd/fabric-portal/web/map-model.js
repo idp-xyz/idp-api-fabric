@@ -9,7 +9,7 @@ import {
 // APIs on one page of the map.
 export const mapLimit = 12;
 
-export const columnKey = dest => dest.kind === "GATEWAY_ROUTE" ? "g:" + dest.environment : "p:" + dest.environment + ":" + dest.audience;
+const columnKey = dest => dest.kind === "GATEWAY_ROUTE" ? "g:" + dest.environment : "p:" + dest.environment + ":" + dest.audience;
 
 // Those with something to see come first.
 function weight(item, destinations) {

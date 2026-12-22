@@ -5,9 +5,9 @@
 // There is no company directory: whom to drag are those the product knows.
 // #people/<product>/<workspace>, then the tab, the search and the table.
 import { readsProduct } from "./access.js";
-import { stamp } from "./audit-model.js";
+import { dateText } from "./date-model.js";
 import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
-import { formField, panelForm, principalFields } from "./management-fields.js";
+import { panelForm, principalFields } from "./management-fields.js";
 import {
   columnsOf, failureWords, filterPeople, headcount, matches, poolOf, principalKey, productRoles, productRules,
   reviewerRole, roleName, rowsOf, samePrincipal, workspaceRoles,
@@ -18,7 +18,7 @@ import { readQuery } from "./route-model.js";
 import { scopeOf } from "./scope.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable } from "./table.js";
-import { api, button, icon, list, node, productPath, segment, timestamp, workspacePath } from "./workbench.js";
+import { api, button, icon, list, node, productPath, segment, timeText, workspacePath } from "./workbench.js";
 
 const opens = { sort: [{ id: "who", desc: false }], size: 25 };
 const shownInPool = 12;
@@ -291,13 +291,7 @@ export function peoplePage(context, element) {
   const sinceColumn = {
     id: "since", header: "加入时间", sort: "time", firstSort: "desc", hideable: true, className: "dt-nowrap people-since",
     value: row => row.since,
-    cell: row => {
-      if (!row.since) return null;
-      const time = node("time", stamp(new Date(row.since)).split(" ")[0]);
-      time.dateTime = row.since;
-      time.title = timestamp(row.since);
-      return time;
-    },
+    cell: row => row.since ? timeText(row.since, dateText(row.since)) : null,
   };
 
   function roleColumn(role, cell) {

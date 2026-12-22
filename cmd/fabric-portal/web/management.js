@@ -1,14 +1,14 @@
 // The settings of a product: what it is and its brand, its workspaces, and
 // registering a new product. Loaded when first shown. Each page is
 // { element, actions, start(query) }; actions go in the title bar.
-import { stamp } from "./audit-model.js";
+import { dateText } from "./date-model.js";
 import { filterBar, onText, replaceRoute } from "./filters.js";
 import {
   formField, httpsInvalid, httpsPattern, keyInvalid, keyNote, keyPattern, panelForm, principalFields, saveForm, textControl,
 } from "./management-fields.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
-import { api, button, facts, list, node, productPath, segment, timestamp } from "./workbench.js";
+import { api, button, facts, list, node, productPath, segment, timestamp, timeText } from "./workbench.js";
 
 function card(title, ...children) {
   const box = node("section", "", "set-card");
@@ -262,12 +262,7 @@ export function workspacesPage({ context, product, signal, onCreated }) {
       { id: "apis", header: "API 数", sort: "number", firstSort: "desc", className: "dt-number", value: row => counts?.get(row.workspace_id),
         cell: row => counts ? String(counts.get(row.workspace_id)) : null },
       { id: "created", header: "创建时间", sort: "time", firstSort: "desc", className: "dt-nowrap", value: row => row.created_at,
-        cell: row => {
-          const time = node("time", stamp(new Date(row.created_at)).split(" ")[0]);
-          time.dateTime = row.created_at;
-          time.title = timestamp(row.created_at);
-          return time;
-        } },
+        cell: row => timeText(row.created_at, dateText(row.created_at)) },
       { id: "open", header: node("span", "操作", "visually-hidden"), label: "操作", card: "head", className: "set-row-acts",
         cell: row => {
           const link = node("a", "成员和权限", "row-action");

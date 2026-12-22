@@ -53,6 +53,71 @@ export function filterBar({ label, search = null, filters = [], tools = [], clea
   };
 }
 
+// pickerLabels names each of the APIs differently, to be chosen by typing:
+// entries are {id, name, key}, and two of one name say their key too.
+export function pickerLabels(entries) {
+  const names = entries.map(entry => entry.name);
+  const twice = new Set(names.filter((name, index) => names.indexOf(name) !== index));
+  const labels = new Map();
+  for (const entry of entries) {
+    let label = twice.has(entry.name) ? entry.name + "（" + entry.key + "）" : entry.name;
+    if (labels.has(label)) label += "（" + entry.id.slice(0, 8) + "）";
+    labels.set(label, entry.id);
+  }
+  return labels;
+}
+
+// nameBox is a filter that finds one of many by its name, which the browser
+// offers while it is typed. choose(id) is told which, "" for all; what is the
+// thing sought.
+export function nameBox({ id, what, announce, choose }) {
+  const input = node("input");
+  input.placeholder = "全部，输入名字查找";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.dataset.f = id;
+  const options = node("datalist");
+  options.id = id + "-options";
+  input.setAttribute("list", options.id);
+  let labels = new Map();
+  const right = () => {
+    input.removeAttribute("aria-invalid");
+    input.removeAttribute("title");
+  };
+  const now = () => {
+    const text = input.value.trim();
+    const found = labels.get(text) || "";
+    if (!text || found) {
+      right();
+      return choose(found);
+    }
+    input.setAttribute("aria-invalid", "true");
+    input.title = "没有这个 " + what;
+    announce(input.title + "：" + text);
+  };
+  input.addEventListener("change", now);
+  input.addEventListener("input", right);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) now();
+  });
+  return {
+    input,
+    options,
+    // offer takes what there is to choose from, as pickerLabels does.
+    offer(entries) {
+      labels = pickerLabels(entries);
+      const names = [...labels.keys()];
+      if (names.join("\n") === [...options.options].map(option => option.value).join("\n")) return;
+      options.replaceChildren(...names.map(name => new Option("", name)));
+    },
+    // set shows what is chosen, or words where that is not on offer.
+    set(chosen, words = "") {
+      input.value = [...labels.keys()].find(name => labels.get(name) === chosen) || (chosen ? words : "");
+      right();
+    },
+  };
+}
+
 // onText runs when a box has been left alone for a moment, or on Enter.
 export function onText(input, run) {
   let wait;

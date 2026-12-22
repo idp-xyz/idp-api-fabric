@@ -293,23 +293,6 @@ export function changedAt(item) {
   return times.length ? Math.max(...times) : undefined;
 }
 
-const two = value => String(value).padStart(2, "0");
-
-// shortTime is "12-20 10:41", with the year when it is not the current one.
-export function shortTime(value, now = new Date()) {
-  const at = new Date(value);
-  return (at.getFullYear() === now.getFullYear() ? "" : at.getFullYear() + "-") +
-    two(at.getMonth() + 1) + "-" + two(at.getDate()) + " " + two(at.getHours()) + ":" + two(at.getMinutes());
-}
-
-// agoText says how long ago something of the last day was, else when.
-export function agoText(value, now = new Date()) {
-  const minutes = Math.floor((now - new Date(value)) / 60000);
-  if (minutes >= 24 * 60 || minutes < -1) return shortTime(value, now);
-  if (minutes < 1) return "刚刚";
-  return minutes < 60 ? minutes + " 分钟前" : Math.floor(minutes / 60) + " 小时前";
-}
-
 // inRange takes what resolveRange gives. What has no time is in no range.
 export const inRange = (time, { since, before }) => !since && !before ||
   time !== undefined && (!since || time >= since.getTime()) && (!before || time < before.getTime());
@@ -336,7 +319,7 @@ export function pageOf(rows, sort, size, wanted) {
 
 const pauseReason = "网关发布已暂停，需要产品负责人核对";
 
-export const disabledReason = "这个文档的受众已经停用，发不到这里；受众配置在「设置」里";
+const disabledReason = "这个文档的受众已经停用，发不到这里；受众配置在「设置」里";
 
 // blockedBy says why a destination takes a release of an asset (or, without
 // one, a draft) nothing now, or "". Everything that offers a destination asks

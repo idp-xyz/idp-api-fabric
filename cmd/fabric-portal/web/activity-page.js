@@ -4,20 +4,19 @@
 // server's.
 import { readsProduct } from "./access.js";
 import {
-  activityFeed, activityKinds, activityWords, canGoBack, dayLabel, fallbackPlace, filterCount, peopleOf, personKey, pickerLabels,
+  activityFeed, activityKinds, activityWords, canGoBack, fallbackPlace, filterCount, peopleOf, personKey,
   readFilters, requestParams, writeFilters,
 } from "./activity-model.js";
-import { clockTime, stamp } from "./audit-model.js";
 import { blockedBy, destinationName, placementOf, publishable, servedRelease } from "./board-model.js";
-import { dayKey } from "./date-model.js";
+import { clockText, dayHeading, dayKey } from "./date-model.js";
 import { dateRange } from "./date-range.js";
-import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
+import { filterBar, filterField, nameBox, onText, replaceRoute } from "./filters.js";
 import { pooled } from "./pool.js";
 import { readReleases } from "./reads.js";
 import { readQuery } from "./route-model.js";
 import { readTableQuery } from "./table-model.js";
 import { dataTable } from "./table.js";
-import { api, button, icon, list, node, productPath, segment, workspacePath } from "./workbench.js";
+import { api, button, icon, list, node, productPath, segment, timeText, workspacePath } from "./workbench.js";
 
 const sizes = [25, 50, 100];
 const otherPerson = "*";
@@ -45,40 +44,14 @@ export function activityPage(context, element) {
 
   const range = dateRange({ id: "activity-range", label: "时间", change: value => apply({ range: value }) });
 
-  const apiBox = node("input");
-  apiBox.placeholder = "全部，输入名字查找";
-  apiBox.autocomplete = "off";
-  apiBox.spellcheck = false;
-  apiBox.dataset.f = "activity-asset";
-  const apiOptions = node("datalist");
-  apiOptions.id = "activity-apis";
-  apiBox.setAttribute("list", apiOptions.id);
-  let apis = new Map(); // label → asset id
   let owners = new Map(); // asset id → product id
-  const chooseApi = () => {
-    const text = apiBox.value.trim();
-    const id = apis.get(text) || "";
-    const unknown = Boolean(text) && !id;
-    if (unknown) {
-      apiBox.setAttribute("aria-invalid", "true");
-      apiBox.title = "没有这个 API";
-      return context.announce("没有这个 API：" + text);
-    }
-    apiBox.removeAttribute("aria-invalid");
+  const apiBox = nameBox({ id: "activity-asset", what: "API", announce: context.announce, choose: id => {
     if (id === asset) return;
     asset = id;
     // An API is read in its own product.
     if (id) product = owners.get(id) || product;
     search();
-  };
-  apiBox.addEventListener("change", chooseApi);
-  apiBox.addEventListener("input", () => {
-    apiBox.removeAttribute("aria-invalid");
-    apiBox.removeAttribute("title");
-  });
-  apiBox.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.isComposing) chooseApi();
-  });
+  } });
 
   const kind = node("select");
   kind.dataset.f = "activity-kind";
@@ -211,7 +184,7 @@ export function activityPage(context, element) {
       : filters.range
         ? { text: "近 30 天没有记录。", action: { label: "看全部时间", run: () => apply({ range: null }) } }
         : { text: "还没有任何记录。" },
-    group: item => ({ key: dayKey(new Date(item.occurred_at)), label: dayLabel(item.occurred_at) }),
+    group: item => ({ key: dayKey(new Date(item.occurred_at)), label: dayHeading(item.occurred_at) }),
     onChange: (state, what) => {
       if (what === "size") {
         size = state.size;
@@ -221,13 +194,8 @@ export function activityPage(context, element) {
     },
     columns: [
       // The rows are grouped by day, so a row says the time alone.
-      { id: "at", header: "时间", className: "dt-nowrap act-at", card: "head", cell: item => {
-        const at = new Date(item.occurred_at);
-        const time = node("time", clockTime(at));
-        time.dateTime = item.occurred_at;
-        time.title = stamp(at);
-        return time;
-      } },
+      { id: "at", header: "时间", className: "dt-nowrap act-at", card: "head", cell: item =>
+        timeText(item.occurred_at, clockText(item.occurred_at)) },
       { id: "event", header: "事件", card: "lead", className: "act-event", cell: eventCell },
       { id: "who", header: "操作人", className: "act-who", cell: item => {
         const who = item.performed_by;
@@ -249,12 +217,12 @@ export function activityPage(context, element) {
 
   const bar = filterBar({
     label: "筛选动态",
-    filters: [range.element, filterField("API", apiBox, "act-api"), filterField("类型", kind), personBox],
+    filters: [range.element, filterField("API", apiBox.input, "act-api"), filterField("类型", kind), personBox],
     tools: [refresh],
     clear,
   });
   const note = node("p", "按操作人筛选时，导入、检查和路由出错没有记录操作人，不会出现。", "hint");
-  element.replaceChildren(top, bar.element, apiOptions, notices, note, table.element);
+  element.replaceChildren(top, bar.element, apiBox.options, notices, note, table.element);
 
   // --- what the controls show -------------------------------------------------
 
@@ -271,15 +239,10 @@ export function activityPage(context, element) {
         id: item.asset.api_asset_id, name: item.asset.display_name, key: item.asset.asset_key, product: state.product.product_id,
       })));
     owners = new Map(entries.map(entry => [entry.id, entry.product]));
-    apis = pickerLabels(entries);
-    const labels = [...apis.keys()];
-    if (labels.join("\n") !== [...apiOptions.options].map(option => option.value).join("\n")) {
-      apiOptions.replaceChildren(...labels.map(label => new Option("", label)));
-    }
-    if (document.activeElement === apiBox && apiBox.value.trim() !== "") return;
-    const label = labels.find(value => apis.get(value) === asset);
-    apiBox.value = label || (asset ? feed?.placed().find(item => item.api_asset_id === asset)?.asset_name || "所选 API" : "");
-    apiBox.removeAttribute("aria-invalid");
+    apiBox.offer(entries);
+    // What is being typed stays.
+    if (document.activeElement === apiBox.input && apiBox.input.value.trim() !== "") return;
+    apiBox.set(asset, feed?.placed().find(item => item.api_asset_id === asset)?.asset_name || "所选 API");
   }
 
   let known = []; // principals the owned products know
@@ -380,7 +343,7 @@ export function activityPage(context, element) {
 
   function clear() {
     asset = "";
-    apiBox.value = "";
+    apiBox.set("");
     person.value = "";
     filters = readFilters({});
     search();
@@ -447,7 +410,7 @@ export function activityPage(context, element) {
   productSelect.onchange = () => {
     product = productSelect.value;
     asset = "";
-    apiBox.value = "";
+    apiBox.set("");
     search();
   };
 
@@ -459,7 +422,7 @@ export function activityPage(context, element) {
       filters = readFilters(query);
       size = readTableQuery(query, { size: 50 }, sizes).size;
       person.value = "";
-      apiBox.value = "";
+      apiBox.set("");
       table.setState({ size });
       if (!leave.length) {
         leave = [context.board.subscribe(() => {

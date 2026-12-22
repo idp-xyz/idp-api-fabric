@@ -529,9 +529,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
   ];
   const pane = node("div", "", "debug-tab-content");
   session.debugTabs ||= {};
-  let open;
   const tabs = switcher("请求内容", views, view => {
-    open = view;
     session.debugTabs[operation.method + " " + operation.path] = view.key;
     pane.replaceChildren(view.content);
   }, "reference-tabs debug-tabs");

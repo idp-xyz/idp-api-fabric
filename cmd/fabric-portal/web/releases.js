@@ -1,3 +1,4 @@
+import { shortTime } from "./date-model.js";
 import { api, confirmChange, field, fill, loading, node, segment, statuses, timestamp } from "./workbench.js";
 import { blockers, checkReading, ruleEntry, ruleText } from "./checks.js";
 
@@ -50,9 +51,9 @@ export function releaseForm({ productName, asset, revision, path, releasePath, s
 
   // A check made under an earlier policy can read the same as a current one;
   // the start of its policy digest tells them apart.
-  const label = item => checkReading(item).label + " · " + timestamp(item.completed_at) +
+  const label = item => checkReading(item).label + " · " + shortTime(item.completed_at) +
     " · 策略 " + item.policy_digest.slice("sha256:".length, "sha256:".length + 8) +
-    (item.compatibility ? " · 对比 #" + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "");
+    (item.compatibility ? " · 对比草稿 " + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "");
 
   function showRules() {
     const { waivable, unwaivable } = blockers(detail);

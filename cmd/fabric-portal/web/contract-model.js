@@ -285,7 +285,7 @@ export function addedAndRemoved(list, comparison) {
 
 // --- drafts and versions ---------------------------------------------------
 
-export const entryKey = (kind, id) => kind + ":" + id;
+const entryKey = (kind, id) => kind + ":" + id;
 
 // entriesOf is the versions of an API and, as drafts, the revisions no version
 // was prepared from, the newest first. activity says who imported a revision
@@ -405,16 +405,6 @@ export function standingOf(entry, places, gone = [], barred = []) {
 }
 
 // --- long lists ------------------------------------------------------------
-
-const two = value => String(value).padStart(2, "0");
-
-// shortTime is a time as a narrow list says it; the year only when it is
-// another one.
-export function shortTime(value, now = new Date()) {
-  const at = new Date(value);
-  const day = two(at.getMonth() + 1) + "-" + two(at.getDate());
-  return (at.getFullYear() === now.getFullYear() ? day : at.getFullYear() + "-" + day) + " " + two(at.getHours()) + ":" + two(at.getMinutes());
-}
 
 export const entryKinds = ["", "version", "draft"];
 

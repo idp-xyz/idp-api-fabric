@@ -1,6 +1,5 @@
 import { api, assetPath, badge, button, facts, field, fill, loading, node, revisionPath, segment, timestamp } from "./workbench.js";
 import { checkBadge } from "./checks.js";
-import { shortTime } from "./contract-model.js";
 
 async function readInto(contents, read, render, signal) {
   const pending = loading("正在读取…");
@@ -12,14 +11,6 @@ async function readInto(contents, read, render, signal) {
   } catch (error) {
     if (!signal.aborted) contents.replaceChildren(node("p", error.message, "notice error"));
   }
-}
-
-// timeText is a time as a list or a table says it, the whole of it in its title.
-export function timeText(value) {
-  const time = node("time", shortTime(value));
-  time.dateTime = value;
-  time.title = timestamp(value);
-  return time;
 }
 
 export function readDetails(label, read, render, signal) {

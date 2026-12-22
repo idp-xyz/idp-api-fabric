@@ -3,12 +3,12 @@
 // of before, and where it came from. And, at the foot of the view, the
 // identifiers, digests and the publication panels of before.
 import { checkBadge, checkDetail } from "./checks.js";
-import { readDetails, releaseEvidence, reviewDetails, timeText } from "./evidence.js";
+import { readDetails, releaseEvidence, reviewDetails } from "./evidence.js";
 import { gatewayPanel } from "./gateway.js";
 import { publicationPanel } from "./publication.js";
 import { releaseForm } from "./releases.js";
 import {
-  api, assetPath, badge, button, facts, field, fill, list, loading, node, revisionPath, segment, statuses, timestamp, workspacePath,
+  api, assetPath, badge, button, facts, field, fill, list, loading, node, revisionPath, segment, statuses, timestamp, timeText, workspacePath,
 } from "./workbench.js";
 
 const sources = { UPLOAD: "上传", GIT: "Git" };
@@ -18,7 +18,7 @@ const short = digest => digest.length > 19 ? digest.slice(0, 19) + "…" : diges
 
 // idText, where given, shows an identifier cut short with a button that copies
 // it.
-export function revisionFacts(revision, id = code) {
+function revisionFacts(revision, id = code) {
   const origin = revision.git_origin;
   return facts([
     ["草稿", "草稿 " + revision.revision_sequence], ["状态", badge(revision.status)],

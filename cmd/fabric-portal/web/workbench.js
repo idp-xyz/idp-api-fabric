@@ -1,8 +1,9 @@
+import { fullTime, shortTime } from "./date-model.js";
+
 export const statuses = {
   IN_REVIEW: "待评审", APPROVED: "已批准", REJECTED: "已驳回", WITHDRAWN: "已撤回",
   DRAFT: "草稿", PASS: "通过", FAIL: "失败", WARN: "警告", UNKNOWN: "未知", NOT_RUN: "未执行",
 };
-const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
 export function node(tag, text, className) {
   const item = document.createElement(tag);
@@ -99,34 +100,6 @@ export function button(text, className = "", iconName = "") {
   if (iconName) item.append(icon(iconName));
   if (text) item.append(node("span", text));
   return item;
-}
-
-// disclosure has a button open and close the box it controls, and say which
-// of the two it will do: while the box is open the button offers to close
-// it, and no longer stands out as the thing to do next. opened is called
-// each time the button opens the box. The function returned opens or closes
-// the box from elsewhere.
-export function disclosure(control, box, opened = () => {}) {
-  const label = control.querySelector("span");
-  const closedLabel = label.textContent;
-  const closedIcon = control.querySelector("svg");
-  const openIcon = icon("close");
-  const prominent = control.classList.contains("primary");
-  control.setAttribute("aria-controls", box.id);
-  function set(open) {
-    box.hidden = !open;
-    control.setAttribute("aria-expanded", String(open));
-    control.classList.toggle("primary", prominent && !open);
-    label.textContent = open ? "收起" : closedLabel;
-    // Replacing an icon that is not in the button does nothing.
-    if (closedIcon) (open ? closedIcon : openIcon).replaceWith(open ? openIcon : closedIcon);
-  }
-  control.onclick = () => {
-    set(box.hidden);
-    if (!box.hidden) opened();
-  };
-  set(!box.hidden);
-  return set;
 }
 
 // switcher is a group of buttons of which one is pressed. select presses the
@@ -252,27 +225,27 @@ export function describeError(status, code, trace) {
     ASSET_ORIGIN_MISMATCH: "资产的来源与目标不符：外部提供方 API 只发布到内部门户和为它登记的网关路由目标。",
     GATEWAY_KEY_TAKEN: "已有网关路由目标使用这个网关端点。",
     GATEWAY_TARGET_PAUSED: "网关路由目标已暂停，产品负责人核实代次并恢复后才能操作。",
-    GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复、重提或重新下发。",
+    GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复、重试或重新下发。",
     GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
-    ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个 Release 的操作。",
+    ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个版本的操作。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
     CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1.2，引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
     REQUEST_TOO_LARGE: "导入内容超过大小上限。",
     POLICY_STALE: "该检查不是按现行策略和工具完成的，请重新运行检查。",
-    RELEASE_BLOCKED: "检查中有不可豁免的规则失败或未知，不能准备 Release。",
+    RELEASE_BLOCKED: "检查中有不可豁免的规则失败或未知，不能生成版本。",
     WAIVER_REQUIRED: "请为每条失败或未知的可豁免规则填写豁免理由。",
     WAIVER_FORBIDDEN: "不可豁免的规则不能豁免。",
-    RELEASE_CHECK_INCOMPLETE: "检查中有必需规则未执行，不能准备 Release。",
-    CHECK_RUN_NOT_FOUND: "此修订没有该检查记录。",
-    RELEASE_VERSION_CONFLICT: "此版本已用于另一个 Release。",
+    RELEASE_CHECK_INCOMPLETE: "检查中有必需规则未执行，不能生成版本。",
+    CHECK_RUN_NOT_FOUND: "这份草稿没有该检查记录。",
+    RELEASE_VERSION_CONFLICT: "这个版本号已经用过了，换一个。",
     PUBLISH_REASON_REQUIRED: "这次发布要写明原因。",
-    COMPATIBILITY_BASELINE_MISMATCH: "槽位上次生效的是另一修订。请以该修订为兼容性对比基线检查，在该检查上准备 Release 后再发布。",
+    COMPATIBILITY_BASELINE_MISMATCH: "这里上次生效的是另一个版本。请以它依据的草稿为对比基线再检查一次，在那次检查上生成版本后再发布。",
     ACCESS_BLOCK_EXISTS: "此范围已有访问阻断。",
     ACCESS_BLOCK_CLEARED: "此阻断已解除，请刷新记录。",
     WITHDRAW_BEFORE_CLEARING: "请由发布人先撤下受此阻断影响的发布。",
     PUBLICATION_BLOCKED: "访问阻断覆盖此发布操作。",
-    RELEASE_NOT_IN_SLOT_HISTORY: "该 Release 从未在此槽位生效，无法恢复。",
+    RELEASE_NOT_IN_SLOT_HISTORY: "这个版本从未在这里生效，无法恢复。",
     PRECONDITION_FAILED: "服务上的数据已变化，请刷新后重新提交。",
     PRECONDITION_REQUIRED: "更新前需要重新读取当前版本。",
     PRODUCT_KEY_TAKEN: "已有产品使用这个产品键，换一个。",
@@ -300,13 +273,13 @@ export function describeError(status, code, trace) {
     CREDENTIALS_MISSING: "登录已失效或尚未登录。请从内部登录入口进入。",
     TOKEN_INVALID: "登录已失效或尚未登录。请从内部登录入口进入。",
     UNSUPPORTED_SPEC_VERSION: "契约版本不受支持：HTTP API 用 OpenAPI 3.1.2，事件 API 用 AsyncAPI 3.1.0，改好入口文件里的版本后重新导入。",
-    RELEASE_ACCESS_BLOCKED: "此 Release 的制品受到访问阻断。",
-    RELEASE_ALREADY_ACTIVE: "这个 Release 已经生效，没有要提交的内容。",
+    RELEASE_ACCESS_BLOCKED: "这个版本的制品受到访问阻断。",
+    RELEASE_ALREADY_ACTIVE: "这个版本已经生效，没有要提交的内容。",
     PRODUCT_NOT_ACTIVE: "产品已暂停，暂不接受新的操作。",
     FABRIC_UNAVAILABLE: "Fabric API 暂不可用，请稍后重试。",
     CONTRACT_REFERENCE_UNAVAILABLE: "字段暂时读不出来，可以在「原文」里看契约。",
     DEBUG_TARGET_UNKNOWN: "所选调试环境没有为此产品登记。",
-    DEBUG_OPERATION_UNKNOWN: "此修订的契约没有这个接口，不能调试。",
+    DEBUG_OPERATION_UNKNOWN: "这份契约没有这个接口，不能调试。",
     DEBUG_REQUEST_INVALID: "调试请求没有发出：路径参数须逐个填写，且不能带连接类或转发类请求头。",
     DEBUG_TARGET_UNREACHABLE: "连接不上所选调试环境。",
     DEBUG_TARGET_TIMEOUT: "所选调试环境没有在 20 秒内返回。",
@@ -368,7 +341,15 @@ export const productPath = id => "/v1/products/" + segment(id);
 export const workspacePath = (product, workspace) => productPath(product) + "/workspaces/" + segment(workspace);
 export const assetPath = (product, asset) => productPath(product) + "/assets/" + segment(asset);
 export const revisionPath = (product, asset, revision) => assetPath(product, asset) + "/revisions/" + segment(revision);
-export const timestamp = value => dateFormat.format(new Date(value));
+export const timestamp = fullTime;
+
+// timeText is a time as a list says it, the whole of it in its title.
+export function timeText(value, words = shortTime(value)) {
+  const time = node("time", words);
+  time.dateTime = new Date(value).toISOString();
+  time.title = fullTime(value);
+  return time;
+}
 
 export function fill(select, items, key, label, placeholder) {
   select.replaceChildren();

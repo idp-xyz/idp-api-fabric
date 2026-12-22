@@ -75,7 +75,6 @@ export function planPanels(context, find) {
     wait.setAttribute("role", "status");
     handle.body.append(wait);
     let releases;
-    let revision;
     let check;
     try {
       await context.board.refresh(productID);
@@ -86,7 +85,6 @@ export function planPanels(context, find) {
       releases = await readReleases(productID, assetID, signal);
       if (held.draft) {
         const path = revisionPath(productID, assetID, held.draft);
-        revision = await api(path, { signal });
         // What the latest check of the draft found, where it can be read.
         const runs = await list(path + "/check-runs", signal).catch(() => []);
         const latest = runs.toSorted((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at))[0];

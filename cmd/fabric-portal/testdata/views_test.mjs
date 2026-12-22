@@ -3,9 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  activityFeed, activityWords, canGoBack, dayLabel, filterCount, peopleOf, pickerLabels, readFilters, requestParams, writeFilters,
+  activityFeed, activityWords, canGoBack, filterCount, peopleOf, readFilters, requestParams, writeFilters,
 } from "../web/activity-model.js";
 import * as blocks from "../web/access-block-model.js";
+import { pickerLabels } from "../web/filters.js";
 import { mapGraph, mapLimit, related, takers } from "../web/map-model.js";
 import { columnsOf, filterPeople, headcount, matches, poolOf, productRules, rowsOf } from "../web/people-model.js";
 
@@ -184,11 +185,6 @@ test("people and days are named from what was read", () => {
   assert.deepEqual(peopleOf([person, { issuer: "j", subject: "lin" }]).map(([, name]) => name), ["lin（i）", "lin（j）"]);
   assert.deepEqual([...pickerLabels([{ id: "1", name: "订单", key: "a" }, { id: "2", name: "订单", key: "b" }, { id: "3", name: "账单", key: "c" }])],
     [["订单（a）", "1"], ["订单（b）", "2"], ["账单", "3"]]);
-  const now = new Date(2026, 11, 22, 12);
-  assert.equal(dayLabel(new Date(2026, 11, 22, 1), now), "今天");
-  assert.equal(dayLabel(new Date(2026, 11, 21, 23), now), "昨天");
-  assert.equal(dayLabel(new Date(2026, 11, 18), now), "12 月 18 日");
-  assert.equal(dayLabel(new Date(2025, 11, 18), now), "2025 年 12 月 18 日");
 });
 
 const releases = [3, 2, 1].map(n => ({ release_id: "r" + n, version: n + ".0.0", revision_id: "v" + n, prepared_at: "2026-12-0" + n + "T00:00:00Z" }));

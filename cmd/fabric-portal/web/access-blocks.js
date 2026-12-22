@@ -6,16 +6,15 @@
 import {
   blockLevel, filterCount, isID, readFilters, requestParams, servedReleases, statusFilters, writeFilters,
 } from "./access-block-model.js";
-import { pickerLabels } from "./activity-model.js";
-import { stamp } from "./audit-model.js";
 import { blockWords, destinationName, targetName, versionOf, unreadableVersion } from "./board-model.js";
+import { shortTime } from "./date-model.js";
 import { dateRange } from "./date-range.js";
-import { filterBar, filterField, replaceRoute } from "./filters.js";
+import { filterBar, filterField, nameBox, pickerLabels, replaceRoute } from "./filters.js";
 import { cursorPages, readTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
 import { announce } from "./ui.js";
 import {
-  api, assetPath, badge, button, confirmChange, facts, field, list, node, page, productPath, segment, timestamp,
+  api, assetPath, badge, button, confirmChange, facts, field, list, node, page, productPath, segment, timestamp, timeText,
 } from "./workbench.js";
 
 const sizes = [25, 50, 100];
@@ -115,7 +114,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
 
   function statusCell(block) {
     if (block.status === "BLOCK_ACTIVE") return badge(block.status, activeWords(block));
-    const by = node("small", block.cleared_by.subject + " · " + stamp(new Date(block.cleared_at)).slice(0, -3));
+    const by = node("small", block.cleared_by.subject + " · " + shortTime(block.cleared_at));
     const box = stacked(node("span", "已解除", "mut"), by);
     box.title = "解除理由：" + block.clear_reason;
     return box;
@@ -148,33 +147,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
   const where = node("select");
   where.onchange = () => apply({ target: where.value });
 
-  const apiBox = node("input");
-  apiBox.placeholder = "全部，输入名字查找";
-  apiBox.autocomplete = "off";
-  apiBox.spellcheck = false;
-  const apiOptions = node("datalist");
-  apiOptions.id = "block-filter-apis";
-  apiBox.setAttribute("list", apiOptions.id);
-  let apis = new Map(); // label → asset id
-  const chooseApi = () => {
-    const text = apiBox.value.trim();
-    const id = apis.get(text) || "";
-    if (text && !id) {
-      apiBox.setAttribute("aria-invalid", "true");
-      apiBox.title = "没有这个 API";
-      return announce("没有这个 API：" + text);
-    }
-    apiBox.removeAttribute("aria-invalid");
-    apply({ api: id });
-  };
-  apiBox.addEventListener("change", chooseApi);
-  apiBox.addEventListener("input", () => {
-    apiBox.removeAttribute("aria-invalid");
-    apiBox.removeAttribute("title");
-  });
-  apiBox.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.isComposing) chooseApi();
-  });
+  const apiBox = nameBox({ id: "block-api", what: "API", announce, choose: id => apply({ api: id }) });
 
   const range = dateRange({ id: "block-range", label: "设置时间", change: value => apply({ range: value }) });
 
@@ -205,13 +178,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
       } else show(state.page);
     },
     columns: [
-      { id: "at", header: "设置时间", className: "dt-nowrap block-at", card: "head", cell: block => {
-        const at = new Date(block.created_at);
-        const time = node("time", stamp(at).slice(0, -3));
-        time.dateTime = block.created_at;
-        time.title = timestamp(block.created_at);
-        return time;
-      } },
+      { id: "at", header: "设置时间", className: "dt-nowrap block-at", card: "head", cell: block => timeText(block.created_at) },
       { id: "scope", header: "范围", card: "lead", className: "block-scope", cell: scopeCell },
       { id: "where", header: "去向", className: "block-where", cell: block => {
         const target = targetOf(block.publication_target_id);
@@ -234,12 +201,12 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
 
   const bar = filterBar({
     label: "筛选访问阻断",
-    filters: [filterField("状态", status), filterField("去向", where), filterField("API", apiBox, "block-api"), range.element],
+    filters: [filterField("状态", status), filterField("去向", where), filterField("API", apiBox.input, "block-api"), range.element],
     tools: [refresh, add],
     clear,
   });
   const note = node("p", "状态说的是源站；边缘节点是否已经跟上，目前读不到。解除后不会自动恢复发布。", "hint");
-  element.append(heading, bar.element, apiOptions, note, table.element);
+  element.append(heading, bar.element, apiBox.options, note, table.element);
 
   // --- reading ------------------------------------------------------------------
 
@@ -248,12 +215,10 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     where.replaceChildren(...options);
     if (filters.target && !targetOf(filters.target)) where.add(new Option(filters.target.slice(0, 8), filters.target));
     where.value = filters.target;
-    apis = pickerLabels((board()?.items || []).map(item => ({
+    apiBox.offer((board()?.items || []).map(item => ({
       id: item.asset.api_asset_id, name: item.asset.display_name, key: item.asset.asset_key,
     })));
-    apiOptions.replaceChildren(...[...apis.keys()].map(label => new Option("", label)));
-    apiBox.value = [...apis.keys()].find(label => apis.get(label) === filters.api) || (filters.api ? filters.api.slice(0, 8) : "");
-    apiBox.removeAttribute("aria-invalid");
+    apiBox.set(filters.api, filters.api.slice(0, 8));
   }
 
   function sync() {
@@ -387,7 +352,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     technical.append(node("summary", "技术详情"), facts([
       ["阻断编号", idText(block.access_block_id)], ["发布目标 ID", idText(block.publication_target_id)],
       ...block.api_asset_id ? [["API 资产 ID", idText(block.api_asset_id)]] : [],
-      ...block.release_id ? [["Release ID", idText(block.release_id)]] : [],
+      ...block.release_id ? [["版本 ID", idText(block.release_id)]] : [],
       ["生效代数", String(block.generation)], ["设置人签发方", block.created_by.issuer],
       ...block.cleared_by ? [["解除代数", String(block.clear_generation)], ["解除人签发方", block.cleared_by.issuer]] : [],
     ], "facts compact"));
@@ -529,7 +494,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     const version = node("select");
     const versionField = field("版本", version, "block-new-version");
     const releaseBox = textInput();
-    const releaseField = field("版本编号（Release ID）", releaseBox, "block-new-release");
+    const releaseField = field("版本 ID", releaseBox, "block-new-release");
     releaseField.append(node("p",
       "生效版本的编号在发布板：点这个 API 的格子，看「技术详情」。更早的版本请向发布人要。", "hint"));
 
@@ -650,7 +615,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
       if (level() === "release") {
         data.release_id = releaseID();
         if (!isID(data.release_id)) {
-          return version.value === typed ? wrong(releaseBox, "版本编号是 36 位的编号。") : wrong(version, "请选择版本。");
+          return version.value === typed ? wrong(releaseBox, "版本 ID 是 36 位的编号。") : wrong(version, "请选择版本。");
         }
       }
       if (!data.reason) return wrong(reason, "请填写阻断理由。");

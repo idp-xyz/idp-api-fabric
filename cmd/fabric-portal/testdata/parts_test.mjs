@@ -3,9 +3,9 @@
 // node --test cmd/fabric-portal/testdata/parts_test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clockTime, dayHeading, filterCount, readFilters, requestParams, stamp, writeFilters } from "../web/audit-model.js";
+import { filterCount, readFilters, requestParams, writeFilters } from "../web/audit-model.js";
 import {
-  addDays, addMonths, checkRange, dayKey, fieldsOf, isDay, monthGrid, rangeLabel, readRange, resolveRange, writeRange,
+  addDays, addMonths, checkRange, clockText, dateText, dayHeading, dayKey, fieldsOf, fullTime, isDay, monthGrid, rangeLabel, readRange, resolveRange, writeRange,
   zoneLabel,
 } from "../web/date-model.js";
 import { readQuery, writeQuery } from "../web/route-model.js";
@@ -214,11 +214,14 @@ test("an audit filter the server would refuse is left out", () => {
   assert.equal(filterCount(readFilters({ issuer: "https://sso.example" })), 1);
 });
 
-test("audit days and times say the year only when it is another one", () => {
+test("days and times say the year only when it is another one", () => {
   const now = at(2026, 12, 22);
   assert.equal(dayHeading(at(2026, 11, 23), now), "11 月 23 日 星期一");
   assert.equal(dayHeading(at(2025, 12, 31), now), "2025 年 12 月 31 日 星期三");
-  assert.equal(stamp(new Date(2026, 10, 23, 13, 0, 11), now), "11-23 13:00:11");
-  assert.equal(stamp(new Date(2025, 0, 2, 3, 4, 5), now), "2025-01-02 03:04:05");
-  assert.equal(clockTime(new Date(2026, 10, 23, 3, 4, 5)), "03:04:05");
+  assert.equal(dayHeading(new Date(2026, 11, 22, 1), now), "今天 12 月 22 日 星期二");
+  assert.equal(dayHeading(new Date(2026, 11, 21, 23), now), "昨天 12 月 21 日 星期一");
+  assert.equal(dateText(new Date(2026, 10, 23, 13), now), "11-23");
+  assert.equal(dateText(new Date(2025, 0, 2, 3), now), "2025-01-02");
+  assert.equal(fullTime(new Date(2026, 0, 2, 3, 4, 5)), "2026-01-02 03:04:05");
+  assert.equal(clockText(new Date(2026, 10, 23, 3, 4, 5)), "03:04:05");
 });

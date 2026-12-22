@@ -12,10 +12,11 @@ import {
   targetName,
   releaseName,
   blockedBy, blockWords, itemDestinations, offered, sandboxRelease, destinationName,
-  agoText, changedAt, inRange, pageOf, shortTime,
+  changedAt, inRange, pageOf,
   baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, nothingServed, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
+import { agoText, shortTime } from "../web/date-model.js";
 import { createRunner } from "../web/publish-run.js";
 
 const asset = { api_asset_id: "a", origin: "EXTERNAL_PROVIDER", display_name: "WanB", asset_key: "wanb" };

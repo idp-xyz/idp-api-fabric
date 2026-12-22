@@ -4,7 +4,7 @@ import test from "node:test";
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
   placesOf, readRoute, standingOf, writeRoute,
-  filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf, shortTime,
+  filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
 const field = (depth, name, type, extra = {}) => ({ depth, name, type, ...extra });
@@ -226,6 +226,4 @@ test("a page of the publication history is found from the generation, and a sear
   assert.equal(historyReached(read, 500, new Date("2026-11-01T00:00:00Z"), 500, 600), false);
   assert.equal(historyReached(read, 100, null, 500, 600), true);
   assert.equal(historyReached(read, 0, null, 500, 34), true);
-  assert.equal(shortTime(new Date(2026, 0, 2, 3, 4), new Date(2026, 5, 1)), "01-02 03:04");
-  assert.equal(shortTime(new Date(2025, 0, 2, 3, 4), new Date(2026, 5, 1)), "2025-01-02 03:04");
 });

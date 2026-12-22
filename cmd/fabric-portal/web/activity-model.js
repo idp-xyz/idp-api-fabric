@@ -18,7 +18,7 @@ export const activityKinds = {
 const instant = item => Date.parse(item.occurred_at) * 1000 +
   Number((/\.\d{3}(\d*)/.exec(item.occurred_at)?.[1] || "").padEnd(3, "0").slice(0, 3));
 
-export const stuckList = "列表分页无法继续，请刷新后重试。";
+const stuckList = "列表分页无法继续，请刷新后重试。";
 
 // activityFeed makes one list of the streams of several sources, newest first,
 // and reads each only as far as the page asked for needs. fetch(source, token,
@@ -161,20 +161,6 @@ export function peopleOf(principals) {
     .sort((a, b) => a[1].localeCompare(b[1], "zh-CN"));
 }
 
-// pickerLabels names each of the APIs differently, to be chosen by typing:
-// entries are {id, name, key}, and two of one name say their key too.
-export function pickerLabels(entries) {
-  const names = entries.map(entry => entry.name);
-  const twice = new Set(names.filter((name, index) => names.indexOf(name) !== index));
-  const labels = new Map();
-  for (const entry of entries) {
-    let label = twice.has(entry.name) ? entry.name + "（" + entry.key + "）" : entry.name;
-    if (labels.has(label)) label += "（" + entry.id.slice(0, 8) + "）";
-    labels.set(label, entry.id);
-  }
-  return labels;
-}
-
 // What the address says of the filters: without a range it is the last 30
 // days, and range=all all of them.
 const activityDefaults = { kind: "", by: "", issuer: "", range: { preset: "30d" } };
@@ -212,14 +198,4 @@ export function requestParams(filters, asset, now = new Date()) {
   if (filters.by) params.set("performed_by_subject", filters.by);
   if (filters.issuer) params.set("performed_by_issuer", filters.issuer);
   return params;
-}
-
-const dayNumber = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-
-export function dayLabel(value, now = new Date()) {
-  const date = new Date(value);
-  const ago = dayNumber(now) - dayNumber(date);
-  if (ago === 0) return "今天";
-  if (ago === 1) return "昨天";
-  return (date.getFullYear() === now.getFullYear() ? "" : date.getFullYear() + " 年 ") + (date.getMonth() + 1) + " 月 " + date.getDate() + " 日";
 }

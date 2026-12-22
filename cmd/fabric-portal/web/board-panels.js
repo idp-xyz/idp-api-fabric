@@ -2,29 +2,22 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, shortTime, slotState, unreadableVersion,
+  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, slotState, unreadableVersion,
   versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
+import { shortTime } from "./date-model.js";
 import { readsEvidence, readDetails } from "./evidence.js";
 import { poolBaseForm } from "./gateway.js";
 import { pager } from "./pager.js";
 import { inEffect, routeProgress } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import {
-  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timestamp,
+  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timeText,
 } from "./workbench.js";
 import { announce, pathCode } from "./ui.js";
 
 const routeWords = { done: "生效", waiting: "排队中", running: "进行中", failed: "没生效", replaced: "生效" };
-
-// The time of something, short, with the whole of it in its title.
-function when(value) {
-  const time = node("time", shortTime(value));
-  time.dateTime = value;
-  time.title = timestamp(value);
-  return time;
-}
 
 const inPanel = 8;
 let lists = 0;
@@ -208,7 +201,7 @@ export function detailPanels(context, find, { plans, importing }) {
       const item = node("li");
       const text = node("div");
       const by = node("p", release.prepared_by.subject + "，", "mut");
-      by.append(when(release.prepared_at));
+      by.append(timeText(release.prepared_at));
       text.append(node("strong", release.version, "mono"), by);
       item.append(text);
       const answer = takes(release);
@@ -288,7 +281,7 @@ export function detailPanels(context, find, { plans, importing }) {
             holder.replaceChildren(...covering.map(block => {
               const box = node("div", "", "warn");
               const by = node("p", block.created_by.subject + "，", "mut");
-              by.append(when(block.created_at));
+              by.append(timeText(block.created_at));
               box.append(node("p", words.record + (block.release_id ? "了一个版本" : block.api_asset_id ? "了这个 API" : "了整个发布目标") +
                 "：" + block.reason), by, reasoned({
                 label: words.lift.one, submit: words.lift.submit, about: afterLifting(placement, block),
@@ -365,7 +358,7 @@ export function detailPanels(context, find, { plans, importing }) {
       now.append(line);
       if (placement.changed_at) {
         const changed = node("p", (placement.changed_by?.subject || "") + " 在 ", "mut");
-        changed.append(when(placement.changed_at), " 操作");
+        changed.append(timeText(placement.changed_at), " 操作");
         now.append(changed);
       }
       const parts = [now];
@@ -442,7 +435,7 @@ export function detailPanels(context, find, { plans, importing }) {
       const technical = node("details", "", "technical");
       technical.append(node("summary", "技术详情"), facts([
         ["发布目标 ID", node("code", dest.target_id)], ["代次", String(placement.generation)],
-        ["Release ID", releaseID ? node("code", releaseID) : null],
+        ["版本 ID", releaseID ? node("code", releaseID) : null],
         ...isGateway ? [["网关池", dest.gateway_pool + " / " + dest.gateway_key], ["汇总", placement.route_summary || null]]
           : [["门户", dest.portal_key], ["受众", dest.audience]],
       ], "facts compact"));
@@ -499,7 +492,7 @@ export function detailPanels(context, find, { plans, importing }) {
         if (!latest) return checks.replaceChildren(node("p", "还没有检查过。", "mut"));
         const detail = await api(path + "/check-runs/" + segment(latest.check_run_id), { signal });
         const summary = node("p");
-        summary.append(checkBadge(detail.check_run), " ", when(detail.check_run.completed_at));
+        summary.append(checkBadge(detail.check_run), " ", timeText(detail.check_run.completed_at));
         const names = operationNames(productID, assetID, draft.revisionID);
         const all = readDetails("规则和发现", () => Promise.resolve(detail),
           value => checkDetail(value, Promise.resolve({ get: key => names.get(key)?.summary })), signal);
@@ -579,7 +572,7 @@ export function detailPanels(context, find, { plans, importing }) {
           name.onclick = () => choose(release.release_id, name, releases);
         }
         const by = node("p", release.prepared_by.subject + "，", "mut");
-        by.append(when(release.prepared_at));
+        by.append(timeText(release.prepared_at));
         text.append(name, by);
         item.append(text);
         if (row.permissions.publisher) {

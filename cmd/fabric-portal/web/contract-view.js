@@ -10,14 +10,15 @@ import { changeWords } from "./compare.js";
 import { fieldsView } from "./contract-fields.js";
 import {
   addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
-  readRoute, shortTime, standingOf, writeRoute,
+  readRoute, standingOf, writeRoute,
 } from "./contract-model.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
+import { shortTime } from "./date-model.js";
 import { readsEvidence, saveFile, sourceFiles } from "./evidence.js";
 import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
-import { api, assetPath, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timestamp } from "./workbench.js";
+import { api, assetPath, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
@@ -652,11 +653,8 @@ function create(context) {
       : item.check ? checkWords[item.check] || statuses[item.check] || item.check : "";
     const waived = item.release?.review_id ? "旧审批"
       : item.release?.waivers?.length ? "放行 " + item.release.waivers.length + " 条规则" : "";
-    const time = node("time", shortTime(item.at));
-    time.dateTime = item.at;
-    time.title = timestamp(item.at);
     const meta = node("p", "", "tl-meta");
-    for (const part of [item.by?.subject, time, check && node("span", check, item.check === "FAIL" ? "bad" : ""), waived]) {
+    for (const part of [item.by?.subject, timeText(item.at), check && node("span", check, item.check === "FAIL" ? "bad" : ""), waived]) {
       if (part) meta.append(...meta.childNodes.length ? [" · "] : [], part);
     }
     row.append(top, meta);

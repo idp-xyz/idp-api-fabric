@@ -1,4 +1,6 @@
-// Time ranges, without a page. A range is null (all time), { preset: "7d" }
+// How the portal writes times, and ranges of them, without a page.
+//
+// A range is null (all time), { preset: "7d" }
 // or { since, until } as local "2026-12-01T00:00", either of which may be
 // empty. Both ends are included for the reader; resolveRange gives the
 // half-open [since, before) that is asked of the server.
@@ -12,21 +14,57 @@ export const presets = [
 ];
 
 const two = value => String(value).padStart(2, "0");
-const dayText = /^(\d{4})-(\d{2})-(\d{2})$/;
-const timeText = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 // dayKey is the local calendar day of an instant, "2026-12-01".
 export const dayKey = date => date.getFullYear() + "-" + two(date.getMonth() + 1) + "-" + two(date.getDate());
+
+// The day alone of a time, "12-20", with the year when it is not this one.
+export function dateText(value, now = new Date()) {
+  const at = new Date(value);
+  return at.getFullYear() === now.getFullYear() ? dayKey(at).slice(5) : dayKey(at);
+}
+
+const minuteText = at => two(at.getHours()) + ":" + two(at.getMinutes());
+
+// clockText is "13:00:11", for a row under a heading that says the day.
+export const clockText = value => minuteText(new Date(value)) + ":" + two(new Date(value).getSeconds());
+
+// shortTime is "12-20 10:41", as lists say it.
+export const shortTime = (value, now = new Date()) => dateText(value, now) + " " + minuteText(new Date(value));
+
+// fullTime is "2026-12-20 10:41:07", where there is room for all of it.
+export const fullTime = value => dayKey(new Date(value)) + " " + clockText(value);
+
+// agoText says how long ago something of the last day was, else when.
+export function agoText(value, now = new Date()) {
+  const minutes = Math.floor((now - new Date(value)) / 60000);
+  if (minutes >= 24 * 60 || minutes < -1) return shortTime(value, now);
+  if (minutes < 1) return "刚刚";
+  return minutes < 60 ? minutes + " 分钟前" : Math.floor(minutes / 60) + " 小时前";
+}
+
+const weekdays = "日一二三四五六";
+
+// dayHeading is the day the rows under it are of: "11 月 23 日 星期一", and
+// for the last two days what everybody calls them before it.
+export function dayHeading(value, now = new Date()) {
+  const at = new Date(value);
+  const called = { [dayKey(now)]: "今天 ", [addDays(dayKey(now), -1)]: "昨天 " }[dayKey(at)] || "";
+  return called + (at.getFullYear() === now.getFullYear() ? "" : at.getFullYear() + " 年 ") +
+    (at.getMonth() + 1) + " 月 " + at.getDate() + " 日 星期" + weekdays[at.getDay()];
+}
 
 // A day as an instant of UTC, where every day has 24 hours.
 const utc = key => new Date(key + "T00:00:00Z");
 const utcKey = date => date.toISOString().slice(0, 10);
 
 export function isDay(text) {
-  return dayText.test(text) && text >= "1000" && !Number.isNaN(utc(text).getTime()) && utcKey(utc(text)) === text;
+  return dayPattern.test(text) && text >= "1000" && !Number.isNaN(utc(text).getTime()) && utcKey(utc(text)) === text;
 }
 
-export const isTime = text => timeText.test(text);
+const isTime = text => timePattern.test(text);
 
 export function addDays(key, count) {
   const date = utc(key);

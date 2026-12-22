@@ -85,7 +85,6 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .field-note { color: var(--mut); font-size: 13px; }
 .field-error { margin: 0; color: var(--bad); font-size: 13px; font-weight: 600; }
 .field-error:empty { display: none; }
-.inline-check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
 .control-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .control-row .field { flex: 1 1 14rem; }
 .control-row > button { flex: none; }

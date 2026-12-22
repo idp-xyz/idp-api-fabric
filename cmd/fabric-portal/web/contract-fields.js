@@ -15,7 +15,7 @@ function mark(change) {
   return tag;
 }
 
-export function exampleView(example) {
+function exampleView(example) {
   const box = node("div", "", "reference-example");
   const code = node("code", JSON.stringify(example.value, null, 2));
   const pre = node("pre", "", "reference-code");

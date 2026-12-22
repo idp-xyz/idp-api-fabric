@@ -1,7 +1,8 @@
 import { targetName } from "./board-model.js";
-import { historyReached, historyWindow, pageOf, shortTime } from "./contract-model.js";
-import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses } from "./workbench.js";
-import { artifactDownload, timeText } from "./evidence.js";
+import { historyReached, historyWindow, pageOf } from "./contract-model.js";
+import { shortTime } from "./date-model.js";
+import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timeText } from "./workbench.js";
+import { artifactDownload } from "./evidence.js";
 
 const actions = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复" };
 const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤下" };
@@ -218,7 +219,7 @@ export function publicationPanel({
     const download = artifactDownload("下载当前发布制品", slotPath + "/artifact", asset.asset_key + "-" + target.portal_key + ".json", signal);
     download.hidden = true;
     const history = historyView({ path: slotPath, name: targetName(target), id: "history" + suffix, versionOf, signal });
-    const releaseField = field("Release", release, "publication-release" + suffix);
+    const releaseField = field("版本", release, "publication-release" + suffix);
     const reasonField = field("操作理由", reason, "publication-reason" + suffix);
     reasonField.classList.add("wide");
     const operationForm = node("form", "", "form operation-form");
@@ -264,7 +265,7 @@ export function publicationPanel({
     }
 
     function refill(chosen = release.value) {
-      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择版本");
       if (releases.some(item => item.release_id === chosen)) release.value = chosen;
       history.refresh();
       sync();
@@ -278,7 +279,7 @@ export function publicationPanel({
         ["槽位状态", gone && slot.visibility === "ACTIVE" ? "受众已停用"
           : badge(slot.visibility, visibility[slot.visibility] || slot.visibility)],
         ["槽位代数", String(slot.generation)],
-        ["当前 Release", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
+        ["当前版本", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
         ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],
         ["边缘传播", badge(slot.delivery_status)],
       ], "facts compact"));
@@ -333,7 +334,7 @@ export function publicationPanel({
           ["发布目标", targetName(target)],
           ["API 资产", asset.display_name],
           ["资产 ID", asset.api_asset_id],
-          ["Release", chosenRelease?.version || change.release_id || slot.active_release_id],
+          ["版本", chosenRelease?.version || change.release_id || slot.active_release_id],
           ["预期槽位代数", String(change.expected_generation)],
         ];
         if (chosenRelease?.artifact_digest) values.push(["制品摘要", chosenRelease.artifact_digest]);
@@ -380,7 +381,7 @@ export function publicationPanel({
       entry.append(node("strong", targetName(target)), node("small", [
         visibility[slot.visibility] || slot.visibility,
         "代数 " + slot.generation,
-        "当前 Release " + (slot.active_release_id ? versionOf(slot.active_release_id) : "无"),
+        "当前版本 " + (slot.active_release_id ? versionOf(slot.active_release_id) : "无"),
         slot.blocked ? "已阻断" : "",
         "边缘传播" + (statuses[slot.delivery_status] || slot.delivery_status),
       ].filter(Boolean).join(" · "), "muted"));

@@ -3,17 +3,17 @@
 // trail holds it: the actor is not masked (CR-0002), and nothing here changes
 // one. Loaded when first asked for.
 import {
-  actionGroups, actionWords, clockTime, dayHeading, filterCount, outcomeWords, patterns, readFilters, requestParams, resourceWords,
-  stamp, writeFilters,
+  actionGroups, actionWords, filterCount, outcomeWords, patterns, readFilters, requestParams, resourceWords,
+  writeFilters,
 } from "./audit-model.js";
-import { dayKey } from "./date-model.js";
+import { clockText, dayHeading, dayKey } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
 import { popover } from "./popover.js";
 import { cursorPages, readTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
 import { announce } from "./ui.js";
-import { badge, button, field, node, page, productPath } from "./workbench.js";
+import { badge, button, field, node, page, productPath, timeText } from "./workbench.js";
 
 const sizes = [25, 50, 100];
 const otherAction = "*";
@@ -159,13 +159,8 @@ export function auditPanel({ product, signal }) {
     },
     columns: [
       // The rows are grouped by day, so a row says the time alone.
-      { id: "at", header: "时间", className: "dt-nowrap", card: "head", cell: record => {
-        const at = new Date(record.recorded_at);
-        const time = node("time", clockTime(at));
-        time.dateTime = record.recorded_at;
-        time.title = stamp(at);
-        return time;
-      } },
+      { id: "at", header: "时间", className: "dt-nowrap", card: "head", cell: record =>
+        timeText(record.recorded_at, clockText(record.recorded_at)) },
       { id: "actor", header: "操作人", cell: record => {
         const who = button(record.actor.subject, "row-link");
         who.title = "只看此操作人的记录（签发方 " + record.actor.issuer + "）";

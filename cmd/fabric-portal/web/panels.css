@@ -59,7 +59,6 @@ h4.card-title { font-size: 15px; }
 .section-title .icon { width: 20px; height: 20px; color: var(--accent); }
 
 /* Tables */
-.table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--pane); }
 .data { width: 100%; min-width: 36rem; border-collapse: collapse; font-size: 13px; text-align: left; }
 .data th {
   padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--subtle);
@@ -76,8 +75,6 @@ h4.card-title { font-size: 15px; }
 .asset-name small { font-family: var(--mono); font-size: 11px; }
 /* An asset opens on the operations it holds. */
 @container (max-width: 36rem) {
-  .asset-operation { grid-template-columns: 4.2rem minmax(0, 1fr) 16px; }
-  .asset-operation code { grid-column: 2; grid-row: 2; }
 }
 .inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .version { font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -112,7 +109,7 @@ h4.card-title { font-size: 15px; }
 .back { justify-self: start; margin: -9px 0 -4px -8px; padding-left: 8px; }
 
 /* Contract evidence and management */
-.management-section, .evidence-grid, .source-files { display: grid; gap: 16px; min-width: 0; }
+.evidence-grid, .source-files { display: grid; gap: 16px; min-width: 0; }
 .record-details { min-width: 0; }
 .record-details summary { width: max-content; max-width: 100%; padding: 4px 0; color: var(--mut); font-size: 13px; cursor: pointer; }
 .record-details summary:hover { color: var(--ink); }
@@ -234,7 +231,6 @@ h4.card-title { font-size: 15px; }
 
 /* An operation narrows with the room the page leaves it. */
 @container (min-width: 44rem) {
-  .reference-media[data-columns="2"] { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 @container (max-width: 38rem) {
   .debug-bar { display: flex; flex-wrap: wrap; }

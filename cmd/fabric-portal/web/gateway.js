@@ -1,7 +1,5 @@
-import { targetName } from "./board-model.js";
-import { blockWords } from "./board-model.js";
-import { timeText } from "./evidence.js";
-import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment } from "./workbench.js";
+import { blockWords, targetName } from "./board-model.js";
+import { api, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, timeText } from "./workbench.js";
 
 // Fabric's words for how far a route was handed to the gateway.
 const submitted = {
@@ -22,7 +20,7 @@ const gatewayStates = {
   REJECTED: "已拒绝", CANCELED: "已取消", FAILED: "失败", PARTIAL: "部分完成", UNKNOWN: "未知", SUPERSEDED: "已被替换",
   WITHDRAW_REQUESTED: "撤回中", REVOKING: "撤销中", REVOKED: "已撤销",
 };
-const actions = { ACTIVATE: "发布", RESTORE: "恢复", RESUBMIT: "重提", REDELIVER: "重新下发" };
+const actions = { ACTIVATE: "发布", RESTORE: "恢复", RESUBMIT: "重试", REDELIVER: "重新下发" };
 // The actions that hand over the release the slot points at name none.
 const keepsRelease = action => action === "RESUBMIT" || action === "REDELIVER";
 // inEffect says that a route is in effect with the release, by the rule the
@@ -223,14 +221,14 @@ export function gatewayPanel({
     const routes = node("div");
     let table;
     const action = node("select");
-    const redelivery = node("p", "把当前 Release 的全部路由重新交给网关", "hint wide");
+    const redelivery = node("p", "把当前版本的全部路由重新交给网关", "hint wide");
     redelivery.id = "gateway-redelivery" + suffix;
     const release = node("select");
     const reason = node("input");
     reason.maxLength = 500;
     const apply = node("button", "执行", "primary");
     apply.type = "submit";
-    const releaseField = field("Release", release, "gateway-release" + suffix);
+    const releaseField = field("版本", release, "gateway-release" + suffix);
     const reasonField = field("理由", reason, "gateway-reason" + suffix);
     reasonField.classList.add("wide");
     const operationForm = node("form", "", "form operation-form");
@@ -283,7 +281,7 @@ export function gatewayPanel({
       offerActions();
       about.replaceChildren(facts([
         ["汇总", badge(slot.route_summary, summaries[slot.route_summary] || slot.route_summary)],
-        ["当前 Release", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
+        ["当前版本", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
         ["槽位代数", String(slot.generation)],
         ["Fabric 记的池代次", String(target.gateway_generation)],
         ["暂停", slot.paused ? badge("PAUSED", pauses[slot.paused] || slot.paused) : "否"],
@@ -323,7 +321,7 @@ export function gatewayPanel({
             signal, method: "PUT", data: { expected_configuration_version: target.configuration_version, configuration: parsed.configuration },
           });
           await read();
-          note("配置已更新为版本 " + target.configuration_version + "。被拒收的路由可以重提。");
+          note("配置已更新为版本 " + target.configuration_version + "。被拒收的路由可以重试。");
         },
       }));
       ownerTools.append(details);
@@ -364,13 +362,13 @@ export function gatewayPanel({
         if (!keepsRelease(change.action)) change.release_id = release.value;
         if (reason.value.trim()) change.reason = reason.value.trim();
         if (change.action !== "ACTIVATE" && !change.reason) {
-          note("请填写恢复、重提或重新下发的理由。", true);
+          note("请填写恢复、重试或重新下发的理由。", true);
           return;
         }
         const verb = actions[change.action];
         if (!(await confirmChange("确认" + verb, [
           ["产品", productName], ["网关路由目标", targetName(target)], ["API 资产", asset.display_name],
-          ["Release", versionOf(change.release_id || slot.active_release_id)], ["预期槽位代数", String(change.expected_generation)],
+          ["版本", versionOf(change.release_id || slot.active_release_id)], ["预期槽位代数", String(change.expected_generation)],
           ["路由", routesSent(change) + " 条，由 Worker 逐条提交给网关"],
         ], "确认" + verb, signal))) return;
         const path = slotPath + "/operations";
@@ -394,7 +392,7 @@ export function gatewayPanel({
     refresh.onclick = () => run(async () => {
       target = await api(targetPath, { signal });
       releases = await list(root + "/assets/" + segment(asset.api_asset_id) + "/releases", signal);
-      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择版本");
       await read();
       note("");
     });
@@ -403,7 +401,7 @@ export function gatewayPanel({
     offerActions();
     const refill = () => {
       const chosen = release.value;
-      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择版本");
       if (releases.some(item => item.release_id === chosen)) release.value = chosen;
       table?.refresh();
       sync();
