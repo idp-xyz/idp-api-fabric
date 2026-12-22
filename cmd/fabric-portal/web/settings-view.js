@@ -1,9 +1,11 @@
 // The settings: the management of a product, the access control of its
 // publication targets, its audit records and the history of the debug
 // requests sent from the contract view. Each tab is offered to the roles that
-// can use it. #settings/<tab>/<product>
+// can use it. #settings/<tab>/<product>, then what the tab keeps of its filters
+// as name=value.
 import { permissions as permitted } from "./access.js";
 import { readsEvidence } from "./evidence.js";
+import { readQuery } from "./route-model.js";
 import { scopeOf } from "./scope.js";
 import { button, node } from "./workbench.js";
 
@@ -36,7 +38,7 @@ function create(context) {
 
   async function show() {
     const current = ++ticket;
-    const [wanted, productID] = params;
+    const { path: [wanted, productID], query } = readQuery(params);
     try {
       if (!await scope.choose(productID) || current !== ticket) return;
     } catch (error) {
@@ -62,7 +64,7 @@ function create(context) {
     const tab = tabs[at];
     const panel = tab.panel(scope);
     if (body.firstChild !== panel.element) body.replaceChildren(panel.element);
-    panel.start?.();
+    panel.start?.(query);
   }
 
   return {
@@ -70,7 +72,7 @@ function create(context) {
     start(next) {
       params = next;
       leave ||= scope.onChange(() => {
-        params = [params[0]];
+        params = readQuery(params).path.slice(0, 1);
         show();
       });
       if (scope.bar.parentNode !== element) top.after(scope.bar);

@@ -65,6 +65,14 @@ const icons = {
   import: ["M12 4v11", "m7 10 5 5 5-5", "M5 20h14"],
   stop: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "m5.7 5.7 12.6 12.6"],
   close: ["m6 6 12 12", "M18 6 6 18"],
+  columns: ["M4 5h16v14H4z", "M10 5v14", "M15 5v14"],
+  calendar: ["M5 5.5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z", "M4 10h16", "M8 3.5v4", "M16 3.5v4"],
+  up: ["M12 19V5", "m6 11 6-6 6 6"],
+  down: ["M12 5v14", "m6 13 6 6 6-6"],
+  sort: ["m8 9 4-4 4 4", "m8 15 4 4 4-4"],
+  prev: ["m15 6-6 6 6 6"],
+  first: ["m17 6-6 6 6 6", "M7 6v12"],
+  last: ["m7 6 6 6-6 6", "M17 6v12"],
 };
 
 // icon draws one of a few line icons. It is decoration only: the text next

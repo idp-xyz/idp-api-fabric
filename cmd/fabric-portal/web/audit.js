@@ -1,53 +1,24 @@
-import { badge, button, card, field, icon, node, page, productPath } from "./workbench.js";
+// The audit records of one product, for an auditor of it: newest first,
+// grouped by day, filtered and paged by the server. A record is shown as the
+// trail holds it: the actor is not masked (CR-0002), and nothing here changes
+// one. Loaded when first asked for.
+import {
+  actionGroups, actionWords, clockTime, dayHeading, filterCount, outcomeWords, patterns, readFilters, requestParams, resourceWords,
+  stamp, writeFilters,
+} from "./audit-model.js";
+import { dayKey } from "./date-model.js";
+import { dateRange } from "./date-range.js";
+import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
+import { popover } from "./popover.js";
+import { cursorPages, readTableQuery } from "./table-model.js";
+import { dataTable, idText } from "./table.js";
+import { announce } from "./ui.js";
+import { badge, button, field, node, page, productPath } from "./workbench.js";
 
-// What Fabric records, in words. A read is recorded only when it is refused.
-// An action not named here is shown by its code alone.
-const actions = {
-  "product.register": "登记产品",
-  "product.read": "读取产品",
-  "product.change_brand": "修改产品品牌",
-  "workspace.manage": "管理 Workspace",
-  "workspace.read": "读取 Workspace",
-  "member.grant": "授予成员资格",
-  "member.revoke": "结束成员资格",
-  "member.read": "读取成员",
-  "product_role.grant": "授予产品角色",
-  "product_role.revoke": "撤销产品角色",
-  "product_role.read": "读取产品角色",
-  "audience_config.configure": "添加受众配置",
-  "audience_config.change": "修改受众配置",
-  "audience_config.remove": "移除受众配置",
-  "audience_config.read": "读取受众配置",
-  "asset.create": "登记 API 资产",
-  "asset.read": "读取 API 资产",
-  "asset.search": "搜索 API 资产",
-  "revision.create": "导入修订",
-  "revision.read": "读取修订",
-  "revision.check": "运行检查",
-  "review.read": "读取历史评审",
-  "release.prepare": "准备 Release",
-  "release.read": "读取 Release 来源",
-  "release.download": "下载 Release 制品",
-  "publication.target.create": "登记发布目标",
-  "publication.target.read": "读取发布目标",
-  "publication.activate": "发布",
-  "publication.withdraw": "撤下发布",
-  "publication.restore": "恢复发布",
-  "publication.read": "读取发布",
-  "publication.history": "读取发布历史",
-  "publication.download": "下载已发布制品",
-  "security.block": "阻断访问",
-  "security.unblock": "解除阻断",
-  "security.block.read": "读取访问阻断",
-  "audit.search": "查询审计记录",
-};
-const outcomes = { SUCCEEDED: "成功", DENIED: "被拒绝" };
-const columns = ["时间", "操作人", "操作", "结果与规则", "资源", "关联 ID"];
-const dayFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "full" });
-const timeFormat = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-const dayKey = date => [date.getFullYear(), date.getMonth(), date.getDate()].join("-");
+const sizes = [25, 50, 100];
+const otherAction = "*";
 
-function textInput(maxLength, placeholder) {
+function textBox(maxLength, placeholder) {
   const input = node("input");
   input.maxLength = maxLength;
   input.autocomplete = "off";
@@ -56,231 +27,276 @@ function textInput(maxLength, placeholder) {
   return input;
 }
 
-function instant(input) {
-  if (!input.value) return null;
-  const value = new Date(input.value);
-  return Number.isNaN(value.getTime()) ? null : value;
-}
+const stacked = (...children) => {
+  const box = node("div", "", "dt-stacked");
+  box.append(...children.filter(Boolean));
+  return box;
+};
 
-// auditPanel reads the audit records of one product for an auditor of it,
-// newest first and grouped by day. The filters are the server's and apply
-// before paging. A record is shown as the trail holds it: the actor is not
-// masked (CR-0002), and nothing here changes one. It reads nothing until it
-// is first shown.
+// auditPanel returns { element, start(query) }: query is what the address
+// says of filters and page size. It reads nothing until it is started.
 export function auditPanel({ product, signal }) {
   const element = node("div", "", "audit");
+  let filters = readFilters({});
+  let size = 50;
+  let pages; // the pages of one search
+  let shown = ""; // the address of the search on show
+  let request;
+  const issuers = new Set(); // of the records read so far
 
-  const action = textInput(64, "如 release.prepare");
-  action.pattern = "[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+";
-  action.title = "操作代码，如 release.prepare";
-  const suggestions = node("datalist");
-  suggestions.id = "audit-action-codes";
-  for (const [code, label] of Object.entries(actions)) suggestions.append(new Option(label, code));
-  action.setAttribute("list", suggestions.id);
+  // --- the controls ---------------------------------------------------------
+
+  const range = dateRange({ id: "audit-range", label: "时间", change: value => apply({ range: value }) });
+
+  const action = node("select");
+  action.add(new Option("全部", ""));
+  for (const [words, actions] of actionGroups) {
+    const group = node("optgroup");
+    group.label = words;
+    for (const [code, label] of Object.entries(actions)) group.append(new Option(label, code));
+    action.append(group);
+  }
+  action.add(new Option("其他…", otherAction));
+  const code = textBox(64, "如 release.prepare");
+  code.setAttribute("aria-label", "操作代码");
+  code.title = "操作代码，如 release.prepare";
+  const setCode = onText(code, value => {
+    if (!value || patterns.action.test(value)) apply({ action: value });
+  });
+  code.addEventListener("change", () => {
+    const bad = code.value.trim() && !patterns.action.test(code.value.trim());
+    if (bad) code.setAttribute("aria-invalid", "true");
+    if (bad) announce("操作代码写成 release.prepare 这样");
+  });
+  code.addEventListener("input", () => code.removeAttribute("aria-invalid"));
+  action.onchange = () => {
+    code.hidden = action.value !== otherAction;
+    if (action.value !== otherAction) apply({ action: action.value });
+    else code.focus();
+  };
+
   const outcome = node("select");
   outcome.add(new Option("全部", ""));
-  for (const [value, label] of Object.entries(outcomes)) outcome.add(new Option(label, value));
-  const subject = textInput(255, "主体，如 alice");
-  const correlation = textInput(255, "错误提示里的请求编号");
-  const since = node("input");
-  const before = node("input");
-  for (const input of [since, before]) {
-    input.type = "datetime-local";
-    input.step = "1";
-  }
-  const issuer = textInput(255, "签发方");
-  const resourceType = textInput(64, "如 PublicationSlot");
-  resourceType.pattern = "[A-Za-z][A-Za-z0-9]*";
-  const resourceID = textInput(36, "UUID");
-  resourceID.pattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-  resourceID.title = "资源的 UUID";
+  for (const [value, words] of Object.entries(outcomeWords)) outcome.add(new Option(words, value));
+  outcome.onchange = () => apply({ outcome: outcome.value });
 
-  const more = node("details", "", "filter-more");
-  const moreFields = node("div", "", "filter-more-fields");
-  moreFields.append(field("签发方", issuer, "audit-issuer"), field("资源类型", resourceType, "audit-resource-type"),
-    field("资源 ID", resourceID, "audit-resource-id"));
-  more.append(node("summary", "更多条件"), moreFields);
-  const apply = node("button", "", "primary");
-  apply.type = "submit";
-  apply.append(icon("filter"), node("span", "筛选"));
-  const clear = button("清空筛选", "ghost");
-  const controls = node("div", "", "filter-actions");
-  controls.append(apply, clear);
-  const form = node("form", "", "card filter-bar");
-  form.setAttribute("role", "search");
-  form.setAttribute("aria-label", "筛选审计记录");
-  form.append(field("操作", action, "audit-action"), suggestions, field("结果", outcome, "audit-outcome"),
-    field("操作人", subject, "audit-subject"), field("关联 ID", correlation, "audit-correlation"),
-    field("开始时间（含）", since, "audit-since"), field("结束时间（不含）", before, "audit-before"), controls, more);
+  const actor = textBox(255, "主体，如 alice");
+  const setActor = onText(actor, value => apply({ actor: value }));
+  // The whole issuer is in its title: the bar has room for the word alone.
+  const issuerChip = button("限签发方", "filter-chip", "close");
+  issuerChip.onclick = () => {
+    actor.focus();
+    apply({ issuer: "" });
+  };
 
-  const status = node("p");
-  status.setAttribute("role", "status");
-  const head = node("tr");
-  for (const label of columns) {
-    const cell = node("th", label);
-    cell.scope = "col";
-    head.append(cell);
-  }
-  const header = node("thead");
-  header.append(head);
-  const records = node("table", "", "data audit-records");
-  records.append(node("caption", "审计记录"), header);
-  const wrap = node("div", "", "table-wrap");
-  wrap.hidden = true;
-  wrap.append(records);
-  const next = button("加载更多", "secondary more");
-  next.hidden = true;
-  const listCard = card("查询结果", {
-    level: "h2", iconName: "history", className: "audit-list",
-    actions: [node("p", "最新的在前，时间按本机时区显示", "hint")],
+  const correlation = textBox(255, "请求编号");
+  correlation.title = "错误提示末尾“请求”后面的编号";
+  const setCorrelation = onText(correlation, value => apply({ correlation: value }));
+
+  // What is asked less often is one press further.
+  const moreControl = button("更多", "", "filter");
+  moreControl.dataset.f = "audit-more";
+  const more = popover(moreControl, { label: "更多筛选条件", className: "filters-more" });
+  const issuer = textBox(255, "如 https://sso.example");
+  const setIssuer = onText(issuer, value => apply({ issuer: value }));
+  const type = node("select");
+  type.add(new Option("全部", ""));
+  for (const [value, words] of Object.entries(resourceWords)) type.add(new Option(words, value));
+  type.onchange = () => apply({ type: type.value });
+  const resource = textBox(36, "UUID");
+  const resourceNote = node("p", "", "field-error");
+  resourceNote.id = "audit-resource-note";
+  resource.setAttribute("aria-describedby", resourceNote.id);
+  const setResource = onText(resource, value => {
+    if (!value || patterns.resourceID.test(value)) apply({ resource: value });
   });
-  const listHeading = listCard.querySelector(".card-title");
-  listHeading.id = "audit-title";
-  listHeading.tabIndex = -1;
-  listCard.setAttribute("aria-labelledby", listHeading.id);
-  listCard.append(wrap, status, next);
-  element.append(form, listCard);
+  resource.addEventListener("change", () => {
+    const bad = resource.value.trim() && !patterns.resourceID.test(resource.value.trim());
+    if (bad) resource.setAttribute("aria-invalid", "true");
+    resourceNote.textContent = bad ? "资源 ID 是 36 位的 UUID" : "";
+  });
+  resource.addEventListener("input", () => {
+    resource.removeAttribute("aria-invalid");
+    resourceNote.textContent = "";
+  });
+  const resourceField = field("资源 ID", resource, "audit-resource-id");
+  resourceField.append(resourceNote);
+  more.element.append(field("操作人的签发方", issuer, "audit-issuer"), field("资源类型", type, "audit-resource-type"),
+    resourceField);
+  const moreBox = node("div", "", "filter-popover");
+  moreBox.append(moreControl, more.element);
 
-  let started = false;
-  let request;
-  let token = "";
-  let filters;
-  let shown = 0;
-  let day = null;
+  const actionField = filterField("操作", action);
+  const actionBox = node("div", "", "filter-pair");
+  actionBox.append(actionField, code);
+  const actorBox = node("div", "", "filter-pair");
+  actorBox.append(filterField("操作人", actor), issuerChip);
 
-  function say(kind, text = "") {
-    status.className = { loading: "loading", empty: "empty", error: "notice error" }[kind] || "status-line";
-    status.textContent = text;
+  const refresh = button("", "ib", "refresh");
+  refresh.setAttribute("aria-label", "重新读取");
+  refresh.title = "重新读取";
+  refresh.dataset.f = "audit-refresh";
+  refresh.onclick = () => search();
+
+  // --- the table ------------------------------------------------------------
+
+  const table = dataTable({
+    id: "audit", caption: "审计记录", mode: "server", noun: "条", page: { size, sizes }, rowId: record => record.audit_id,
+    empty: () => filterCount(filters)
+      ? { text: "没有符合条件的审计记录。", action: { label: "清除筛选", run: clear } }
+      : { text: "此产品还没有审计记录。" },
+    group: record => {
+      const at = new Date(record.recorded_at);
+      return { key: dayKey(at), label: dayHeading(at) };
+    },
+    rowProps: (record, tr) => { tr.dataset.outcome = record.outcome; },
+    onChange: (state, what) => {
+      if (what === "columns") return;
+      if (what === "size") {
+        size = state.size;
+        search(state.page);
+      } else show(state.page);
+    },
+    columns: [
+      // The rows are grouped by day, so a row says the time alone.
+      { id: "at", header: "时间", className: "dt-nowrap", card: "head", cell: record => {
+        const at = new Date(record.recorded_at);
+        const time = node("time", clockTime(at));
+        time.dateTime = record.recorded_at;
+        time.title = stamp(at);
+        return time;
+      } },
+      { id: "actor", header: "操作人", cell: record => {
+        const who = button(record.actor.subject, "row-link");
+        who.title = "只看此操作人的记录（签发方 " + record.actor.issuer + "）";
+        who.dataset.f = "audit-actor-" + record.audit_id;
+        who.onclick = () => {
+          apply({ actor: record.actor.subject, issuer: record.actor.issuer });
+          actor.focus();
+        };
+        // The issuer is said only where there is more than one to tell apart.
+        const from = issuers.size > 1 && node("small", record.actor.issuer, "dt-clip");
+        if (from) from.title = record.actor.issuer;
+        return stacked(who, from);
+      } },
+      { id: "action", header: "操作", card: "lead", cell: record => stacked(
+        Object.hasOwn(actionWords, record.action) && node("span", actionWords[record.action]),
+        node("small", record.action, "mono")) },
+      // Success is the ordinary case and stays quiet.
+      { id: "outcome", header: "结果", className: "dt-nowrap", card: "head", cell: record => record.outcome === "SUCCEEDED"
+        ? node("span", outcomeWords.SUCCEEDED, "mut")
+        : badge(record.outcome, outcomeWords[record.outcome] || record.outcome) },
+      { id: "rule", header: "规则", hideable: true, hidden: true, className: "dt-nowrap",
+        cell: record => node("code", record.rule_id) },
+      { id: "resource", header: "资源", cell: record => stacked(
+        node("span", resourceWords[record.resource_type] || record.resource_type),
+        record.resource_id && idText(record.resource_id)) },
+      { id: "correlation", header: "关联 ID", hideable: true, cell: record => idText(record.correlation_id) },
+    ],
+  });
+
+  const bar = filterBar({
+    label: "筛选审计记录",
+    filters: [range.element, actionBox, filterField("结果", outcome), actorBox, filterField("关联 ID", correlation), moreBox],
+    tools: [table.columnsButton, refresh],
+    clear,
+  });
+  element.append(bar.element, table.element);
+
+  // --- reading --------------------------------------------------------------
+
+  // sync shows the filters in the controls.
+  function sync() {
+    range.set(filters.range);
+    const known = !filters.action || Object.hasOwn(actionWords, filters.action);
+    // "其他…" stays chosen while its box is still empty.
+    if (filters.action || action.value !== otherAction) {
+      action.value = known ? filters.action : otherAction;
+      setCode(known ? "" : filters.action);
+    }
+    code.hidden = action.value !== otherAction;
+    outcome.value = filters.outcome;
+    setActor(filters.actor);
+    setCorrelation(filters.correlation);
+    setIssuer(filters.issuer);
+    issuerChip.hidden = !filters.issuer;
+    issuerChip.title = "限签发方 " + filters.issuer + "，点击清除";
+    issuerChip.setAttribute("aria-label", issuerChip.title);
+    if (filters.type && !Object.hasOwn(resourceWords, filters.type) && ![...type.options].some(item => item.value === filters.type)) {
+      type.add(new Option(filters.type, filters.type));
+    }
+    type.value = filters.type;
+    setResource(filters.resource);
+    // The issuer has its own chip.
+    const extra = [filters.type, filters.resource].filter(Boolean).length;
+    moreControl.querySelector("span").textContent = extra ? "更多（" + extra + "）" : "更多";
+    bar.update(filterCount(filters));
   }
 
-  function currentFilters() {
-    const params = new URLSearchParams();
-    for (const [name, input] of [["action", action], ["actor_issuer", issuer], ["actor_subject", subject],
-      ["correlation_id", correlation], ["resource_type", resourceType]]) {
-      const value = input.value.trim();
-      if (value) params.set(name, value);
-    }
-    const id = resourceID.value.trim().toLowerCase();
-    if (id) params.set("resource_id", id);
-    if (outcome.value) params.set("outcome", outcome.value);
-    const from = instant(since);
-    const to = instant(before);
-    if (from && to && from >= to) throw new Error("开始时间须早于结束时间。");
-    if (from) params.set("recorded_since", from.toISOString());
-    if (to) params.set("recorded_before", to.toISOString());
-    return params;
+  const query = () => ({ ...writeFilters(filters), size: size === 50 ? "" : String(size) });
+
+  function apply(change) {
+    const next = { ...filters, ...change };
+    if (JSON.stringify(next) === JSON.stringify(filters)) return;
+    filters = next;
+    search();
   }
 
-  // A record goes under the day it was recorded on, here.
-  function append(record) {
-    const at = new Date(record.recorded_at);
-    if (!day || dayKey(at) !== dayKey(day.date)) {
-      const group = node("tbody");
-      const title = node("tr", "", "audit-day");
-      const cell = node("th", dayFormat.format(at));
-      cell.colSpan = columns.length;
-      cell.scope = "rowgroup";
-      title.append(cell);
-      group.append(title);
-      records.append(group);
-      day = { date: at, group };
-    }
-    day.group.append(recordRow(record, at));
-    shown += 1;
+  function clear() {
+    action.value = "";
+    filters = readFilters({});
+    search();
   }
 
-  function recordRow(record, at) {
-    const row = node("tr");
-    row.dataset.outcome = record.outcome;
-    const when = node("time", timeFormat.format(at));
-    when.dateTime = record.recorded_at;
-    when.title = record.recorded_at;
-    const actor = node("div", "", "audit-actor");
-    const who = button(record.actor.subject, "row-link");
-    who.title = "只看此操作人的记录";
-    who.onclick = () => {
-      issuer.value = record.actor.issuer;
-      subject.value = record.actor.subject;
-      more.open = true;
-      load(true, true);
-    };
-    actor.append(who, node("small", record.actor.issuer, "muted"));
-    const what = node("div");
-    what.append(node("span", actions[record.action] || record.action), node("small", record.action, "muted code"));
-    const resource = node("div");
-    resource.append(node("span", record.resource_type));
-    if (record.resource_id) resource.append(node("code", record.resource_id, "digest"));
-    const result = node("div", "", "audit-result");
-    result.append(badge(record.outcome, outcomes[record.outcome] || record.outcome), node("small", "依据 " + record.rule_id, "muted code"));
-    const cells = [when, actor, what, result, resource, node("code", record.correlation_id, "digest")];
-    for (const value of cells) {
-      const cell = node("td");
-      cell.append(value);
-      row.append(cell);
-    }
-    return row;
+  // search reads anew: page tokens belong to the filters and the page size
+  // they were issued for, and a relative time range is taken from now.
+  function search(index = 0) {
+    sync();
+    replaceRoute(["settings", "audit", product], query());
+    shown = JSON.stringify(query());
+    const params = requestParams(filters);
+    pages = cursorPages((token, limit, current) =>
+      page(productPath(product) + "/audit-records?" + params, limit, token, current), size);
+    table.setState({ page: 0 });
+    show(index);
   }
 
-  // A page token belongs to the filters it was issued for, so "more" keeps
-  // the filters of the first page even if the form was edited since.
-  async function load(reset, focus = false) {
-    if (reset) {
-      try {
-        filters = currentFilters();
-      } catch (error) {
-        say("error", error.message);
-        return;
-      }
-    }
+  async function show(index) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
     const current = AbortSignal.any([controller.signal, signal]);
-    if (reset) {
-      for (const group of records.querySelectorAll("tbody")) group.remove();
-      token = "";
-      shown = 0;
-      day = null;
-    }
-    next.hidden = true;
-    wrap.hidden = !shown;
-    if (focus) listHeading.focus();
-    say("loading", "正在读取审计记录…");
+    const asked = pages;
+    table.loading(true);
     try {
-      const result = await page(productPath(product) + "/audit-records?" + filters, 50, token, current);
+      const result = await asked.read(index, current);
       if (current.aborted) return;
-      for (const record of result.items) append(record);
-      token = result.next_page_token || "";
-      if (shown) say("", "已显示 " + shown + " 条" + (token ? "，还有更早的记录" : "，没有更早的记录了") + "。");
-      else say("empty", filters.size ? "没有符合条件的审计记录。" : "此产品还没有审计记录。");
+      for (const record of result.items) issuers.add(record.actor.issuer);
+      table.setRows(result.items);
+      table.setPage(result);
+      announce(result.items.length ? "本页 " + result.items.length + " 条审计记录" : "没有符合条件的审计记录");
     } catch (error) {
       if (current.aborted) return;
       const hint = error.status === 400 || error.status === 422 ? "请检查筛选条件。" : "";
-      say("error", hint + error.message);
-    } finally {
-      if (!current.aborted) {
-        next.hidden = !token;
-        wrap.hidden = !shown;
-      }
+      table.error(hint + error.message, () => show(index));
     }
   }
 
-  form.onsubmit = event => {
-    event.preventDefault();
-    load(true);
-  };
-  clear.onclick = () => {
-    form.reset();
-    more.open = false;
-    load(true);
-  };
-  next.onclick = () => load(false);
   return {
     element,
-    start() {
-      if (started) return;
-      started = true;
-      load(true);
+    start(named = {}) {
+      const wanted = readFilters(named);
+      const wantedSize = readTableQuery(named, { size: 50 }, sizes).size;
+      const address = JSON.stringify({ ...writeFilters(wanted), size: wantedSize === 50 ? "" : String(wantedSize) });
+      if (pages && address === shown) {
+        replaceRoute(["settings", "audit", product], query());
+        return;
+      }
+      filters = wanted;
+      size = wantedSize;
+      action.value = "";
+      table.setState({ size });
+      search();
     },
   };
 }

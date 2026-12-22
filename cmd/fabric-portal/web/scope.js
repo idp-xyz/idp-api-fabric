@@ -1,13 +1,33 @@
 // The product and workspace the settings work in, and the panels built for
 // them.
 import { accessBlockPanel } from "./access-blocks.js";
-import { auditPanel } from "./audit.js";
 import { readsEvidence } from "./evidence.js";
 import { managementPanel } from "./management.js";
 import { historyOf } from "./request-history.js";
 import { field, fill, list, node, productPath } from "./workbench.js";
 
 const scopes = new WeakMap();
+
+// A panel whose module is loaded when it is first shown.
+function lazyPanel(load) {
+  const element = node("div");
+  let loading;
+  let query;
+  return {
+    element,
+    start(next) {
+      query = next;
+      loading ||= load().then(panel => {
+        element.replaceChildren(panel.element);
+        return panel;
+      });
+      loading.then(panel => panel.start(query), () => {
+        loading = undefined;
+        element.replaceChildren(node("p", "这一页没有加载出来，刷新页面再试。", "notice error"));
+      });
+    },
+  };
+}
 
 export function scopeOf(context) {
   if (!scopes.has(context)) scopes.set(context, createScope(context));
@@ -152,7 +172,9 @@ function createScope(context) {
 
     audit() {
       if (!roles().auditor) return null;
-      productPanels.audit ||= auditPanel({ product, signal: productPanels.controller.signal });
+      const id = product;
+      const { signal } = productPanels.controller;
+      productPanels.audit ||= lazyPanel(() => import("./audit.js").then(({ auditPanel }) => auditPanel({ product: id, signal })));
       return productPanels.audit;
     },
   };

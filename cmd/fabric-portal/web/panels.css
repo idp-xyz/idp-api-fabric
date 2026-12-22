@@ -108,9 +108,6 @@ h4.card-title { font-size: 15px; }
 .facts.compact dd { margin: 0; }
 
 /* API catalog */
-.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; margin-bottom: 16px; padding: 16px 18px; }
-.filter-bar .field { flex: 1 1 10rem; }
-.filter-actions { display: flex; gap: 8px; margin-left: auto; }
 .back { justify-self: start; margin: -9px 0 -4px -8px; padding-left: 8px; }
 
 /* Contract evidence and management */
@@ -128,13 +125,13 @@ h4.card-title { font-size: 15px; }
   border: 1px solid var(--border); border-radius: 8px;
   background: var(--subtle); font: 12.5px/1.55 var(--mono); tab-size: 2;
 }
-/* Request history: the debug requests sent from the documentation, a row each. */
+/* Request history: the debug requests sent from the documentation. */
+.request-history { min-width: 0; }
+.request-history .dt { margin-top: 8px; }
+.request-history > button { margin-top: 10px; }
 .request-history > .hint { margin: 12px 0 0; }
-.data.requests { min-width: 46rem; }
-.data.requests :is(td:first-child, .debug-status) { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.request-outcome, .request-operation { display: grid; justify-items: start; gap: 2px; min-width: 0; }
-.request-operation small { font-family: var(--mono); font-size: 11px; }
-.request-operation .row-link { gap: 6px; }
+.request-history .row-link { gap: 6px; }
+.request-history .debug-status[data-class="2"] { padding: 0; background: none; color: var(--mut); }
 
 /* The reference of one contract: what the contract says of itself, the list
    its operations are chosen from, and the operation on show. */
@@ -373,22 +370,6 @@ h4.card-title { font-size: 15px; }
 .import-problems { margin: 0; padding-left: 18px; color: var(--bad); font-size: 13px; }
 .import-problems:empty, .import-files:empty { display: none; }
 
-/* Audit records: a day heads the records of it, a refusal is marked at the
-   start of its row as well as in words. */
-.filter-more { flex: 1 1 100%; }
-.filter-more summary { width: max-content; color: var(--accent-strong); font-size: 13px; font-weight: 700; cursor: pointer; }
-.filter-more-fields { display: flex; flex-wrap: wrap; gap: 12px 14px; margin-top: 10px; }
-.filter-more-fields .field { flex: 1 1 12rem; }
-.data.audit-records { min-width: 62rem; }
-.audit-records .audit-day th { padding: 8px 14px; background: var(--accent-soft); color: var(--accent-strong); text-align: left; }
-.audit-records time { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.audit-records td > div > * { display: block; }
-.audit-records td > div > .row-link { text-align: left; }
-.audit-records small.code { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; }
-.audit-records .audit-actor small { overflow-wrap: break-word; }
-.audit-records .audit-result { display: grid; justify-items: start; gap: 4px; }
-.audit-records tr[data-outcome="DENIED"] td:first-child { box-shadow: inset 3px 0 var(--danger); }
-
 /* Confirmation dialog */
 .operation-dialog {
   width: min(34rem, calc(100% - 2rem)); max-height: 88vh; padding: 24px; border: 0; border-radius: 14px;
@@ -410,8 +391,6 @@ h4.card-title { font-size: 15px; }
 @media (max-width: 56rem) {
   .security-columns { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 16px; }
-  .filter-bar { padding: 14px; }
-  .filter-actions { margin-left: 0; }
   .operation-form { grid-template-columns: minmax(0, 1fr); }
   .facts.compact { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .facts.compact dd { margin-bottom: 8px; }

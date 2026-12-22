@@ -31,48 +31,40 @@ function createHistory(context) {
     context.navigate("contract/" + record.productID + "/" + record.assetID);
   }
 
-  function table(records) {
-    const data = node("table", "", "data requests");
-    data.append(node("caption", "已发送的调试请求"));
-    const head = node("tr");
-    for (const heading of ["时间", "结果", "接口", "API 资产", "调试环境", "耗时"]) {
-      const cell = node("th", heading);
-      cell.scope = "col";
-      head.append(cell);
-    }
-    const header = node("thead");
-    header.append(head);
-    const body = node("tbody");
-    for (const record of records) {
+  // Records have no identifier of their own.
+  const numbers = new WeakMap();
+  let numbered = 0;
+  const numberOf = record => {
+    if (!numbers.has(record)) numbers.set(record, ++numbered);
+    return numbers.get(record);
+  };
+
+  const columns = [
+    { id: "at", header: "时间", className: "dt-nowrap", card: "head", sort: "time", firstSort: "desc", cell: record => clock.format(record.at) },
+    { id: "outcome", header: "结果", card: "head", cell: record => {
       const outcome = record.answer ? String(record.answer.status) : "失败";
       const code = node("span", outcome, "debug-status");
       code.dataset.class = record.answer ? outcome[0] : "5";
-      const result = node("div", "", "request-outcome");
+      const result = node("div", "", "dt-stacked");
       result.append(code);
-      if (record.failure) result.append(node("small", record.failure, "muted"));
+      if (record.failure) result.append(node("small", record.failure));
+      return result;
+    } },
+    { id: "operation", header: "接口", card: "lead", cell: record => {
       const open = button("", "row-link");
       open.append(methodTag(record.method), node("span", record.name));
       open.setAttribute("aria-label", "查看 " + clock.format(record.at) + " 的 " + record.method + " " + record.name);
+      open.dataset.f = "request-" + numberOf(record);
       open.onclick = () => recall(record);
-      const operation = node("div", "", "request-operation");
-      operation.append(open, node("small", record.path, "muted"));
-      const row = node("tr");
-      for (const value of [clock.format(record.at), result, operation, record.assetName, record.target,
-        record.answer ? record.answer.duration_ms + " ms" : null]) {
-        const cell = node("td");
-        cell.append(value ?? "—");
-        row.append(cell);
-      }
-      body.append(row);
-    }
-    data.append(header, body);
-    const wrap = node("div", "", "table-wrap");
-    wrap.tabIndex = 0;
-    wrap.setAttribute("role", "group");
-    wrap.setAttribute("aria-label", "已发送的调试请求表");
-    wrap.append(data);
-    return wrap;
-  }
+      const operation = node("div", "", "dt-stacked");
+      operation.append(open, node("small", record.path, "mono"));
+      return operation;
+    } },
+    { id: "asset", header: "API 资产", cell: record => record.assetName },
+    { id: "target", header: "调试环境", cell: record => record.target },
+    { id: "duration", header: "耗时", className: "dt-nowrap dt-number", sort: "number", value: record => record.answer?.duration_ms,
+      cell: record => record.answer ? record.answer.duration_ms + " ms" : null },
+  ];
 
   return {
     session: (productID, workspaceID) => place(productID, workspaceID).session,
@@ -99,11 +91,11 @@ function createHistory(context) {
       const list = node("div");
       box.append(list, forget, node("p",
         "只保存在当前页面里，每个工作区最多 " + kept + " 条，不含凭据。刷新页面后清空。", "hint"));
+      let table;
       const draw = () => {
         const records = place(productID, workspaceID).past.filter(record => !assetID || record.assetID === assetID);
         forget.hidden = !records.length;
-        list.replaceChildren(records.length ? table(records)
-          : node("p", "还没有发送过调试请求。在「契约」里打开一个接口的「试调」，发送后会记在这里。", "empty"));
+        table?.setRows(records);
       };
       forget.onclick = () => {
         const { past } = place(productID, workspaceID);
@@ -112,6 +104,15 @@ function createHistory(context) {
         }
         notify();
       };
+      // The table is loaded when a list is first shown.
+      import("./table.js").then(({ dataTable }) => {
+        table = dataTable({
+          id: "requests", caption: "已发送的调试请求", columns, rowId: numberOf,
+          empty: { text: "还没有发送过调试请求。在「契约」里打开一个接口的「试调」，发送后会记在这里。" },
+        });
+        list.append(table.element);
+        draw();
+      }, () => list.append(node("p", "请求列表没有加载出来，刷新页面再试。", "notice error")));
       listeners.add(draw);
       signal?.addEventListener("abort", () => listeners.delete(draw), { once: true });
       draw();
