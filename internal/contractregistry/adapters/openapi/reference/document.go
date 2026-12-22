@@ -74,6 +74,9 @@ type parameter struct {
 	Default     any      `json:"default,omitempty"`
 	// Enum lists the values the parameter takes, or each item of an array.
 	Enum []string `json:"enum,omitempty"`
+	// Limits holds what the members above do not say, and is set only by
+	// ReadWithLimits.
+	Limits *limits `json:"limits,omitempty"`
 }
 
 type requestBody struct {
@@ -103,7 +106,18 @@ type example struct {
 	Value json.RawMessage `json:"value"`
 }
 
+// Read builds the reference as the partner portal publishes it.
 func Read(source Source, query string) (Document, error) {
+	return read(source, query, false)
+}
+
+// ReadWithLimits is Read with the limits of every parameter and field as data,
+// for a reader that shows and compares them.
+func ReadWithLimits(source Source) (Document, error) {
+	return read(source, "", true)
+}
+
+func read(source Source, query string, limited bool) (Document, error) {
 	sources := make([]registry.SourceFile, 0, len(source.Files))
 	files := make(map[string][]byte, len(source.Files))
 	for _, file := range source.Files {
@@ -163,13 +177,16 @@ func Read(source Source, query string) (Document, error) {
 					field.Type = schemaType(schema)
 					field.Minimum, field.Maximum, field.Default = schema.Min, schema.Max, schema.Default
 					field.Enum = enumOf(schema)
+					if limited {
+						field.Limits = parameterLimits(schema)
+					}
 				}
 				entry.Parameters = append(entry.Parameters, field)
 			}
 			if op.RequestBody != nil && op.RequestBody.Value != nil {
 				body := op.RequestBody.Value
 				entry.RequestBody = &requestBody{Description: body.Description, Required: body.Required,
-					Contents: contents(body.Content)}
+					Contents: contents(body.Content, limited)}
 			}
 			if op.Responses != nil {
 				responses := op.Responses.Map()
@@ -179,7 +196,7 @@ func Read(source Source, query string) (Document, error) {
 						if ref.Value.Description != nil {
 							next.Description = *ref.Value.Description
 						}
-						next.Contents = contents(ref.Value.Content)
+						next.Contents = contents(ref.Value.Content, limited)
 					}
 					entry.Responses = append(entry.Responses, next)
 				}
@@ -231,7 +248,7 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 	return nil
 }
 
-func contents(mediaTypes openapi3.Content) []content {
+func contents(mediaTypes openapi3.Content, limited bool) []content {
 	var listed []content
 	for _, name := range slices.Sorted(maps.Keys(mediaTypes)) {
 		media := mediaTypes[name]
@@ -242,7 +259,7 @@ func contents(mediaTypes openapi3.Content) []content {
 		base = strings.ToLower(strings.TrimSpace(base))
 		listed = append(listed, content{MediaType: name,
 			Problem:  base == "application/problem+json" || base == "application/problem+xml",
-			Fields:   schemaFieldsOf(media.Schema),
+			Fields:   schemaFieldsOf(media.Schema, limited),
 			Examples: examplesOf(media)})
 	}
 	return listed

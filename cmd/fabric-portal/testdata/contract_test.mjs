@@ -155,3 +155,21 @@ test("the route keeps the sides, the operation and the tab, and reads the addres
   assert.equal(readRoute(["docs"]).assetID, "");
   assert.equal(writeRoute({ productID: "", assetID: "" }), "#contract");
 });
+
+test("the limits of fields and parameters are said, and a change of one marks its row", () => {
+  const schema = (limits, type = "string") => bodyRows([field(0, "", "object"), field(1, "a", type, { limits })]).rows;
+  const all = { format: "x", min_length: 1, max_length: 9, pattern: "<b>", minimum: 0, exclusive_maximum: 5, multiple_of: 2, min_items: 1,
+    max_items: 3, unique_items: true, default: "", items: { format: "uuid", enum: ["p", "q"], minimum: 1, default: "p" } };
+  assert.deepEqual(schema(all)[1].limits, ["最短 1", "最长 9", "正则 <b>", "≥ 0", "< 5", "2 的倍数", "至少 1 项", "至多 3 项", "元素不重复",
+    '默认值 ""', "元素：格式 uuid", "元素：枚举值 p | q", "元素：≥ 1", "元素：默认值 p"]);
+  for (const [before, after] of [[{ max_length: 4 }, { max_length: 5 }], [undefined, { pattern: "x" }], [{ items: { max_length: 1 } }, undefined],
+    [{ pattern: "a…", digest: "1" }, { pattern: "a…", digest: "2" }], [{ items: { digest: "1" } }, { items: { digest: "2" } }]]) {
+    const row = diffRows(schema(before), schema(after))[1];
+    assert.equal(row.change, "changed", JSON.stringify([before, after]));
+    assert.deepEqual(row.differences.map(item => item.label), ["限制"]);
+  }
+  assert.equal(diffRows(schema({ max_length: 4, digest: "1" }), schema({ max_length: 4, digest: "1" }))[1].change, "");
+  const parameter = limits => operationSections(op("GET", "/a", { parameters: [{ name: "n", in: "query", type: "integer", minimum: 3, maximum: 8, limits }] }))[0].rows[0];
+  assert.deepEqual(parameter({ exclusive_minimum: 3 }).limits, ["≤ 8", "> 3"]);
+  assert.deepEqual(parameter(undefined).limits, ["≥ 3", "≤ 8"]);
+});
