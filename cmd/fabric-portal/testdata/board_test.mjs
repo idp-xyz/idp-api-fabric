@@ -12,6 +12,7 @@ import {
   targetName,
   releaseName,
   blockedBy, blockWords, itemDestinations, offered, sandboxRelease, destinationName,
+  agoText, changedAt, inRange, pageOf, shortTime,
   baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, nothingServed, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
@@ -410,4 +411,41 @@ test("a block is said as what it does: access on a portal, submissions on a gate
   assert.match(blockWords("GATEWAY_ROUTE").stop.about("A"), /还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响/);
   assert.equal(blockWords("GATEWAY_ROUTE").lift.label, "恢复提交");
   assert.equal(blockWords("PORTAL").stop.label, "紧急停止访问");
+});
+
+test("the latest change of an asset is the newest of its revision, releases and destinations", () => {
+  const changed = item([{ ...at(portal("sandbox"), "r1"), changed_at: "2026-12-21T08:00:00Z" }]);
+  changed.asset.overview.latest_revision.created_at = "2026-12-21T07:00:00Z";
+  assert.equal(changedAt(changed), Date.parse("2026-12-21T08:00:00Z"));
+  changed.asset.overview.latest_revision.created_at = "2026-12-22T07:00:00Z";
+  assert.equal(changedAt(changed), Date.parse("2026-12-22T07:00:00Z"));
+  assert.equal(changedAt({ asset: { ...asset, overview: {} }, placements: null }), undefined);
+});
+
+test("a time is said as how long ago for a day, then as the date, with the year of another one", () => {
+  const now = new Date(2026, 11, 22, 12, 0);
+  const ago = minutes => agoText(new Date(now - minutes * 60000), now);
+  assert.deepEqual([ago(0), ago(5), ago(59), ago(60), ago(23 * 60)], ["刚刚", "5 分钟前", "59 分钟前", "1 小时前", "23 小时前"]);
+  assert.equal(agoText(new Date(2026, 10, 22, 3, 30), now), "11-22 03:30");
+  assert.equal(shortTime(new Date(2025, 0, 2, 3, 4), now), "2025-01-02 03:04");
+});
+
+test("a range keeps what happened in it, and nothing without a time once it has an end", () => {
+  const all = { since: null, before: null };
+  const day = { since: new Date(100), before: new Date(200) };
+  assert.equal(inRange(undefined, all), true);
+  assert.equal(inRange(undefined, day), false);
+  assert.deepEqual([99, 100, 199, 200].map(time => inRange(time, day)), [false, true, true, false]);
+});
+
+test("the page of a row follows the order of the table, with what has no time last", () => {
+  const row = (id, name, when) => ({ id, item: { asset: { display_name: name, overview: {} }, placements: when
+    ? [{ changed_at: when }] : [] } });
+  const rows = [row("a", "服务 10"), row("b", "服务 2", "2026-12-01T00:00:00Z"), row("c", "服务 1", "2026-12-02T00:00:00Z")];
+  const pages = sort => rows.map(one => pageOf(rows, sort, 1, one.id));
+  assert.deepEqual(pages([]), [0, 1, 2]);
+  assert.deepEqual(pages([{ id: "name", desc: false }]), [2, 1, 0]);
+  assert.deepEqual(pages([{ id: "changed", desc: true }]), [2, 1, 0]);
+  assert.deepEqual(pages([{ id: "changed", desc: false }]), [2, 0, 1]);
+  assert.equal(pageOf(rows, [], 25, "x"), -1);
 });

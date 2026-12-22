@@ -128,13 +128,16 @@ test("a node leads only to what is above and below it", () => {
   assert.deepEqual([...related(edges, "v2")].sort(), ["b", "d", "t", "v2"]);
 });
 
-test("many APIs: those with something to see come first, and a search finds any", () => {
+test("many APIs: those with something to see come first, page by page, and a search finds any", () => {
   const items = Array.from({ length: 40 }, (_, n) => item("api-" + String(n).padStart(2, "0")));
   items[33].asset.overview = { latest_revision: { revision_id: "v9", revision_sequence: 9 }, latest_check: { status: "FAIL" } };
   const graph = mapGraph({ items, destinations });
   assert.equal(graph.shown, mapLimit);
   assert.equal(graph.teams[0].apis[0].id, "api-33");
-  assert.equal(mapGraph({ items, destinations }, { all: true }).shown, 40);
+  assert.equal(graph.teams[0].total, 40);
+  const last = mapGraph({ items, destinations }, { page: 9 });
+  assert.deepEqual([last.page, last.shown, last.found, last.teams[0].total], [3, 4, 40, 40]);
+  assert.equal(mapGraph({ items, destinations }, { query: "api-", page: 1 }).shown, mapLimit);
   assert.deepEqual(mapGraph({ items, destinations }, { query: "api-39" }).teams[0].apis.map(api => api.id), ["api-39"]);
 });
 

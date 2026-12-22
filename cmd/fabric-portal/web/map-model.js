@@ -6,6 +6,7 @@ import {
   servedRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 
+// APIs on one page of the map.
 export const mapLimit = 12;
 
 export const columnKey = dest => dest.kind === "GATEWAY_ROUTE" ? "g:" + dest.environment : "p:" + dest.environment + ":" + dest.audience;
@@ -58,16 +59,24 @@ function apiOf(item, destinations, open) {
   };
 }
 
-// mapGraph is the map of one product's board: the teams with their APIs and
-// versions, the destinations, and the edges [from, to, bad].
-export function mapGraph({ items, destinations }, { query = "", all = false, open = new Set() } = {}) {
+// mapGraph is one page of the map of a product's board: the teams with their
+// APIs and versions, the destinations, and the edges [from, to, bad]. page
+// counts from 0 and is kept within the pages there are. A team counts all its
+// APIs and a destination all that are on it, whatever the page shows.
+export function mapGraph({ items, destinations }, { query = "", page = 0, open = new Set() } = {}) {
   const found = items.filter(item => matches(item, query)).toSorted((a, b) =>
     weight(a, destinations) - weight(b, destinations) || a.asset.display_name.localeCompare(b.asset.display_name, "zh-CN"));
-  const shown = all || query.trim() ? found : found.slice(0, mapLimit);
+  const at = Math.max(0, Math.min(page, Math.ceil(found.length / mapLimit) - 1));
+  const shown = found.slice(at * mapLimit, (at + 1) * mapLimit);
   const groups = new Map();
   for (const item of shown) {
     const id = item.asset.workspace_id;
-    if (!groups.has(id)) groups.set(id, { id, node: "t:" + id, name: item.workspace_name || "工作区（名称读不到）", apis: [] });
+    if (!groups.has(id)) {
+      groups.set(id, {
+        id, node: "t:" + id, name: item.workspace_name || "工作区（名称读不到）",
+        total: items.filter(one => one.asset.workspace_id === id).length, apis: [],
+      });
+    }
     groups.get(id).apis.push(apiOf(item, destinations, open.has(item.asset.api_asset_id)));
   }
   const nodes = columns(destinations).map(column => {
@@ -107,7 +116,7 @@ export function mapGraph({ items, destinations }, { query = "", all = false, ope
       }
     }
   }
-  return { teams: [...groups.values()], destinations: nodes, edges, total: items.length, found: found.length, shown: shown.length };
+  return { teams: [...groups.values()], destinations: nodes, edges, found: found.length, page: at, shown: shown.length };
 }
 
 // related is what a node leads to and comes from, itself included: never what

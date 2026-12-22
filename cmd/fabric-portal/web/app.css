@@ -20,6 +20,7 @@
   --ok: light-dark(#0d6b4a, #6fd3a8);
   --oks: light-dark(#e2f4ec, #15382b);
   --shade: light-dark(#0c0f1233, #00000066);
+  --faint: light-dark(#66707a, #8c97a1);
   --ui: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   /* The names the panels of before use. */
@@ -120,44 +121,88 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .hint-bar p { flex: 1; }
 .board-content > .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 
-/* The board */
-.board { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border-radius: 12px; background: var(--pane); }
-.board col.c-name { width: 20%; }
-.board col.c-draft, .board col.c-vers { width: 11%; }
-.board th { padding: 0 8px; text-align: left; font-weight: 500; color: var(--mut); }
-.board thead th, .board thead td { position: sticky; top: -22px; z-index: 2; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--pane); }
-.board thead tr:first-child > * { top: -22px; height: 34px; border-bottom: 0; color: var(--ink); font-weight: 700; vertical-align: bottom; }
-.board thead tr:last-child > * { top: 12px; }
-.board thead tr:first-child > :first-child { border-top-left-radius: 12px; }
-.board thead tr:first-child > :last-child { border-top-right-radius: 12px; }
-.board .prod th { height: 34px; padding-left: 16px; background: var(--soft); color: var(--ink); font-weight: 700; }
-.board tbody td, .board tbody .row th { min-width: 0; height: 78px; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.board tbody tr:last-child > * { border-bottom: 0; }
+/* The board: a data table (table.js) with a destination to drop on in most
+   cells. */
+.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.board-tools .seg { margin: 0; }
+.board-tools .filters { flex: 1 1 auto; margin: 0; }
+.board-range { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.board-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.board .dt-table thead th { height: 30px; padding-inline: 10px; text-align: left; }
+.board .dt-table thead th[colspan]:not([colspan="1"]) { text-align: left; }
+.board .dt-table thead tr:first-child th { height: 34px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.board .dt-table thead th[rowspan="2"] { padding-bottom: 6px; color: var(--mut); font-size: 12px; font-weight: 600; vertical-align: bottom; }
+.board .dt-table thead th[aria-sort] { color: var(--ink); }
+.board .dt-table tbody :is(td, th) { height: 56px; padding: 2px 3px; }
+.board .dt-table tbody .dt-group th { height: 30px; padding: 4px 12px; }
+.board .dt-table tbody:last-child tr:last-child > :first-child { border-bottom-left-radius: 11px; }
+.board .dt-table tbody:last-child tr:last-child > :last-child { border-bottom-right-radius: 11px; }
 .board .env { border-left: 1px solid var(--line); }
-.board tr.row:hover > * { background: light-dark(#f7f9fa, #20252a); }
-.board .nm { padding-left: 12px; color: var(--ink); }
-.nm > div { display: flex; align-items: center; gap: 6px; }
-.nm .name { display: block; flex: 1; padding: 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
-.nm .name span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
-.nm .name:hover { color: var(--act); }
-.slots { display: flex; flex-direction: column; gap: 6px; }
-.slot { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 62px; min-width: 0; padding: 6px 7px; border: 1.5px solid transparent; border-radius: 9px; }
-.slot[data-target] { cursor: pointer; }
+.board .dt-table tbody .nm { padding-left: 12px; }
+.board .dt-table .c-changed { padding-inline: 10px; }
+.nm-line { display: flex; align-items: center; gap: 6px; }
+.nm-line .name { display: block; flex: 1; min-width: 7.5rem; min-height: 0; padding: 2px 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.nm-line .name > span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
+.nm-line .name:hover { color: var(--act); }
+.nm-line .of-product { font-family: var(--ui); }
+.board:not(.sorted) .of-product { display: none; }
+.slots { display: flex; flex-direction: column; gap: 4px; }
+.slot { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; padding: 1px 6px; border: 1.5px solid transparent; border-radius: 8px; }
+.slot[data-target] { min-height: 48px; cursor: pointer; }
 .slot[data-target]:hover { background: var(--soft); }
 .slot.failed { background: var(--bads); }
-.slot small { color: var(--mut); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.slot small, .vers small { color: var(--mut); font-size: 13px; line-height: 1.3; }
 .slot small.bad { color: var(--bad); font-weight: 600; }
-.slot-state { justify-content: flex-start; min-height: 22px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; text-align: left; }
+.slot-state { justify-content: flex-start; min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; line-height: 1.3; text-align: left; }
 .failed > .slot-state { color: var(--bad); font-weight: 600; }
+/* What has nothing in it stands back. */
+.slot.na small, .slot.vacant > .slot-state, .board .vers small.mut, .board .c-changed .mut { color: var(--faint); }
 .slot.none { padding: 0; border: 1.5px dashed var(--line); align-items: stretch; }
-.slot .setup { flex: 1; min-height: 58px; padding: 4px 8px; border: 0; background: none; color: var(--mut); font-weight: 400; text-align: left; justify-content: flex-start; }
+.slot .setup { flex: 1; min-height: 44px; padding: 2px 6px; border: 0; background: none; color: var(--faint); font-size: 13px; font-weight: 400; text-align: left; justify-content: flex-start; }
 .slot .setup:hover { color: var(--act); }
-.vers { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 4px; }
-.more-versions { min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; }
-.lines { display: flex; gap: 3px; width: 100%; }
-.lines i { flex: 1; max-width: 26px; height: 5px; border-radius: 2px; background: var(--ink); }
+.vers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 6px; }
+.more-versions { min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.board .chip { min-height: 26px; white-space: nowrap; }
+.board .c-dest .dt-value { min-width: 5.5rem; }
+.board :is(.live, .vacant, .busy) > .slot-state { white-space: nowrap; }
+.lines { display: flex; gap: 3px; width: 100%; margin-bottom: 1px; }
+.lines i { flex: 1; max-width: 22px; height: 3px; border-radius: 2px; background: var(--ink); }
 .lines i.x { background: var(--bad); }
 .lines i.w { background: var(--field-line); opacity: .4; }
+/* "最近变化" gives way first where the table has little room. */
+@container dt (max-width: 66rem) {
+  .board:not(.cards) .c-changed { display: none; }
+}
+
+/* A card for each API: its name, the draft and the versions, then the
+   destinations two by two. */
+.dt.board.cards .dt-table thead tr + tr { display: none; }
+.dt.board.cards .dt-table tbody tr.row { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 12px; padding: 8px 10px; }
+.dt.board.cards .dt-table tbody tr.row > * { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 6px; min-height: 28px; padding: 1px 0; border: 0; }
+.dt.board.cards .dt-table tbody tr.row > .nm { grid-column: 1 / -1; display: block; padding: 0; }
+.dt.board.cards .dt-table tbody tr.row > .nm::before { content: none; }
+.dt.board.cards .dt-table tbody tr.row > .c-changed { grid-column: 1 / -1; }
+.dt.board.cards .dt-table tbody tr.row > .c-changed:has(.mut) { display: none; }
+.dt.board.cards .c-changed .dt-value { font-size: 13px; }
+.dt.board.cards :is(.slot, .vers) { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 8px; padding: 1px 4px; }
+.dt.board.cards .slot.none { padding: 0; }
+.dt.board.cards .slot[data-target] { min-height: 26px; }
+.dt.board.cards .slot :is(.setup, .slot-state) { min-height: 26px; }
+.dt.board.cards .slot-name { flex-basis: 100%; }
+.dt.board.cards .lines { flex-basis: 100%; }
+@container dt (max-width: 34rem) {
+  /* Two destinations side by side, each with its name over it. */
+  .dt.board.cards .dt-table tbody tr.row > * { align-self: start; }
+  .dt.board.cards .dt-table tbody tr.row > .c-dest { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; }
+  .dt.board.cards .dt-table tbody tr.row > .c-dest .slot { padding-inline: 0; }
+  .dt.board.cards .dt-table tbody tr.row > :is(.c-draft, .c-vers, .c-changed) { grid-column: 1 / -1; align-self: center; }
+}
+/* With room beside the name, the latest change stands there. */
+@container dt (min-width: 34.01rem) {
+  .dt.board.cards .dt-table tbody tr.row > .c-changed { position: absolute; top: 12px; right: 56px; display: flex; }
+  .dt.board.cards .dt-table tbody tr.row > .c-changed:has(.mut) { display: none; }
+  .dt.board.cards .nm-line .name { margin-right: 12rem; }
+}
 
 /* A version as a thing to be taken */
 .chip {
@@ -225,6 +270,12 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .changes-list li > div, .versions-list li > div, .routes li > div, .batch li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .changes-list p, .versions-list p, .routes p, .batch p { margin: 0; }
 .versions-list p, .where { font-size: 13px; color: var(--mut); }
+/* A long list of a panel (board-panels.js): a box to find in, and pages. */
+.paged { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.paged > input { width: 100%; }
+.paged .pager { justify-content: space-between; padding: 0; }
+.paged .pager :is(select, .pager-number, .pager-gap) { display: none; }
+.paged .pager-compact { display: inline; }
 .tag { flex: none; min-width: 44px; font-size: 13px; font-weight: 700; color: var(--mut); }
 .tag.add { color: var(--act); }
 .tag.break { color: var(--bad); }
@@ -303,7 +354,6 @@ dialog::backdrop { background: #0c0f1299; }
   #app.open #rail :is(button > span, kbd, .count, .logo > span) { display: none; }
   #app.open #rail button, #app.open #rail .logo { justify-content: center; padding: 0; }
   #app.open #main { padding-inline: 18px; }
-  #app.open .board .nm .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #app.open .chip { gap: 4px; padding-inline: 6px; }
 }
 @media (max-width: 77.5rem) {
@@ -316,18 +366,8 @@ dialog::backdrop { background: #0c0f1299; }
   #rail :is(button > span, kbd, .count, .logo > span) { display: none; }
   #rail button, #rail .logo { justify-content: center; padding: 0; }
 }
-/* The board as cards, one for each API. */
 @media (max-width: 62rem) {
   #main { --main-top: 16px; padding-inline: 16px; }
-  .board, .board tbody, .board caption { display: block; background: none; }
-  .board thead, .board colgroup { display: none; }
-  .board .prod, .board .prod th { display: block; }
-  .board .prod th { height: auto; padding: 12px 2px 6px; background: none; }
-  .board tr.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; padding: 8px; border-radius: 12px; background: var(--pane); }
-  .board tbody tr.row > * { height: auto; padding: 4px; border: 0; }
-  .board tbody tr.row > th { grid-column: 1 / -1; }
-  .board td::before { content: attr(data-l); display: block; padding-left: 7px; color: var(--mut); font-size: 13px; }
-  .board tr.row:hover > * { background: none; }
 }
 @media (max-width: 40rem) {
   #app, #app.open { display: block; }
@@ -358,6 +398,9 @@ dialog::backdrop { background: #0c0f1299; }
   .ib { width: 44px; height: 44px; }
   .seg { flex-wrap: wrap; }
   .slot-state, .more-versions, .chip, .row-link { min-height: 32px; }
+  .board .chip { min-height: 32px; }
+  .nm-line .ib { height: 40px; }
+  .board-tools .seg { flex-wrap: nowrap; width: 100%; }
 }
 /* The row of filters under a heading (filters.js). */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }

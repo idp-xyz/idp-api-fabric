@@ -15,13 +15,13 @@
 .map-lines path.bad { stroke: var(--bad); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 6 4; }
 .map-heads, .map-body, .map-teams, .map-team, .map-apis, .map-api { display: grid; grid-template-columns: subgrid; }
 .map-heads, .map-body { grid-column: 1 / -1; }
-.map-heads { margin-bottom: 16px; }
+.map-heads { position: sticky; top: calc(-1 * var(--main-top)); z-index: 2; margin-bottom: 4px; padding: 8px 0 12px; background: var(--pane); }
+.map { padding-top: 12px; }
 .map-heads h2 { font-size: 14px; }
 .map-heads p { font-size: 13px; }
 .map-teams { grid-column: 1 / 4; align-content: start; row-gap: 26px; }
 .map-team { grid-column: 1 / -1; }
-.map-team > .map-node { position: sticky; top: 0; align-self: start; z-index: 1; }
-.map.dense path:not(.bad):not(.hot) { stroke-opacity: .3; }
+.map-team > .map-node { position: sticky; align-self: start; z-index: 1; }
 .map-apis { grid-column: 2 / 4; row-gap: 16px; }
 .map-api { grid-column: 1 / -1; align-items: center; }
 .map-own { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -38,7 +38,7 @@
 .map-node small.bad { color: var(--bad); font-weight: 600; }
 .map-node.trouble { border-color: var(--bad); }
 .map-more { min-height: 26px; padding: 0 2px; border: 0; background: var(--pane); color: var(--act); font-size: 13px; font-weight: 400; }
-.map .map-dests { position: sticky; top: 0; grid-column: 4; display: flex; flex-direction: column; align-self: start; gap: 14px; }
+.map .map-dests { position: sticky; grid-column: 4; display: flex; flex-direction: column; align-self: start; gap: 14px; }
 .map-dest { border-style: dashed; }
 .map-where { display: none; }
 /* Pointed at or focused: only what leads to and from it keeps its strength.
@@ -52,6 +52,15 @@
 /* The node aimed at while something is carried. */
 .map .map-node.can.over :is(b, small) { color: var(--onact) !important; }
 .map-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; }
+.map-foot .hint { margin: 0; }
+.map-foot .pager { flex: 1 1 100%; padding-top: 0; }
+.map-foot .pager select { display: none; }
+@container map (max-width: 34rem) {
+  .map-foot .pager { justify-content: center; }
+  .map-foot .pager-info { flex-basis: 100%; margin: 0; text-align: center; }
+  .map-foot .pager :is(.pager-number, .pager-gap) { display: none; }
+  .map-foot .pager-compact { display: inline; }
+}
 
 /* Where there is no room for the lines, the list itself. */
 @container map (max-width: 46rem) {
