@@ -65,9 +65,16 @@ type ActivityQuery struct {
 	WorkspaceID domain.WorkspaceID
 	AssetID     domain.AssetID
 	// Kind keeps the facts of one kind, all of them where it is empty.
-	Kind     ProductActivityKind
-	PageSize int
-	Before   *governanceports.Position
+	Kind ProductActivityKind
+	// OccurredSince and OccurredBefore keep the facts of that instant or
+	// after it and earlier than it, either of them nil for no bound.
+	OccurredSince  *time.Time
+	OccurredBefore *time.Time
+	// PerformedBy keeps the facts somebody performed who matches it; an empty
+	// member matches anyone.
+	PerformedBy Principal
+	PageSize    int
+	Before      *governanceports.Position
 }
 
 type ActivityPage struct {
@@ -243,7 +250,9 @@ func (o operations) ListProductActivity(ctx context.Context, request ListProduct
 	page, err := o.workbench.Activity(ctx, ActivityQuery{
 		Request: base, WorkspaceID: domain.WorkspaceID(valueOf(request.Params.WorkspaceID)),
 		AssetID: domain.AssetID(valueOf(request.Params.APIAssetID)), Kind: valueOf(request.Params.Kind),
-		PageSize: size, Before: position,
+		OccurredSince: request.Params.OccurredSince, OccurredBefore: request.Params.OccurredBefore,
+		PerformedBy: Principal{Issuer: valueOf(request.Params.PerformedByIssuer), Subject: valueOf(request.Params.PerformedBySubject)},
+		PageSize:    size, Before: position,
 	})
 	if err != nil {
 		return nil, err

@@ -1,6 +1,6 @@
 /* The map, the activity and the permission views. */
 .map-view { container: map / inline-size; }
-.activity-view, .people-view { container: view / inline-size; max-width: 1200px; }
+.activity-view { container: view / inline-size; }
 .view-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .pane { min-width: 0; margin-bottom: 14px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
 
@@ -15,13 +15,13 @@
 .map-lines path.bad { stroke: var(--bad); stroke-opacity: 1; stroke-width: 2; stroke-dasharray: 6 4; }
 .map-heads, .map-body, .map-teams, .map-team, .map-apis, .map-api { display: grid; grid-template-columns: subgrid; }
 .map-heads, .map-body { grid-column: 1 / -1; }
-.map-heads { margin-bottom: 16px; }
+.map-heads { position: sticky; top: calc(-1 * var(--main-top)); z-index: 2; margin-bottom: 4px; padding: 8px 0 12px; background: var(--pane); }
+.map { padding-top: 12px; }
 .map-heads h2 { font-size: 14px; }
 .map-heads p { font-size: 13px; }
 .map-teams { grid-column: 1 / 4; align-content: start; row-gap: 26px; }
 .map-team { grid-column: 1 / -1; }
-.map-team > .map-node { position: sticky; top: 0; align-self: start; z-index: 1; }
-.map.dense path:not(.bad):not(.hot) { stroke-opacity: .3; }
+.map-team > .map-node { position: sticky; align-self: start; z-index: 1; }
 .map-apis { grid-column: 2 / 4; row-gap: 16px; }
 .map-api { grid-column: 1 / -1; align-items: center; }
 .map-own { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -38,7 +38,7 @@
 .map-node small.bad { color: var(--bad); font-weight: 600; }
 .map-node.trouble { border-color: var(--bad); }
 .map-more { min-height: 26px; padding: 0 2px; border: 0; background: var(--pane); color: var(--act); font-size: 13px; font-weight: 400; }
-.map .map-dests { position: sticky; top: 0; grid-column: 4; display: flex; flex-direction: column; align-self: start; gap: 14px; }
+.map .map-dests { position: sticky; grid-column: 4; display: flex; flex-direction: column; align-self: start; gap: 14px; }
 .map-dest { border-style: dashed; }
 .map-where { display: none; }
 /* Pointed at or focused: only what leads to and from it keeps its strength.
@@ -52,6 +52,15 @@
 /* The node aimed at while something is carried. */
 .map .map-node.can.over :is(b, small) { color: var(--onact) !important; }
 .map-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; }
+.map-foot .hint { margin: 0; }
+.map-foot .pager { flex: 1 1 100%; padding-top: 0; }
+.map-foot .pager select { display: none; }
+@container map (max-width: 34rem) {
+  .map-foot .pager { justify-content: center; }
+  .map-foot .pager-info { flex-basis: 100%; margin: 0; text-align: center; }
+  .map-foot .pager :is(.pager-number, .pager-gap) { display: none; }
+  .map-foot .pager-compact { display: inline; }
+}
 
 /* Where there is no room for the lines, the list itself. */
 @container map (max-width: 46rem) {
@@ -61,68 +70,107 @@
   .map-leaf small.map-of { display: none; }
   .map-teams, .map-apis { display: flex; flex-direction: column; gap: 14px; }
   .map-team > .map-node { position: static; margin-bottom: 10px; }
-  .map-apis { padding-left: 10px !important; border-left: 2px solid var(--line); }
-  .map-versions { margin-top: 6px; padding-left: 10px !important; border-left: 2px solid var(--line); }
+  .map .map-apis { padding-left: 10px; border-left: 2px solid var(--line); }
+  .map .map-versions { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--line); }
   .map-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 }
 
-/* Activity */
-.events { margin: 0 0 14px; padding: 0; list-style: none; }
-.activity-view h2 { padding: 4px 0; font-size: 16px; }
-.event { display: grid; grid-template-columns: 46px 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--line); }
-.event-mark { display: flex; color: var(--mut); }
+/* Activity: a row on one line, two where the sentence is long. */
+.activity-view .filters-fields .act-api { flex: 1 1 auto; max-width: 16rem; }
+.activity-view .act-api input { width: 8.5rem; }
+.activity-view .dt-table tbody :is(td, th) { height: 42px; padding-block: 3px; }
+.activity-view .dt-table tbody .dt-group th { height: 28px; }
+.activity-view .dt-table .act-at { width: 1%; }
+.activity-view .dt-table :is(.act-who, .act-where, .act-product) { width: 1%; white-space: nowrap; }
+.activity-view .dt-table .act-acts { width: 1%; text-align: right; white-space: nowrap; }
+.act-event-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.act-event-line p { display: -webkit-box; min-width: 0; margin: 0; overflow: hidden; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.act-event-line .row-link { display: inline; min-height: 24px; padding-block: 2px; font-size: inherit; line-height: inherit; vertical-align: baseline; }
+.activity-view .act-who .row-link { min-width: 24px; }
+.event-mark { display: flex; flex: none; color: var(--mut); }
 .event-mark.bad { color: var(--bad); }
-.event-text { min-width: 0; overflow-wrap: anywhere; }
-.event-text p { margin: 0; }
-.event-text p + p { font-size: 13px; }
-.event-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.activity-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-@container view (max-width: 40rem) {
-  .event { grid-template-columns: 42px 18px minmax(0, 1fr); }
-  .event-acts { grid-column: 3; justify-content: flex-start; }
+.act-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.act-buttons .ib { width: 32px; height: 32px; min-height: 32px; }
+.activity-view .dt.cards .dt-table tbody :is(td, th) { width: auto; min-height: 24px; height: auto; }
+.activity-view .dt.cards .dt-table tbody td:has(.act-none) { display: none; }
+/* Who, where and whose on one line: each says what it is by its words. */
+.activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product) { display: block; flex: 0 1 auto; color: var(--mut); }
+.activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product)::before { content: none; }
+.activity-view .dt.cards .dt-table tbody td.act-acts:empty, .activity-view .dt.cards .dt-table tbody td.act-acts:not(:has(button)) { display: none; }
+.activity-view .dt.cards .act-event-line { align-items: flex-start; }
+.activity-view .dt.cards .event-mark { padding-top: 1px; }
+@media (max-width: 40rem) {
+  .activity-view .filters-fields .act-api { max-width: none; }
+  .activity-view .act-api input { width: auto; }
+  .act-buttons .ib { width: 44px; height: 44px; }
+  .activity-view .act-who .row-link { min-height: 32px; }
 }
 
 /* Permissions */
 .people-content[aria-busy="true"] { cursor: progress; }
-.people-view .pane h2 { margin-bottom: 12px; }
-.pool { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-.pool .chip { min-height: 36px; font-family: var(--ui); }
-.matrix-scroll { max-width: 100%; margin-bottom: 18px; overflow-x: auto; }
-.matrix { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.matrix th, .matrix td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: center; vertical-align: middle; }
-.matrix thead th { font-weight: 700; vertical-align: top; }
-.matrix thead th > * { display: block; }
-.matrix thead small { font-size: 13px; font-weight: 400; line-height: 1.35; }
-.matrix thead th[data-drop] { border: 1.5px solid transparent; border-bottom-color: var(--line); border-radius: 9px; }
-.matrix tr > :first-child { width: 22%; text-align: left; }
-.matrix .matrix-end { width: 52px; }
-.matrix input[type="checkbox"] { width: 24px; height: 24px; }
-.person-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.person-name small { font-size: 12px; font-weight: 400; }
-.add-person { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
-.add-person .field { flex: 1 1 12rem; }
-.own-roles { margin: 0; padding: 0; list-style: none; }
+.people-view .top h1 { white-space: nowrap; }
+.people-own + .people-pane { margin-top: 14px; }
+.people-view a { color: var(--act); text-underline-offset: 3px; }
+.people-tabs small, .people-workspaces .seg small { margin-left: 6px; color: var(--mut); font-weight: 400; }
+.people-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+.people-head .seg { margin: 0; }
+.people-workspaces { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.people-workspaces small { font-size: 12px; }
+.people-workspaces[hidden] { display: none; }
+.workspace-pick { gap: 8px; }
+.workspace-pop { width: 19rem; max-width: calc(100vw - 16px); }
+.workspace-pop input { width: 100%; }
+.workspace-pop ul { max-height: 18rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.workspace-pop li button { justify-content: space-between; width: 100%; border: 0; text-align: left; }
+.workspace-pop li button:hover, .workspace-pop li button[aria-current] { background: var(--soft); }
+.workspace-pop li small { white-space: nowrap; }
+.pool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
+.pool .chip { min-height: 32px; font-family: var(--ui); }
+.pool-title { font-weight: 600; }
+.people-note { margin: 0 0 10px; font-size: 13px; }
+.role-help { width: 22rem; max-width: calc(100vw - 16px); }
+.role-help dl { margin: 0; }
+.role-help dt { font-weight: 700; }
+.role-help dd { margin: 0 0 8px; color: var(--mut); }
+.person-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.person-name small { color: var(--mut); font-size: 12px; font-weight: 400; }
+.person-name b + small { margin-left: 6px; }
+.role-head { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.35; }
+.role-head > span { color: var(--ink); }
+.role-head small { font-size: 12px; font-weight: 400; }
+.people-table .dt-table thead th.people-role { width: 13%; padding: 6px 8px; text-align: center; white-space: normal; }
+.people-table .dt-table thead th.people-role.can { border-radius: 8px; }
+.people-table .dt-table td.people-role { text-align: center; }
+.role-box { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
+.role-box input { width: 20px; height: 20px; }
+.people-table .dt-table :is(th, td).people-end { width: 52px; text-align: right; }
+@container dt (max-width: 62rem) {
+  .role-head small { display: none; }
+}
+/* As cards, the four roles of a member stand in two columns, and the role
+   columns show as places to drop on only while somebody is being carried. */
+body:not(.dragging) .people-table.dt.cards .dt-table thead th.people-role[data-drop] { display: none; }
+body.dragging .people-table.dt.cards .dt-table thead th.people-role[data-drop] { display: flex; align-items: center; width: auto; height: auto; min-height: 32px; margin-bottom: 8px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.people-table.dt.cards .role-head small { display: none; }
+.people-table.dt.cards .dt-table tbody td.people-role { display: flex; flex: 1 0 45%; align-items: center; gap: 4px; min-height: 34px; }
+.people-table.dt.cards .dt-table tbody td.people-role::before { order: 1; color: var(--ink); font-size: 13px; }
+.people-table.dt.cards .dt-table tbody :is(th, td).people-end { width: auto; margin-left: auto; }
+.people-table.dt.cards .dt-table tbody th.people-who { flex: 1 1 calc(100% - 4rem); min-width: 0; }
+.people-own h2 { margin-bottom: 8px; font-size: 16px; }
+.own-roles { margin: 0 0 8px; padding: 0; list-style: none; }
 .own-roles li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .own-roles small { flex-basis: 100%; font-size: 13px; }
-/* One card for each member, its roles named beside their boxes. */
-@container view (max-width: 46rem) {
-  .matrix, .matrix thead, .matrix tbody, .matrix th, .matrix td { display: block; width: auto; }
-  .matrix thead tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .matrix thead :is(.matrix-corner, .matrix-end) { display: none; }
-  .matrix thead th { text-align: left; }
-  .matrix thead th[data-drop] { border-color: var(--line); }
-  .matrix tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); position: relative; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .matrix tbody :is(th, td) { border: 0; text-align: left; }
-  .matrix tr > :first-child { grid-column: 1 / -1; width: auto; padding-right: 52px; }
-  .matrix tbody td[data-l] { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-  .matrix tbody td[data-l]::after { content: attr(data-l); font-size: 13px; }
-  .matrix tbody td.matrix-end { position: absolute; top: 8px; right: 0; width: auto; }
-}
 
 @media (max-width: 40rem) {
   /* The five views fit the bar: the keys of a keyboard are left out. */
   #rail button[data-f="rail-help"], #app.open #rail button[data-f="rail-help"] { display: none; }
   #rail button, #app.open #rail button { flex-basis: 40px; }
   .map-more { min-height: 44px; }
-  .matrix input[type="checkbox"] { width: 28px; height: 28px; }
+  .role-box { width: 40px; height: 40px; }
+  .role-box input { width: 24px; height: 24px; }
+  .pool .chip { min-height: 44px; }
+}
+.people-table.dt.cards .role-box { height: 36px; }
+@container dt (max-width: 62rem) {
+  .people-table .dt-table thead th.people-role { padding-inline: 2px; }
 }

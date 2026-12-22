@@ -6,12 +6,18 @@
 // rules as on the board.
 import { readsProduct } from "./access.js";
 import { destinationName } from "./board-model.js";
+import { pagedList } from "./board-panels.js";
+import { replaceRoute } from "./filters.js";
 import { mapGraph, mapLimit, refusal, related, takers } from "./map-model.js";
+import { pager } from "./pager.js";
+import { readQuery } from "./route-model.js";
 import { button, node } from "./workbench.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
 // What the map was left at, kept while other views are on show.
-const chosen = { product: "", query: "", all: false, open: new Set() };
+const chosen = { product: "", query: "", page: 0, open: new Set() };
+// More products than this are chosen from a list.
+const productButtons = 4;
 
 const states = context => context.board.state().filter(state => state.status !== "denied");
 
@@ -34,10 +40,20 @@ function create(context) {
   search.setAttribute("aria-label", "按名称、键或领域找 API");
   search.autocomplete = "off";
   search.dataset.f = "map-search";
-  top.append(node("h1", "关系图"), search, products);
+  const productSelect = node("select");
+  productSelect.setAttribute("aria-label", "产品");
+  productSelect.dataset.f = "map-product";
+  top.append(node("h1", "关系图"), search, products, productSelect);
   const notices = node("div", "", "view-notices");
   const content = node("div", "", "map-content");
   element.append(top, notices, content);
+  const pages = pager({ id: "map-page", label: "关系图", resize() {}, to(index) {
+    chosen.page = index;
+    draw();
+    address();
+    content.scrollIntoView({ block: "start" });
+    context.announce("第 " + (index + 1) + " 页");
+  } });
 
   let graph;
   let map;
@@ -140,22 +156,25 @@ function create(context) {
 
   function openDestination(productID, column) {
     const handle = context.openPanel({ title: column.name, subtitle: column.apis + " 个 API 在这里", key: "map-dest:" + column.key });
-    const items = node("ul", "", "versions-list");
-    for (const entry of column.there) {
+    const place = entry => {
       const item = node("li");
       const text = node("div");
       text.append(node("strong", entry.item.asset.display_name),
         node("p", (entry.version ? entry.version + "，" : "") + entry.state.text, entry.state.state === "failed" ? "bad" : "mut"));
       const see = button("查看", "small");
+      see.dataset.f = "map-see-" + entry.dest.target_id + "-" + entry.item.asset.api_asset_id;
       see.setAttribute("aria-label", "查看 " + entry.item.asset.display_name + " 在" + column.name);
       see.onclick = () => context.actions.openSlot(productID, entry.item.asset.api_asset_id, entry.dest);
       item.append(text, see);
-      items.append(item);
-    }
+      return item;
+    };
     if (column.disabled) handle.body.append(node("p", "这个文档的受众已经停用：发不到这里，发布过的内容没人能打开。", "mut"));
-    else if (!column.there.length) items.append(node("li", "这里还没有发布任何 API。", "mut"));
     if (!column.publishable) handle.body.append(node("p", "伙伴和公开文档不从门户发布。", "mut"));
-    handle.body.append(items);
+    if (column.there.length) {
+      const items = pagedList({ label: column.name, placeholder: "找 API", words: entry => entry.item.asset.display_name, render: place });
+      items.draw(column.there);
+      handle.body.append(items.element);
+    } else if (!column.disabled) handle.body.append(node("p", "这里还没有发布任何 API。", "mut"));
   }
 
   // --- the nodes -------------------------------------------------------------
@@ -277,7 +296,8 @@ function create(context) {
     svg.setAttribute("focusable", "false");
     svg.setAttribute("class", "map-lines");
     const heads = node("div", "", "map-heads");
-    for (const [title, words] of [["团队", "谁负责。权限按团队给。"], ["API", "一组长期维护的接口。"],
+    const order = graph.found > mapLimit ? "要处理、有草稿和生产落后的排在前面。" : "";
+    for (const [title, words] of [["团队", "谁负责。权限按团队给。"], ["API", "一组长期维护的接口。" + order],
       ["草稿和版本", "版本生成后不能再改。"], ["去向", "版本在这里生效。"]]) {
       const head = node("div");
       head.append(node("h2", title), node("p", words, "mut"));
@@ -287,7 +307,7 @@ function create(context) {
     tree.setAttribute("aria-label", "团队、API、草稿和版本");
     for (const team of graph.teams) {
       const item = node("li", "", "map-team");
-      const own = box("button", team.node, team.name, team.apis.length + " 个 API");
+      const own = box("button", team.node, team.name, team.total + " 个 API");
       own.onclick = () => context.navigate("people/" + productID + "/" + team.id);
       own.append(node("span", "。查看成员和权限", "visually-hidden"));
       const apis = node("ul", "", "map-apis");
@@ -335,6 +355,11 @@ function create(context) {
     cancelAnimationFrame(wireFrame);
     wireFrame = requestAnimationFrame(() => {
       if (!map?.isConnected) return;
+      // The destinations stay under the titles, the teams too.
+      const under = map.querySelector(".map-heads").offsetHeight;
+      for (const item of map.querySelectorAll(".map-dests, .map-team > .map-node")) {
+        item.style.top = under ? "calc(" + under + "px - var(--main-top))" : "";
+      }
       const origin = map.getBoundingClientRect();
       const at = new Map([...map.querySelectorAll("[data-node]")].map(item => [item.dataset.node, item.getBoundingClientRect()]));
       // Lines that are good are drawn first, so that the others lie on top.
@@ -372,8 +397,12 @@ function create(context) {
     if (!shown.some(state => state.product.product_id === chosen.product)) {
       chosen.product = shown.find(state => state.items.length)?.product.product_id || shown[0]?.product.product_id || "";
     }
-    products.hidden = shown.length < 2;
-    products.replaceChildren(...shown.map(state => {
+    const few = shown.length <= productButtons;
+    products.hidden = shown.length < 2 || !few;
+    productSelect.hidden = few;
+    productSelect.replaceChildren(...few ? [] : shown.map(state => new Option(state.product.display_name, state.product.product_id)));
+    productSelect.value = chosen.product;
+    products.replaceChildren(...!few ? [] : shown.map(state => {
       const control = button(state.product.display_name);
       const id = state.product.product_id;
       control.dataset.f = "map-product-" + id;
@@ -403,24 +432,18 @@ function create(context) {
     const parts = [];
     search.hidden = !state?.items.length;
     if (state?.items.length) {
-      graph = mapGraph(state, { query: chosen.query, all: chosen.all, open: chosen.open });
+      graph = mapGraph(state, { query: chosen.query, page: chosen.page, open: chosen.open });
+      // While the product is still being read the page asked for may not be there yet.
+      if (state.read && !state.loading) chosen.page = graph.page;
       if (graph.teams.length) {
         const drawn = chart(state);
         map = drawn.root;
-        map.classList.toggle("dense", graph.shown > mapLimit);
         lines = drawn.svg;
         parts.push(map);
         const foot = node("div", "", "map-foot");
         foot.append(node("p", "指到或用键盘走到任何一项，只看它的上下游。版本可以直接拖到去向上发布。", "hint"));
-        if (!chosen.query.trim() && graph.found > mapLimit) {
-          const more = button(chosen.all ? "只看前 " + mapLimit + " 个" : "显示全部 " + graph.found + " 个 API");
-          more.dataset.f = "map-all";
-          more.onclick = () => {
-            chosen.all = !chosen.all;
-            draw();
-          };
-          foot.append(node("p", "先列出要处理、有草稿和生产落后的：" + graph.shown + " / " + graph.found, "hint"), more);
-        }
+        pages.draw({ index: graph.page, size: mapLimit, sizes: [mapLimit], noun: "个 API", total: graph.found });
+        foot.append(pages.element);
         parts.push(foot);
       } else {
         const none = node("div", "", "nothing");
@@ -428,7 +451,9 @@ function create(context) {
         const reset = button("清除筛选");
         reset.onclick = () => {
           chosen.query = "";
+          chosen.page = 0;
           draw();
+          address();
           search.focus();
         };
         none.append(reset);
@@ -456,10 +481,19 @@ function create(context) {
   }
   const later = () => { frame ||= requestAnimationFrame(draw); };
 
+  // The address says what is on show, so that it comes back after a reload.
+  function address() {
+    if (!leave.length || !chosen.product) return;
+    replaceRoute(["map", chosen.product], { q: chosen.query, page: chosen.page ? String(chosen.page + 1) : "" });
+  }
+
   search.oninput = () => {
     chosen.query = search.value;
+    chosen.page = 0;
     draw();
+    address();
   };
+  productSelect.onchange = () => context.navigate("map/" + productSelect.value);
 
   // Arrows move to the nearest node in that direction.
   function move(event) {
@@ -490,13 +524,19 @@ function create(context) {
 
   return {
     element,
+    // An address that says nothing of them keeps the search and the page.
     start(params) {
-      const [productID] = params;
+      const { path: [productID], query } = readQuery(params);
       if (productID && productID !== chosen.product) {
         chosen.product = productID;
-        chosen.all = false;
+        chosen.page = 0;
         chosen.query = "";
         hot = "";
+      }
+      if (Object.keys(query).length) {
+        chosen.query = query.q || "";
+        const page = Number(query.page);
+        chosen.page = Number.isInteger(page) && page > 1 ? page - 1 : 0;
       }
       if (!leave.length) {
         const scrolled = () => wire();
@@ -515,6 +555,7 @@ function create(context) {
       }
       context.board.refresh();
       draw();
+      address();
     },
     stop() {
       leave.forEach(stop => stop());

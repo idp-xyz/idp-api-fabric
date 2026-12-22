@@ -3,6 +3,7 @@
 // testdata/board_test.mjs.
 import { inEffect, routeProgress, suggestVersion } from "./publish.js";
 import { checkReading } from "./checks.js";
+import { comparers } from "./table-model.js";
 
 const environments = ["sandbox", "test", "staging", "production"];
 const environmentNames = { sandbox: "沙箱", test: "测试", staging: "预发", production: "生产" };
@@ -279,9 +280,46 @@ export function matches(item, text) {
   return !words || [asset.display_name, asset.asset_key, asset.domain_key, asset.provider_id || ""].join(" ").toLowerCase().includes(words);
 }
 
+// changedAt is the latest thing that happened to an asset, as far as the
+// board tells: a revision imported, a release prepared or a destination
+// changed. In milliseconds, or undefined.
+export function changedAt(item) {
+  const overview = item.asset.overview;
+  const times = [
+    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at,
+    ...(item.releases || []).map(release => release.prepared_at),
+    ...(item.placements || []).map(placement => placement.changed_at),
+  ].map(value => Date.parse(value)).filter(value => !Number.isNaN(value));
+  return times.length ? Math.max(...times) : undefined;
+}
+
+// inRange takes what resolveRange gives. What has no time is in no range.
+export const inRange = (time, { since, before }) => !since && !before ||
+  time !== undefined && (!since || time >= since.getTime()) && (!before || time < before.getTime());
+
+// The columns of the board that sort, and what each sorts by.
+export const sortable = {
+  name: { kind: "text", value: row => row.item.asset.display_name },
+  changed: { kind: "time", value: row => changedAt(row.item) },
+};
+
+// pageOf is the page, from 0, on which the table shows a row, or -1. It orders
+// as the table does: what has no value last, ties as they came.
+export function pageOf(rows, sort, size, wanted) {
+  const [order] = sort;
+  const by = order && sortable[order.id];
+  const ordered = !by ? rows : rows.toSorted((a, b) => {
+    const [x, y] = [by.value(a), by.value(b)];
+    if (x === undefined || y === undefined) return (x === undefined) - (y === undefined);
+    return comparers[by.kind](x, y) * (order.desc ? -1 : 1);
+  });
+  const index = ordered.findIndex(row => row.id === wanted);
+  return index < 0 ? -1 : Math.floor(index / size);
+}
+
 const pauseReason = "网关发布已暂停，需要产品负责人核对";
 
-export const disabledReason = "这个文档的受众已经停用，发不到这里；受众配置在「设置」里";
+const disabledReason = "这个文档的受众已经停用，发不到这里；受众配置在「设置」里";
 
 // blockedBy says why a destination takes a release of an asset (or, without
 // one, a draft) nothing now, or "". Everything that offers a destination asks

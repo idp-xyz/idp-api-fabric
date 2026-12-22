@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
   placesOf, readRoute, standingOf, writeRoute,
+  filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
 const field = (depth, name, type, extra = {}) => ({ depth, name, type, ...extra });
@@ -184,4 +185,45 @@ test("a block of one release is said of the version, where it is not in effect t
   assert.match(standingOf(version, [], [], barred).text, /这个版本在沙箱网关已停止提交/);
   assert.match(standingOf(version, [], [{ where: "沙箱网关", by: "1.1.0" }], barred).text, /这个版本在沙箱网关已停止提交/);
   assert.deepEqual(barredFrom(entries.find(entry => entry.label === "1.1.0"), shown, destinations, []), []);
+});
+
+test("drafts and versions are filtered by kind, name and time, and paged", () => {
+  const entries = [
+    { kind: "draft", label: "草稿 12", at: "2026-12-10T08:00:00Z" },
+    { kind: "version", label: "2.1.0", at: "2026-12-01T08:00:00Z" },
+    { kind: "version", label: "1.0.0", at: "2026-11-01T08:00:00Z" },
+  ];
+  assert.deepEqual(filterEntries(entries, { kind: "version" }).map(entry => entry.label), ["2.1.0", "1.0.0"]);
+  assert.deepEqual(filterEntries(entries, { text: " 12 " }).map(entry => entry.label), ["草稿 12"]);
+  assert.deepEqual(filterEntries(entries, { since: new Date("2026-12-01T08:00:00Z"), before: new Date("2026-12-10T08:00:00Z") })
+    .map(entry => entry.label), ["2.1.0"]);
+  assert.deepEqual(pageOf([1, 2, 3, 4, 5], 1, 2), { index: 1, items: [3, 4] });
+  assert.deepEqual(pageOf([1, 2, 3], 9, 2), { index: 1, items: [3] });
+  assert.deepEqual(pageOf([], 3, 2), { index: 0, items: [] });
+});
+
+test("operations are filtered and, when many, grouped by resource under the common path", () => {
+  const item = (path, tag = "") => ({ key: "GET " + path, tag, operation: op("GET", path, { summary: "读" }) });
+  const list = [item("/p/wanb/v1/whoami"), item("/p/wanb/v1/parcels", "add"), item("/p/wanb/v1/parcels/{id}", "edit")];
+  assert.equal(filterOperations(list, "changed").length, 2);
+  assert.equal(filterOperations(list, "add", "PARCELS").length, 1);
+  assert.equal(filterOperations(list, "", "get").length, 3);
+  const short = pathsOf(list);
+  assert.equal(short.prefix, "/p/wanb/v1");
+  assert.equal(short.grouped, false);
+  assert.deepEqual(short.rows.map(row => row.path), ["/whoami", "/parcels", "/parcels/{id}"]);
+  const many = pathsOf(Array.from({ length: 30 }, (_, i) => item("/v1/" + (i % 3 ? "orders" : "labels") + "/x" + i)));
+  assert.equal(many.grouped, true);
+  assert.deepEqual([...new Set(many.rows.map(row => row.group))], ["labels", "orders"]);
+  assert.equal(pathsOf([item("/a")]).rows[0].path, "/a");
+});
+
+test("a page of the publication history is found from the generation, and a search stops where it says", () => {
+  assert.deepEqual(historyWindow(34, 0, 10), { after: 24, size: 10 });
+  assert.deepEqual(historyWindow(34, 3, 10), { after: 0, size: 4 });
+  const read = [{ occurred_at: "2026-12-01T00:00:00Z" }];
+  assert.equal(historyReached(read, 500, new Date("2026-12-02T00:00:00Z"), 500, 600), true);
+  assert.equal(historyReached(read, 500, new Date("2026-11-01T00:00:00Z"), 500, 600), false);
+  assert.equal(historyReached(read, 100, null, 500, 600), true);
+  assert.equal(historyReached(read, 0, null, 500, 34), true);
 });

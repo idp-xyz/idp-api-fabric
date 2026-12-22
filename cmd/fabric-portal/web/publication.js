@@ -1,9 +1,152 @@
 import { targetName } from "./board-model.js";
-import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timestamp } from "./workbench.js";
+import { historyReached, historyWindow, pageOf } from "./contract-model.js";
+import { shortTime } from "./date-model.js";
+import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timeText } from "./workbench.js";
 import { artifactDownload } from "./evidence.js";
 
 const actions = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复" };
 const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤下" };
+// A search by time reads back no further than this many operations.
+const searched = 500;
+
+// historyView is the operations of one slot, the newest first, a page at a
+// time: show(generation) lists those up to it. Newer ones belong to the next
+// refresh, not to later pages.
+function historyView({ path, name, id, versionOf, signal }) {
+  const element = node("div", "", "history");
+  element.hidden = true;
+  const head = node("div", "", "history-head");
+  const scope = node("p", "", "hint");
+  scope.setAttribute("role", "status");
+  let generation = 0;
+  let range = null;
+  let between = { since: null, before: null };
+  let page = 0;
+  let size = 10;
+  let found = []; // what a search by time kept
+  let ticket = 0;
+  let parts;
+
+  const load = () => parts ||= Promise.all([
+    import("./table.js"), import("./pager.js"), import("./date-range.js"), import("./date-model.js"),
+  ]).then(([{ dataTable, idText }, { pager }, { dateRange }, { resolveRange }]) => {
+    const version = op => {
+      const release = op.release_id || op.previous_release_id;
+      if (!release) return "—";
+      const label = versionOf(release);
+      return label === release ? idText(release) : label;
+    };
+    const table = dataTable({
+      id: "contract-history", caption: name + "的发布历史", rowId: op => op.generation, stack: "40rem",
+      empty: () => ({ text: range ? "这段时间没有发布操作。" : "没有发布操作。" }),
+      columns: [
+        { id: "time", header: "时间", card: "head", className: "dt-nowrap", cell: op => timeText(op.occurred_at) },
+        { id: "action", header: "操作", card: "head", className: "dt-nowrap", cell: op => {
+          const box = node("span", "", "history-action");
+          box.append(actions[op.action] || op.action, node("small", " #" + op.generation, "mut"));
+          return box;
+        } },
+        { id: "version", header: "版本", cell: version },
+        { id: "by", header: "操作人", cell: op => op.performed_by.subject },
+        { id: "reason", header: "理由", className: "history-reason", cell: op => op.reason || "—" },
+      ],
+    });
+    const dates = dateRange({ id: id + "-range", label: "操作时间", change: value => {
+      range = value;
+      between = resolveRange(value);
+      back = undefined;
+      page = 0;
+      read();
+    } });
+    const pages = pager({
+      id: id + "-page", label: "发布历史",
+      to: index => {
+        page = index;
+        read();
+      },
+      resize: next => {
+        page = Math.floor(page * size / next);
+        size = next;
+        read();
+      },
+    });
+    head.append(node("h5", "发布历史"), dates.element);
+    const list = node("div", "", "history-list");
+    list.append(table.element, pages.element);
+    element.append(head, scope, list);
+    return { table, pages };
+  });
+
+  const operations = async (after, count) => (await api(path + "/operations?after_generation=" + after + "&page_size=" + count, { signal })).items;
+
+  // search reads back from the newest until the start of the range.
+  async function search(end) {
+    let items = [];
+    let start = end;
+    while (!historyReached(items, start, between.since, searched, end)) {
+      const after = Math.max(0, start - Math.min(100, searched - (end - start)));
+      items = [...await operations(after, start - after), ...items];
+      start = after;
+    }
+    return { items, start };
+  }
+
+  let back; // what a search read, kept while its pages are turned
+
+  async function read() {
+    const mine = ++ticket;
+    const end = generation;
+    const current = () => mine === ticket && !signal.aborted;
+    const { table, pages } = await load();
+    if (!current()) return;
+    table.loading(true);
+    try {
+      let shown;
+      let total = end;
+      let words = "";
+      if (range) {
+        back ||= await search(end);
+        if (!current()) return;
+        const { items, start } = back;
+        found = items.filter(op => (!between.since || new Date(op.occurred_at) >= between.since) &&
+          (!between.before || new Date(op.occurred_at) < between.before)).reverse();
+        const slice = pageOf(found, page, size);
+        page = slice.index;
+        shown = slice.items;
+        total = found.length;
+        const reached = between.since && items.length && new Date(items[0].occurred_at) < between.since;
+        if (start > 0 && !reached) {
+          words = "只查了最近 " + (end - start) + " 次操作（最早到 " + shortTime(items[0].occurred_at) + "），更早的不在结果里。";
+        }
+      } else {
+        const asked = historyWindow(end, page, size);
+        shown = (await operations(asked.after, asked.size)).toReversed();
+        if (!current()) return;
+      }
+      scope.textContent = words;
+      table.setRows(shown);
+      pages.draw({ index: page, size, sizes: [10, 25, 50], noun: "次", total });
+    } catch (error) {
+      if (current()) table.error("读不到发布历史。" + error.message, read);
+    }
+  }
+
+  return {
+    element,
+    show(next) {
+      generation = next;
+      back = undefined;
+      page = 0;
+      element.hidden = !next;
+      ticket++;
+      if (next) read();
+    },
+    // Version names may have been read since the rows were drawn.
+    refresh() {
+      parts?.then(({ table }) => table.refresh());
+    },
+  };
+}
 
 // publicationPanel shows where one API asset stands on each internal
 // publication target of its product and lets a publisher activate, withdraw
@@ -75,25 +218,19 @@ export function publicationPanel({
       "/assets/" + segment(asset.api_asset_id);
     const download = artifactDownload("下载当前发布制品", slotPath + "/artifact", asset.asset_key + "-" + target.portal_key + ".json", signal);
     download.hidden = true;
-    const history = node("div", "", "history");
-    const operationsList = node("ol", "", "timeline");
-    const older = button("加载更早的操作", "secondary small");
-    older.hidden = true;
-    history.hidden = true;
-    history.append(node("h5", "发布历史"), operationsList, older);
-    const releaseField = field("Release", release, "publication-release" + suffix);
+    const history = historyView({ path: slotPath, name: targetName(target), id: "history" + suffix, versionOf, signal });
+    const releaseField = field("版本", release, "publication-release" + suffix);
     const reasonField = field("操作理由", reason, "publication-reason" + suffix);
     reasonField.classList.add("wide");
     const operationForm = node("form", "", "form operation-form");
     operationForm.append(field("操作", action, "publication-action" + suffix), releaseField, reasonField, apply);
     operationForm.hidden = !publisher;
     box.append(status, ...gone ? [node("p", "受众已停用：发不到这里，发布过的内容没人能打开。", "hint")] : [],
-      slotDetails, download, operationForm, history);
+      slotDetails, download, operationForm, history.element);
 
     let working = false;
     let slot = null;
     let pending;
-    let before = 0;
 
     function note(text, error = false) {
       status.textContent = text;
@@ -103,7 +240,6 @@ export function publicationPanel({
     function sync() {
       const withdrawing = action.value === "WITHDRAW";
       refresh.disabled = working;
-      older.disabled = working;
       action.disabled = working || !slot;
       reason.disabled = working || !slot;
       reason.required = action.value !== "ACTIVATE";
@@ -129,8 +265,9 @@ export function publicationPanel({
     }
 
     function refill(chosen = release.value) {
-      fill(release, [...releases].reverse(), "release_id", describe, "请选择 Release");
+      fill(release, [...releases].reverse(), "release_id", describe, "请选择版本");
       if (releases.some(item => item.release_id === chosen)) release.value = chosen;
+      history.refresh();
       sync();
     }
 
@@ -142,17 +279,16 @@ export function publicationPanel({
         ["槽位状态", gone && slot.visibility === "ACTIVE" ? "受众已停用"
           : badge(slot.visibility, visibility[slot.visibility] || slot.visibility)],
         ["槽位代数", String(slot.generation)],
-        ["当前 Release", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
+        ["当前版本", slot.active_release_id ? versionOf(slot.active_release_id) : "无"],
         ["访问阻断", slot.blocked ? badge("BLOCKED", "已阻断") : "无"],
         ["边缘传播", badge(slot.delivery_status)],
-      ], "facts grid"));
+      ], "facts compact"));
     }
 
     async function readSlot() {
       slot = null;
       showSlot();
-      history.hidden = true;
-      operationsList.replaceChildren();
+      history.show(0);
       const current = await api(slotPath, { signal });
       if (signal.aborted) return;
       remember(current);
@@ -161,33 +297,12 @@ export function publicationPanel({
       slot = current;
       showSlot();
       if (!Number.isSafeInteger(slot.generation) || slot.generation === 0) return;
-      const operations = await readOperations(slot.generation);
-      if (signal.aborted) return;
-      const withdrawal = operations.find(op => op.generation === current.generation && op.action === "WITHDRAW");
-      if (current.visibility === "WITHDRAWN" && withdrawal) {
-        remember({ ...current, withdrawnReleaseId: withdrawal.previous_release_id });
-      }
-    }
-
-    // Each window ends at a known generation. New operations may arrive
-    // while browsing and belong to the next refresh, not to older pages.
-    async function readOperations(end) {
-      const after = Math.max(0, end - 10);
-      const { items } = await api(slotPath + "/operations?after_generation=" + after + "&page_size=" + (end - after), { signal });
-      if (signal.aborted) return [];
-      for (const op of items.toReversed()) {
-        const entry = node("li");
-        entry.dataset.action = op.action;
-        const name = op.release_id || op.previous_release_id;
-        entry.append(node("strong", "#" + op.generation + " · " + actions[op.action] + (name ? " " + versionOf(name) : "")),
-          node("small", op.performed_by.subject + " · " + timestamp(op.occurred_at), "muted"));
-        if (op.reason) entry.append(node("small", op.reason, "reason"));
-        operationsList.append(entry);
-      }
-      before = after;
-      older.hidden = before === 0;
-      history.hidden = !operationsList.childElementCount;
-      return items;
+      history.show(slot.generation);
+      if (current.visibility !== "WITHDRAWN") return;
+      // What was on the slot is said by the operation that withdrew it.
+      const { items } = await api(slotPath + "/operations?after_generation=" + (current.generation - 1) + "&page_size=1", { signal });
+      const withdrawal = items.find(op => op.generation === current.generation && op.action === "WITHDRAW");
+      if (withdrawal && !signal.aborted) remember({ ...current, withdrawnReleaseId: withdrawal.previous_release_id });
     }
 
     // A refresh also rereads the releases, which may have been prepared
@@ -219,7 +334,7 @@ export function publicationPanel({
           ["发布目标", targetName(target)],
           ["API 资产", asset.display_name],
           ["资产 ID", asset.api_asset_id],
-          ["Release", chosenRelease?.version || change.release_id || slot.active_release_id],
+          ["版本", chosenRelease?.version || change.release_id || slot.active_release_id],
           ["预期槽位代数", String(change.expected_generation)],
         ];
         if (chosenRelease?.artifact_digest) values.push(["制品摘要", chosenRelease.artifact_digest]);
@@ -252,10 +367,6 @@ export function publicationPanel({
     };
 
     refresh.onclick = () => read(true);
-    older.onclick = () => run(async () => {
-      note("");
-      await readOperations(before);
-    });
     for (const control of [action, release]) control.onchange = sync;
     refill();
     return { element: box, read, refill };
@@ -270,7 +381,7 @@ export function publicationPanel({
       entry.append(node("strong", targetName(target)), node("small", [
         visibility[slot.visibility] || slot.visibility,
         "代数 " + slot.generation,
-        "当前 Release " + (slot.active_release_id ? versionOf(slot.active_release_id) : "无"),
+        "当前版本 " + (slot.active_release_id ? versionOf(slot.active_release_id) : "无"),
         slot.blocked ? "已阻断" : "",
         "边缘传播" + (statuses[slot.delivery_status] || slot.delivery_status),
       ].filter(Boolean).join(" · "), "muted"));

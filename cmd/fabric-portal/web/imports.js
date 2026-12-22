@@ -201,7 +201,7 @@ export function importForm({ path, kind, signal, onImported }) {
   const entryField = field("入口文件", entry, "import-entry");
   const submit = node("button", "", "primary");
   submit.type = "submit";
-  submit.append(icon("publish"), node("span", "导入为新修订"));
+  submit.append(icon("publish"), node("span", "导入为新草稿"));
   const status = node("p", "", "status-line");
   status.setAttribute("role", "status");
   const form = node("form", "", "form import-form");

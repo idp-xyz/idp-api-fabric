@@ -104,20 +104,20 @@ const sha = string => node("code", string, "digest");
 
 export function releaseEvidence(product, asset, release, canReadEvidence, signal) {
   const path = assetPath(product, asset.api_asset_id) + "/releases/" + segment(release.release_id);
-  return readDetails("Release 详情", current => api(path, { signal: current }), (record, current) => {
+  return readDetails("版本详情", current => api(path, { signal: current }), (record, current) => {
     const content = node("div", "", "evidence-grid");
     content.append(facts([
-      ["Release ID", sha(record.release_id)], ["版本", record.version], ["准备人", principal(record.prepared_by)],
-      ["制品格式", record.artifact_format], ["制品摘要", sha(record.artifact_digest)], ["准备时间", timestamp(record.prepared_at)],
+      ["版本 ID", sha(record.release_id)], ["版本", record.version], ["生成人", principal(record.prepared_by)],
+      ["制品格式", record.artifact_format], ["制品摘要", sha(record.artifact_digest)], ["生成时间", timestamp(record.prepared_at)],
     ], "facts compact"));
     if (canReadEvidence) {
       content.append(
-        artifactDownload("下载 Release 制品", path + "/artifact", asset.asset_key + "-" + record.version + ".json", current),
+        artifactDownload("下载版本制品", path + "/artifact", asset.asset_key + "-" + record.version + ".json", current),
         readDetails("查看来源与检查", request => api(path + "/provenance", { signal: request }), evidence => {
           const { revision, check, approval } = evidence;
           const detail = node("div", "", "evidence-grid");
           detail.append(facts([
-            ["依据修订", "#" + revision.revision_sequence], ["入口文件", sha(revision.entrypoint)],
+            ["依据草稿", "草稿 " + revision.revision_sequence], ["入口文件", sha(revision.entrypoint)],
             ["源文件摘要", sha(revision.source_digest)], ["引用闭包摘要", sha(revision.ref_closure_digest)],
             ["来源", revision.git_origin ? revision.git_origin.repository + " @ " + revision.git_origin.commit : "上传"],
             ["检查 ID", sha(check.check_run_id)], ["检查结论", checkBadge(check)], ["检查时间", timestamp(check.completed_at)],

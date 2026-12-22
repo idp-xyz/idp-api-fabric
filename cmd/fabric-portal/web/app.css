@@ -20,6 +20,7 @@
   --ok: light-dark(#0d6b4a, #6fd3a8);
   --oks: light-dark(#e2f4ec, #15382b);
   --shade: light-dark(#0c0f1233, #00000066);
+  --faint: light-dark(#66707a, #8c97a1);
   --ui: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   /* The names the panels of before use. */
@@ -84,7 +85,6 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .field-note { color: var(--mut); font-size: 13px; }
 .field-error { margin: 0; color: var(--bad); font-size: 13px; font-weight: 600; }
 .field-error:empty { display: none; }
-.inline-check { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
 .control-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .control-row .field { flex: 1 1 14rem; }
 .control-row > button { flex: none; }
@@ -105,7 +105,9 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 #rail .find { border: 1px solid #47515a; margin-bottom: 12px; }
 #rail .spring { flex: 1; }
 #rail .count { margin-left: auto; min-width: 20px; border-radius: 10px; background: #c81a10; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
-#main { min-width: 0; overflow: auto; outline: 0; padding: 22px 26px 110px; }
+#main { --main-top: 22px; min-width: 0; overflow: auto; outline: 0; padding: var(--main-top) 26px 110px; }
+/* Every page is as wide as the next. */
+#main > * { max-width: 1680px; }
 .top { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .top h1 { margin-right: auto; }
 .top select, .top input { width: auto; }
@@ -113,51 +115,96 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .seg { display: flex; gap: 2px; width: max-content; max-width: 100%; overflow-x: auto; margin-bottom: 14px; padding: 3px; border-radius: 9px; background: light-dark(#c6ced5, #23282d); }
 .top .seg { margin: 0; }
 .seg button { flex: none; min-height: 34px; padding: 0 12px; border: 0; background: none; color: light-dark(#2d343b, #c6ced6); white-space: nowrap; }
-.seg button[aria-pressed="true"] { background: var(--pane); color: var(--ink); }
+.seg button:is([aria-pressed="true"], [aria-selected="true"]) { background: light-dark(#fff, #434c55); color: var(--ink); }
 .seg b { font-weight: 700; }
 .seg button:focus-visible { outline-offset: -3px; }
 .hint-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 6px 8px 6px 15px; border-radius: 9px; background: var(--acts); }
 .hint-bar p { flex: 1; }
 .board-content > .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 
-/* The board */
-.board { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border-radius: 12px; background: var(--pane); }
-.board col.c-name { width: 20%; }
-.board col.c-draft, .board col.c-vers { width: 11%; }
-.board th { padding: 0 8px; text-align: left; font-weight: 500; color: var(--mut); }
-.board thead th, .board thead td { position: sticky; top: -22px; z-index: 2; height: 32px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--pane); }
-.board thead tr:first-child > * { top: -22px; height: 34px; border-bottom: 0; color: var(--ink); font-weight: 700; vertical-align: bottom; }
-.board thead tr:last-child > * { top: 12px; }
-.board thead tr:first-child > :first-child { border-top-left-radius: 12px; }
-.board thead tr:first-child > :last-child { border-top-right-radius: 12px; }
-.board .prod th { height: 34px; padding-left: 16px; background: var(--soft); color: var(--ink); font-weight: 700; }
-.board tbody td, .board tbody .row th { min-width: 0; height: 78px; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.board tbody tr:last-child > * { border-bottom: 0; }
+/* The board: a data table (table.js) with a destination to drop on in most
+   cells. */
+.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.board-tools .seg { margin: 0; }
+.board-tools .filters { flex: 1 1 auto; margin: 0; }
+.board-range { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.board-notices .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.board .dt-table thead th { height: 30px; padding-inline: 10px; text-align: left; }
+.board .dt-table thead th[colspan]:not([colspan="1"]) { text-align: left; }
+.board .dt-table thead tr:first-child th { height: 34px; color: var(--ink); font-size: 13px; font-weight: 700; }
+.board .dt-table thead th[rowspan="2"] { padding-bottom: 6px; color: var(--mut); font-size: 12px; font-weight: 600; vertical-align: bottom; }
+.board .dt-table thead th[aria-sort] { color: var(--ink); }
+.board .dt-table tbody :is(td, th) { height: 56px; padding: 2px 3px; }
+.board .dt-table tbody .dt-group th { height: 30px; padding: 4px 12px; }
+.board .dt-table tbody:last-child tr:last-child > :first-child { border-bottom-left-radius: 11px; }
+.board .dt-table tbody:last-child tr:last-child > :last-child { border-bottom-right-radius: 11px; }
 .board .env { border-left: 1px solid var(--line); }
-.board tr.row:hover > * { background: light-dark(#f7f9fa, #20252a); }
-.board .nm { padding-left: 12px; color: var(--ink); }
-.nm > div { display: flex; align-items: center; gap: 6px; }
-.nm .name { display: block; flex: 1; padding: 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
-.nm .name span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
-.nm .name:hover { color: var(--act); }
-.slots { display: flex; flex-direction: column; gap: 6px; }
-.slot { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; min-height: 62px; min-width: 0; padding: 6px 7px; border: 1.5px solid transparent; border-radius: 9px; }
-.slot[data-target] { cursor: pointer; }
+.board .dt-table tbody .nm { padding-left: 12px; }
+.board .dt-table .c-changed { padding-inline: 10px; }
+.nm-line { display: flex; align-items: center; gap: 6px; }
+.nm-line .name { display: block; flex: 1; min-width: 7.5rem; min-height: 0; padding: 2px 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.nm-line .name > span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
+.nm-line .name:hover { color: var(--act); }
+.nm-line .of-product { font-family: var(--ui); }
+.board:not(.sorted) .of-product { display: none; }
+.slots { display: flex; flex-direction: column; gap: 4px; }
+.slot { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; padding: 1px 6px; border: 1.5px solid transparent; border-radius: 8px; }
+.slot[data-target] { min-height: 48px; cursor: pointer; }
 .slot[data-target]:hover { background: var(--soft); }
 .slot.failed { background: var(--bads); }
-.slot small { color: var(--mut); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.slot small, .vers small { color: var(--mut); font-size: 13px; line-height: 1.3; }
 .slot small.bad { color: var(--bad); font-weight: 600; }
-.slot-state { justify-content: flex-start; min-height: 22px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; text-align: left; }
+.c-draft .chip + small { margin-top: 3px; }
+.slot-state { justify-content: flex-start; min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; line-height: 1.3; text-align: left; }
 .failed > .slot-state { color: var(--bad); font-weight: 600; }
+/* What has nothing in it stands back. */
+.slot.na small, .slot.vacant > .slot-state, .board .vers small.mut, .board .c-changed .mut { color: var(--faint); }
 .slot.none { padding: 0; border: 1.5px dashed var(--line); align-items: stretch; }
-.slot .setup { flex: 1; min-height: 58px; padding: 4px 8px; border: 0; background: none; color: var(--mut); font-weight: 400; text-align: left; justify-content: flex-start; }
+.slot .setup { flex: 1; min-height: 44px; padding: 2px 6px; border: 0; background: none; color: var(--faint); font-size: 13px; font-weight: 400; text-align: left; justify-content: flex-start; }
 .slot .setup:hover { color: var(--act); }
-.vers { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 4px; }
-.more-versions { min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; }
-.lines { display: flex; gap: 3px; width: 100%; }
-.lines i { flex: 1; max-width: 26px; height: 5px; border-radius: 2px; background: var(--ink); }
+.vers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 0 6px; }
+.more-versions { min-height: 24px; padding: 0; border: 0; background: none; color: var(--mut); font-size: 13px; font-weight: 400; white-space: nowrap; }
+.board .chip { min-height: 26px; white-space: nowrap; }
+.board .c-dest .dt-value { min-width: 5.5rem; }
+.board :is(.live, .vacant, .busy) > .slot-state { white-space: nowrap; }
+.lines { display: flex; gap: 3px; width: 100%; margin-bottom: 1px; }
+.lines i { flex: 1; max-width: 22px; height: 3px; border-radius: 2px; background: var(--ink); }
 .lines i.x { background: var(--bad); }
 .lines i.w { background: var(--field-line); opacity: .4; }
+/* "最近变化" gives way first where the table has little room. */
+@container dt (max-width: 66rem) {
+  .board:not(.cards) .c-changed { display: none; }
+}
+
+/* A card for each API: its name, the draft and the versions, then the
+   destinations two by two. */
+.dt.board.cards .dt-table thead tr + tr { display: none; }
+.dt.board.cards .dt-table tbody tr.row { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0 12px; padding: 8px 10px; }
+.dt.board.cards .dt-table tbody tr.row > * { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: 6px; min-height: 28px; padding: 1px 0; border: 0; }
+.dt.board.cards .dt-table tbody tr.row > .nm { grid-column: 1 / -1; display: block; padding: 0; }
+.dt.board.cards .dt-table tbody tr.row > .nm::before { content: none; }
+.dt.board.cards .dt-table tbody tr.row > .c-changed { grid-column: 1 / -1; }
+.dt.board.cards .dt-table tbody tr.row > .c-changed:has(.mut) { display: none; }
+.dt.board.cards .c-changed .dt-value { font-size: 13px; }
+.dt.board.cards :is(.slot, .vers) { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 2px 8px; padding: 1px 4px; }
+.dt.board.cards .slot.none { padding: 0; }
+.dt.board.cards .slot[data-target] { min-height: 26px; }
+.dt.board.cards .slot :is(.setup, .slot-state) { min-height: 26px; }
+.dt.board.cards .slot-name { flex-basis: 100%; }
+.dt.board.cards .lines { flex-basis: 100%; }
+@container dt (max-width: 34rem) {
+  /* Two destinations side by side, each with its name over it. */
+  .dt.board.cards .dt-table tbody tr.row > * { align-self: start; }
+  .dt.board.cards .dt-table tbody tr.row > .c-dest { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; }
+  .dt.board.cards .dt-table tbody tr.row > .c-dest .slot { padding-inline: 0; }
+  .dt.board.cards .dt-table tbody tr.row > :is(.c-draft, .c-vers, .c-changed) { grid-column: 1 / -1; align-self: center; }
+}
+/* With room beside the name, the latest change stands there. */
+@container dt (min-width: 34.01rem) {
+  .dt.board.cards .dt-table tbody tr.row > .c-changed { position: absolute; top: 12px; right: 56px; display: flex; }
+  .dt.board.cards .dt-table tbody tr.row > .c-changed:has(.mut) { display: none; }
+  .dt.board.cards .nm-line .name { margin-right: 12rem; }
+}
 
 /* A version as a thing to be taken */
 .chip {
@@ -185,6 +232,9 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 #ghost p.no { background: var(--bad); color: light-dark(#fff, #2b0705); }
 #drag-hint { position: fixed; left: 50%; bottom: 24px; z-index: 45; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); margin: 0; padding: 11px 17px; border-radius: 10px; background: var(--ink); color: var(--pane); box-shadow: 0 12px 34px var(--shade); }
 
+.no-access { max-width: 34rem; margin: 12vh auto 0; padding: 28px 30px; border-radius: 12px; background: var(--pane); }
+.no-access h1 { font-size: 20px; }
+.no-access > p { margin: 8px 0 18px; }
 .nothing { padding: 54px 20px; border-radius: 12px; background: var(--pane); color: var(--mut); text-align: center; }
 .new-zone { display: none; margin-top: 12px; padding: 22px; border: 2px dashed var(--act); border-radius: 12px; background: var(--acts); text-align: center; font-weight: 700; }
 .filing .new-zone { display: block; }
@@ -225,6 +275,12 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .changes-list li > div, .versions-list li > div, .routes li > div, .batch li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .changes-list p, .versions-list p, .routes p, .batch p { margin: 0; }
 .versions-list p, .where { font-size: 13px; color: var(--mut); }
+/* A long list of a panel (board-panels.js): a box to find in, and pages. */
+.paged { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.paged > input { width: 100%; }
+.paged .pager { justify-content: space-between; padding: 0; }
+.paged .pager :is(select, .pager-number, .pager-gap) { display: none; }
+.paged .pager-compact { display: inline; }
 .tag { flex: none; min-width: 44px; font-size: 13px; font-weight: 700; color: var(--mut); }
 .tag.add { color: var(--act); }
 .tag.break { color: var(--bad); }
@@ -291,11 +347,6 @@ dialog::backdrop { background: #0c0f1299; }
 #help dt kbd { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
 #help dd { margin: 0; }
 
-/* The views of one asset and of the settings */
-.legacy-view { max-width: 1400px; }
-.legacy-view > .scope { display: flex; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
-.scope .field { display: flex; align-items: center; gap: 8px; }
-.scope .field select { width: auto; max-width: 16rem; }
 
 @media (max-width: 102.5rem) {
   #app.open { grid-template-columns: 60px minmax(0, 1fr) 404px; }
@@ -303,7 +354,6 @@ dialog::backdrop { background: #0c0f1299; }
   #app.open #rail :is(button > span, kbd, .count, .logo > span) { display: none; }
   #app.open #rail button, #app.open #rail .logo { justify-content: center; padding: 0; }
   #app.open #main { padding-inline: 18px; }
-  #app.open .board .nm .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #app.open .chip { gap: 4px; padding-inline: 6px; }
 }
 @media (max-width: 77.5rem) {
@@ -316,18 +366,8 @@ dialog::backdrop { background: #0c0f1299; }
   #rail :is(button > span, kbd, .count, .logo > span) { display: none; }
   #rail button, #rail .logo { justify-content: center; padding: 0; }
 }
-/* The board as cards, one for each API. */
 @media (max-width: 62rem) {
-  #main { padding: 16px 16px 110px; }
-  .board, .board tbody, .board caption { display: block; background: none; }
-  .board thead, .board colgroup { display: none; }
-  .board .prod, .board .prod th { display: block; }
-  .board .prod th { height: auto; padding: 12px 2px 6px; background: none; }
-  .board tr.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; padding: 8px; border-radius: 12px; background: var(--pane); }
-  .board tbody tr.row > * { height: auto; padding: 4px; border: 0; }
-  .board tbody tr.row > th { grid-column: 1 / -1; }
-  .board td::before { content: attr(data-l); display: block; padding-left: 7px; color: var(--mut); font-size: 13px; }
-  .board tr.row:hover > * { background: none; }
+  #main { --main-top: 16px; padding-inline: 16px; }
 }
 @media (max-width: 40rem) {
   #app, #app.open { display: block; }
@@ -348,7 +388,7 @@ dialog::backdrop { background: #0c0f1299; }
   #app.open ~ #bar ~ #toast { top: auto; bottom: 2px; }
   #side { z-index: 35; bottom: 60px; }
   .top input[type="search"] { flex: 1 1 8rem; width: auto; }
-  .top h1 { flex: 1; }
+  .top h1 { flex: 1; min-width: min(5.2em, 100%); }
   .top select { max-width: 9rem; }
   .top .ib { order: -1; margin-left: auto; }
   .top h1 { order: -2; }
@@ -358,6 +398,208 @@ dialog::backdrop { background: #0c0f1299; }
   .ib { width: 44px; height: 44px; }
   .seg { flex-wrap: wrap; }
   .slot-state, .more-versions, .chip, .row-link { min-height: 32px; }
+  .board .chip { min-height: 32px; }
+  .nm-line .ib { height: 40px; }
+  .board-tools .seg { flex-wrap: nowrap; width: 100%; }
+}
+/* The row of filters under a heading (filters.js). */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.filters-fields { display: contents; }
+.filters-fold { display: none; }
+.filters-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.filters :is(button, input, select) { min-height: 36px; padding-block: 5px; }
+.filter { display: flex; align-items: center; min-width: 0; border: 1px solid var(--field-line); border-radius: 7px; background: var(--pane); }
+.filter > span { flex: none; padding-left: 11px; color: var(--mut); font-size: 13px; white-space: nowrap; }
+.filter :is(input, select) { min-width: 0; min-height: 34px; border: 0; background: transparent; padding: 5px 8px; }
+.filter select { padding-right: 4px; max-width: 8.5rem; }
+.filter input { width: 7rem; }
+.filter:focus-within { outline: 3px solid var(--act); outline-offset: 1px; }
+.filter :focus-visible { outline: 0; }
+.filter option, .filter optgroup { background: var(--pane); color: var(--ink); }
+.filter:has([aria-invalid]) { border-color: var(--bad); }
+.filter-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.filter-pair > input { width: 10rem; }
+.filter-chip { flex-direction: row-reverse; max-width: 11rem; border-radius: 999px; background: var(--acts); border-color: transparent; font-size: 13px; }
+.filter-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Text boxes start small and take what room the row has left, so that a
+   filter coming into force rarely adds a line, and none is ever too small to
+   read. */
+@media (min-width: 40.01rem) {
+  .filters button { white-space: nowrap; }
+  .filters-fields .filter:has(> input), .filter-pair:has(> input:not([hidden]), > .filter > input) { flex: 1 1 auto; max-width: 13.5rem; }
+  .filter-pair:has(> .filter-chip:not([hidden]), > input:not([hidden])) { max-width: 24rem; }
+  .filter-pair { flex-wrap: nowrap; }
+  .filters-fields .filter > input, .filter-pair > input { flex: 1 1 auto; width: 5.5rem; min-width: 5.5rem; }
+  .filter-pair > .filter:has(> select) { flex: none; }
+}
+
+/* What opens under a button (popover.js). */
+.pop {
+  position: fixed; inset: auto; margin: 0; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--pane); color: var(--ink); box-shadow: 0 14px 38px var(--shade); max-width: calc(100% - 16px);
+}
+.pop:popover-open { display: flex; flex-direction: column; gap: 10px; }
+.pop:focus-visible { outline-offset: -3px; }
+.pop-title { margin: 0; font-weight: 700; }
+.pop-checks .check-row { min-height: 34px; }
+.dt-columns-pop { min-width: 12rem; }
+.filters-more { width: 20rem; }
+
+/* A range of time (date-range.js). */
+.date-range { display: flex; align-items: center; min-width: 0; }
+.date-trigger { font-variant-numeric: tabular-nums; }
+.date-range.set .date-trigger { border-color: var(--act); background: var(--acts); border-radius: 7px; }
+.date-pop:popover-open { flex-direction: row; gap: 14px; }
+.date-presets { display: flex; flex-direction: column; gap: 2px; flex: none; padding-right: 10px; border-right: 1px solid var(--line); }
+.date-presets button { justify-content: flex-start; min-height: 32px; border: 0; font-weight: 400; white-space: nowrap; }
+.date-presets button:hover { background: var(--soft); }
+.date-presets button[aria-pressed="true"] { background: var(--acts); color: var(--act); font-weight: 600; }
+.date-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The calendar alone says how wide the panel is. */
+.date-main > :not(.date-months) { contain: inline-size; }
+.date-months { display: flex; gap: 18px; }
+.date-head { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; margin-bottom: 4px; }
+.pop .date-head .ib { width: 32px; height: 32px; min-height: 32px; }
+.date-title { display: flex; justify-content: center; gap: 2px; }
+.date-title select { min-height: 32px; padding: 2px 4px; border-color: transparent; font-weight: 700; }
+.date-title select:hover { border-color: var(--field-line); }
+.date-grid { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.date-grid th { width: 36px; height: 24px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.date-grid td { padding: 1px 0; text-align: center; }
+.date-grid td button { width: 36px; height: 32px; min-height: 32px; padding: 0; border: 1px solid transparent; background: transparent; font-weight: 400; }
+.date-grid td button:hover { border-color: var(--act); }
+.date-grid td button[aria-current] { border-color: var(--field-line); font-weight: 700; }
+/* The days of the range stand on one band, round where it starts, where it
+   ends and at the ends of a week. */
+.date-grid td.in { background: var(--acts); }
+.date-grid td.in button { border-radius: 7px; }
+.date-grid td:is(.from, .in:first-child), .date-grid td:not([data-day]) + td.in { border-start-start-radius: 7px; border-end-start-radius: 7px; }
+.date-grid td:is(.to, .in:last-child), .date-grid td.in:has(+ td:not([data-day])) { border-start-end-radius: 7px; border-end-end-radius: 7px; }
+.date-grid td:is(.from, .to) button { border-radius: 7px; background: var(--act); color: var(--onact); font-weight: 700; }
+.date-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.date-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.date-field label { font-size: 12px; font-weight: 600; }
+.date-field input { width: 100%; min-width: 0; padding-inline: 8px; font-variant-numeric: tabular-nums; }
+.date-field .field-error { font-size: 12px; font-weight: 400; }
+.date-main > .hint, .date-main > .field-error { margin: 0; }
+.date-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Data tables (table.js) and their pager (pager.js). */
+.dt { container: dt / inline-size; min-width: 0; }
+.dt-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--pane); font-size: 13px; text-align: left; }
+.dt-table thead { position: sticky; top: calc(-1 * var(--main-top, 0px)); z-index: 2; }
+.dt-table thead th { height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--pane); color: var(--mut); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dt-table thead th[colspan]:not([colspan="1"]) { text-align: center; }
+.dt-table thead tr:first-child th:first-child { border-top-left-radius: 11px; }
+.dt-table thead tr:first-child th:last-child { border-top-right-radius: 11px; }
+.dt-table thead th[aria-sort] { color: var(--ink); }
+.dt-sort { gap: 4px; min-height: 30px; margin: 0 -6px; padding: 0 6px; border: 0; background: none; color: inherit; font-weight: inherit; }
+.dt-sort .icon { width: 14px; height: 14px; }
+.dt-table thead th:not([aria-sort]) .dt-sort .icon { opacity: .55; }
+.dt-table tbody :is(td, th) { height: 44px; padding: 5px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; font-weight: 400; }
+.dt-table tbody:last-child tr:last-child > * { border-bottom: 0; }
+.dt-table tbody tr:not(.dt-group, .dt-empty, .dt-skeleton):hover > * { background: var(--soft); }
+.dt-table tbody .dt-group th { height: 30px; padding-block: 4px; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; }
+.dt-table .dt-nowrap { white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.dt-table .dt-number { font-variant-numeric: tabular-nums; }
+.dt-table tbody tr[data-outcome="DENIED"] > :first-child { box-shadow: inset 3px 0 var(--bad); }
+.dt-stacked { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; }
+.dt-stacked > small { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
+.dt-stacked > .row-link { min-height: 18px; line-height: 1.35; }
+.dt-stacked > small.dt-clip { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-table .dt-empty td { padding: 40px 16px; color: var(--mut); text-align: center; }
+.dt-empty button { margin-top: 8px; }
+.dt-table .badge { font-weight: 600; }
+.dt-skeleton span { display: block; width: 70%; height: 10px; border-radius: 5px; background: var(--soft); }
+.dt-busy .dt-table tbody { opacity: .55; }
+.dt-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; padding: 9px 14px; border: 1px solid var(--bad); border-radius: 9px; background: var(--bads); color: var(--bad); }
+.dt-error p { flex: 1 1 14rem; margin: 0; overflow-wrap: anywhere; }
+.dt-value { min-width: 0; }
+.id-text { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; }
+.id-text code { min-width: 0; max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.id-text .ib { width: 24px; height: 24px; min-height: 24px; margin-block: -3px; border-radius: 4px; }
+.id-text .icon { width: 14px; height: 14px; }
+/* Where it is the thing to read, not one of many, all of it shows. */
+.facts .id-text code { max-width: none; overflow-wrap: anywhere; white-space: normal; }
+@container dt (min-width: 68rem) {
+  .id-text code { max-width: 22ch; }
+}
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 2px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pager-info { margin: 0 auto 0 0; color: var(--mut); }
+.pager select { min-height: 32px; padding: 3px 8px; }
+.pager-pages { display: flex; align-items: center; gap: 4px; }
+.pager-pages button { min-width: 32px; min-height: 32px; padding: 0 8px; }
+.pager-pages button[aria-current] { background: var(--act); border-color: var(--act); color: var(--onact); }
+.pager-pages button[aria-disabled="true"] { border-color: var(--line); background: var(--soft); }
+.pager-gap { min-width: 24px; color: var(--mut); text-align: center; }
+.pager-compact { display: none; padding: 0 8px; white-space: nowrap; }
+@container dt (max-width: 34rem) {
+  .pager { justify-content: center; }
+  .pager-info { margin: 0; }
+  .pager-pages { flex-basis: 100%; justify-content: center; }
+  .pager-number, .pager-gap { display: none !important; }
+  .pager-compact { display: inline; }
+}
+/* A row is a card where the table is narrower than its columns need (cards,
+   set by table.js). */
+.dt.cards .dt-table, .dt.cards .dt-table :is(tbody, caption) { display: block; }
+.dt.cards .dt-table { border: 0; background: none; }
+.dt.cards .dt-table thead { display: flex; flex-wrap: wrap; gap: 6px; position: static; }
+.dt.cards .dt-table thead:not(:has(.dt-sort)), .dt.cards:has(.dt-empty) thead { display: none; }
+.dt.cards .dt-table thead tr { display: contents; }
+.dt.cards .dt-table thead th { display: none; }
+.dt.cards .dt-table thead th:has(.dt-sort) { display: block; height: auto; margin-bottom: 8px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 7px; }
+.dt.cards .dt-table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--pane); }
+.dt.cards .dt-table tbody :is(td, th) { display: grid; flex: 1 0 100%; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; gap: 10px; min-height: 28px; height: auto; padding: 0; border: 0; background: none; }
+.dt.cards .dt-table tbody :is(td, th)::before { content: attr(data-label); color: var(--mut); font-size: 12px; }
+.dt.cards .dt-table tbody :is(td, th)[data-card] { display: block; order: -1; min-height: 0; padding-block: 2px; }
+.dt.cards .dt-table tbody :is(td, th)[data-card]::before { content: none; }
+.dt.cards .dt-table tbody :is(td, th)[data-card="head"] { flex: 0 0 auto; order: -2; font-weight: 600; }
+.dt.cards .dt-table tbody [data-card="head"] ~ [data-card="head"] { margin-left: auto; font-weight: 400; }
+.dt.cards .dt-stacked { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.dt.cards .dt-table tbody tr[data-outcome="DENIED"] { box-shadow: inset 3px 0 var(--bad); }
+.dt.cards .dt-table tbody tr > :first-child { box-shadow: none; }
+.dt.cards .dt-table tbody tr:is(.dt-group, .dt-empty) { display: block; padding: 0; }
+.dt.cards .dt-table tbody tr.dt-group { border: 0; background: none; }
+.dt.cards .dt-table tbody tr:is(.dt-group, .dt-empty) > * { display: block; }
+.dt.cards .dt-table tbody tr.dt-group > * { background: none; padding: 6px 2px; }
+.dt.cards .dt-table tbody tr.dt-empty > * { padding: 32px 16px; }
+.dt.cards .dt-table tbody tr:is(.dt-group, .dt-empty) > ::before { content: none; }
+.dt.cards .dt-stacked > small.dt-clip { max-width: 100%; }
+.dt.cards .id-text code { max-width: 24ch; }
+
+@media (max-width: 40rem) {
+  .filters-fold { display: inline-flex; }
+  .filters-fields { display: none; }
+  .filters.open .filters-fields { display: flex; flex-direction: column; align-items: stretch; gap: 8px; order: 1; width: 100%; }
+  .filters > input[type="search"] { flex: 1 1 100%; }
+  .filters :is(button, input, select) { min-height: 44px; }
+  .filter :is(input, select) { flex: 1; width: auto; max-width: none; min-height: 42px; }
+  .filter > span { min-width: 4.8rem; }
+  .filter-pair { flex-direction: column; align-items: stretch; }
+  .filter-pair > input { width: 100%; }
+  .filter-chip { max-width: 100%; align-self: flex-start; }
+  .filter-popover > button, .date-range > .date-trigger { flex: 1; }
+  .filter-popover { display: flex; }
+  .pop { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-width: 100%; max-height: 85%; border-radius: 16px 16px 0 0; }
+  .date-pop:popover-open { flex-direction: column; }
+  .date-presets { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 0 0 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .date-presets button { min-height: 40px; border: 1px solid var(--line); }
+  .date-months { justify-content: center; }
+  .date-grid th, .date-grid td button { width: 44px; }
+  .date-grid td button { height: 40px; min-height: 40px; }
+  .date-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .date-actions button { flex: 1; }
+  /* What is pressed in a row is larger than it is drawn, so that the lines of
+     a card keep their height. */
+  .id-text .ib, .dt-stacked > .row-link { position: relative; }
+  .id-text .ib { width: 28px; }
+  .id-text .ib::after { content: ""; position: absolute; inset: -6px -8px; }
+  .dt-stacked > .row-link::after { content: ""; position: absolute; inset: -7px -8px; }
+  .dt-sort { min-height: 40px; }
+  .pager select, .pager-pages button { min-height: 44px; min-width: 44px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {

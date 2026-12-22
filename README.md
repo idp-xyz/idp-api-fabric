@@ -99,6 +99,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。看板每项带工作区名称，拿得到去向状态的人每项还带现行阻断 `blocks`，受众配置已删除的门户去向带 `disabled`，资产概览的最新检查带各结论的计数，导入被拒时 `source_fault` 指出原因和位置。
 
+管理 API 0.47.0 按 [ADR-0013](decisions/ADR-0013.md)：`GET /v1/products/{product_id}/activity` 可按时间区间和操作人筛选；新增 `GET /v1/products/{product_id}/access-blocks`，一次列出产品全部发布目标上的访问阻断，可按状态、目标、资产、Release 和建立时间筛选。没有数据库迁移。接口和权限见 F04 §11.21 和 F05 §6.24。
+
 内部门户按这些接口重新设计（2026-12-22），左侧五个视图：「发布板」列出每个 API 的草稿、版本和在各去向的状态，把草稿或版本拖到去向上就能发布、升级或退回，每个拖放都有菜单和键盘的做法；「关系图」画出团队、API、版本和去向的连线；「契约」按接口和字段比较任意两个版本；「动态」按时间列出发生过的事；「权限」按人和角色授权。原来逐步操作的「准备 Release」「发布」「网关路由」收在契约页的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 
 ## 阅读入口
@@ -188,6 +190,8 @@ idp-api-fabric/
 │   ├── ADR-0009.md
 │   ├── ADR-0010.md
 │   ├── ADR-0011.md
+│   ├── ADR-0012.md
+│   ├── ADR-0013.md
 │   ├── CR-0001.md
 │   ├── CR-0002.md
 │   ├── CR-0003.md
@@ -271,6 +275,8 @@ python scripts/verify_manifest.py
 - [CR-0003](decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变，已决定（项目开发负责人，2026-11-26）。外部提供方 API 单设一个平台产品；网关路由沿用 CR-0001、不另设确认，网关一侧 2026-12-01 接受。实现不等网关负责人的答复，按网关提交 `2d86c43` 的现有接口来做（决定 5，2026-12-01）；管理 API 0.40.0 起分批实现，F01–F08 正文随实现同步。
 - [ADR-0010](decisions/ADR-0010.md)：Fabric 经入站网关（`api.idp.xyz`）发布 IDP 自有 API 的路由，状态 Proposed。路径模板只在入站放宽、后端定义留在网关、每个入站池一个 `gateway-fabric` 三条已定（2026-12-03）；资产绑定后端 key、路由表从修订生成、入站必须能撤下路由、入站规则集待确认。
 - [ADR-0011](decisions/ADR-0011.md)：一次请求完成检查、准备 Release 和发布；网关槽位可以把同一个 Release 重新下发（`REDELIVER`）；重提改看最近一次提交。Accepted（2026-12-22）。
+- [ADR-0012](decisions/ADR-0012.md)：发布看板、把已有的 Release 发布到一到两个去向、产品动态。Accepted（2026-12-22）。
+- [ADR-0013](decisions/ADR-0013.md)：产品动态按时间区间和操作人筛选；产品级访问阻断列表。Accepted（2026-12-22）。
 - [CR-0004](decisions/CR-0004.md)：单人项目的采用与上线追认，已决定（决定 1–5 老板、决定 6–14 项目开发负责人，2026-12-09）。在内部使用范围内采用，ADR-0001–0007 接受，追认 2026-12-03 起的内部上线；备份、告警和第一次恢复演练 2026-12-10 补齐；建立阻断的人也可以解除，管理 API 0.43.0 实现。门禁仍是 `NOT_RUN`。
 
 **注意**：本阶段所谓通过仅指文档、矩阵、脚本与压缩包的静态一致性；不存在真实渗透、安全审计、IAM/Gateway/CDN 联调或生产恢复测试 PASS。F06 双门户设计已完成；下一阶段应依据 `docs/README.md` 的 F07 交接约束开展工程实现与质量设计。

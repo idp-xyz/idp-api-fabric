@@ -9,21 +9,21 @@ import { assetDestinations, destinationName, placementOf, draftCheckWords } from
 import { changeWords } from "./compare.js";
 import { fieldsView } from "./contract-fields.js";
 import {
-  addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, operationWords, placeWords, placesOf,
+  addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
   readRoute, standingOf, writeRoute,
 } from "./contract-model.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
+import { shortTime } from "./date-model.js";
 import { readsEvidence, saveFile, sourceFiles } from "./evidence.js";
 import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
-import { api, assetPath, button, list, loading, node, productPath, revisionPath, segment, statuses, timestamp } from "./workbench.js";
+import { api, assetPath, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
 const tabNames = { fields: "字段和改动", changes: "全部改动", try: "试调", source: "原文" };
-const checkWords = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有全部得出结论" };
-const shownAtOnce = 12;
+const checkWords = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查结论不全" };
 // How many of a slot's newest operations are read to learn what became of a
 // version that is no longer on it.
 const recalled = 500;
@@ -50,6 +50,16 @@ function create(context) {
   let written = "";
   let leave = [];
   let running = false;
+  let refocus = false; // the reader switched APIs and the header is read again
+  // Not part of the first screen: read with the first API that is shown.
+  let lists;
+  let listing;
+  const readLists = () => listing ||= import("./contract-lists.js").then(module => {
+    lists = module;
+  }, error => {
+    listing = undefined;
+    throw error;
+  });
 
   const boardAssets = () => context.board.state().flatMap(ps => ps.items.map(item => ({ ps, item })));
   const productName = id => context.products().find(item => item.product_id === id)?.display_name || "";
@@ -78,7 +88,7 @@ function create(context) {
     page = {
       productID, assetID, controller, signal: controller.signal, direct: null, ready: false, revisions: [], releases: [], entries: [],
       activity: [], errors: [], references: new Map(), comparisons: new Map(), sources: new Map(), consoles: new Map(), gone: new Map(),
-      parts: null, keys: {}, sought: "", shown: shownAtOnce, byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
+      parts: null, keys: {}, byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
     };
     element.replaceChildren(loading("正在读取…"));
   }
@@ -94,12 +104,14 @@ function create(context) {
     const base = assetPath(target.productID, target.assetID);
     // The board reads releases only for those who may; asking anyway is a 403.
     target.listed = !context.board.asset(target.productID, target.assetID) || Boolean(found.item.releases);
-    const [releases, revisions, activity] = await Promise.all([
+    const [read, releases, revisions, activity] = await Promise.all([
+      settle(readLists()),
       target.listed ? settle(list(base + "/releases", target.signal)) : { value: [] },
       target.evidence ? settle(list(base + "/revisions", target.signal)) : { value: [] },
       settle(api(productPath(target.productID) + "/activity?page_size=100&api_asset_id=" + segment(target.assetID), { signal: target.signal })),
     ]);
     if (page !== target || target.signal.aborted) return;
+    if (read.error) return message("这一页没有加载出来，刷新页面再试。");
     target.releases = releases.value || [];
     target.revisions = revisions.value || [];
     target.activity = activity.value?.items || [];
@@ -235,25 +247,42 @@ function create(context) {
     if (again && typeof caret === "number") again.setSelectionRange?.(caret, caret);
   }
 
+  // redraw asks a list to draw itself when what it says changed.
+  function redraw(name, says, draw) {
+    const key = JSON.stringify(says);
+    if (page.keys[name] === key) return;
+    page.keys[name] = key;
+    draw();
+  }
+
   function skeleton() {
+    const panes = {
+      ops: lists.opsPane({ choose: key => show({ op: key }), change: narrowList }),
+      line: lists.linePane({
+        row: lineRow, change: narrowList,
+        clear: () => narrowList({ kind: "", find: "", range: "", since: "", until: "", page: "" }),
+      }),
+    };
     const parts = {
-      head: node("div", "", "top"), note: node("div"), ops: node("section", "", "work-ops"), compare: node("div", "", "cmp"),
-      standing: node("div", "", "standing"), tabs: node("div"), panel: node("div", "", "work-panel"),
-      line: node("section", "", "work-line"), foot: node("div"),
+      head: node("div", "", "top"), note: node("div"), compare: node("div", "", "cmp"),
+      standing: node("div", "", "standing"), tabs: node("div"), panel: node("div", "", "work-panel"), foot: node("div"),
     };
     parts.standing.setAttribute("aria-live", "polite");
     parts.panel.id = "contract-panel";
     parts.panel.setAttribute("role", "tabpanel");
-    parts.ops.setAttribute("aria-label", "接口");
-    parts.line.setAttribute("aria-label", "草稿和版本");
     const middle = node("div", "", "work-middle");
     middle.append(parts.compare, parts.standing, parts.tabs, parts.panel);
     const work = node("div", "", "work");
-    work.append(parts.ops, middle, parts.line);
+    work.append(panes.ops.element, middle, panes.line.element);
     element.replaceChildren(parts.head, parts.note, work, parts.foot);
     page.parts = parts;
+    page.panes = panes;
     page.work = work;
     page.keys = {};
+  }
+
+  function narrowList(patch) {
+    show({ list: { ...route.list, ...patch } });
   }
 
   function header(asset) {
@@ -261,26 +290,28 @@ function create(context) {
     back.setAttribute("aria-label", "回到发布板");
     back.dataset.f = "c-back";
     back.onclick = () => context.navigate("board");
-    const switcher = node("select");
+    const switcher = button("", "api-switch");
     switcher.id = "contract-api";
     switcher.dataset.f = "c-api";
-    switcher.setAttribute("aria-label", "切换 API");
-    for (const ps of context.board.state()) {
-      if (!ps.items.length) continue;
-      const group = node("optgroup");
-      group.label = ps.product.display_name;
-      for (const item of ps.items) {
-        group.append(new Option(item.asset.display_name, ps.product.product_id + "/" + item.asset.api_asset_id));
-      }
-      switcher.append(group);
-    }
+    switcher.append(node("span", "切换 API"), icon("sort"));
     const value = page.productID + "/" + page.assetID;
-    if (![...switcher.options].some(option => option.value === value)) switcher.append(new Option(asset.display_name, value));
-    switcher.value = value;
-    switcher.onchange = () => context.navigate("contract/" + switcher.value);
+    const list = lists.picker(switcher, {
+      title: "切换 API", placeholder: "按名称或资产键查找",
+      groups: () => context.board.state().filter(ps => ps.items.length).map(ps => ({
+        label: ps.product.display_name,
+        items: ps.items.map(item => {
+          const key = ps.product.product_id + "/" + item.asset.api_asset_id;
+          return { value: key, label: item.asset.display_name, hint: item.asset.asset_key, current: key === value };
+        }),
+      })),
+      choose: key => {
+        refocus = key !== value;
+        context.navigate("contract/" + key);
+      },
+    });
     const items = [back, node("h1", asset.display_name)];
     if (asset.origin === "EXTERNAL_PROVIDER") items.push(node("span", "外部提供方 · " + asset.provider_id, "origin"));
-    items.push(switcher);
+    items.push(switcher, list);
     if (page.permissions.author) {
       const load = button("导入新契约", "", "import");
       load.dataset.f = "c-import";
@@ -311,60 +342,6 @@ function create(context) {
     return { list: items, chosen, contract: after.value, before: before?.value, beforeError: before?.error, comparison };
   }
 
-  function drawOperations(state) {
-    const heading = node("h2", state.list.length ? state.list.length + " 个接口" : "接口");
-    if (state.pending) return [heading, loading("正在读取接口…")];
-    if (state.error) return [heading, node("p", "读不到接口。", "mut")];
-    if (!state.list.length) return [heading, node("p", "这份契约没有定义接口。", "mut")];
-    const rows = node("ul", "", "ops");
-    const seek = node("input");
-    seek.type = "search";
-    seek.placeholder = "筛选接口";
-    seek.setAttribute("aria-label", "筛选接口");
-    seek.dataset.f = "c-seek";
-    seek.value = page.sought;
-    const none = node("p", "没有匹配的接口。", "mut");
-    const narrow = () => {
-      const text = page.sought.trim().toLowerCase();
-      let count = 0;
-      for (const row of rows.children) {
-        row.hidden = !row.dataset.words.includes(text);
-        if (!row.hidden) count++;
-      }
-      none.hidden = count > 0;
-    };
-    seek.oninput = () => {
-      page.sought = seek.value;
-      narrow();
-    };
-    for (const item of state.list) {
-      const operation = item.operation || item.before;
-      const name = operation.summary || operation.path;
-      const open = button("", "op");
-      open.append(node("span", operation.method, "op-method"), node("span", name, "op-name"));
-      if (item.tag) open.append(node("span", operationWords[item.tag], "tag " + (item.tag === "remove" ? "break" : item.tag)));
-      open.title = operation.method + " " + operation.path;
-      open.dataset.f = "op-" + item.key;
-      if (item === state.chosen) open.setAttribute("aria-current", "true");
-      open.onclick = () => show({ op: item.key });
-      const row = node("li");
-      row.dataset.words = [operation.method, operation.path, operation.summary].join(" ").toLowerCase();
-      row.append(open);
-      rows.append(row);
-    }
-    rows.addEventListener("keydown", event => {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (!step) return;
-      const visible = [...rows.querySelectorAll("li:not([hidden]) button")];
-      visible[visible.indexOf(document.activeElement) + step]?.focus();
-      event.preventDefault();
-    });
-    seek.hidden = state.list.length <= 8 && !page.sought;
-    if (seek.hidden) none.hidden = true;
-    else narrow();
-    return [heading, seek, rows, none];
-  }
-
   function chip(item, className, name) {
     const control = button("", "chip " + className);
     control.textContent = item.label;
@@ -374,11 +351,18 @@ function create(context) {
     return control;
   }
 
-  function pick(side, anchor) {
-    context.menu(page.entries.map(item => ({
-      label: item.label + "，" + timestamp(item.at), icon: item.key === route[side] ? "tick" : "open",
-      run: () => show({ [side]: item.key }),
-    })), { anchor, title: side === "from" ? "从这个版本" : "换到这个版本" });
+  function picks(side, anchor, title) {
+    return lists.picker(anchor, {
+      title, placeholder: "版本号或草稿号",
+      groups: () => [{
+        label: "",
+        items: page.entries.map(item => ({
+          value: item.key, label: item.label, current: item.key === route[side],
+          hint: [shortTime(item.at), item.by?.subject].filter(Boolean).join(" · "),
+        })),
+      }],
+      choose: key => show({ [side]: key }),
+    });
   }
 
   function drawCompare() {
@@ -392,18 +376,14 @@ function create(context) {
       const line = node("div", "", "cmp-line");
       if (item) {
         const control = chip(item, item.kind === "draft" ? "new" : name === "from" ? "old" : "", "cmp-" + name);
-        control.setAttribute("aria-haspopup", "menu");
-        control.onclick = () => pick(name, control);
         control.setAttribute("aria-label", title + "：" + item.label + "，点按换一个");
-        line.append(control);
+        line.append(control, picks(name, control, title));
       } else line.append(node("span", "没有可对比的版本", "mut"));
       if (page.entries.length) {
         const change = button("换一个", "small ghost");
-        change.setAttribute("aria-haspopup", "menu");
         change.setAttribute("aria-label", "换一个" + title);
         change.dataset.f = "cmp-pick-" + name;
-        change.onclick = () => pick(name, change);
-        line.append(change);
+        line.append(change, picks(name, change, title));
       }
       box.append(line);
       return box;
@@ -651,67 +631,41 @@ function create(context) {
     context.menu(items, { anchor, ...at, title: item.label });
   }
 
-  function drawLine() {
-    const parts = [node("h2", "草稿和版本")];
-    if (!page.entries.length) {
-      parts.push(node("p", page.evidence ? "还没有导入契约。" : "没有可以看到的版本。", "mut"));
-      return parts;
-    }
+  // One draft or version. role names the side of the comparison it is on.
+  function lineRow(item, role) {
     const found = current();
-    const rows = node("ol", "", "tl");
-    const visible = page.entries.filter((item, index) => index < page.shown || item.key === route.to || item.key === route.from);
-    for (const item of visible) {
-      const row = node("li");
-      const top = node("div", "", "tl-top");
-      const shown = page.evidence && item.key === route.to;
-      const control = chip(item, item.kind === "draft" ? "new" : shown ? "" : "old", "tl-" + item.key);
-      if (shown) control.setAttribute("aria-current", "true");
-      // Without the contract there is nothing to show but where it came from.
-      if (!page.evidence) delete control.dataset.drag;
-      control.setAttribute("aria-label", page.evidence ? "查看 " + item.label : item.label + " 的出处");
-      control.onclick = page.evidence ? () => look(item.key) : () => openOrigin(sidePage(), item);
-      const more = button("", "ib", "more");
-      more.setAttribute("aria-label", item.label + " 能做的事");
-      more.setAttribute("aria-haspopup", "menu");
-      more.dataset.f = "tlm-" + item.key;
-      more.onclick = () => actions(item, more);
-      top.append(control, more);
-      row.append(top, node("p", [item.by?.subject, timestamp(item.at)].filter(Boolean).join("，"), "mut"));
-      const places = placesOf(item, found.item, found.destinations);
-      if (places?.length) row.append(node("p", places.map(placeWords).join("、"), "tl-places"));
-      else if (places === null) row.append(node("p", "读不到生效位置", "mut"));
-      const words = [];
-      if (item.summary) words.push(draftCheckWords({ status: item.check, summary: item.summary }));
-      else if (item.check) words.push(checkWords[item.check] || statuses[item.check] || item.check);
-      if (item.release?.review_id) words.push("旧审批");
-      else if (item.release?.waivers?.length) words.push("放行 " + item.release.waivers.length + " 条规则");
-      if (words.length) row.append(node("p", words.join("，"), item.check === "FAIL" ? "bad" : "mut"));
-      if (page.evidence && item.key === route.from) row.append(node("p", "对比起点", "mut"));
-      row.addEventListener("contextmenu", event => {
-        event.preventDefault();
-        actions(item, more, event.clientX ? { x: event.clientX, y: event.clientY } : {});
-      });
-      rows.append(row);
+    const row = node("li");
+    const top = node("div", "", "tl-top");
+    const shown = page.evidence && item.key === route.to;
+    const control = chip(item, item.kind === "draft" ? "new" : shown ? "" : "old", "tl-" + item.key);
+    if (shown) control.setAttribute("aria-current", "true");
+    // Without the contract there is nothing to show but where it came from.
+    if (!page.evidence) delete control.dataset.drag;
+    control.setAttribute("aria-label", page.evidence ? "查看 " + item.label : item.label + " 的出处");
+    control.onclick = page.evidence ? () => look(item.key) : () => openOrigin(sidePage(), item);
+    const more = button("", "ib", "more");
+    more.setAttribute("aria-label", item.label + " 能做的事");
+    more.setAttribute("aria-haspopup", "menu");
+    more.dataset.f = "tlm-" + item.key;
+    more.onclick = () => actions(item, more);
+    top.append(control, node("span", role, "tl-role"), more);
+    const check = item.summary ? draftCheckWords({ status: item.check, summary: item.summary })
+      : item.check ? checkWords[item.check] || statuses[item.check] || item.check : "";
+    const waived = item.release?.review_id ? "旧审批"
+      : item.release?.waivers?.length ? "放行 " + item.release.waivers.length + " 条规则" : "";
+    const meta = node("p", "", "tl-meta");
+    for (const part of [item.by?.subject, timeText(item.at), check && node("span", check, item.check === "FAIL" ? "bad" : ""), waived]) {
+      if (part) meta.append(...meta.childNodes.length ? [" · "] : [], part);
     }
-    parts.push(rows);
-    const rest = page.entries.length - visible.length;
-    if (rest > 0) {
-      const older = button("显示更早的 " + Math.min(rest, shownAtOnce) + " 个", "small wide");
-      older.dataset.f = "tl-more";
-      older.onclick = () => {
-        const shown = new Set(visible.map(item => "tl-" + item.key));
-        page.shown += shownAtOnce;
-        render();
-        // With nothing more to show the button is gone: the first entry it
-        // brought takes the focus.
-        if (document.activeElement === document.body) {
-          [...document.querySelectorAll(".tl .chip")].find(chip => !shown.has(chip.dataset.f))?.focus();
-        }
-      };
-      parts.push(older);
-    }
-    if (page.evidence) parts.push(node("p", "把版本拖到中间的框里就能对比；点一下是查看它。", "hint"));
-    return parts;
+    row.append(top, meta);
+    const places = placesOf(item, found.item, found.destinations);
+    if (places?.length) row.append(node("p", places.map(placeWords).join("、"), "tl-places"));
+    else if (places === null) row.append(node("p", "读不到生效位置", "mut"));
+    row.addEventListener("contextmenu", event => {
+      event.preventDefault();
+      actions(item, more, event.clientX ? { x: event.clientX, y: event.clientY } : {});
+    });
+    return row;
   }
 
   // --- the whole ------------------------------------------------------------
@@ -738,6 +692,10 @@ function create(context) {
     const names = JSON.stringify(context.board.state().map(ps => ps.items.map(one => one.asset.display_name)));
 
     part("head", JSON.stringify([asset.display_name, names, page.permissions.author, page.permissions.publisher]), () => header(asset));
+    if (refocus) {
+      refocus = false;
+      page.parts.head.querySelector("#contract-api")?.focus({ preventScroll: true });
+    }
     part("note", JSON.stringify([page.errors, page.evidence, page.listed]), () => [
       ...page.errors.map(text => node("p", text, "notice error")),
       page.evidence ? null : node("p",
@@ -746,9 +704,16 @@ function create(context) {
           : "当前身份不能读取这个 API 的版本和契约内容（需要产品负责人，或这个工作区里的角色）。", "notice"),
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
-    page.parts.ops.hidden = Boolean(state.none);
-    part("ops", [side, read, state.chosen?.key, state.list.map(one => one.tag).join()].join("|"),
-      () => state.none ? [] : drawOperations(state));
+    page.work.classList.toggle("only-list", !page.evidence);
+    page.panes.ops.element.hidden = Boolean(state.none);
+    const query = route.list || {};
+    redraw("ops", [side, read, state.chosen?.key, state.list.map(one => one.tag).join(), query.ops, query.seek], () => {
+      if (!state.none) {
+        page.panes.ops.draw({
+          list: state.list, chosen: state.chosen, pending: state.pending, error: state.error, ops: query.ops, seek: query.seek,
+        });
+      }
+    });
     page.parts.compare.hidden = !page.evidence;
     part("compare", JSON.stringify([side, page.entries.map(one => one.key)]), () => page.evidence ? drawCompare() : []);
     const standing = standingNow();
@@ -769,8 +734,10 @@ function create(context) {
       if (tab === "source") return drawSource();
       return [];
     });
-    part("line", JSON.stringify([side, page.shown, placed, page.entries.map(one => [one.key, one.check, one.by?.subject]),
-      page.permissions.publisher, page.evidence]), drawLine);
+    redraw("line", [side, query, placed, page.entries.map(one => [one.key, one.check, one.by?.subject]),
+      page.permissions.publisher, page.evidence], () => page.panes.line.draw({
+      entries: page.entries, to: route.to, from: route.from, evidence: page.evidence, query,
+    }));
     if (!page.parts.foot.firstChild?.open) {
       part("foot", [route.to, page.releases.length, page.revisions.length].join(), () => technical(sidePage(), to, page.signal));
     }
@@ -896,10 +863,8 @@ function create(context) {
         context.publishHere(page.productID, page.assetID);
         return true;
       }
-      const seek = element.querySelector("input[data-f=\"c-seek\"]:not([hidden])");
-      if (event.key === "/" && seek) {
+      if (event.key === "/" && page.panes && !page.panes.ops.element.hidden && page.panes.ops.focusSearch()) {
         event.preventDefault();
-        seek.focus();
         return true;
       }
       return false;

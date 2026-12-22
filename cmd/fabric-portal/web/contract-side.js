@@ -8,7 +8,7 @@ import { gatewayPanel } from "./gateway.js";
 import { publicationPanel } from "./publication.js";
 import { releaseForm } from "./releases.js";
 import {
-  api, assetPath, badge, button, facts, field, fill, list, loading, node, revisionPath, segment, statuses, timestamp, workspacePath,
+  api, assetPath, badge, button, facts, field, fill, list, loading, node, revisionPath, segment, statuses, timestamp, timeText, workspacePath,
 } from "./workbench.js";
 
 const sources = { UPLOAD: "上传", GIT: "Git" };
@@ -16,15 +16,53 @@ const specification = item => (item.specification === "ASYNCAPI" ? "AsyncAPI " :
 const code = text => node("code", text, "digest");
 const short = digest => digest.length > 19 ? digest.slice(0, 19) + "…" : digest;
 
-export function revisionFacts(revision) {
+// idText, where given, shows an identifier cut short with a button that copies
+// it.
+function revisionFacts(revision, id = code) {
   const origin = revision.git_origin;
   return facts([
-    ["修订", "#" + revision.revision_sequence], ["状态", badge(revision.status)],
+    ["草稿", "草稿 " + revision.revision_sequence], ["状态", badge(revision.status)],
     ["来源", origin ? "Git " + origin.repository + " @ " + origin.commit + (origin.ref ? " (" + origin.ref + ")" : "")
       : sources[revision.source_kind] || revision.source_kind],
-    ["规范版本", specification(revision)], ["导入时间", timestamp(revision.created_at)], ["修订 ID", code(revision.revision_id)],
-    ["入口文件", code(revision.entrypoint)], ["源文件摘要", code(revision.source_digest)], ["引用闭包摘要", code(revision.ref_closure_digest)],
+    ["规范版本", specification(revision)], ["导入时间", timestamp(revision.created_at)], ["草稿 ID", id(revision.revision_id)],
+    ["入口文件", code(revision.entrypoint)], ["源文件摘要", id(revision.source_digest)], ["引用闭包摘要", id(revision.ref_closure_digest)],
   ], "facts compact");
+}
+
+// pagedList shows a long list a part at a time under a pager, which is loaded
+// when there is something to page. row draws one item.
+function pagedList({ id, label, noun, size, className, row }) {
+  const element = node("div", "", "paged");
+  const rows = node("ul", "", className);
+  element.append(rows);
+  let items = [];
+  let page = 0;
+  let pages;
+  function draw() {
+    const last = Math.max(0, Math.ceil(items.length / size) - 1);
+    page = Math.min(page, last);
+    rows.replaceChildren(...items.slice(page * size, (page + 1) * size).map(row));
+    pages?.draw({ index: page, size, sizes: [size], noun, total: items.length });
+  }
+  return {
+    element,
+    async show(next) {
+      items = next;
+      draw();
+      if (items.length <= size || pages) return;
+      const { pager } = await import("./pager.js");
+      if (pages) return;
+      pages = pager({
+        id, label, resize: () => {}, to: index => {
+          page = index;
+          draw();
+        },
+      });
+      element.append(pages.element);
+      draw();
+    },
+    redraw: draw,
+  };
 }
 
 // openChecks lists the checks of a revision, the newest first. An author runs
@@ -47,43 +85,57 @@ export function openChecks(page, revisionID, title) {
   let checks = [];
   let preparation = null;
 
-  async function open(item, control) {
-    for (const other of listing.querySelectorAll("button[aria-pressed]")) other.setAttribute("aria-pressed", String(other === control));
+  let chosen; // the check whose detail is on show
+
+  async function open(item) {
+    chosen = item.check_run_id;
+    records.redraw();
     detail.replaceChildren(loading("正在读取检查…"));
     try {
       const result = await api(path + "/check-runs/" + segment(item.check_run_id), { signal });
-      if (!signal.aborted && control.getAttribute("aria-pressed") === "true") detail.replaceChildren(checkDetail(result, names));
+      if (!signal.aborted && chosen === item.check_run_id) detail.replaceChildren(checkDetail(result, names));
     } catch (error) {
       if (!signal.aborted) detail.replaceChildren(node("p", error.message, "notice error"));
     }
   }
 
-  function show(items, opened) {
-    checks = items.toSorted((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at));
-    const rows = node("ul", "", "check-list");
-    for (const item of checks) {
+  const records = pagedList({
+    id: "checks-page", label: "检查记录", noun: "次", size: 5, className: "check-list",
+    row: item => {
       const line = node("li");
       const text = node("div");
-      text.append(checkBadge(item), node("p", timestamp(item.completed_at), "mut"), node("p",
-        (item.compatibility ? "对比 #" + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "未对比") +
+      const completed = node("p", "", "mut");
+      completed.append(timeText(item.completed_at));
+      text.append(checkBadge(item), completed, node("p",
+        (item.compatibility ? "对比草稿 " + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "未对比") +
         "，策略 " + short(item.policy_digest), "mut"));
       const view = button("查看", "small toggle");
-      view.setAttribute("aria-pressed", String(item.check_run_id === opened?.check_run.check_run_id));
+      view.dataset.f = "check-" + item.check_run_id;
+      view.setAttribute("aria-pressed", String(item.check_run_id === chosen));
       view.setAttribute("aria-label", "查看 " + timestamp(item.completed_at) + " 的检查");
-      view.onclick = () => open(item, view);
+      view.onclick = () => {
+        open(item);
+        listing.querySelector("[data-f=\"check-" + item.check_run_id + "\"]")?.focus({ preventScroll: true });
+      };
       line.append(text, view);
-      rows.append(line);
-    }
-    listing.replaceChildren(checks.length ? rows : node("p", "还没有检查过。", "mut"));
+      return line;
+    },
+  });
+
+  function show(items, opened) {
+    checks = items.toSorted((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at));
+    listing.replaceChildren(checks.length ? records.element : node("p", "还没有检查过。", "mut"));
+    chosen = opened?.check_run.check_run_id;
+    records.show(checks);
     if (opened) detail.replaceChildren(checkDetail(opened, names));
-    else if (checks.length) rows.querySelector("button").click();
+    else if (checks.length) open(checks[0]);
     preparation?.setChecks(checks, opened?.check_run.check_run_id);
   }
 
   if (permissions.author && revision) {
     const baseline = node("select");
     fill(baseline, page.revisions.filter(item => item.revision_id !== revisionID).toReversed(), "revision_id",
-      item => "修订 #" + item.revision_sequence + " · " + (statuses[item.status] || item.status), "不对比");
+      item => "草稿 " + item.revision_sequence + " · " + (statuses[item.status] || item.status), "不对比");
     baseline.disabled = false;
     const run = button("运行检查", "primary", "check");
     const status = node("p", "", "status-line");
@@ -119,7 +171,7 @@ export function openChecks(page, revisionID, title) {
       productName: page.productName, asset, revision, path, releasePath: base + "/releases", sequenceOf, signal, names,
       onPrepared: () => page.changed(),
     });
-    manual.append(node("summary", "手动准备 Release（只准备，不发布）"), preparation.element);
+    manual.append(node("summary", "手动生成版本（只生成，不发布）"), preparation.element);
     handle.body.append(manual);
   }
   handle.body.append(reviews);
@@ -131,13 +183,19 @@ export function openChecks(page, revisionID, title) {
   list(path + "/reviews", signal).then(items => {
     if (!items.length) return;
     const box = node("section", "", "sec");
-    box.append(node("h3", "历史评审"));
-    for (const item of items) {
-      const line = node("div");
-      line.append(badge(item.status), " " + item.requested_by.subject + "，" + timestamp(item.requested_at),
-        reviewDetails(productID, item, signal));
-      box.append(line);
-    }
+    const listed = pagedList({
+      id: "reviews-page", label: "历史评审", noun: "条", size: 5, className: "check-list",
+      row: item => {
+        const line = node("li");
+        const text = node("div");
+        text.append(badge(item.status), " " + item.requested_by.subject + "，", timeText(item.requested_at),
+          reviewDetails(productID, item, signal));
+        line.append(text);
+        return line;
+      },
+    });
+    listed.show(items);
+    box.append(node("h3", "历史评审"), listed.element);
     reviews.append(box);
   }, error => {
     if (!signal.aborted) reviews.append(node("p", "读不到历史评审。" + error.message, "mut"));
@@ -175,21 +233,23 @@ export function technical(page, entry, signal) {
   const details = node("details", "", "card asset-technical");
   details.append(node("summary", "技术详情"));
   let built = false;
-  details.addEventListener("toggle", () => {
+  details.addEventListener("toggle", async () => {
     if (!details.open || built) return;
     built = true;
+    // Without it the identifiers are shown whole.
+    const id = await import("./table.js").then(module => module.idText, () => code);
     const revision = entry && page.revisions.find(item => item.revision_id === entry.revisionID);
     const body = node("div", "", "technical-body");
     body.append(facts([
-      ["资产 ID", code(asset.api_asset_id)], ["资产键", code(asset.asset_key)], ["领域", asset.domain_key],
+      ["资产 ID", id(asset.api_asset_id)], ["资产键", code(asset.asset_key)], ["领域", asset.domain_key],
       ["类型", asset.api_kind === "HTTP" ? "HTTP" : "事件"], ["生命周期", asset.lifecycle],
       ["来源", asset.origin === "EXTERNAL_PROVIDER" ? "外部提供方 " + asset.provider_id : "IDP 自有"],
-      ["登记时间", asset.created_at ? timestamp(asset.created_at) : null], ["工作区 ID", code(asset.workspace_id)],
-    ], "facts grid"));
+      ["登记时间", asset.created_at ? timestamp(asset.created_at) : null], ["工作区 ID", id(asset.workspace_id)],
+    ], "facts compact"));
     if (revision) {
-      body.append(node("h3", "正在查看的契约"), revisionFacts(revision));
+      body.append(node("h3", "正在查看的契约"), revisionFacts(revision, id));
       if (evidence) {
-        const checks = button("检查与手动准备 Release", "", "check");
+        const checks = button("检查与手动生成版本", "", "check");
         checks.dataset.f = "tech-checks";
         checks.onclick = () => openChecks(page, revision.revision_id, entry.label);
         body.append(checks);
@@ -217,7 +277,7 @@ export function technical(page, entry, signal) {
         if (moved) context.board.refresh(productID);
       };
       const describe = item => item.version + (page.revisions.some(one => one.revision_id === item.revision_id)
-        ? " · 修订 #" + page.revisions.find(one => one.revision_id === item.revision_id).revision_sequence : "");
+        ? " · 草稿 " + page.revisions.find(one => one.revision_id === item.revision_id).revision_sequence : "");
       targets.append(publicationPanel({
         product: productID, productName: page.productName, asset, releases: page.releases, publisher: permissions.publisher, signal,
         removed: context.board.product(productID)?.removed || [], describe, onSlotsChanged: slots(slot => slot.publication_target_id),
@@ -235,16 +295,21 @@ export function technical(page, entry, signal) {
       body.append(readDetails("工作区历史评审", current => list(workspacePath(productID, asset.workspace_id) + "/reviews", current),
         (items, current) => {
           if (!items.length) return node("p", "此工作区没有历史评审。", "mut");
-          const box = node("ul", "", "check-list");
-          for (const item of items) {
-            const line = node("li");
-            const text = node("div");
-            text.append(badge(item.status), node("p", timestamp(item.submitted_at || item.requested_at), "mut"),
-              code(item.api_asset_id), reviewDetails(productID, item, current));
-            line.append(text);
-            box.append(line);
-          }
-          return box;
+          const listed = pagedList({
+            id: "workspace-reviews-page", label: "工作区历史评审", noun: "条", size: 10, className: "check-list",
+            row: item => {
+              const line = node("li");
+              const text = node("div");
+              const at = node("p", "", "mut");
+              at.append(timeText(item.submitted_at || item.requested_at));
+              text.append(badge(item.status), at,
+                id(item.api_asset_id), reviewDetails(productID, item, current));
+              line.append(text);
+              return line;
+            },
+          });
+          listed.show(items);
+          return listed.element;
         }, signal));
     }
     details.append(body);

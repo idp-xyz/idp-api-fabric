@@ -24,6 +24,7 @@ type Publications interface {
 	GetBlock(context.Context, domain.Request, string) (domain.AccessBlock, error)
 	ClearBlock(context.Context, domain.Request, string, string) (domain.AccessBlock, error)
 	ListBlocks(context.Context, domain.Request, int64, int) (publication.BlockPage, error)
+	ListProductBlocks(context.Context, domain.Request, ports.BlockFilter, *ports.BlockPosition, int) (publication.ProductBlockPage, error)
 	GatewayPublications
 }
 

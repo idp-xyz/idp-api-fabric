@@ -7,7 +7,7 @@ import { offered } from "./board-model.js";
 import { productPath, segment } from "./workbench.js";
 
 // readBoard reads every page of one product's board.
-export async function readBoard(api, productID, signal) {
+async function readBoard(api, productID, signal) {
   const items = [];
   const destinations = new Map();
   const seen = new Set();

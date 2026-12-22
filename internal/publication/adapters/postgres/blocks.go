@@ -12,11 +12,13 @@ import (
 	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
 
-const selectBlock = `SELECT block_id, product_id, target_id, coalesce(api_asset_id::text, ''), coalesce(release_id::text, ''),
+const blockColumns = `SELECT block_id, product_id, target_id, coalesce(api_asset_id::text, ''), coalesce(release_id::text, ''),
        generation, reason, created_by_issuer, created_by_subject, created_at,
        coalesce(clear_generation, 0), coalesce(clear_reason, ''), coalesce(cleared_by_issuer, ''),
        coalesce(cleared_by_subject, ''), cleared_at
-FROM publication.access_block WHERE product_id = $1 AND target_id = $2`
+FROM publication.access_block`
+
+const selectBlock = blockColumns + ` WHERE product_id = $1 AND target_id = $2`
 
 func scanBlock(row pgx.Row) (domain.AccessBlock, error) {
 	var b domain.AccessBlock
@@ -141,6 +143,37 @@ func (s *Store) Blocks(ctx context.Context, target domain.Target, after int64, l
 	rows, err := read.Query(ctx, selectBlock+` AND generation > $3 ORDER BY generation LIMIT $4`, target.ProductID, target.ID, after, limit)
 	if err != nil {
 		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.AccessBlock, error) { return scanBlock(row) })
+}
+
+// ProductBlocks reads the blocks of every target of the product, of either
+// kind.
+func (s *Store) ProductBlocks(ctx context.Context, productID string, filter ports.BlockFilter,
+	after *ports.BlockPosition, limit int) ([]domain.AccessBlock, error) {
+	read, err := s.db.ReadExecutor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// A page that names no position starts behind the end of time.
+	var at, id any
+	if after != nil {
+		at, id = after.At, after.ID
+	}
+	rows, err := read.Query(ctx, blockColumns+`
+WHERE product_id = $1
+  AND ($2::boolean IS NULL OR (cleared_at IS NULL) = $2)
+  AND ($3::uuid IS NULL OR target_id = $3)
+  AND ($4::uuid IS NULL OR api_asset_id = $4)
+  AND ($5::uuid IS NULL OR release_id = $5)
+  AND ($6::timestamptz IS NULL OR created_at >= $6)
+  AND ($7::timestamptz IS NULL OR created_at < $7)
+  AND (created_at, block_id) < (coalesce($8, 'infinity'::timestamptz),
+                                coalesce($9, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+ORDER BY created_at DESC, block_id DESC LIMIT $10`, productID, filter.Active, optionalID(filter.TargetID),
+		optionalID(filter.AssetID), optionalID(filter.ReleaseID), filter.Since, filter.Until, at, id, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list the access blocks of a product: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.AccessBlock, error) { return scanBlock(row) })
 }

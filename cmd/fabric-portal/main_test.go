@@ -542,7 +542,8 @@ func TestPortalForwardsTheReleaseBoardAndAPublishOfARelease(t *testing.T) {
 	}
 	for _, c := range []struct{ method, path, key string }{
 		{http.MethodGet, "/v1/products/p/release-board?page_size=100", ""},
-		{http.MethodGet, "/v1/products/p/activity", ""},
+		{http.MethodGet, "/v1/products/p/activity?occurred_since=2026-12-01T00%3A00%3A00Z&performed_by_subject=bo", ""},
+		{http.MethodGet, "/v1/products/p/access-blocks?status=CLEARED&page_size=20", ""},
 		{http.MethodPost, "/v1/products/p/assets/a/releases/r/publish", "release-retry"},
 	} {
 		req := httptest.NewRequest(c.method, "/api"+c.path, strings.NewReader("{}"))

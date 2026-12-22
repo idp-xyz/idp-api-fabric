@@ -120,18 +120,27 @@ func (s *Facts) Revisions(ctx context.Context, product string, assets []domain.A
 	return summaries(ctx, s, revisionSummaries+` AND v.revision_id = ANY($4::text[]::uuid[])`, scanRevisionSummary, product, assets, ids)
 }
 
-func (s *Facts) Prepared(ctx context.Context, product string, assets []domain.AssetRef, before *ports.Position, limit int) ([]ports.ReleaseSummary, error) {
+func (s *Facts) Prepared(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time,
+	by domain.Principal, before *ports.Position, limit int) ([]ports.ReleaseSummary, error) {
 	at, id := positionOf(before)
 	return summaries(ctx, s, releaseSummaries+`
   AND ($4::timestamptz IS NULL OR (v.prepared_at, v.release_id) < ($4, $5::uuid))
-ORDER BY v.prepared_at DESC, v.release_id DESC LIMIT $6`, scanReleaseSummary, product, assets, at, id, limit)
+  AND ($6::timestamptz IS NULL OR v.prepared_at >= $6)
+  AND ($7::timestamptz IS NULL OR v.prepared_at < $7)
+  AND ($8 = '' OR v.prepared_by_issuer = $8)
+  AND ($9 = '' OR v.prepared_by_subject = $9)
+ORDER BY v.prepared_at DESC, v.release_id DESC LIMIT $10`, scanReleaseSummary, product, assets,
+		at, id, since, until, by.Issuer, by.Subject, limit)
 }
 
-func (s *Facts) Imported(ctx context.Context, product string, assets []domain.AssetRef, before *ports.Position, limit int) ([]ports.RevisionSummary, error) {
+func (s *Facts) Imported(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time,
+	before *ports.Position, limit int) ([]ports.RevisionSummary, error) {
 	at, id := positionOf(before)
 	return summaries(ctx, s, revisionSummaries+`
   AND ($4::timestamptz IS NULL OR (s.captured_at, v.revision_id) < ($4, $5::uuid))
-ORDER BY s.captured_at DESC, v.revision_id DESC LIMIT $6`, scanRevisionSummary, product, assets, at, id, limit)
+  AND ($6::timestamptz IS NULL OR s.captured_at >= $6)
+  AND ($7::timestamptz IS NULL OR s.captured_at < $7)
+ORDER BY s.captured_at DESC, v.revision_id DESC LIMIT $8`, scanRevisionSummary, product, assets, at, id, since, until, limit)
 }
 
 func positionOf(position *ports.Position) (*time.Time, *string) {

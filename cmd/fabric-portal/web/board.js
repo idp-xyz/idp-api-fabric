@@ -5,21 +5,36 @@
 import { readsProduct } from "./access.js";
 import { boardActions } from "./board-actions.js";
 import {
-  batchKinds, behind, blockedBy, canTake, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
-  filters, itemDestinations, matches, needsAttention, placementOf, presentTo, publishable, sandboxRelease, slotState, unreadableVersion, versionOf,
+  batchKinds, behind, blockedBy, canTake, changedAt, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
+  filters, inRange, itemDestinations, matches, needsAttention, pageOf, placementOf, presentTo, publishable, sandboxRelease, slotState, sortable,
+  unreadableVersion, versionOf,
 } from "./board-model.js";
+import { agoText, resolveRange, readRange, writeRange } from "./date-model.js";
+import { dateRange } from "./date-range.js";
+import { filterBar, replaceRoute } from "./filters.js";
 import { droppedFiles, hasFiles } from "./import-drop.js";
-import { button, icon, node } from "./workbench.js";
+import { readQuery } from "./route-model.js";
+import { readTableQuery, writeTableQuery } from "./table-model.js";
+import { dataTable } from "./table.js";
+import { button, node, timeText } from "./workbench.js";
 
 let actions;
+const opens = { size: 25 };
 // What the board was left at, kept while other views are on show.
-const chosen = { filter: "all", product: "", query: "", picked: new Set() };
+const chosen = { filter: "all", product: "", query: "", range: null, sort: [], page: 0, size: opens.size, picked: new Set() };
+// The instants of the range, taken once when it is chosen.
+let bounds = resolveRange(null);
+
+function setRange(range) {
+  chosen.range = range;
+  bounds = resolveRange(range);
+}
 
 const key = (productID, assetID) => productID + "/" + assetID;
 
 function rows(context) {
   return context.board.state().flatMap(ps => ps.items.map(item => ({
-    ps, item, destinations: ps.destinations, permissions: context.roles(ps.product.product_id, item.asset.workspace_id),
+    id: key(ps.product.product_id, item.asset.api_asset_id), ps, item, destinations: ps.destinations, permissions: context.roles(ps.product.product_id, item.asset.workspace_id),
   })));
 }
 
@@ -68,15 +83,13 @@ function setup(context) {
     for (const filter of filters.slice(1)) {
       items.push({ title: "只看" + filter.label, hint: "筛选", icon: "filter", run: () => {
         chosen.filter = filter.id;
+        chosen.page = 0;
         context.navigate("board");
-        redraw?.();
       } });
     }
     return items;
   });
 }
-
-let redraw;
 
 function create(context) {
   const element = node("div", "", "board-view");
@@ -97,7 +110,7 @@ function create(context) {
   again.setAttribute("aria-label", "刷新发布板");
   again.title = "刷新";
   again.onclick = () => context.board.refresh();
-  top.append(heading, productSelect, search, importer, again);
+  top.append(heading, productSelect, search, importer);
   const segments = node("div", "", "seg");
   segments.setAttribute("role", "group");
   segments.setAttribute("aria-label", "快速筛选");
@@ -111,20 +124,72 @@ function create(context) {
     hint.hidden = true;
   };
   hint.append(words, dismiss);
+  const range = dateRange({ id: "board-range", label: "最近变化", change: value => {
+    setRange(value);
+    narrowed();
+  } });
+  const changedRange = node("div", "", "board-range");
+  changedRange.append(node("span", "最近变化", "mut"), range.element);
+  const regroup = button("按产品分组", "ghost", "board");
+  regroup.dataset.f = "board-regroup";
+  regroup.title = "取消排序，恢复按产品分组和登记顺序";
+  const columnsSlot = node("div");
+  // The range is the only field, so it stays where a search box would: it
+  // does not fold behind a button on a phone.
+  const filterRow = filterBar({ label: "筛选发布板", search: changedRange, tools: [regroup, columnsSlot, again], clear: () => clear() });
+  const tools = node("div", "", "board-tools");
+  tools.append(segments, filterRow.element);
+  const notices = node("div", "", "board-notices");
   const content = node("div", "", "board-content");
   const fresh = node("div", "放在这里，登记成一个新的 API", "new-zone");
-  element.append(top, segments, hint, content, fresh);
+  element.append(top, tools, hint, notices, content, fresh);
   const bar = document.getElementById("bar");
   let unsubscribe = [];
   let frame = 0;
   let dirty = false;
+  let table;
+  let built = ""; // the columns the table was made for
+  let reveal = ""; // the row to turn to
+
+  const rowNode = id => content.querySelector("tr[data-row=\"" + CSS.escape(id) + "\"]");
+
+  // The address says what is on show, so that it comes back after a reload.
+  function address() {
+    if (!unsubscribe.length) return;
+    replaceRoute(["board"], {
+      filter: chosen.filter === "all" ? "" : chosen.filter, product: chosen.product, q: chosen.query,
+      ...writeRange(chosen.range), ...writeTableQuery(chosen, opens),
+    });
+  }
+
+  // A change of what is listed begins at the first page.
+  function narrowed() {
+    chosen.page = 0;
+    draw();
+    address();
+  }
+
+  function clear() {
+    Object.assign(chosen, { filter: "all", product: "", query: "" });
+    setRange(null);
+    narrowed();
+    search.focus();
+  }
+
+  regroup.onclick = () => {
+    chosen.sort = [];
+    search.focus();
+    narrowed();
+    context.announce("已恢复按产品分组");
+  };
 
   function picked() {
-    return rows(context).filter(row => chosen.picked.has(key(row.ps.product.product_id, row.item.asset.api_asset_id)));
+    return rows(context).filter(row => chosen.picked.has(row.id));
   }
 
   function drawBar() {
-    const count = picked().length;
+    const rowsPicked = picked();
+    const count = rowsPicked.length;
     bar.hidden = !count;
     if (!count) return bar.replaceChildren();
     const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.f : "";
@@ -140,7 +205,8 @@ function create(context) {
       chosen.picked.clear();
       draw();
     };
-    bar.replaceChildren(node("span", "选中 " + count + " 个"), sandbox, production, clear);
+    const away = rowsPicked.filter(row => !rowNode(row.id)).length;
+    bar.replaceChildren(node("span", "已选 " + count + " 个" + (away ? "（其中 " + away + " 个不在这一页）" : "")), sandbox, production, clear);
     if (focused) bar.querySelector("[data-f=\"" + focused + "\"]")?.focus();
   }
 
@@ -164,7 +230,7 @@ function create(context) {
   }
 
   function slot(row, dest, column) {
-    const { item, ps, permissions } = row;
+    const { item, ps } = row;
     const placement = placementOf(item, dest);
     const run = context.runs.at(item.asset.api_asset_id, dest.target_id);
     let state = slotState(placement);
@@ -282,7 +348,7 @@ function create(context) {
     const releases = item.releases;
     if (!releases) {
       const latest = item.asset.overview?.latest_release;
-      box.append(node("small", latest ? latest.version : "无权查看", "mut"));
+      box.append(node("small", latest ? latest.version : "无权查看", latest ? "" : "mut"));
       return box;
     }
     if (!releases.length) box.append(node("small", "还没有版本", "mut"));
@@ -302,17 +368,10 @@ function create(context) {
     return box;
   }
 
-  function assetRow(row, shownColumns) {
-    const { item, ps, permissions } = row;
+  function nameCell(row) {
+    const { item, ps, permissions, id } = row;
     const { asset } = item;
-    const id = key(ps.product.product_id, asset.api_asset_id);
-    const line = node("tr", "", "row");
-    line.dataset.row = id;
-    line.dataset.product = ps.product.product_id;
-    line.dataset.asset = asset.api_asset_id;
-    const head = node("th", "", "nm");
-    head.scope = "row";
-    const inner = node("div");
+    const inner = node("div", "", "nm-line");
     if (permissions.publisher) {
       const box = node("input");
       box.type = "checkbox";
@@ -330,7 +389,10 @@ function create(context) {
     name.type = "button";
     name.dataset.g = "";
     name.dataset.f = "open-" + asset.api_asset_id;
-    name.append(node("span", asset.asset_key));
+    const under = node("span", asset.asset_key);
+    // Said where the rows are not grouped by product.
+    under.append(node("span", " · " + ps.product.display_name, "of-product"));
+    name.append(under);
     name.onclick = () => context.navigate("contract/" + ps.product.product_id + "/" + asset.api_asset_id);
     const more = button("", "ib", "more");
     more.dataset.f = "menu-" + asset.api_asset_id;
@@ -338,69 +400,77 @@ function create(context) {
     more.setAttribute("aria-label", asset.display_name + " 的操作");
     more.onclick = () => actions.rowMenu(ps.product.product_id, asset.api_asset_id, { anchor: more });
     inner.append(name, more);
-    head.append(inner);
-    line.append(head);
-    const data = (label, content, className = "") => {
-      const item = node("td", "", className);
-      item.dataset.l = label;
-      item.append(content);
-      return item;
-    };
-    line.append(data("草稿", draftCell(row), "env"), data("版本", versionsCell(row)));
-    let environment;
-    for (const column of shownColumns) {
-      line.append(data(column.name, cell(row, column), column.environment !== environment ? "env" : ""));
-      environment = column.environment;
-    }
-    line.oncontextmenu = event => {
-      event.preventDefault();
-      actions.rowMenu(ps.product.product_id, asset.api_asset_id, { x: event.clientX, y: event.clientY, anchor: event.target.closest("button") || more });
-    };
-    return line;
+    return inner;
   }
 
-  function table(groups, shownColumns) {
-    const data = node("table", "", "board");
-    const caption = node("caption", "每个 API 的草稿、版本，和各个去向上现在生效的版本", "visually-hidden");
-    const group = node("colgroup");
-    for (const name of ["c-name", "c-draft", "c-vers", ...shownColumns.map(() => "c-dest")]) group.append(node("col", "", name));
-    const head = node("thead");
-    const first = node("tr");
-    const second = node("tr");
-    const th = (parent, text, scope, span = 1, className = "") => {
-      const item = node(text ? "th" : "td", text, className);
-      if (text) item.scope = scope;
-      if (span > 1) item.colSpan = span;
-      parent.append(item);
+  function changedCell(row) {
+    const at = changedAt(row.item);
+    if (at === undefined) return node("span", "—", "mut");
+    return timeText(at, agoText(at));
+  }
+
+  function rowProps(row, line) {
+    const { item, ps } = row;
+    line.className = "row";
+    line.dataset.product = ps.product.product_id;
+    line.dataset.asset = item.asset.api_asset_id;
+    line.oncontextmenu = event => {
+      event.preventDefault();
+      actions.rowMenu(ps.product.product_id, item.asset.api_asset_id,
+        { x: event.clientX, y: event.clientY, anchor: event.target.closest("button") || line.querySelector("[aria-haspopup=menu].ib") });
     };
-    th(first, "", "col");
-    th(first, "契约", "colgroup", 2, "env");
+  }
+
+  function makeTable(shownColumns) {
     const environments = [...new Set(shownColumns.map(column => column.environment))];
-    for (const environment of environments) {
+    const destinationColumns = environments.map(environment => {
       const within = shownColumns.filter(column => column.environment === environment);
-      th(first, within[0].name.slice(0, -within[0].label.length), "colgroup", within.length, "env");
+      return {
+        id: "env-" + environment, header: within[0].name.slice(0, -within[0].label.length), className: "env",
+        columns: within.map((column, index) => ({
+          id: column.key, header: column.label, label: column.name, className: (index ? "" : "env ") + "c-dest", cell: row => cell(row, column),
+        })),
+      };
+    });
+    const made = dataTable({
+      id: "board", caption: "每个 API 的草稿、版本，和各个去向上现在生效的版本", noun: "个",
+      page: { size: chosen.size, sizes: [25, 50, 100] }, rowId: row => row.id, rowProps,
+      // Narrower than its columns need, each API is a card.
+      stack: 28 + 7 * shownColumns.length + "rem",
+      group: (row, order) => order.length ? null : { key: row.ps.product.product_id, label: row.ps.product.display_name },
+      onChange: (state, what) => {
+        if (what === "columns") return;
+        Object.assign(chosen, { sort: state.sort, page: state.page, size: state.size });
+        sorted();
+        address();
+        drawBar();
+      },
+      columns: [
+        { id: "name", header: "API", rowHeader: true, className: "nm", sort: sortable.name.kind, value: sortable.name.value, cell: nameCell },
+        { id: "contract", header: "契约", className: "env", columns: [
+          { id: "draft", header: "草稿", label: "草稿", className: "env c-draft", cell: draftCell },
+          { id: "versions", header: "版本", label: "版本", className: "c-vers", cell: versionsCell },
+        ] },
+        ...destinationColumns,
+        { id: "changed", header: "最近变化", className: "env c-changed", sort: sortable.changed.kind, value: sortable.changed.value,
+          firstSort: "desc", hideable: true, cell: changedCell },
+      ],
+    });
+    made.element.classList.add("board");
+    columnsSlot.replaceChildren(made.columnsButton);
+    return made;
+  }
+
+  function sorted() {
+    regroup.hidden = !chosen.sort.length;
+    table?.element.classList.toggle("sorted", chosen.sort.length > 0);
+  }
+
+  function show(parent, ...children) {
+    // What stays is not taken out and put back: it keeps its place and focus.
+    if (children.length !== parent.children.length || children.some((child, index) => child !== parent.children[index])) {
+      parent.replaceChildren(...children);
     }
-    th(second, "API", "col");
-    th(second, "草稿", "col", 1, "env");
-    th(second, "版本", "col");
-    let previous;
-    for (const column of shownColumns) {
-      th(second, column.label, "col", 1, column.environment !== previous ? "env" : "");
-      previous = column.environment;
-    }
-    head.append(first, second);
-    const body = node("tbody");
-    for (const { ps, shown } of groups) {
-      const line = node("tr", "", "prod");
-      const title = node("th", ps.product.display_name);
-      title.scope = "rowgroup";
-      title.colSpan = 3 + shownColumns.length;
-      line.append(title);
-      body.append(line);
-      body.append(...shown.map(row => assetRow(row, shownColumns)));
-    }
-    data.append(caption, group, head, body);
-    return data;
   }
 
   function draw() {
@@ -413,14 +483,17 @@ function create(context) {
     const focused = element.contains(document.activeElement) ? document.activeElement.dataset.f : "";
     const states = context.board.state();
     const all = rows(context);
-    const inProduct = all.filter(row => !chosen.product || row.ps.product.product_id === chosen.product);
+    sorted();
 
     const options = [new Option("全部产品", ""), ...context.products().map(item => new Option(item.display_name, item.product_id))];
     if (productSelect.options.length !== options.length) productSelect.replaceChildren(...options);
     if (chosen.product && !context.products().some(item => item.product_id === chosen.product)) chosen.product = "";
     productSelect.value = chosen.product;
     productSelect.hidden = context.products().length < 2;
+    const inProduct = all.filter(row => !chosen.product || row.ps.product.product_id === chosen.product);
     if (search.value !== chosen.query) search.value = chosen.query;
+    range.set(chosen.range);
+    filterRow.update([chosen.filter !== "all", chosen.product, chosen.query, chosen.range].filter(Boolean).length);
     // By the roles, which are known before the board is read: what comes later
     // would move what is on the page.
     const holds = (...roles) => context.products().some(item =>
@@ -435,66 +508,92 @@ function create(context) {
       control.append(node("b", String(inProduct.filter(row => filter.test(row.item, row.destinations)).length)));
       control.onclick = () => {
         chosen.filter = filter.id;
-        draw();
+        narrowed();
       };
       return control;
     }));
 
     const test = filters.find(filter => filter.id === chosen.filter).test;
-    const groups = states.filter(ps => !chosen.product || ps.product.product_id === chosen.product).map(ps => ({
-      ps, shown: inProduct.filter(row => row.ps === ps && test(row.item, row.destinations) && matches(row.item, chosen.query)),
-    })).filter(group => group.shown.length);
+    const listed = inProduct.filter(row => test(row.item, row.destinations) && matches(row.item, chosen.query) &&
+      inRange(changedAt(row.item), bounds));
     const shownColumns = columns(states.filter(ps => !chosen.product || ps.product.product_id === chosen.product)
       .flatMap(ps => ps.destinations));
 
-    const parts = [];
+    const said = [];
     for (const ps of states.filter(entry => entry.status === "error")) {
       const line = node("p", "", "notice error");
       const retry = button("再读一次", "", "refresh");
+      retry.dataset.f = "board-retry-" + ps.product.product_id;
       retry.onclick = () => context.board.refresh(ps.product.product_id);
       line.append(node("span", ps.product.display_name + (ps.items.length ? " 没有读到最新情况，下面是上一次读到的。" : " 没有读到。") + ps.error), retry);
-      parts.push(line);
+      said.push(line);
     }
     const denied = states.filter(ps => ps.status === "denied").map(ps => ps.product.display_name);
-    if (denied.length) parts.push(node("p", denied.join("、") + "：当前身份看不到这里的 API。", "notice"));
+    if (denied.length) said.push(node("p", denied.join("、") + "：当前身份看不到这里的 API。", "notice"));
+    notices.replaceChildren(...said);
+
     const readable = context.products().some(item => readsProduct(context.caller(item.product_id)));
     const loading = states.some(ps => ps.loading && !ps.read) || !states.length && readable;
-    if (groups.length) parts.push(table(groups, shownColumns));
-    else if (loading) {
+    if (listed.length) {
+      const signature = shownColumns.map(column => column.key + column.name).join();
+      if (!table || signature !== built) {
+        built = signature;
+        table = makeTable(shownColumns);
+      }
+      if (reveal) {
+        const page = pageOf(listed, chosen.sort, chosen.size, reveal);
+        if (page >= 0) {
+          chosen.page = page;
+          reveal = "";
+          address();
+        } else if (!loading) reveal = "";
+      }
+      table.setRows(listed);
+      const { sort, page, size } = table.state();
+      if (JSON.stringify([sort, page, size]) !== JSON.stringify([chosen.sort, chosen.page, chosen.size])) {
+        table.setState({ sort: chosen.sort, page: chosen.page, size: chosen.size });
+      }
+      // While products are still being read the page asked for may not be there yet.
+      if (!loading) chosen.page = table.state().page;
+      sorted();
+      show(content, table.element);
+    } else if (loading) {
       const wait = node("p", "正在读取发布板…", "loading");
       wait.setAttribute("role", "status");
-      parts.push(wait);
+      show(content, wait);
     } else {
       const none = node("div", "", "nothing");
       none.append(node("p", all.length ? "没有符合条件的 API。" : readable ? "这里还没有你能看到的 API。"
         : context.products().length ? "当前身份看不到发布情况。需要产品负责人、安全角色或工作区里的角色。" : "当前身份没有可见的产品。"));
       if (all.length) {
         const reset = button("清除筛选");
-        reset.onclick = () => {
-          Object.assign(chosen, { filter: "all", product: "", query: "" });
-          draw();
-          search.focus();
-        };
+        reset.onclick = clear;
         none.append(reset);
       }
-      parts.push(none);
+      show(content, none);
     }
-    content.replaceChildren(...parts);
     drawBar();
     if (focused && document.activeElement === document.body) {
       element.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]")?.focus({ preventScroll: true });
     }
   }
   const later = () => { frame ||= requestAnimationFrame(draw); };
-  redraw = draw;
+
+  // A panel opened from elsewhere, as by search, brings the page of its API.
+  context.reveal = (productID, assetID) => {
+    const id = key(productID, assetID);
+    if (!unsubscribe.length || rowNode(id)) return;
+    reveal = id;
+    draw();
+  };
 
   productSelect.onchange = () => {
     chosen.product = productSelect.value;
-    draw();
+    narrowed();
   };
   search.oninput = () => {
     chosen.query = search.value;
-    draw();
+    narrowed();
   };
 
   // A version pointed at is marked wherever it is in effect.
@@ -574,7 +673,17 @@ function create(context) {
 
   return {
     element,
-    start() {
+    // An address that says nothing leaves the board as it was left.
+    start(params) {
+      const { query } = readQuery(params);
+      if (Object.keys(query).length) {
+        const state = readTableQuery(query, opens);
+        Object.assign(chosen, {
+          filter: filters.some(filter => filter.id === query.filter) ? query.filter : "all", product: query.product || "",
+          query: query.q || "", sort: state.sort.filter(order => Object.hasOwn(sortable, order.id)), page: state.page, size: state.size,
+        });
+        setRange(readRange(query));
+      }
       if (!unsubscribe.length) {
         unsubscribe = [
           context.board.subscribe(later), context.runs.subscribe(later), context.drag.register(actions.dragKind),
@@ -591,6 +700,7 @@ function create(context) {
       }
       context.board.refresh();
       draw();
+      address();
     },
     stop() {
       unsubscribe.forEach(leave => leave());

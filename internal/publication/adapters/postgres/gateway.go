@@ -381,7 +381,7 @@ ORDER BY slot_id, line, queued_at DESC, submission_id DESC`, ids)
 // A route failed where its latest submission was refused or stopped, or the
 // gateway settled it without it taking effect. Those are ends: none of them
 // moves again, so the fact keeps its place until the line is submitted again.
-func (s *GatewayStore) FailedRoutes(ctx context.Context, productID string, assets []string,
+func (s *GatewayStore) FailedRoutes(ctx context.Context, productID string, assets []string, since, until *time.Time,
 	before *ports.FactPosition, limit int) ([]ports.FailedRoute, error) {
 	if len(assets) == 0 {
 		return nil, nil
@@ -404,7 +404,9 @@ JOIN publication.target t ON t.target_id = f.target_id
 JOIN publication.gateway_route r ON r.target_id = f.target_id AND r.line = f.line
 WHERE (f.status IN ('REJECTED', 'STOPPED') OR f.gateway_state IN ('FAILED', 'REJECTED', 'CANCELED'))
   AND ($3::timestamptz IS NULL OR (f.at, f.submission_id) < ($3, $4::uuid))
-ORDER BY f.at DESC, f.submission_id DESC LIMIT $5`, productID, assets, at, id, limit)
+  AND ($6::timestamptz IS NULL OR f.at >= $6)
+  AND ($7::timestamptz IS NULL OR f.at < $7)
+ORDER BY f.at DESC, f.submission_id DESC LIMIT $5`, productID, assets, at, id, limit, since, until)
 	if err != nil {
 		return nil, err
 	}
