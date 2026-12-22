@@ -24,6 +24,8 @@ function rows(context) {
 
 function setup(context) {
   actions = boardActions(context);
+  // The other views open the same panels and drag by the same rules.
+  context.actions = actions;
   // Other views publish through the board.
   context.publish = (productID, assetID) => {
     context.navigate("board");

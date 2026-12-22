@@ -122,7 +122,8 @@ export function boardActions(context) {
       }
     }
     if (permissions.author) items.push({ label: "导入契约", icon: "import", run: () => importing.importTo(productID, assetID) });
-    items.push(contractItem(productID, assetID));
+    items.push(contractItem(productID, assetID),
+      { label: "看它的动态", icon: "activity", run: () => context.navigate("activity/" + productID + "/" + assetID) });
     context.menu(items, { ...at, title: item.asset.display_name });
   }
 

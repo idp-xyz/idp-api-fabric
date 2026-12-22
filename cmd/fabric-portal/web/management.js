@@ -1,6 +1,5 @@
-import { api, button, card, empty, facts, field, node, productPath, timestamp } from "./workbench.js";
+import { api, button, card, facts, field, node, productPath, segment, timestamp } from "./workbench.js";
 import { keyPattern, liveStatus, principalFields, setStatus, settingsForm, textControl } from "./management-fields.js";
-import { productAssignments, workspaceMemberships } from "./management-roles.js";
 import { publicationSettings } from "./management-targets.js";
 
 function productRegistration({ caller, signal, onProductCreated }) {
@@ -137,48 +136,42 @@ function productInfo({ product, owner, signal }) {
   return { section, load };
 }
 
+// Members and roles are managed in the permission view; this points there.
+function peopleLink(product) {
+  const section = card("成员和角色", { level: "h2", iconName: "shield" });
+  const link = node("a", "到「权限」里查看和修改");
+  const at = workspace => {
+    link.href = "#people/" + segment(product) + (workspace ? "/" + segment(workspace) : "");
+  };
+  at("");
+  section.append(link);
+  return { section, at };
+}
+
 export function managementPanel(options) {
-  const { product, caller, administrator, owner, signal, onAccessChanged } = options;
+  const { product, administrator, owner } = options;
   const element = node("div", "", "management-section");
   const info = product ? productInfo(options) : null;
-  const rolePanel = product ? productAssignments(options) : null;
+  const people = product ? peopleLink(product) : null;
   const workspaces = owner ? workspaceCreation(options) : null;
   const publications = owner ? publicationSettings(options) : null;
-  const members = node("div");
   if (info) element.append(info.section);
   if (administrator) element.append(productRegistration(options));
-  if (workspaces) element.append(workspaces, members);
-  if (rolePanel) element.append(rolePanel.section);
+  if (workspaces) element.append(workspaces);
+  if (people) element.append(people.section);
   if (publications) element.append(publications.element);
 
   let started = false;
-  let membershipRequest;
-  let membership;
   return {
     element,
     start() {
       if (started) return;
       started = true;
       info?.load();
-      rolePanel?.load();
       publications?.load();
-      membership?.load();
     },
-    setWorkspace(workspace, workspaceName) {
-      if (!owner) return;
-      membershipRequest?.abort();
-      membership = undefined;
-      if (!workspace) {
-        members.replaceChildren(empty("创建工作区后可为它添加成员。"));
-        return;
-      }
-      membershipRequest = new AbortController();
-      membership = workspaceMemberships({
-        product, workspace, workspaceName, caller, onAccessChanged,
-        signal: AbortSignal.any([signal, membershipRequest.signal]),
-      });
-      members.replaceChildren(membership.section);
-      if (started) membership.load();
+    setWorkspace(workspace) {
+      people?.at(workspace);
     },
   };
 }
