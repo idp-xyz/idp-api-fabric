@@ -3,7 +3,9 @@ package http
 import (
 	"context"
 
+	governanceports "go.idp.xyz/idp-api-fabric/internal/productgovernance/ports"
 	"go.idp.xyz/idp-api-fabric/internal/publication/domain"
+	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
 
 func (o operations) BlockPublicationAccess(ctx context.Context, request BlockPublicationAccessRequestObject) (BlockPublicationAccessResponseObject, error) {
@@ -67,6 +69,43 @@ func (o operations) ListAccessBlocks(ctx context.Context, request ListAccessBloc
 	return ListAccessBlocks200JSONResponse{
 		Body: AccessBlockList{Items: items, NextAfterGeneration: page.Next}, Headers: ListAccessBlocks200ResponseHeaders{CacheControl: noStore},
 	}, nil
+}
+
+func (o operations) ListProductAccessBlocks(ctx context.Context, request ListProductAccessBlocksRequestObject) (ListProductAccessBlocksResponseObject, error) {
+	input, err := publicationRequest(ctx, request.ProductID, "", "")
+	if err != nil {
+		return nil, err
+	}
+	list := "access-blocks/" + request.ProductID
+	params := request.Params
+	size, position, err := paging(list, params.PageSize, params.PageToken)
+	if err != nil {
+		return nil, err
+	}
+	filter := ports.BlockFilter{
+		TargetID: valueOf(params.TargetID), AssetID: valueOf(params.APIAssetID), ReleaseID: valueOf(params.ReleaseID),
+		Since: params.CreatedSince, Until: params.CreatedBefore,
+	}
+	if params.Status != nil {
+		active := *params.Status == ListProductAccessBlocksParamsStatusBLOCKACTIVE
+		filter.Active = &active
+	}
+	var after *ports.BlockPosition
+	if position != nil {
+		after = &ports.BlockPosition{At: position.At, ID: position.ID}
+	}
+	page, err := o.publication.ListProductBlocks(ctx, input, filter, after, size)
+	if err != nil {
+		return nil, err
+	}
+	body := ProductAccessBlockList{Items: make([]AccessBlock, 0, len(page.Items))}
+	for _, block := range page.Items {
+		body.Items = append(body.Items, showBlock(block))
+	}
+	if page.Next != nil {
+		body.NextPageToken = nextPageToken(list, &governanceports.Position{At: page.Next.At, ID: page.Next.ID})
+	}
+	return ListProductAccessBlocks200JSONResponse{Body: body, Headers: ListProductAccessBlocks200ResponseHeaders{CacheControl: noStore}}, nil
 }
 
 func showBlock(block domain.AccessBlock) AccessBlock {

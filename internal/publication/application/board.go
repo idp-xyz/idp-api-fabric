@@ -193,9 +193,10 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 
 // Facts are the slot operations and the failed routes of the assets whose
 // slots the caller reads, behind the position and newest first, at most limit
-// of each. Either is left out where it is not asked for.
+// of each. Either is left out where it is not asked for. A failed route has
+// nobody who performed it: whoever filters by one asks for no routes.
 func (s *Publication) Facts(ctx context.Context, request domain.Request, assets []string, operations, routes bool,
-	before *ports.FactPosition, limit int) ([]ports.OperationFact, []ports.FailedRoute, error) {
+	filter ports.FactFilter, before *ports.FactPosition, limit int) ([]ports.OperationFact, []ports.FailedRoute, error) {
 	var changed []ports.OperationFact
 	var failed []ports.FailedRoute
 	err := s.deps.Transactions.WithinTransaction(ctx, func(tx context.Context) error {
@@ -210,12 +211,12 @@ func (s *Publication) Facts(ctx context.Context, request domain.Request, assets 
 			}
 		}
 		if operations {
-			if changed, err = s.deps.Store.OperationFacts(tx, request.ProductID, asked, before, limit); err != nil {
+			if changed, err = s.deps.Store.OperationFacts(tx, request.ProductID, asked, filter, before, limit); err != nil {
 				return err
 			}
 		}
 		if routes && s.gatewayReady() == nil {
-			failed, err = s.deps.Gateway.FailedRoutes(tx, request.ProductID, asked, before, limit)
+			failed, err = s.deps.Gateway.FailedRoutes(tx, request.ProductID, asked, filter.Since, filter.Until, before, limit)
 		}
 		return err
 	})

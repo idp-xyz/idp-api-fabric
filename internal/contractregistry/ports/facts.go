@@ -43,7 +43,11 @@ type Facts interface {
 	Releases(ctx context.Context, product string, assets []domain.AssetRef, ids []string) ([]ReleaseSummary, error)
 	Revisions(ctx context.Context, product string, assets []domain.AssetRef, ids []string) ([]RevisionSummary, error)
 	// Prepared and Imported are the releases and revisions of the assets
-	// behind the position, newest first, by instant and then identifier.
-	Prepared(ctx context.Context, product string, assets []domain.AssetRef, before *Position, limit int) ([]ReleaseSummary, error)
-	Imported(ctx context.Context, product string, assets []domain.AssetRef, before *Position, limit int) ([]RevisionSummary, error)
+	// behind the position, newest first, by instant and then identifier:
+	// those of since or after and earlier than until, either of them nil for
+	// no bound. An empty member of by keeps the releases of any preparer.
+	Prepared(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time, by domain.Principal,
+		before *Position, limit int) ([]ReleaseSummary, error)
+	Imported(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time,
+		before *Position, limit int) ([]RevisionSummary, error)
 }

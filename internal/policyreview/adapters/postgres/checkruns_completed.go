@@ -19,9 +19,12 @@ FROM policyreview.check_run
 WHERE product_id = $1
   AND (api_asset_id, workspace_id) IN (SELECT * FROM unnest($2::text[]::uuid[], $3::text[]::uuid[]))
   AND ($4::timestamptz IS NULL OR (completed_at, check_run_id) < ($4, $5::uuid))
-ORDER BY completed_at DESC, check_run_id DESC LIMIT $6`
+  AND ($6::timestamptz IS NULL OR completed_at >= $6)
+  AND ($7::timestamptz IS NULL OR completed_at < $7)
+ORDER BY completed_at DESC, check_run_id DESC LIMIT $8`
 
-func (s *CheckRuns) Completed(ctx context.Context, product string, assets []domain.RevisionRef, before *ports.Position, limit int) ([]ports.CompletedCheck, error) {
+func (s *CheckRuns) Completed(ctx context.Context, product string, assets []domain.RevisionRef, since, until *time.Time,
+	before *ports.Position, limit int) ([]ports.CompletedCheck, error) {
 	if len(assets) == 0 {
 		return nil, nil
 	}
@@ -38,7 +41,7 @@ func (s *CheckRuns) Completed(ctx context.Context, product string, assets []doma
 	if before != nil {
 		at, id = &before.At, &before.ID
 	}
-	rows, err := reader.Query(ctx, completedChecks, product, names, workspaces, at, id, limit)
+	rows, err := reader.Query(ctx, completedChecks, product, names, workspaces, at, id, since, until, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read completed check runs: %w", err)
 	}
