@@ -190,7 +190,7 @@ func (s *Publication) ChangeSlot(ctx context.Context, request domain.Request, ch
 			return err
 		}
 		if change.Action != domain.Withdraw {
-			if err := s.checkActivation(tx, request, access, target, slot, op); err != nil {
+			if err := s.checkActivation(tx, request, access, target, slot, op, change.CompareAtAdmission); err != nil {
 				return err
 			}
 		}
@@ -216,7 +216,7 @@ func (s *Publication) ChangeSlot(ctx context.Context, request domain.Request, ch
 // would be made the same way under the policy and the tools of today: that
 // was asked when the release was prepared. The API of an external provider
 // is documented for IDP's own engineers only (ADR-0009 §1).
-func (s *Publication) checkActivation(ctx context.Context, request domain.Request, access ports.AssetAccess, target domain.Target, slot domain.Slot, op domain.Operation) error {
+func (s *Publication) checkActivation(ctx context.Context, request domain.Request, access ports.AssetAccess, target domain.Target, slot domain.Slot, op domain.Operation, compare bool) error {
 	if !access.Active {
 		return ErrProductSuspended
 	}
@@ -251,7 +251,11 @@ func (s *Publication) checkActivation(ctx context.Context, request domain.Reques
 			return err
 		}
 	}
-	return s.deps.Authority.Admission(ctx, request, access.WorkspaceID, op.ReleaseID, baseline)
+	classification, err := s.deps.Authority.Admission(ctx, request, access.WorkspaceID, op.ReleaseID, baseline, compare)
+	if err != nil {
+		return err
+	}
+	return domain.Explains(op.Reason, classification)
 }
 
 type OperationPage struct {

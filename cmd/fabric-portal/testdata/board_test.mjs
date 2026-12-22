@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, slotState, suggestFor,
+  baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
 import { createRunner } from "../web/publish-run.js";
@@ -185,4 +185,37 @@ test("retrying sends the routes that did not take effect to the gateway again", 
   const retried = server.sent[2];
   assert.equal(retried.path, "/slot/operations");
   assert.deepEqual([retried.data.action, retried.data.expected_generation], ["RESUBMIT", 2]);
+});
+
+test("a reason is required to step back or to publish what may break callers", () => {
+  const [sandbox, production] = [gateway("sandbox"), gateway("production")];
+  const held = { assetID: "a", releaseID: "r2" };
+  const old = { assetID: "a", releaseID: "r1" };
+  const compared = classification => ({ revisionID: "v1", classification });
+  const behindOne = item([at(sandbox, "r1"), at(production, "r2")]);
+  const ahead = item([at(sandbox, "r2")]);
+
+  assert.equal(reasonRequired(ahead, old, [sandbox], null), "back");
+  assert.equal(reasonRequired(behindOne, held, [sandbox], compared("COMPATIBLE")), "");
+  for (const classification of ["BREAKING", "RISKY", "UNKNOWN"]) {
+    assert.equal(reasonRequired(behindOne, held, [sandbox], compared(classification)), "incompatible");
+  }
+  // Not compared yet, or not readable: the server says.
+  assert.equal(reasonRequired(behindOne, held, [sandbox], null), "");
+  assert.equal(reasonRequired(behindOne, held, [sandbox], null, true), "asked");
+  // Nothing served, nothing to step back from or to break.
+  assert.equal(reasonRequired(item([]), held, [sandbox], compared("BREAKING")), "");
+  assert.equal(reasonRequired(behindOne, held, [], compared("BREAKING")), "");
+  // Two destinations: either may require it, and the comparison speaks only of
+  // those serving the revision it compared with.
+  const portalDest = portal("sandbox");
+  const two = item([at(sandbox, "r2"), at(portalDest, "r1")]);
+  assert.equal(reasonRequired(two, old, [portalDest, sandbox], null), "back");
+  assert.equal(reasonRequired(two, old, [portalDest], null), "");
+  const third = { assetID: "a", releaseID: "r3" };
+  const newer = item(two.placements, { releases: [{ release_id: "r3", revision_id: "v3", version: "1.2.0" }, ...releases] });
+  assert.equal(reasonRequired(newer, third, [sandbox, portalDest], compared("BREAKING")), "incompatible");
+  assert.equal(reasonRequired(newer, third, [sandbox], compared("BREAKING")), "");
+  // A draft keeps the reason optional.
+  assert.equal(reasonRequired(ahead, { assetID: "a", draft: "v3" }, [sandbox], compared("BREAKING"), true), "");
 });

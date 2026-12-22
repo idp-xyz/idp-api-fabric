@@ -97,6 +97,6 @@ func (s publicationAuthority) readPartnerArtifact(ctx context.Context, request p
 	if err != nil {
 		return publicationports.Artifact{}, err
 	}
-	_, artifact, err := s.verify(ctx, assetOf(request, string(asset.WorkspaceID)), releaseID, "")
+	_, artifact, _, err := s.verify(ctx, assetOf(request, string(asset.WorkspaceID)), releaseID, "", false)
 	return artifact, err
 }

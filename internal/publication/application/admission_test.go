@@ -88,9 +88,9 @@ func (p *publishing) Config(ctx context.Context, _, config string) (string, stri
 	return "internal", "sandbox", nil
 }
 
-func (p *publishing) Admission(ctx context.Context, request domain.Request, workspace, release, previous string) error {
+func (p *publishing) Admission(ctx context.Context, request domain.Request, workspace, release, previous string, _ bool) (string, error) {
 	p.did(ctx, "Admission of %s of the asset %s in %s after %q", release, request.AssetID, workspace, previous)
-	return p.refusing
+	return "", p.refusing
 }
 
 func (p *publishing) Artifact(ctx context.Context, request domain.Request, workspace, release string) (ports.Artifact, error) {

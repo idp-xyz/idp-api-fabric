@@ -337,7 +337,7 @@ func newService(t *testing.T) *service {
 	handler, err := NewHandler(Config{
 		Logger: slog.New(slog.NewTextHandler(s.log, nil)), Build: testBuild, Verifier: tokens{}, Governance: s.governance,
 		Catalog: unusedCatalog{}, Registry: unusedRegistry{}, PolicyReview: unusedPolicyReview{},
-		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Audit: unusedAudit{},
+		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Workbench: unusedWorkbench{}, Audit: unusedAudit{},
 	})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)
@@ -353,6 +353,7 @@ type unusedReleases struct{ ContractReleases }
 type unusedPublications struct{ Publications }
 
 type unusedPublishing struct{ ContractPublishing }
+type unusedWorkbench struct{ Workbench }
 
 // call is one request. Token is the bearer token; Header adds to it.
 type call struct {

@@ -337,8 +337,9 @@ dialog::backdrop { background: #0c0f1299; }
   #rail button.who > span, #app.open #rail button.who > span { display: none; }
   #main { height: 100%; }
   #bar { bottom: 72px; }
-  #toast, #drag-hint { bottom: 72px; }
-  #bar:not([hidden]) ~ #toast { bottom: 190px; }
+  #drag-hint { bottom: 72px; }
+  /* Above, so that it does not cover the fields and the button of a form. */
+  #toast, #bar:not([hidden]) ~ #toast { top: 12px; bottom: auto; }
   #side { z-index: 35; bottom: 60px; }
   .top input[type="search"] { flex: 1 1 8rem; width: auto; }
   .top h1 { flex: 1; }

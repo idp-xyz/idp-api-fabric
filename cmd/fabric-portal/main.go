@@ -93,13 +93,13 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", staticFile("index.html"))
 	for _, name := range []string{
-		"access-blocks.js", "access.js", "app.css", "app.js", "audit.js", "board-actions.js",
+		"access-blocks.js", "access.js", "activity-model.js", "activity.js", "app.css", "app.js", "audit.js", "board-actions.js",
 		"board-model.js", "board-panels.js", "board.js", "checks.js", "compare.js", "contract-fields.js", "contract-model.js",
-		"contract-side.js", "contract-view.js", "contract.css", "drag.js", "evidence.js", "gateway-responses.js", "gateway.js", "import-drop.js",
-		"imports.js", "management-fields.js", "management-roles.js", "management-targets.js", "management.js",
-		"menu.js", "palette.js", "panel.js", "panels.css", "plan-panel.js", "pool.js", "publication.js",
-		"publish-run.js", "publish.js", "reads.js", "reference-debug.js", "releases.js", "request-history.js",
-		"scope.js", "settings-view.js", "store.js", "ui.js", "workbench.js",
+		"contract-side.js", "contract-view.js", "contract.css", "drag.js", "evidence.js", "gateway-responses.js", "gateway.js",
+		"import-drop.js", "imports.js", "management-fields.js", "management-targets.js", "management.js", "map-model.js",
+		"map.js", "menu.js", "palette.js", "panel.js", "panels.css", "people-model.js", "people.js", "plan-panel.js", "pool.js",
+		"publication.js", "publish-run.js", "publish.js", "reads.js", "reference-debug.js", "releases.js", "request-history.js",
+		"scope.js", "settings-view.js", "store.js", "ui.js", "views.css", "workbench.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
 	}

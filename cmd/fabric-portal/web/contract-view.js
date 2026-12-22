@@ -517,7 +517,7 @@ function create(context) {
     }
     return [verdict, rows.children.length ? rows : node("p", "没有发现变化。", "mut"),
       result.truncated ? node("p", "变化太多，只列出了一部分。", "hint") : null,
-      node("p", "这里比较两个版本的契约，不是检查结论。准备 Release 以检查为准；替换另一版本时，检查要以那个版本为对比基线。", "hint")];
+      node("p", "这里比较两个版本的契约，不是检查结论。发布时会再核对；可能影响现有调用方的改动，发布时要写明原因或逐条放行。", "hint")];
   }
 
   function drawFields(state) {

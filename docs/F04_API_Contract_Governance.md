@@ -843,6 +843,23 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **时限。** 调用方断开后工作照常进行，上限 20 秒；超时答 503 `OUTCOME_UNCERTAIN`，用同一个键重试是安全的。
 - **升级。** 没有数据库迁移，直接更换 API 和门户代理进程。
 
+### 11.20 发布看板、发布已有 Release 和产品动态（ADR-0012，0.46.0）
+
+本节记录管理 API 0.46.0 的变更，决定见 [ADR-0012](../decisions/ADR-0012.md)，权限见 F05 §6.23。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `GET /v1/products/{product_id}/release-board`（`getReleaseBoard`） | 可选 `workspace_id`、`page_size`（1–100，默认 50）、`page_token` | 200：`destinations`、`items`（各带 `asset`、可选 `releases`、`release_count`、`placements`）、可选 `next_page_token` |
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish`（`publishRelease`） | 请求头 `Idempotency-Key`；请求体可选 `reason`、`destinations`（一到两项，同 `publishContract`） | 200：`release`、`destinations`（各带槽位操作） |
+| `GET /v1/products/{product_id}/activity`（`listProductActivity`） | 可选 `workspace_id`、`api_asset_id`、`kind`、`page_size`、`page_token` | 200：`items`（新的在前）、可选 `next_page_token` |
+
+- **看板。** 可见范围和顺序同 `listAssets`。`releases` 是最新五个；门户目标上没有槽位的资产不列 `placements` 项，按代数 0、空处理；资产登记的每个网关路由目标都列出。
+- **发布已有 Release。** 槽位提供过它且它不是最近提供的那个时执行 `RESTORE`，必须有理由；其余执行 `ACTIVATE`。已在提供答 409 `RELEASE_ALREADY_ACTIVE`。幂等、事务和 20 秒时限同 §11.19。
+- **发布已有 Release 的基线。** `ACTIVATE` 时检查没和槽位最近提供的修订比较过的，在同一事务里现比：`COMPATIBLE` 放行，`BREAKING`、`RISKY`、`UNKNOWN` 必须有理由，理由记在槽位操作上；规范不同无法比较时答 409 `COMPATIBILITY_BASELINE_MISMATCH`。比较结果不存储。`publishContract` 和单个槽位操作仍按原规则拒绝，其他准入和拒绝码不变。
+- **缺理由。** 回退和不兼容变更都答 409 `PUBLISH_REASON_REQUIRED`，`detail` 分别说明“这个去向提供过它、正在退回”或变更分类；任何去向都不改变。
+- **动态。** `kind` 为 `REVISION_IMPORTED`、`CHECK_COMPLETED`、`RELEASE_PREPARED`、`PUBLICATION_CHANGED`、`ROUTE_FAILED`。同一时刻按 `activity_id` 排序。`ROUTE_FAILED` 只在某条路由最近一次提交为 `REJECTED`、`STOPPED`，或网关状态为 `FAILED`、`REJECTED`、`CANCELED` 时出现，时间是这次提交结束的时间。
+- **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。
