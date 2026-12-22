@@ -3,7 +3,12 @@
 // Run by TestPortalPageLogic, or: node --test cmd/fabric-portal/testdata/board_test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readsProduct } from "../web/access.js";
+import { offersSettings } from "../web/settings-view.js";
+import { queue } from "../web/pool.js";
 import {
+  draftCheckWords,
+  releaseName,
   baselineRevision, batchPlan, behind, canTake, columns, draftOf, needsAttention, placementOf, planDestinations, reasonRequired, slotState, suggestFor,
 } from "../web/board-model.js";
 import { changeWords } from "../web/compare.js";
@@ -218,4 +223,75 @@ test("a reason is required to step back or to publish what may break callers", (
   assert.equal(reasonRequired(newer, third, [sandbox], compared("BREAKING")), "");
   // A draft keeps the reason optional.
   assert.equal(reasonRequired(ahead, { assetID: "a", draft: "v3" }, [sandbox], compared("BREAKING"), true), "");
+});
+
+test("the board is read by those the server gives it to", () => {
+  const caller = (roles, workspaces = []) => ({ roles, workspaces });
+  for (const role of ["product_owner", "security_admin", "security_reviewer"]) assert.ok(readsProduct(caller([role])), role);
+  assert.ok(readsProduct(caller([], [{ workspace_id: "w", roles: ["internal_reader"] }])));
+  assert.equal(readsProduct(caller(["internal_auditor"])), false);
+  assert.equal(readsProduct(caller([])), false);
+  assert.equal(readsProduct(null), false);
+});
+
+test("a check without a comparison is not said to be unknown", () => {
+  assert.equal(draftCheckWords(null), "还没检查");
+  assert.equal(draftCheckWords({ status: "FAIL" }, "无失败"), "检查没通过");
+  assert.equal(draftCheckWords({ status: "UNKNOWN" }, "无失败"), "检查无失败");
+  assert.equal(draftCheckWords({ status: "UNKNOWN" }, "2 条无结论"), "检查有 2 条无结论");
+  assert.equal(draftCheckWords({ status: "UNKNOWN" }), "检查没有全部得出结论");
+});
+
+test("a release whose version cannot be read is not named by the failure", () => {
+  const item = { asset: {}, placements: [] };
+  assert.equal(releaseName(item, "r1"), "生效版本");
+  assert.equal(releaseName(item, "r1", { active_release_id: "r1", version: "1.2.0" }), "版本 1.2.0");
+});
+
+test("route names read after the answer was lost still reach the steps", async () => {
+  const server = runner([new Error("lost")]);
+  const names = new Map();
+  let read;
+  names.ready = new Promise(resolve => { read = resolve; });
+  const given = spec();
+  given.gateways[0].names = names;
+  const run = server.runs.publish(given);
+  assert.equal(await run.settled, "unknown");
+  const [first] = given.gateways[0].routes;
+  names.set(first.method + " " + first.operation_id, { summary: "核对账号", path: "/v1/whoami" });
+  read();
+  await new Promise(resolve => setImmediate(resolve));
+  const step = run.steps.find(item => item.kind === "route");
+  assert.equal(step.title, "沙箱网关：核对账号");
+  assert.equal(step.sub, "/v1/whoami");
+});
+
+test("settings are offered to those a tab has something for", () => {
+  const caller = (roles, workspaces = []) => ({ roles, workspaces });
+  assert.equal(offersSettings(true, []), true);
+  assert.equal(offersSettings(false, [caller([], [{ workspace_id: "w", roles: ["internal_reader"] }])]), false);
+  assert.equal(offersSettings(false, [null]), false);
+  for (const role of ["product_owner", "security_admin", "security_reviewer", "internal_auditor"]) {
+    assert.equal(offersSettings(false, [caller([role])]), true, role);
+  }
+  assert.equal(offersSettings(false, [caller([], [{ workspace_id: "w", roles: ["internal_author"] }])]), true);
+});
+
+test("a queue runs no more than its limit at a time, in order", async () => {
+  const run = queue(2);
+  const started = [];
+  const release = [];
+  const all = [0, 1, 2].map(index => run(() => new Promise(resolve => {
+    started.push(index);
+    release.push(() => resolve(index));
+  })));
+  await new Promise(setImmediate);
+  assert.deepEqual(started, [0, 1]);
+  release[0]();
+  await new Promise(setImmediate);
+  assert.deepEqual(started, [0, 1, 2]);
+  release[1]();
+  release[2]();
+  assert.deepEqual(await Promise.all(all), [0, 1, 2]);
+  await assert.rejects(run(() => Promise.reject(new Error("no"))), /no/);
 });

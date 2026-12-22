@@ -83,7 +83,9 @@ export function createDrag({ ghost, hint, announce, scroller }) {
     setTimeout(() => removeEventListener("click", swallow, { capture: true }));
     clear();
     const target = held.target;
-    if (dropping && target?.isConnected && held.kind.check(held.payload, target)?.ok) held.kind.drop(held.payload, target);
+    const answer = dropping && target?.isConnected ? held.kind.check(held.payload, target) : null;
+    if (answer?.ok) held.kind.drop(held.payload, target);
+    else if (answer?.text) say("没有放下：" + answer.text);
     else announce("已放回");
   }
 
@@ -140,6 +142,16 @@ export function createDrag({ ghost, hint, announce, scroller }) {
     announce(where + answer.text + "，第 " + (carry.at + 1) + " 个，共 " + carry.targets.length + " 个。回车确定，Esc 取消");
   }
 
+  // say shows and announces why nothing happened, for a moment.
+  let said;
+  function say(text) {
+    hint.textContent = text;
+    hint.hidden = false;
+    announce(text);
+    clearTimeout(said);
+    said = setTimeout(() => { if (!carry) hint.hidden = true; }, 4000);
+  }
+
   function lift(element) {
     const held = find(element);
     if (!held) return false;
@@ -147,10 +159,7 @@ export function createDrag({ ghost, hint, announce, scroller }) {
     if (!places.length) {
       clear();
       const reason = targets().map(target => held.kind.check(held.payload, target)).find(answer => answer && !answer.ok && answer.text);
-      hint.textContent = "没有可以放的地方" + (reason ? "：" + reason.text : "");
-      hint.hidden = false;
-      announce(hint.textContent);
-      setTimeout(() => { if (!carry) hint.hidden = true; }, 4000);
+      say("没有可以放的地方" + (reason ? "：" + reason.text : ""));
       return true;
     }
     carry = { ...held, element, targets: places, at: 0 };

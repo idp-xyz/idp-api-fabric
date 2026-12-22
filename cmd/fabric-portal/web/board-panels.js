@@ -2,7 +2,7 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, canTake, destinationName, draftOf, placementOf, publishable, slotState, versionOf,
+  baselineRevision, canTake, destinationName, draftOf, placementOf, publishable, releaseName, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
 import { readsEvidence, readDetails } from "./evidence.js";
@@ -12,6 +12,7 @@ import { changesSection, compareRevisions, operationNames, readReleases, section
 import {
   api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timestamp,
 } from "./workbench.js";
+import { pathCode } from "./ui.js";
 
 const routeWords = { done: "生效", waiting: "排队中", running: "进行中", failed: "没生效", replaced: "生效" };
 
@@ -126,10 +127,10 @@ export function detailPanels(context, find, { plans, importing }) {
         const item = node("li");
         const text = node("div");
         text.append(node("p", operation?.summary || route.operation_id));
-        if (operation?.path) text.append(node("code", operation.path, "mut"));
+        if (operation?.path) text.append(pathCode(operation.path, "mut"));
         if (progress.reason) {
           text.append(node("p", progress.reason + (route.in_effect_release_id
-            ? "现在还在用版本 " + versionOf({ ...row.item, releases }, route.in_effect_release_id) + " 的内容。" : ""), "bad"));
+            ? "现在还在用" + releaseName({ ...row.item, releases }, route.in_effect_release_id) + " 的内容。" : ""), "bad"));
         }
         item.append(methodTag(route.method), text,
           node("span", routeWords[progress.state] || progress.state, progress.state === "failed" ? "bad" : "mut"));
@@ -253,7 +254,8 @@ export function detailPanels(context, find, { plans, importing }) {
       }
       const state = slotState(placement);
       const releaseID = placement.active_release_id;
-      const version = releaseID ? versionOf({ ...row.item, releases }, releaseID, placement) : "";
+      const told = releaseID ? versionOf({ ...row.item, releases }, releaseID, placement) : "";
+      const version = told === unreadableVersion ? "" : told;
       const revisionID = placement.revision_id || releases?.find(item => item.release_id === releaseID)?.revision_id;
       if (isGateway && revisionID && namesOf !== revisionID) {
         namesOf = revisionID;
@@ -278,7 +280,8 @@ export function detailPanels(context, find, { plans, importing }) {
       if (placement.blocked) {
         const warn = node("div", "", "warn");
         warn.append(node("strong", "访问已阻断"), node("p", isGateway
-          ? "阻断只让 Fabric 不再提交，网关上的流量不受影响。" : "这份内容现在没人能打开，需要安全角色解除。"));
+          ? "阻断只让 Fabric 不再提交，网关上的流量不受影响。" : placement.visibility === "WITHDRAWN"
+          ? "等安全评审人解除阻断，之后由发布人恢复。" : "这份内容现在没人能打开。发布人先撤下它，安全评审人才能解除。"));
         parts.push(warn);
       }
       const acts = node("div", "", "acts");
@@ -314,7 +317,7 @@ export function detailPanels(context, find, { plans, importing }) {
           }));
         } else if (placement.visibility === "WITHDRAWN" && !placement.blocked) acts.append(restore(placement));
       }
-      if (publishable(dest) && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
+      if (publishable(dest) && row.item.releases && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
       if (!isGateway) acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
       parts.push(acts);
@@ -342,6 +345,8 @@ export function detailPanels(context, find, { plans, importing }) {
     leave.push(context.board.subscribe(draw), context.runs.subscribe(draw));
     handle.signal.addEventListener("abort", () => leave.forEach(stop => stop()), { once: true });
     draw();
+    // The board says who reads releases: it gives them to nobody else.
+    if (!row.item.releases) return;
     readReleases(productID, assetID, handle.signal).then(items => {
       releases = items;
       draw();

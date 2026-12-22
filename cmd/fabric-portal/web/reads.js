@@ -12,7 +12,7 @@ export const readReleases = async (productID, assetID, signal) =>
 export function operationNames(productID, assetID, revisionID) {
   const names = new Map();
   if (revisionID) {
-    api(revisionPath(productID, assetID, revisionID) + "/reference").then(contract => {
+    names.ready = api(revisionPath(productID, assetID, revisionID) + "/reference").then(contract => {
       for (const item of contract.operations || []) {
         names.set(item.method + " " + item.operation_id, item);
         names.set(item.method + " " + item.path, item);
@@ -62,7 +62,7 @@ export function changesSection(comparison, { back = false, none = "这里还没�
       item.append(node("span", words.tag, "tag " + words.tone), text);
       list.append(item);
     }
-    if (!result.changes.length) line("接口没有差别。");
+    if (!result.changes.length) line("没有影响调用方的改动。");
     if (result.truncated) line("改动太多，这里只列出了一部分。");
   }, error => {
     list.replaceChildren();

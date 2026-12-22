@@ -10,6 +10,7 @@ import { pooled } from "./pool.js";
 import { publishBody, versionCheck } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment } from "./workbench.js";
+import { pathCode } from "./ui.js";
 
 // What the label of the reason says, by why one is required.
 const reasonLabels = {
@@ -159,7 +160,10 @@ export function planPanels(context, find) {
           ? "有不能豁免的规则，发布会被拒绝，需要改契约后重新导入。"
           : "发布时会重新检查；仍然不通过的，可以逐条写明为什么放行。"));
         form.append(warn);
-      } else form.append(node("p", "上次检查通过。发布时会按现行规则再检查一次。", "mut"));
+      } else {
+        const passed = ["PASS", "WARN"].includes(check.check_run.status) ? "上次检查通过" : "上次检查没有失败的规则";
+        form.append(node("p", passed + "。发布时会按现行规则再检查一次。", "mut"));
+      }
     } else if (held.draft) form.append(node("p", "发布时先检查契约，没通过就停下，什么都不改。", "mut"));
 
     form.append(changesSection(comparison, { back }));
@@ -352,7 +356,7 @@ export function planPanels(context, find) {
       if (entry.sub) {
         const line = node("span", "", "step-sub");
         if (entry.method) line.append(methodTag(entry.method));
-        line.append(node("code", entry.sub));
+        line.append(pathCode(entry.sub));
         text.append(line);
       }
       if (entry.reason) text.append(node("span", entry.reason, "step-reason"));

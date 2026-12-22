@@ -173,7 +173,7 @@ export function accessBlockPanel({ product, productName, canBlock, canClear, sig
       run(async () => {
         const values = [...targetContext(), ...blockScope(block), ["阻断编号", block.access_block_id], ["解除理由", supplied]];
         if (!(await confirmChange("确认解除阻断", values, "确认解除", signal,
-          "请先撤销受影响的发布。解除后由发布人单独恢复。"))) return;
+          "请先撤下受影响的发布。解除后由发布人单独恢复。"))) return;
         note("正在解除源站阻断…");
         const result = await api(blocksPath() + "/" + segment(block.access_block_id) + "/clearance", { signal, data: { reason: supplied } });
         remember(result);

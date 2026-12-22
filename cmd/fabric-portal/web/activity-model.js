@@ -2,6 +2,7 @@
 // products become one list, what each entry says, and which publication can
 // be gone back from. Tested by testdata/views_test.mjs.
 import { environmentName } from "./board-model.js";
+import { routeFailure } from "./publish.js";
 
 export const activityKinds = {
   PUBLICATION_CHANGED: "发布和撤下",
@@ -36,7 +37,7 @@ export function mergeActivity(streams) {
   return { items, next, held: all.length - items.length };
 }
 
-const checks = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有结论", NOT_RUN: "检查没有执行" };
+const checks = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有全部得出结论", NOT_RUN: "检查没有执行" };
 
 export const fallbackPlace = destination => environmentName(destination.environment) +
   (destination.kind === "GATEWAY_ROUTE" ? "网关" : "文档");
@@ -53,23 +54,25 @@ export function activityWords(item, place = "") {
     const failed = item.check_status === "FAIL";
     return { icon: failed ? "alert" : "check", text: draft + " " + (checks[item.check_status] || "检查完成"), bad: failed };
   }
-  if (item.kind === "RELEASE_PREPARED") return { icon: "release", text: "生成了版本 " + version };
+  if (item.kind === "RELEASE_PREPARED") return { icon: "release", text: item.version ? "生成了版本 " + version : "生成了一个版本" };
   if (item.kind === "ROUTE_FAILED") {
     return {
       icon: "alert", bad: true,
       text: version + " 在" + where + "有一条路由没生效" + (item.route_operation_id ? "（" + item.route_operation_id + "）" : "") +
-        (item.reason ? "：" + item.reason : ""),
+        (item.reason ? "：" + routeFailure(item.reason) : ""),
     };
   }
   const before = item.previous_version && item.previous_version !== item.version ? "，替换 " + item.previous_version : "";
   const texts = {
     ACTIVATE: "把 " + version + " 发到" + where + before,
-    WITHDRAW: "从" + where + "撤下了 " + version,
+    // A withdrawal names no release of its own, only the one it took down.
+    WITHDRAW: "从" + where + "撤下了 " + (item.version || item.previous_version || "一个版本"),
     RESTORE: "在" + where + "恢复了 " + version,
     RESUBMIT: "重试 " + version + " 在" + where + "没生效的路由",
     REDELIVER: "把 " + version + " 重新下发到" + where,
   };
-  return { icon: item.action === "WITHDRAW" ? "stop" : "publish", text: (texts[item.action] || "改动了" + where) + why };
+  const text = (texts[item.action] || "改动了" + where).replace(/ ?一个版本 ?/, "一个版本");
+  return { icon: item.action === "WITHDRAW" ? "stop" : "publish", text: text + why };
 }
 
 // canGoBack says whether an entry is the one to go back from: the newest of

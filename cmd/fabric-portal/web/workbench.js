@@ -221,7 +221,7 @@ function describeError(status, code, trace) {
     COMPATIBILITY_BASELINE_MISMATCH: "槽位上次生效的是另一修订。请以该修订为兼容性对比基线检查，在该检查上准备 Release 后再发布。",
     ACCESS_BLOCK_EXISTS: "此范围已有访问阻断。",
     ACCESS_BLOCK_CLEARED: "此阻断已解除，请刷新记录。",
-    WITHDRAW_BEFORE_CLEARING: "请由发布人先撤销受此阻断影响的发布。",
+    WITHDRAW_BEFORE_CLEARING: "请由发布人先撤下受此阻断影响的发布。",
     PUBLICATION_BLOCKED: "访问阻断覆盖此发布操作。",
     RELEASE_NOT_IN_SLOT_HISTORY: "该 Release 从未在此槽位生效，无法恢复。",
     PRECONDITION_FAILED: "服务上的数据已变化，请刷新后重新提交。",

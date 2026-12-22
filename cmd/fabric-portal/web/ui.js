@@ -43,3 +43,11 @@ export function toast(text, actionLabel = "", action = null) {
   region.replaceChildren(box);
   wait();
 }
+
+// pathCode shows a route path that may wrap at its segments rather than in the
+// middle of a word. What is copied from it is the path itself.
+export function pathCode(path, className = "") {
+  const code = node("code", "", className);
+  path.split("/").forEach((part, index) => code.append(...index ? [node("wbr"), "/" + part] : [part]));
+  return code;
+}

@@ -3,7 +3,7 @@
 // leads to. Tested by testdata/views_test.mjs.
 import {
   assetDestinations, behind, canTake, columns, destinationsOf, draftOf, matches, needsAttention, placementOf, publishable,
-  servedRelease, slotState, versionOf,
+  servedRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 
 export const mapLimit = 12;
@@ -16,6 +16,11 @@ function weight(item, destinations) {
   if (draftOf(item)) return 1;
   return behind(item, destinations) ? 2 : 3;
 }
+
+const versionLabel = (item, releaseID, placement) => {
+  const version = versionOf(item, releaseID, placement);
+  return version === unreadableVersion ? "生效版本" : version;
+};
 
 function apiOf(item, destinations, open) {
   const id = item.asset.api_asset_id;
@@ -32,7 +37,7 @@ function apiOf(item, destinations, open) {
   const versions = ordered.map(releaseID => {
     const here = places.filter(place => place.releaseID === releaseID);
     return {
-      node: "v:" + id + ":" + releaseID, releaseID, label: versionOf(item, releaseID, here[0]?.placement),
+      node: "v:" + id + ":" + releaseID, releaseID, label: versionLabel(item, releaseID, here[0]?.placement),
       latest: releases[0]?.release_id === releaseID, places: here, bad: here.some(place => place.bad),
     };
   });
@@ -74,7 +79,7 @@ export function mapGraph({ items, destinations }, { teams = new Map(), query = "
         const state = slotState(placement);
         const releaseID = servedRelease(placement);
         if (releaseID || state.state === "failed") {
-          there.push({ item, dest, placement, state, releaseID, version: releaseID ? versionOf(item, releaseID, placement) : "" });
+          there.push({ item, dest, placement, state, releaseID, version: releaseID ? versionLabel(item, releaseID, placement) : "" });
         }
       }
     }

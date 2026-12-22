@@ -4,6 +4,7 @@
 // there is no room for the lines it is shown as that list. A draft or version
 // is dragged, picked up or chosen from a menu onto a destination by the same
 // rules as on the board.
+import { readsProduct } from "./access.js";
 import { destinationName } from "./board-model.js";
 import { mapGraph, mapLimit, refusal, related, takers } from "./map-model.js";
 import { button, list, node, productPath } from "./workbench.js";
@@ -443,7 +444,8 @@ function create(context) {
         none.append(reset);
         parts.push(none);
       }
-    } else if (all.some(entry => entry.loading && !entry.read) || !all.length && context.products().length) {
+    } else if (all.some(entry => entry.loading && !entry.read) ||
+      !all.length && context.products().some(item => readsProduct(context.caller(item.product_id)))) {
       const wait = node("p", "正在读取关系…", "loading");
       wait.setAttribute("role", "status");
       parts.push(wait);

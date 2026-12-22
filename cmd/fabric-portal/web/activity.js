@@ -2,6 +2,7 @@
 // by day. Each product is read page by page from listProductActivity; the
 // filters of API and kind are the server's, that of the person looks only at
 // what was read.
+import { readsProduct } from "./access.js";
 import { activityKinds, activityWords, canGoBack, dayLabel, mergeActivity, peopleOf, personKey } from "./activity-model.js";
 import { blockedBy, destinationName, placementOf, publishable, servedRelease } from "./board-model.js";
 import { pooled } from "./pool.js";
@@ -98,10 +99,14 @@ function create(context) {
     request = new AbortController();
     const signal = AbortSignal.any([request.signal, context.signal]);
     const products = context.products().filter(item => !chosen.product || item.product_id === chosen.product);
-    streams = products.map(product => ({ product, items: [], token: "", more: false, error: "", denied: false, read: false }));
+    // Activity is read by those who read the board. Nothing is asked for the
+    // products where the caller's roles already say no.
+    streams = products.map(product => ({
+      product, items: [], token: "", more: false, error: "", denied: !readsProduct(context.caller(product.product_id)), read: false,
+    }));
     busy = true;
     draw();
-    await pooled(streams, stream => readPage(stream, signal));
+    await pooled(streams.filter(stream => !stream.denied), stream => readPage(stream, signal));
     await settle(signal);
     if (signal.aborted) return;
     busy = false;
@@ -247,7 +252,7 @@ function create(context) {
     if (parts.length) pane.append(...parts);
     else if (busy) pane.append(node("p", "正在读取动态…", "loading"));
     else if (merged.next.length) pane.append(node("p", "还没有可以显示的记录，读早一些试试。", "mut"));
-    else if (!streams.some(value => value.error)) {
+    else if (!streams.some(value => value.error || value.denied)) {
       pane.append(node("p", chosen.asset || chosen.kind || chosen.person ? "没有符合条件的记录。" : "还没有任何记录。", "mut"));
     }
     content.replaceChildren(...pane.childNodes.length ? [pane] : []);
@@ -255,8 +260,10 @@ function create(context) {
     status.textContent = busy ? "正在读取…" : !items.length && !merged.next.length ? "" : "显示 " + items.length + " 条" +
       (merged.next.length ? "，更早的还没有读。" : "，没有更早的了。") + (chosen.person ? "按人筛选只看已读到的记录。" : "");
     more.hidden = !merged.next.length;
-    more.disabled = busy;
-    if (focused && document.activeElement === document.body) {
+    // Not disabled: a button that is disabled lets go of the keyboard.
+    more.setAttribute("aria-disabled", String(busy));
+    if (focused === "activity-more" && more.hidden) document.getElementById("main").focus({ preventScroll: true });
+    else if (focused && document.activeElement === document.body) {
       const target = element.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]");
       (target && !target.hidden ? target : document.getElementById("main")).focus({ preventScroll: true });
     }

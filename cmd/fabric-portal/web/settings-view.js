@@ -2,6 +2,8 @@
 // publication targets, its audit records and the history of the debug
 // requests sent from the contract view. Each tab is offered to the roles that
 // can use it. #settings/<tab>/<product>
+import { permissions as permitted } from "./access.js";
+import { readsEvidence } from "./evidence.js";
 import { scopeOf } from "./scope.js";
 import { button, node } from "./workbench.js";
 
@@ -82,8 +84,20 @@ function create(context) {
   };
 }
 
+// offersSettings tells whether any tab has something for the caller, given the
+// answers of getCallerInProduct: a place in the rail that leads nowhere is not
+// offered.
+export function offersSettings(administrator, callers) {
+  return Boolean(administrator) || callers.some(caller => {
+    const own = permitted(caller);
+    return own.owner || own.securityAdmin || own.securityReviewer || own.auditor ||
+      Boolean(caller?.workspaces.some(item => readsEvidence(item.roles, false)));
+  });
+}
+
 export const settingsView = {
   id: "settings", label: "设置", icon: "settings", place: "foot",
-  available: context => context.products().length > 0 || context.identity.administrator,
+  available: context => offersSettings(context.identity.administrator,
+    context.products().map(item => context.caller(item.product_id))),
   create,
 };

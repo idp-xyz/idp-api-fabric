@@ -139,10 +139,10 @@ test("only a version in effect is the documentation of the API", () => {
   assert.equal(standingOf({ kind: "draft" }, []).state, "REVISION");
   assert.equal(standingOf(version, null).state, "UNKNOWN");
   assert.equal(standingOf(version, [live, { name: "生产网关", state: "blocked" }]).state, "EFFECTIVE");
-  assert.match(standingOf(version, [live, { name: "生产网关", state: "blocked" }]).text, /生产网关 的发布被访问阻断/);
+  assert.match(standingOf(version, [live, { name: "生产网关", state: "blocked" }]).text, /在生产网关的发布被访问阻断/);
   assert.equal(standingOf(version, [{ name: "沙箱网关", state: "pending" }]).state, "PREPARED");
   assert.equal(standingOf(version, []).state, "PREPARED");
-  assert.match(standingOf(version, [], [{ where: "生产网关", by: "2.0.0" }]).text, /在 生产网关 被 2\.0\.0 替换/);
+  assert.match(standingOf(version, [], [{ where: "生产网关", by: "2.0.0" }]).text, /在生产网关被 2\.0\.0 替换/);
   assert.equal(standingOf(version, [], [{ where: "沙箱文档", by: "" }]).state, "WITHDRAWN");
 });
 

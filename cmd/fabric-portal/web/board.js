@@ -2,13 +2,17 @@
 // effect where. A version or a draft is dragged, picked up by the keyboard or
 // chosen from a menu onto a destination, and the panel then shows what would
 // change before anything is sent.
+import { readsProduct } from "./access.js";
 import { boardActions } from "./board-actions.js";
 import {
-  assetDestinations, batchKinds, behind, canTake, columns, destinationName, destinationsOf, draftOf, external, filters, matches,
-  needsAttention, placementOf, publishable, sandboxRelease, slotState, versionOf,
+  assetDestinations, batchKinds, behind, canTake, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
+  filters, matches, needsAttention, placementOf, publishable, sandboxRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
+import { checkReading } from "./checks.js";
+import { readsEvidence } from "./evidence.js";
 import { droppedFiles, hasFiles } from "./import-drop.js";
-import { button, icon, node, statuses } from "./workbench.js";
+import { button, icon, list, node, revisionPath } from "./workbench.js";
+import { queue } from "./pool.js";
 
 let actions;
 // What the board was left at, kept while other views are on show.
@@ -75,6 +79,9 @@ function setup(context) {
 }
 
 let redraw;
+const readings = new Map();
+// The checks behind the drafts are read a few at a time, however many rows ask.
+const reading = queue();
 
 function create(context) {
   const element = node("div", "", "board-view");
@@ -192,7 +199,10 @@ function create(context) {
     const siblings = destinationsOf(ps.destinations, item.asset, column);
     if (siblings.length > 1) box.append(node("small", dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool, "slot-name"));
     const releaseID = placement?.active_release_id;
-    if (releaseID) {
+    // The security roles are told where an API is in effect but not which
+    // version, so no version is shown to them.
+    const shown = Boolean(releaseID) && versionOf(item, releaseID, placement) !== unreadableVersion;
+    if (shown) {
       const draftRun = chip(row, {
         releaseID, label: versionOf(item, releaseID, placement), kind: isLatest(item, releaseID) ? "" : "old",
         where: name, place: dest.target_id, stopped: state.blocked,
@@ -205,7 +215,7 @@ function create(context) {
     }
     const status = button(state.text, "slot-state");
     status.dataset.f = "slot-" + item.asset.api_asset_id + "-" + dest.target_id;
-    if (!releaseID) status.dataset.g = "";
+    if (!shown) status.dataset.g = "";
     else status.tabIndex = -1;
     status.setAttribute("aria-label", name + "：" + state.text + "。查看");
     status.onclick = event => {
@@ -252,6 +262,28 @@ function create(context) {
     return group;
   }
 
+  // The reading of a check whose status is UNKNOWN, read once for each check
+  // where the caller can read it.
+  function readingOf(row, draft) {
+    const { item, ps, permissions } = row;
+    const check = draft.check;
+    if (check?.status !== "UNKNOWN" || !readsEvidence(permissions.workspace, permissions.owner)) return "";
+    if (readings.has(check.check_run_id)) return readings.get(check.check_run_id);
+    readings.set(check.check_run_id, "");
+    reading(async () => {
+      try {
+        const runs = await list(revisionPath(ps.product.product_id, item.asset.api_asset_id, draft.revisionID) + "/check-runs", context.signal);
+        const found = runs.find(run => run.check_run_id === check.check_run_id);
+        if (!found) return;
+        readings.set(check.check_run_id, checkReading(found).label);
+        later();
+      } catch {
+        readings.delete(check.check_run_id);
+      }
+    });
+    return "";
+  }
+
   function draftCell(row) {
     const { item, ps } = row;
     const draft = draftOf(item);
@@ -266,26 +298,25 @@ function create(context) {
     const control = chip(row, { draft: draft.revisionID, label: "草稿 " + draft.sequence, kind: "new", place: "draft" });
     control.onclick = () => actions.openDraft(ps.product.product_id, id);
     const failed = draft.check?.status === "FAIL";
-    const words = checking ? "正在检查…" : !draft.check ? "还没检查" : failed ? "检查没通过" :
-      draft.check.status === "PASS" ? "检查通过" : draft.check.status === "WARN" ? "检查有警告" : "检查" + (statuses[draft.check.status] || draft.check.status);
+    const words = checking ? "正在检查…" : draftCheckWords(draft.check, readingOf(row, draft));
     box.append(control, node("small", words, failed ? "bad" : ""));
     return box;
   }
 
   function versionsCell(row) {
     const { item, ps } = row;
-    const list = node("div", "", "vers");
+    const box = node("div", "", "vers");
     const releases = item.releases;
     if (!releases) {
       const latest = item.asset.overview?.latest_release;
-      list.append(node("small", latest ? latest.version : "无权查看", "mut"));
-      return list;
+      box.append(node("small", latest ? latest.version : "无权查看", "mut"));
+      return box;
     }
-    if (!releases.length) list.append(node("small", "还没有版本", "mut"));
+    if (!releases.length) box.append(node("small", "还没有版本", "mut"));
     for (const [index, release] of releases.slice(0, 2).entries()) {
       const control = chip(row, { releaseID: release.release_id, label: release.version, kind: index ? "old" : "", place: "versions" });
       control.onclick = () => actions.versionMenu(ps.product.product_id, item.asset.api_asset_id, release.release_id, control);
-      list.append(control);
+      box.append(control);
     }
     const count = item.release_count ?? releases.length;
     if (count > 2) {
@@ -293,9 +324,9 @@ function create(context) {
       more.dataset.f = "more-" + item.asset.api_asset_id;
       more.dataset.g = "";
       more.onclick = () => actions.openVersions(ps.product.product_id, item.asset.api_asset_id);
-      list.append(more);
+      box.append(more);
     }
-    return list;
+    return box;
   }
 
   function assetRow(row, shownColumns) {
@@ -417,8 +448,12 @@ function create(context) {
     productSelect.value = chosen.product;
     productSelect.hidden = context.products().length < 2;
     if (search.value !== chosen.query) search.value = chosen.query;
-    importer.hidden = !all.some(row => row.permissions.author || row.permissions.maintainer);
-    hint.hidden = localStorage.getItem("fabric-board-hint") === "off" || !all.some(row => row.permissions.publisher);
+    // By the roles, which are known before the board is read: what comes later
+    // would move what is on the page.
+    const holds = (...roles) => context.products().some(item =>
+      context.caller(item.product_id)?.workspaces.some(one => one.roles.some(role => roles.includes(role))));
+    importer.hidden = !holds("internal_author", "workspace_maintainer");
+    hint.hidden = localStorage.getItem("fabric-board-hint") === "off" || !holds("internal_publisher");
 
     segments.replaceChildren(...filters.map(filter => {
       const control = button(filter.label);
@@ -449,7 +484,8 @@ function create(context) {
     }
     const denied = states.filter(ps => ps.status === "denied").map(ps => ps.product.display_name);
     if (denied.length) parts.push(node("p", denied.join("、") + "：当前身份看不到这里的 API。", "notice"));
-    const loading = states.some(ps => ps.loading && !ps.read) || !states.length && context.products().length > 0;
+    const readable = context.products().some(item => readsProduct(context.caller(item.product_id)));
+    const loading = states.some(ps => ps.loading && !ps.read) || !states.length && readable;
     if (groups.length) parts.push(table(groups, shownColumns));
     else if (loading) {
       const wait = node("p", "正在读取发布板…", "loading");
@@ -457,7 +493,8 @@ function create(context) {
       parts.push(wait);
     } else {
       const none = node("div", "", "nothing");
-      none.append(node("p", all.length ? "没有符合条件的 API。" : context.products().length ? "这里还没有你能看到的 API。" : "当前身份没有可见的产品。"));
+      none.append(node("p", all.length ? "没有符合条件的 API。" : readable ? "这里还没有你能看到的 API。"
+        : context.products().length ? "当前身份看不到发布情况。需要产品负责人、安全角色或工作区里的角色。" : "当前身份没有可见的产品。"));
       if (all.length) {
         const reset = button("清除筛选");
         reset.onclick = () => {

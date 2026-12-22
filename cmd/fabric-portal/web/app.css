@@ -57,7 +57,7 @@ button {
   border: 1px solid var(--line); border-radius: 7px; background: var(--pane); font-weight: 500; line-height: 1.3; cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--ink); }
-button:disabled { background: var(--soft); color: var(--mut); cursor: not-allowed; }
+button:disabled, button[aria-disabled="true"] { background: var(--soft); color: var(--mut); cursor: not-allowed; }
 button .icon { width: 16px; height: 16px; }
 .go, .primary { background: var(--act); border-color: var(--act); color: var(--onact); }
 .go:hover:not(:disabled), .primary:hover:not(:disabled) { border-color: var(--ink); }
@@ -250,6 +250,7 @@ details.technical code { overflow-wrap: anywhere; }
 [data-state="failed"] > .step-mark { color: var(--bad); }
 [data-state="running"] > .step-mark::before { content: ""; width: 16px; height: 16px; margin: 2px; border: 2px solid var(--line); border-top-color: var(--act); border-radius: 50%; animation: spin .8s linear infinite; }
 .step-title { font-weight: 600; }
+.step-sub code { flex: 1 1 0; min-width: 0; }
 .step-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--mut); font-size: 12px; }
 .step-reason { color: var(--bad); font-size: 13px; }
 .step-state { color: var(--mut); font-size: 13px; white-space: nowrap; }
@@ -264,6 +265,8 @@ details.technical code { overflow-wrap: anywhere; }
 #bar .ib:hover { color: var(--ink); }
 #toast { position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); }
 #bar:not([hidden]) ~ #toast { bottom: 84px; }
+/* The hint of a keyboard drag has the foot of the page; a toast makes room. */
+:where(body:has(#drag-hint:not([hidden]))) #toast { bottom: 84px; }
 #toast > div { display: flex; gap: 12px; align-items: center; min-height: 46px; padding: 6px 6px 6px 17px; border-radius: 10px; background: var(--ink); color: var(--pane); box-shadow: 0 12px 34px var(--shade); }
 #toast button:not(.ib) { color: var(--ink); white-space: nowrap; }
 #toast .ib { color: var(--pane); }
@@ -340,6 +343,9 @@ dialog::backdrop { background: #0c0f1299; }
   #drag-hint { bottom: 72px; }
   /* Above, so that it does not cover the fields and the button of a form. */
   #toast, #bar:not([hidden]) ~ #toast { top: 12px; bottom: auto; }
+  /* A panel has its title and close button at the top and its button at the
+     foot: there the toast stands on the navigation below it. */
+  #app.open ~ #bar ~ #toast { top: auto; bottom: 2px; }
   #side { z-index: 35; bottom: 60px; }
   .top input[type="search"] { flex: 1 1 8rem; width: auto; }
   .top h1 { flex: 1; }
@@ -350,6 +356,7 @@ dialog::backdrop { background: #0c0f1299; }
   input, select, textarea { font-size: 16px; }
   button, .seg button { min-height: 44px; }
   .ib { width: 44px; height: 44px; }
+  .seg { flex-wrap: wrap; }
   .slot-state, .more-versions, .chip, .row-link { min-height: 32px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }

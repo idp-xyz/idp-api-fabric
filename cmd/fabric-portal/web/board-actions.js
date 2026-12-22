@@ -2,7 +2,7 @@
 // palette: every way ends in the same few panels. It also says, by toast,
 // what became of a publication whose panel is closed.
 import {
-  assetDestinations, behind, canTake, destinationName, draftOf, placementOf, publishable, sandboxRelease, versionOf,
+  assetDestinations, behind, canTake, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
 } from "./board-model.js";
 import { detailPanels } from "./board-panels.js";
 import { importer } from "./import-drop.js";
@@ -72,7 +72,7 @@ export function boardActions(context) {
     }));
     if (!items.length && row.permissions.publisher) items.push({ label: "现在没有可以发的地方", icon: "stop", disabled: true, run() {} });
     items.push(contractItem(productID, assetID));
-    context.menu(items, { anchor, title: "版本 " + versionOf(item, releaseID) });
+    context.menu(items, { anchor, title: releaseName(item, releaseID) });
   }
 
   function slotMenu(productID, assetID, dest, at) {

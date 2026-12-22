@@ -15,5 +15,7 @@ export function permissions(caller, workspaceId = "") {
   };
 }
 
-// A product is on the board for whoever owns it or is in a workspace of it.
-export const readsProduct = caller => Boolean(caller?.roles.includes("product_owner") || caller?.workspaces.length);
+// A product is on the board for whoever owns it, is in a workspace of it, or
+// guards its access: the server gives the security roles the board too.
+const boardRoles = ["product_owner", "security_admin", "security_reviewer"];
+export const readsProduct = caller => Boolean(caller?.workspaces.length || caller?.roles.some(role => boardRoles.includes(role)));

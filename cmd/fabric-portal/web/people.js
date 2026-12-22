@@ -383,6 +383,9 @@ function create(context) {
 
   function draw() {
     const focused = element.contains(document.activeElement) ? document.activeElement.dataset.f : "";
+    // The controls of the same sort: remove buttons, people to add, boxes.
+    const sort = "[data-f^=\"" + CSS.escape(focused.split("-")[0] + "-") + "\"]:not(:disabled)";
+    const at = focused ? [...element.querySelectorAll(sort)].indexOf(document.activeElement) : -1;
     const { viewer } = data;
     if (!data.workspaces.some(item => item.workspace_id === chosen.workspace)) {
       chosen.workspace = data.workspaces[0]?.workspace_id || "";
@@ -396,7 +399,10 @@ function create(context) {
     content.replaceChildren(...parts);
     if (focused && document.activeElement === document.body) {
       const target = element.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]");
-      (target || document.getElementById("main")).focus({ preventScroll: true });
+      // Where the control is gone, as a removed row is, the one now in its
+      // place keeps the keyboard where it was.
+      const controls = [...element.querySelectorAll(sort)];
+      (target || controls[Math.min(at, controls.length - 1)] || document.getElementById("main")).focus({ preventScroll: true });
     }
   }
 

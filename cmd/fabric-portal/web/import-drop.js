@@ -2,7 +2,8 @@
 // that API, files dropped on the blank zone register a new one. The files are
 // read and checked as on the asset page (imports.js), and a draft that was
 // imported is checked at once by an author.
-import { baselineRevision, draftOf } from "./board-model.js";
+import { baselineRevision, draftCheckWords, draftOf } from "./board-model.js";
+import { checkReading } from "./checks.js";
 import { assetForm, entryOf, importForm, pickedFiles, readSources, sendSources, sourceFaults } from "./imports.js";
 import { api, assetPath, button, field, fill, list, loading, node, productPath, revisionPath, segment } from "./workbench.js";
 
@@ -55,8 +56,7 @@ export function importer(context, find, { onChange }) {
       const answer = await api(revisionPath(productID, assetID, revisionID) + "/check-runs" +
         (baseline ? "?baseline_revision_id=" + segment(baseline) : ""), { post: true });
       await context.board.refresh(productID);
-      const status = answer.check_run.status;
-      return status === "FAIL" ? "检查没通过" : status === "PASS" ? "检查通过" : status === "WARN" ? "检查有警告" : "检查没有全部得出结论";
+      return draftCheckWords(answer.check_run, checkReading(answer.check_run).label);
     } finally {
       checking.delete(assetID);
       onChange();

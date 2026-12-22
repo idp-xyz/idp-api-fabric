@@ -28,7 +28,8 @@ export function versionCheck(version, releases, revisionID, suggested) {
   const taken = releases.find(item => item.version === version);
   if (taken && taken.revision_id !== revisionID) return { error: version + " 已经用过了（是另一份契约的版本），换一个。" };
   if (taken) return { note: version + " 已经是这份契约的版本号，会沿用那个版本发到所选的地方。" };
-  return { note: version === suggested ? "已按上一个版本往后排，可以改。" : "" };
+  if (version !== suggested) return { note: "" };
+  return { note: releases.length ? "已按上一个版本往后排，可以改。" : "第一个版本，可以改。" };
 }
 
 
@@ -104,6 +105,10 @@ export function routeProgress(route, operations, releaseID, stopped = false) {
   if (state === "ACTIVE") return failed("网关上生效的内容和应有的不一致。请联系网关负责人。", state);
   return { state: "running", label: "进行中" };
 }
+
+// routeFailure says in plain words the reason the API gives for a route that
+// failed: the gateway's refusal or the state it ended in.
+export const routeFailure = code => refusalReasons[code] || gatewayEnds[code] || "网关返回：" + code;
 
 export const stillMoving = item => item.state === "waiting" || item.state === "running";
 

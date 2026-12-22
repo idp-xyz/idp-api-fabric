@@ -83,7 +83,7 @@ export function openChecks(page, revisionID, title) {
   if (permissions.author && revision) {
     const baseline = node("select");
     fill(baseline, page.revisions.filter(item => item.revision_id !== revisionID).toReversed(), "revision_id",
-      item => "#" + item.revision_sequence + " · " + (statuses[item.status] || item.status), "不对比");
+      item => "修订 #" + item.revision_sequence + " · " + (statuses[item.status] || item.status), "不对比");
     baseline.disabled = false;
     const run = button("运行检查", "primary", "check");
     const status = node("p", "", "status-line");
@@ -102,7 +102,11 @@ export function openChecks(page, revisionID, title) {
       } catch (error) {
         if (!signal.aborted) status.textContent = error.message;
       } finally {
-        if (!signal.aborted) run.disabled = false;
+        // A disabled control loses the focus; give it back.
+        if (!signal.aborted) {
+          run.disabled = false;
+          if (document.activeElement === document.body) run.focus();
+        }
       }
     };
     handle.body.append(field("兼容性对比基线（可选）", baseline, "check-baseline"), run, status);

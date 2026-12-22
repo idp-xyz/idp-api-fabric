@@ -1,8 +1,8 @@
 import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timestamp } from "./workbench.js";
 import { artifactDownload } from "./evidence.js";
 
-const actions = { ACTIVATE: "发布", WITHDRAW: "撤销", RESTORE: "恢复" };
-const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤销" };
+const actions = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复" };
+const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤下" };
 export const targetName = target => target.portal_key + " / " + target.audience + " / " + target.environment;
 
 // publicationPanel shows where one API asset stands on each internal
@@ -202,7 +202,7 @@ export function publicationPanel({
         if (change.action !== "WITHDRAW") change.release_id = release.value;
         if (reason.value.trim()) change.reason = reason.value.trim();
         if (change.action !== "ACTIVATE" && !change.reason) {
-          note("请填写撤销或恢复的理由。", true);
+          note("请填写撤下或恢复的理由。", true);
           return;
         }
         const chosenRelease = releases.find(item => item.release_id === (change.release_id || slot.active_release_id));

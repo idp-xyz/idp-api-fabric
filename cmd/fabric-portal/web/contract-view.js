@@ -92,8 +92,10 @@ function create(context) {
     target.permissions = permissions;
     target.evidence = readsEvidence(permissions.workspace, permissions.owner);
     const base = assetPath(target.productID, target.assetID);
+    // The board reads releases only for those who may; asking anyway is a 403.
+    target.listed = !context.board.asset(target.productID, target.assetID) || Boolean(found.item.releases);
     const [releases, revisions, activity] = await Promise.all([
-      settle(list(base + "/releases", target.signal)),
+      target.listed ? settle(list(base + "/releases", target.signal)) : { value: [] },
       target.evidence ? settle(list(base + "/revisions", target.signal)) : { value: [] },
       settle(api(productPath(target.productID) + "/activity?page_size=100&api_asset_id=" + segment(target.assetID), { signal: target.signal })),
     ]);
@@ -211,6 +213,10 @@ function create(context) {
     page.restore = null;
     render();
   }
+
+  // Looking at the version that is being compared from turns the two round,
+  // so that the sides stay different.
+  const look = key => show(key === route.from ? { from: route.to, to: key } : { to: key });
 
   // --- drawing --------------------------------------------------------------
 
@@ -515,7 +521,7 @@ function create(context) {
       const added = item.tag === "add";
       row(added ? "新增" : "删除", added ? "add" : "break", added ? "新增接口" : "删掉接口", item.key, item.key);
     }
-    return [verdict, rows.children.length ? rows : node("p", "没有发现变化。", "mut"),
+    return [verdict, rows.children.length ? rows : node("p", "没有影响调用方的变化。", "mut"),
       result.truncated ? node("p", "变化太多，只列出了一部分。", "hint") : null,
       node("p", "这里比较两个版本的契约，不是检查结论。发布时会再核对；可能影响现有调用方的改动，发布时要写明原因或逐条放行。", "hint")];
   }
@@ -630,7 +636,7 @@ function create(context) {
   }
 
   function actions(item, anchor, at = {}) {
-    const items = [{ label: "查看这个版本", icon: "open", run: () => show({ to: item.key }) }];
+    const items = page.evidence ? [{ label: "查看这个版本", icon: "open", run: () => look(item.key) }] : [];
     if (page.permissions.publisher) {
       items.push({
         label: "发布到…", icon: "publish",
@@ -638,7 +644,7 @@ function create(context) {
           item.releaseID ? { releaseID: item.releaseID } : { draft: item.revisionID }, page.releases, anchor),
       });
     }
-    items.push({ label: "设为对比起点", icon: "compare", run: () => show({ from: item.key }) },
+    if (page.evidence) items.push({ label: "设为对比起点", icon: "compare", run: () => show({ from: item.key }) },
       { label: "设为对比终点", icon: "right", run: () => show({ to: item.key }) });
     if (page.evidence) items.push({ label: "查看检查", icon: "check", run: () => openChecks(sidePage(), item.revisionID, item.label) });
     if (item.releaseID && page.evidence) items.push({ label: "下载制品", icon: "import", run: () => download(item) });
@@ -658,10 +664,13 @@ function create(context) {
     for (const item of visible) {
       const row = node("li");
       const top = node("div", "", "tl-top");
-      const control = chip(item, item.kind === "draft" ? "new" : item.key === route.to ? "" : "old", "tl-" + item.key);
-      if (item.key === route.to) control.setAttribute("aria-current", "true");
-      control.setAttribute("aria-label", "查看 " + item.label);
-      control.onclick = () => show({ to: item.key });
+      const shown = page.evidence && item.key === route.to;
+      const control = chip(item, item.kind === "draft" ? "new" : shown ? "" : "old", "tl-" + item.key);
+      if (shown) control.setAttribute("aria-current", "true");
+      // Without the contract there is nothing to show but where it came from.
+      if (!page.evidence) delete control.dataset.drag;
+      control.setAttribute("aria-label", page.evidence ? "查看 " + item.label : item.label + " 的出处");
+      control.onclick = page.evidence ? () => look(item.key) : () => openOrigin(sidePage(), item);
       const more = button("", "ib", "more");
       more.setAttribute("aria-label", item.label + " 能做的事");
       more.setAttribute("aria-haspopup", "menu");
@@ -677,7 +686,7 @@ function create(context) {
       if (item.release?.review_id) words.push("旧审批");
       else if (item.release?.waivers?.length) words.push("放行 " + item.release.waivers.length + " 条规则");
       if (words.length) row.append(node("p", words.join("，"), item.check === "FAIL" ? "bad" : "mut"));
-      if (item.key === route.from) row.append(node("p", "对比起点", "mut"));
+      if (page.evidence && item.key === route.from) row.append(node("p", "对比起点", "mut"));
       row.addEventListener("contextmenu", event => {
         event.preventDefault();
         actions(item, more, event.clientX ? { x: event.clientX, y: event.clientY } : {});
@@ -723,10 +732,12 @@ function create(context) {
     const names = JSON.stringify(context.board.state().map(ps => ps.items.map(one => one.asset.display_name)));
 
     part("head", JSON.stringify([asset.display_name, names, page.permissions.author, page.permissions.publisher]), () => header(asset));
-    part("note", JSON.stringify([page.errors, page.evidence]), () => [
+    part("note", JSON.stringify([page.errors, page.evidence, page.listed]), () => [
       ...page.errors.map(text => node("p", text, "notice error")),
       page.evidence ? null : node("p",
-        "当前身份不能读取这个 API 的契约内容（需要产品负责人，或这个工作区的作者、发布人、维护人或评审人）。下面只列出版本和生效位置。", "notice"),
+        page.listed
+          ? "当前身份不能读取这个 API 的契约内容（需要产品负责人，或这个工作区的作者、发布人、维护人或评审人）。下面只列出版本和生效位置。"
+          : "当前身份不能读取这个 API 的版本和契约内容（需要产品负责人，或这个工作区里的角色）。", "notice"),
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
     page.parts.ops.hidden = Boolean(state.none);

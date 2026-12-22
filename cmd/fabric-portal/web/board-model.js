@@ -63,12 +63,21 @@ export function placementOf(item, dest) {
 export const servedRelease = placement => placement &&
   (placement.visibility === "ACTIVE" || placement.kind === "GATEWAY_ROUTE") ? placement.active_release_id || "" : "";
 
+export const unreadableVersion = "（版本号读不到）";
+
+// releaseName names a release where a person reads it: the security roles are
+// told what is in effect without its version.
+export function releaseName(item, releaseID, placement) {
+  const version = versionOf(item, releaseID, placement);
+  return version === unreadableVersion ? "生效版本" : "版本 " + version;
+}
+
 export function versionOf(item, releaseID, placement) {
   if (placement?.active_release_id === releaseID && placement.version) return placement.version;
   const found = item.releases?.find(release => release.release_id === releaseID) ||
     item.placements?.find(entry => entry.active_release_id === releaseID && entry.version);
   return found?.version || (item.asset.overview?.latest_release?.release_id === releaseID ? item.asset.overview.latest_release.version : "") ||
-    "（版本号读不到）";
+    unreadableVersion;
 }
 
 // slotState says what a placement is doing: empty, withdrawn, live, busy or
@@ -122,6 +131,19 @@ export function draftOf(item) {
     .some(entry => entry.revision_id === latest.revision_id);
   if (released) return null;
   return { revisionID: latest.revision_id, sequence: latest.revision_sequence, createdAt: latest.created_at, check: overview.latest_check };
+}
+
+// draftCheckWords says what the check of a draft came to. UNKNOWN alone does
+// not tell a rule that could not be judged from one that was not run, such as
+// the comparison of a first draft; the reading of its summary (checks.js
+// checkReading) does, where it is known.
+export function draftCheckWords(check, reading = "") {
+  if (!check) return "还没检查";
+  if (check.status === "FAIL") return "检查没通过";
+  if (check.status === "PASS") return "检查通过";
+  if (check.status === "WARN") return "检查有警告";
+  if (!reading || reading === "未知") return "检查没有全部得出结论";
+  return (reading.startsWith("无") ? "检查" : "检查有 ") + reading;
 }
 
 // Where a release stands among those of its asset: higher is newer.

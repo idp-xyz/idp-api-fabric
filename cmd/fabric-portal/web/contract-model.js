@@ -330,15 +330,15 @@ export function standingOf(entry, places, gone = []) {
   }
   if (!places) return { state: "UNKNOWN", badge: "发布状态未知", text: "当前身份读不到此 API 的发布状态，无法确认这个版本是否已生效。" };
   const names = state => places.filter(place => place.state === state).map(place => place.name);
-  const note = (names("blocked").length ? "在 " + names("blocked").join("、") + " 的发布被访问阻断。" : "") +
-    (names("pending").length ? "在 " + names("pending").join("、") + " 的路由还没有全部生效。" : "");
+  const note = (names("blocked").length ? "在" + names("blocked").join("、") + "的发布被访问阻断。" : "") +
+    (names("pending").length ? "在" + names("pending").join("、") + "的路由还没有全部生效。" : "");
   if (names("live").length) {
-    return { state: "EFFECTIVE", badge: "已生效", text: "生效于 " + names("live").join("、") + (note ? "；" + note : "") };
+    return { state: "EFFECTIVE", badge: "已生效", text: "生效于" + names("live").join("、") + (note ? "；" + note : "") };
   }
   if (places.length || !gone.length) return { state: "PREPARED", badge: "未生效", text: "这个版本没有在任何去向上生效，不是正式文档。" + note };
-  const past = "这个版本发布过，后来" + gone.map(item => "在 " + item.where +
-    (item.by ? " 被 " + item.by + " 替换" : " 被撤销")).join("、") + "，不是当前的正式文档。";
-  return gone[0].by ? { state: "REPLACED", badge: "已被替换", text: past } : { state: "WITHDRAWN", badge: "已撤销", text: past };
+  const past = "这个版本发布过，后来" + gone.map(item => "在" + item.where +
+    (item.by ? "被 " + item.by + " 替换" : "被撤下")).join("、") + "，不是当前的正式文档。";
+  return gone[0].by ? { state: "REPLACED", badge: "已被替换", text: past } : { state: "WITHDRAWN", badge: "已撤下", text: past };
 }
 
 // --- the route -------------------------------------------------------------

@@ -65,6 +65,23 @@ export function createRunner({
     });
   }
 
+  // The names of the routes may be read after the steps were drawn, and where
+  // the answer is lost nothing else would draw them again.
+  function nameSteps(run) {
+    for (const gateway of run.gateways) {
+      gateway.names?.ready?.then(() => {
+        for (const route of gateway.routes) {
+          const found = run.steps.find(item => item.id === gateway.target_id + "/" + route.line);
+          const named = gateway.names.get(route.method + " " + route.operation_id);
+          if (!found || !named) continue;
+          found.title = gateway.name + "：" + (named.summary || route.operation_id);
+          found.sub = named.path || found.sub;
+        }
+        changed(run);
+      });
+    }
+  }
+
   function create(fields) {
     const run = {
       steps: [], watchers: new Set(), state: "sending", title: "", text: "", versionOf: id => id, started: now(),
@@ -107,6 +124,7 @@ export function createRunner({
       run.settled = new Promise(resolve => { run.settle = resolve; });
       first("running", "进行中");
       for (const gateway of run.gateways) routeSteps(run, gateway, gateway.routes);
+      nameSteps(run);
       set(run, "sending", "正在发布" + words, "正在等服务器答复。可以关掉这里，发布会继续。");
       let result;
       try {
@@ -180,6 +198,7 @@ export function createRunner({
       run.settled = new Promise(resolve => { run.settle = resolve; });
       step(run, "request", { title: "提交" + run.label, state: "running", label: "进行中" });
       for (const gateway of run.gateways) routeSteps(run, gateway, gateway.routes);
+      nameSteps(run);
       set(run, "sending", "正在" + run.label, "正在等服务器答复。");
       let answer;
       try {

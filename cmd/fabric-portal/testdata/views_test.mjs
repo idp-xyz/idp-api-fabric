@@ -168,3 +168,16 @@ test("the matrix and the pool are made of whom the product knows", () => {
   assert.ok(columnsOf(rowsOf(memberships.get("w2"), "member", "membership_id")).some(role => role.id === "internal_reviewer"));
   assert.deepEqual(poolOf(memberships, roles, "w1").map(person => person.principal.subject), ["chen", "su"]);
 });
+
+test("an entry names what was withdrawn and says a failed route in words", () => {
+  const withdrawn = activityWords({ kind: "PUBLICATION_CHANGED", action: "WITHDRAW", previous_version: "1.0.0" }, "沙箱文档");
+  assert.equal(withdrawn.text, "从沙箱文档撤下了 1.0.0");
+  const failed = activityWords({ kind: "ROUTE_FAILED", version: "1.0.0", reason: "binding" }, "沙箱网关");
+  assert.match(failed.text, /账号凭证设置/);
+  assert.doesNotMatch(failed.text, /binding/);
+});
+
+test("an entry without a version reads as a sentence", () => {
+  const words = activityWords({ kind: "PUBLICATION_CHANGED", action: "ACTIVATE" }, "沙箱网关");
+  assert.equal(words.text, "把一个版本发到沙箱网关");
+});
