@@ -659,7 +659,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
       const words = blockWords(gateway ? "GATEWAY_ROUTE" : "PORTAL");
       const values = [...targetFacts(target.value), ...scopeFacts(data), ["阻断理由", data.reason]];
       if (!await confirmChange(gateway ? "确认停止向网关提交" : "确认阻断访问", values,
-        gateway ? words.stop.submit : "确认阻断", handle.signal, consequence.textContent)) return;
+        gateway ? words.stop.submit : "确认阻断", handle.signal, consequence.textContent, { danger: true })) return;
       working = true;
       submit.disabled = true;
       say(line, gateway ? "正在停止提交…" : "正在建立源站阻断…");

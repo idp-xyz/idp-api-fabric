@@ -407,7 +407,7 @@ export function field(text, control, id) {
   return field;
 }
 
-export function confirmChange(title, values, action, signal, guidance = "") {
+export function confirmChange(title, values, action, signal, guidance = "", { danger = false } = {}) {
   if (signal.aborted) return Promise.resolve(false);
   return new Promise(resolve => {
     const dialog = node("dialog", "", "operation-dialog");
@@ -422,7 +422,7 @@ export function confirmChange(title, values, action, signal, guidance = "") {
     const cancel = node("button", "取消", "secondary");
     cancel.value = "cancel";
     cancel.autofocus = true;
-    const confirm = node("button", action, "primary");
+    const confirm = node("button", action, danger ? "primary danger" : "primary");
     confirm.value = "confirm";
     controls.append(cancel, confirm);
     dialog.append(controls);

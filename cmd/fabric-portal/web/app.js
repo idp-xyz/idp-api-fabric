@@ -28,7 +28,7 @@
 //   publish(productId, assetId)  starts publishing an API from any view
 //   openDraft(productId, assetId) the draft of an API in the panel
 //   navigate(route, { replace })   as in navigate("contract/p/a")
-//   confirm(title, values, action, guidance) → Promise of true or false
+//   confirm(title, values, action, guidance, { danger }) → Promise of true or false
 //   menu(items, at), palette.register(provider), drag.register(kind)
 //   renderRail()      to be called when a badge changed
 import { permissions } from "./access.js";
@@ -121,7 +121,7 @@ const context = {
   toast,
   announce,
   navigate,
-  confirm: (title, values, action, guidance) => confirmChange(title, values, action, session.signal, guidance),
+  confirm: (title, values, action, guidance, options) => confirmChange(title, values, action, session.signal, guidance, options),
   menu: menu.open,
   palette,
   drag,
