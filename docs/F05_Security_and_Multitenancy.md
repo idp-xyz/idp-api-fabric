@@ -595,6 +595,18 @@ DENY-06 此后只用于阻断解除和审计员任命（§6.12）中的独立性
 - **不放宽授权。** 各步仍由原来的用例判断。重试只返回已记录的结果，按发布人的读取权限判断，不写任何数据。
 - **拒绝审计。** Release 和槽位的事务回滚后，组合层补写用例要记的拒绝记录，每个拒绝一条。
 
+### 6.23 发布看板、发布已有 Release 和产品动态（ADR-0012，0.46.0）
+
+本节记录管理 API 0.46.0 的权限，决定见 [ADR-0012](../decisions/ADR-0012.md)，接口见 F04 §11.20。
+
+| 操作 | 允许范围与状态条件 | 拒绝 | 运行时审计 |
+|---|---|---|---|
+| `GET …/release-board`、`GET …/activity` | 能列资产的人；每项内容按对应单项接口的读取权限给出 | 同 `listAssets`：403 或 404 | 与 `listAssets` 相同；因无权限而省略的内容不记拒绝 |
+| `POST …/releases/{release_id}/publish` | 资产所在工作区的 `internal_publisher`；其余条件同激活或恢复，基线比较除外（F04 §11.20），比较只向调用方给出分类 | 缺角色 403，记 DENY-03 | `publication.activate` 或 `publication.restore`，AC-04 |
+
+- **不放宽授权。** 安全角色能读槽位、读不到 Release，看板不给版本号和修订，动态不给修订、检查和 Release 事实。
+- **矩阵。** 没有新增条目，仍是 54 行。
+
 ## 7. 授权策略表达与执行边界
 
 本阶段提供 `governance/policies/F05_Authorization_Policy_DRAFT.json`，是**可机器解析的策略结构样例**，包含 `deny_overrides`、资源关系、显式 Allow 条件及关键禁止项；这不是运行中的 PDP，不可由 CI “JSON 通过”就宣称安全实现完成。

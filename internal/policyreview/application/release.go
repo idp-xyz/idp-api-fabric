@@ -24,6 +24,11 @@ type ReleaseCheck struct {
 	Waivers   []domain.ReleaseWaiver
 	Preparing bool
 	Baseline  *domain.ComparisonBaseline
+	// AnyBaseline has a check that compared with something else than
+	// Baseline verified all the same and reported as ComparedOther, for a
+	// caller that then makes the comparison itself (ADR-0012 §2). Without it
+	// such a check is refused.
+	AnyBaseline bool
 	// ProviderID names the external provider of the asset, as a check
 	// source does: it decides the policy of today a release is gated on.
 	ProviderID string
@@ -36,6 +41,9 @@ type VerifiedCheck struct {
 	PolicySnapshotID string
 	PolicyDigest     string
 	Waivers          []domain.ReleaseWaiver
+	// ComparedOther says the check did not compare with Baseline, where
+	// AnyBaseline let that pass.
+	ComparedOther bool
 }
 
 // VerifyReleaseCheck verifies the check of a release for the registry and
@@ -73,7 +81,26 @@ func (c *Checks) VerifyReleaseCheck(ctx context.Context, input ReleaseCheck) (Ve
 		}
 	}
 	if input.Baseline != nil && (run.Compatibility == nil || run.Compatibility.Baseline != *input.Baseline) {
-		return VerifiedCheck{}, ErrBaselineMismatch
+		if !input.AnyBaseline {
+			return VerifiedCheck{}, ErrBaselineMismatch
+		}
+		verified.ComparedOther = true
 	}
 	return verified, nil
+}
+
+// Classify compares two sources as a check compares its revision with a
+// baseline, and records nothing. It asks nothing of a caller: whoever puts a
+// release on a slot has been authorized for that, and is told only the
+// classification. Sources of different specifications cannot be compared
+// (ErrBaselineMismatch).
+func (c *Checks) Classify(baseline, candidate domain.Source) (domain.Compatibility, error) {
+	_, comparator, err := c.toolsFor(candidate)
+	if err != nil {
+		return "", err
+	}
+	if baseline.Specification != candidate.Specification {
+		return "", ErrBaselineMismatch
+	}
+	return comparator.Compare(baseline, candidate).Classification, nil
 }

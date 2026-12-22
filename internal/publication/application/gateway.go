@@ -323,7 +323,7 @@ func (s *Publication) ChangeGatewaySlot(ctx context.Context, request domain.Requ
 		if err != nil {
 			return err
 		}
-		submissions, err := s.admitToGateway(tx, request, access, target, slot, op)
+		submissions, err := s.admitToGateway(tx, request, access, target, slot, op, change.CompareAtAdmission)
 		if err != nil {
 			return err
 		}
@@ -349,7 +349,7 @@ func (s *Publication) ChangeGatewaySlot(ctx context.Context, request domain.Requ
 // checkActivation does for a portal, and what is queued of it. Every route of
 // the table is an operation of the release (ROUTE_NOT_IN_RELEASE).
 func (s *Publication) admitToGateway(ctx context.Context, request domain.Request, access ports.AssetAccess,
-	target domain.GatewayTarget, slot domain.Slot, op domain.Operation) ([]domain.Submission, error) {
+	target domain.GatewayTarget, slot domain.Slot, op domain.Operation, compare bool) ([]domain.Submission, error) {
 	if !access.Active {
 		return nil, ErrProductSuspended
 	}
@@ -375,8 +375,11 @@ func (s *Publication) admitToGateway(ctx context.Context, request domain.Request
 			return nil, err
 		}
 	}
-	release, err := s.deps.GatewayAuthority.GatewayAdmission(ctx, request, access.WorkspaceID, op.ReleaseID, baseline)
+	release, err := s.deps.GatewayAuthority.GatewayAdmission(ctx, request, access.WorkspaceID, op.ReleaseID, baseline, compare)
 	if err != nil {
+		return nil, err
+	}
+	if err := domain.Explains(op.Reason, release.Compatibility); err != nil {
 		return nil, err
 	}
 	if err := target.Configuration.CheckRoutes(release.Operations); err != nil {

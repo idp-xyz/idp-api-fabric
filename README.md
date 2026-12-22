@@ -97,6 +97,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.45.0 按 [ADR-0011](decisions/ADR-0011.md) 第 1–4 条增加 `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`：一次请求完成检查、准备 Release，并发布到一个门户目标、一个网关路由目标或两者。调用方须同时是作者和发布人。检查单独提交；Release 和各去向的槽位在一个事务里，全部成功或全部不变。原有三个接口不变，没有数据库迁移。见 F04 §11.19、F05 §6.22。
 
+管理 API 0.46.0 按 [ADR-0012](decisions/ADR-0012.md) 增加三个操作：`GET /v1/products/{product_id}/release-board` 一次读出每个资产的 Release 和它在各去向的状态；`POST /v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}/publish` 把已有 Release 发布或回退到一到两个去向，回退要理由，只需发布人；`GET /v1/products/{product_id}/activity` 按时间列出产品动态。读到什么与原有单项接口一致。没有数据库迁移。接口和权限见 F04 §11.20 和 F05 §6.23。门户页面尚未使用这三个操作。
+
 内部门户的发布页用这个接口：在资产详情点「发布」，选「发布新契约」或「重新下发当前内容」和要发到的网关、文档门户，点一次，页面随后逐条显示网关每条路由的结果，没有生效的可以重试。原来的「准备 Release」「发布」「网关路由」收在资产详情的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 
 ## 阅读入口

@@ -280,3 +280,22 @@ func (r *Releases) ReleaseMaterial(ctx context.Context, release domain.Release) 
 	}
 	return revision, payload, domain.VerifyArtifact(release.ArtifactDigest, payload)
 }
+
+// RevisionSource reads a revision of the asset with the files it recorded,
+// for a comparison made while a release of the asset is put on a slot. Like
+// ReleaseMaterial it authorizes nobody: the caller has done that.
+func (r *Releases) RevisionSource(ctx context.Context, asset domain.AssetRef, revisionID string) (domain.Revision, []domain.RecordedFile, error) {
+	revision, err := r.revision(ctx, asset, revisionID)
+	if err != nil {
+		return domain.Revision{}, nil, err
+	}
+	stored, err := r.deps.Revisions.Files(ctx, asset, revisionID)
+	if err != nil {
+		return domain.Revision{}, nil, err
+	}
+	files, err := domain.RecordedSource(revision, stored)
+	if err != nil {
+		return domain.Revision{}, nil, fmt.Errorf("the source of revision %s: %w", revision.ID, err)
+	}
+	return revision, files, nil
+}
