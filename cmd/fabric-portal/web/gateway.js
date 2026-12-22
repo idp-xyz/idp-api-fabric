@@ -148,7 +148,8 @@ export function gatewayPanel({
   const refills = [];
   const slotsByTarget = new Map();
   let slotsListed = false;
-  const reportSlots = () => onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed });
+  let targetsRead = [];
+  const reportSlots = () => onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed, targets: targetsRead });
   const versionOf = id => releases.find(item => item.release_id === id)?.version || id;
 
   function targetPanel(target) {
@@ -383,6 +384,7 @@ export function gatewayPanel({
       const targets = (await list(root + "/gateway-route-targets", signal)).filter(item => item.api_asset_id === asset.api_asset_id);
       if (!known) releases = await list(root + "/assets/" + segment(asset.api_asset_id) + "/releases", signal);
       if (signal.aborted) return;
+      targetsRead = targets;
       for (const target of targets) boxes.append(targetPanel(target));
       slotsListed = true;
       reportSlots();
@@ -402,6 +404,7 @@ export function gatewayPanel({
             });
             details.remove();
             message.textContent = "";
+            targetsRead = [...targetsRead, target];
             boxes.append(targetPanel(target));
           },
         }));
@@ -409,6 +412,7 @@ export function gatewayPanel({
       }
     } catch (error) {
       if (!signal.aborted) {
+        onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed, targets: targetsRead, failed: true });
         message.className = "notice";
         message.textContent = error.message;
       }

@@ -30,9 +30,10 @@ export function publicationPanel({
   const panels = [];
   const slotsByTarget = new Map();
   let slotsListed = false;
+  let targetsRead = [];
 
   function reportSlots() {
-    onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed });
+    onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed, targets: targetsRead });
   }
 
   function remember(slot) {
@@ -285,8 +286,9 @@ export function publicationPanel({
       if (signal.aborted) return;
       slotsListed = slots !== null;
       for (const slot of slots || []) slotsByTarget.set(slot.publication_target_id, slot);
-      reportSlots();
       const internal = targets.filter(item => item.audience === "internal");
+      targetsRead = internal;
+      reportSlots();
       for (const target of internal) {
         const panel = targetPanel(target);
         panels.push(panel);
@@ -298,7 +300,7 @@ export function publicationPanel({
       message.textContent = internal.length ? "" : "此产品尚未登记内部发布目标。";
     } catch (error) {
       if (!signal.aborted) {
-        reportSlots();
+        onSlotsChanged({ slots: [...slotsByTarget.values()], listed: slotsListed, targets: targetsRead, failed: true });
         message.className = "notice";
         message.textContent = error.message;
       }

@@ -9,6 +9,7 @@ import { readDetails, readsEvidence, releaseEvidence, reviewDetails, revisionSou
 import { assetForm, importForm } from "./imports.js";
 import { publicationPanel } from "./publication.js";
 import { gatewayPanel } from "./gateway.js";
+import { publishPanel, servedCard } from "./publish.js";
 import { releaseForm } from "./releases.js";
 
 const kinds = { HTTP: "HTTP", EVENT: "事件" };
@@ -185,11 +186,15 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
   }
   const detail = node("div", "", "asset-detail");
   detail.hidden = true;
-  element.append(listView, detail);
+  // The publish page stands in place of the asset it publishes.
+  const publishing = node("div");
+  publishing.hidden = true;
+  element.append(listView, detail, publishing);
 
   let started = false;
   let request;
   let detailRequest;
+  let publishRequest;
   let next = "";
   let filters;
   let opened = "";
@@ -376,8 +381,36 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     showAsset(asset, { note: "已登记 " + asset.display_name + "。" + (author ? "可以在下方导入第一个修订。" : "") });
   }
 
+  function closePublish() {
+    publishRequest?.abort();
+    publishing.hidden = true;
+    publishing.replaceChildren();
+  }
+
+  // openPublish shows the publish page of an asset in its place. Coming back
+  // reads the asset again, as what is served may have changed.
+  function openPublish(asset) {
+    detailRequest?.abort();
+    publishRequest = new AbortController();
+    const panel = publishPanel({
+      product, asset, author, signal: AbortSignal.any([publishRequest.signal, signal]),
+      onLeave: () => {
+        showAsset(asset);
+        detail.querySelector(".publish-open")?.focus({ preventScroll: true });
+      },
+    });
+    publishing.replaceChildren(panel.element);
+    detail.hidden = true;
+    detail.replaceChildren();
+    publishing.hidden = false;
+    onDetail(asset.display_name + " · 发布");
+    scrollTo({ top: 0 });
+    panel.title.focus({ preventScroll: true });
+  }
+
   // closeAsset leaves the asset and brings the list back as it was.
   function closeAsset() {
+    closePublish();
     detailRequest?.abort();
     const previous = opened ? assetButton(opened) : null;
     opened = "";
@@ -404,6 +437,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
   // showAsset opens an asset on its newest revision, or on the one named. A
   // note says what was just done to it.
   async function showAsset(asset, { revisionId = "", note = "" } = {}) {
+    closePublish();
     detailRequest?.abort();
     const controller = new AbortController();
     detailRequest = controller;
@@ -425,6 +459,13 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     if (asset.origin === "EXTERNAL_PROVIDER") tags.append(providerBadge(asset));
     const top = node("div", "", "asset-hero-head");
     top.append(mark, naming, tags);
+    // Publishing new content takes an author and a publisher; a publisher
+    // alone can have a gateway generate what it serves anew.
+    if (publisher && (author || asset.origin === "EXTERNAL_PROVIDER")) {
+      const open = button("发布", "primary publish-open", "publish");
+      open.onclick = () => openPublish(asset);
+      top.append(open);
+    }
     const hero = node("section", "", "card asset-hero");
     hero.setAttribute("aria-label", asset.display_name);
     const metadata = node("details", "", "technical-details");
@@ -505,12 +546,15 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       revisionSection.firstChild.after(said);
     }
     const describe = item => item.version + (sequenceOf(item.revision_id) ? " · 修订 #" + sequenceOf(item.revision_id) : "");
+    const served = servedCard();
+    const external = asset.origin === "EXTERNAL_PROVIDER";
     const publication = publicationPanel({
       product, productName, asset, releases: releases.value, publisher, signal: current,
       describe,
       onSlotsChanged: snapshot => {
         publicationRead = snapshot;
         showProgress();
+        showServed();
       },
       onReleasesRefreshed: items => {
         releaseList = items;
@@ -521,12 +565,13 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     publication.element.id = "asset-publication";
     // An external provider API also publishes its routes to the egress
     // gateway (ADR-0009).
-    const routes = asset.origin === "EXTERNAL_PROVIDER"
+    const routes = external
       ? gatewayPanel({
         product, productName, asset, releases: releases.value, publisher, owner, signal: current, describe,
         onSlotsChanged: snapshot => {
           gatewayRead = snapshot;
           showProgress();
+          showServed();
         },
       })
       : null;
@@ -541,8 +586,14 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       revisionStage: revisionSection,
       checkStage: selected ? checkStage : null,
       releaseStage: canReadReleases ? releaseStage : null,
-      publicationStage: publication.element,
+      publicationStage: served.element,
     });
+    // What is done by hand, and what says more than most need, stays folded.
+    const advanced = node("details", "", "card advanced");
+    advanced.id = "asset-advanced";
+    const preparationBox = node("div");
+    advanced.append(node("summary", "技术详情（手动准备 Release、撤销和恢复、网关路由状态）"), preparationBox,
+      publication.element, ...routes ? [routes.element] : []);
     showProgress();
     reading.remove();
     detail.append(...operationsBox ? [operationsBox] : [], progress.element, revisionSection, revisionBox);
@@ -553,8 +604,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       revisionBox.append(releaseStage);
       showReleases();
     }
-    detail.append(publication.element);
-    if (routes) detail.append(routes.element);
+    detail.append(served.element, advanced);
     if (selected) {
       revisionBox.append(revisionSummary, checkStage, releaseStage, reviewHistory);
       await showRevision(selected);
@@ -609,6 +659,10 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       return operations;
     }
 
+    function showServed() {
+      served.update({ publicationRead, gatewayRead, releases: releaseList, external });
+    }
+
     function showProgress() {
       progress.update({
         revision: selected, revisionError: revisions.error, checkRead,
@@ -625,6 +679,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       else if (releaseError) releaseBox.replaceChildren(node("p", releaseError.message, "notice"));
       else releaseBox.replaceChildren(empty("此修订还没有准备 Release。"));
       showProgress();
+      showServed();
     }
 
     async function showRevision(revision) {
@@ -648,6 +703,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       revisionSummary.replaceChildren(reading);
       checkStage.replaceChildren();
       releaseStage.replaceChildren();
+      preparationBox.replaceChildren();
       reviewHistory.replaceChildren();
       const [checks, reviews] = await Promise.all([
         settle(list(path + "/check-runs", shown)),
@@ -696,8 +752,9 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
       releaseStage.replaceChildren(releaseSection);
       if (preparation) {
         const preparing = card("准备 Release", { iconName: "release" });
+        preparing.firstChild.append(node("span", "修订 #" + revision.revision_sequence, "hint"));
         preparing.append(preparation.element);
-        releaseStage.prepend(preparing);
+        preparationBox.append(preparing);
       }
       showReleases();
       if (reviews.error || reviews.value.length) {
