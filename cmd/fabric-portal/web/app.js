@@ -32,13 +32,16 @@
 //   menu(items, at), palette.register(provider), drag.register(kind)
 //   renderRail()      to be called when a badge changed
 import { permissions } from "./access.js";
+import { activityView } from "./activity.js";
 import { board } from "./board.js";
 import { contractView } from "./contract-view.js";
 import { createDrag } from "./drag.js";
 import { readDetails } from "./evidence.js";
+import { mapView } from "./map.js";
 import { createMenu } from "./menu.js";
 import { createPalette } from "./palette.js";
 import { createPanel } from "./panel.js";
+import { peopleView } from "./people.js";
 import { pooled } from "./pool.js";
 import { createRunner } from "./publish-run.js";
 import { settingsView } from "./settings-view.js";
@@ -48,7 +51,7 @@ import { api, button, confirmChange, facts, icon, list, node, productPath } from
 
 // The views in the order of the rail. A view that is not yet built is simply
 // not in the list.
-const views = [board, contractView, settingsView];
+const views = [board, mapView, contractView, activityView, peopleView, settingsView];
 
 const el = id => document.getElementById(id);
 const main = el("main");
