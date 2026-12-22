@@ -11,9 +11,9 @@ import (
 // The gateway tables hold what a gateway route target is to every writer. A
 // target has no portal and keeps its gateway, pool, provider and asset; its
 // configuration moves a version at a time. A route keeps its line, operation,
-// method and intent, and is never removed. A resubmission keeps the release.
-// A submission keeps what it submits, ends once, and is followed after it was
-// sent; a readback is written once.
+// method and intent, and is never removed. A resubmission and a redelivery
+// keep the release. A submission keeps what it submits, ends once, and is
+// followed after it was sent; a readback is written once.
 func TestTheGatewayTablesHoldATargetToItsGateway(t *testing.T) {
 	database := pgtest.MigratedDatabase(t)
 	app := pgtest.Connect(t, database.Application)
@@ -37,6 +37,8 @@ VALUES ('%s', '%s', 1, repeat('a', 64), 'ACTIVATE', '%s', '', 'https://issuer.ex
 		fmt.Sprintf(`INSERT INTO publication.gateway_submission (submission_id, target_id, slot_id, operation_id, line, release_id, check_run_id,
     idempotency_key, queued_at, status, next_attempt_at)
 VALUES ('%s', '%s', '%s', '%s', 1, '%s', gen_random_uuid(), 'fabric-op:%s:1', now(), 'PENDING', now())`, submission, target, slot, op, release, op),
+		fmt.Sprintf(`INSERT INTO publication.operation (operation_id, slot_id, generation, key_digest, action, previous_release_id, release_id, reason, actor_issuer, actor_subject, occurred_at)
+VALUES (gen_random_uuid(), '%s', 5, repeat('d', 64), 'REDELIVER', '%s', '%s', 'anew', 'https://issuer.example', 'publisher', now())`, slot, release, release),
 		fmt.Sprintf(`UPDATE publication.gateway_route SET authz_profile = 'provider-account-allowlist-v2' WHERE target_id = '%s'`, target),
 		fmt.Sprintf(`UPDATE publication.gateway_target SET configuration_version = 2, upstream_tls = 'VERIFY_REQUIRED' WHERE target_id = '%s'`, target),
 		fmt.Sprintf(`UPDATE publication.gateway_submission SET body = '\x7b7d', body_digest = repeat('b', 64), expected_generation = 0, attempts = 1 WHERE submission_id = '%s'`, submission),
@@ -61,6 +63,8 @@ VALUES ('%s', '%s', 'GATEWAY_ROUTE', gen_random_uuid(), 'engineering', 'internal
 		"a route removed":                    fmt.Sprintf(`DELETE FROM publication.gateway_route WHERE target_id = '%s'`, target),
 		"a resubmission of another release": fmt.Sprintf(`INSERT INTO publication.operation (operation_id, slot_id, generation, key_digest, action, previous_release_id, release_id, reason, actor_issuer, actor_subject, occurred_at)
 VALUES (gen_random_uuid(), '%s', 2, repeat('c', 64), 'RESUBMIT', '%s', gen_random_uuid(), 'again', 'https://issuer.example', 'publisher', now())`, slot, release),
+		"a redelivery of another release": fmt.Sprintf(`INSERT INTO publication.operation (operation_id, slot_id, generation, key_digest, action, previous_release_id, release_id, reason, actor_issuer, actor_subject, occurred_at)
+VALUES (gen_random_uuid(), '%s', 6, repeat('e', 64), 'REDELIVER', '%s', gen_random_uuid(), 'anew', 'https://issuer.example', 'publisher', now())`, slot, release),
 		"a submission that ends twice":   fmt.Sprintf(`UPDATE publication.gateway_submission SET status = 'STOPPED' WHERE submission_id = '%s'`, submission),
 		"a submitted route with no body": fmt.Sprintf(`INSERT INTO publication.gateway_submission (submission_id, target_id, slot_id, operation_id, line, release_id, check_run_id, idempotency_key, queued_at, status, next_attempt_at) VALUES (gen_random_uuid(), '%s', '%s', '%s', 1, '%s', gen_random_uuid(), 'fabric-op:other:1', now(), 'SUBMITTED', now())`, target, slot, op, release),
 		"a readback rewritten":           fmt.Sprintf(`UPDATE publication.gateway_readback SET gateway_state = 'FAILED' WHERE submission_id = '%s'`, submission),

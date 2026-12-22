@@ -717,15 +717,15 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **路由表。** `publication.gateway_route` 每行是操作、方法、意图（`intent_id`）、逻辑路径、`authz_profile` 和 `policy_bundle_ref`，抄自网关目录行。逻辑路径必须在 `/providers/{provider_id}/` 下。行号、操作、方法和意图不变，触发器拒绝改动；同一目标内意图唯一、操作加方法唯一。行不删除：网关没有撤回，路由一旦发出就收不回（§8 撤回不可用）。改配置时按意图对上原来的行，新行排在最后。
 
-**已知代次和暂停。** `publication.gateway_state` 每个目标一行：已知代次、暂停原因和 worker 的租约。登记时代次由产品负责人按网关确认的值给出，新池为 0。暂停原因三种：`GENERATION_CONFLICT`（网关说代次不对）、`GENERATION_UNCERTAIN`（某条路由交给网关对账）、`IDENTITY_REJECTED`（网关不认 Fabric 的身份）。暂停的目标不接受激活、恢复和重提。产品负责人核实代次后执行恢复，写入代次并清除暂停；对账有了结果也会自动解除 `GENERATION_UNCERTAIN`（随 worker 的提交在下一版本实现）。
+**已知代次和暂停。** `publication.gateway_state` 每个目标一行：已知代次、暂停原因和 worker 的租约。登记时代次由产品负责人按网关确认的值给出，新池为 0。暂停原因三种：`GENERATION_CONFLICT`（网关说代次不对）、`GENERATION_UNCERTAIN`（某条路由交给网关对账）、`IDENTITY_REJECTED`（网关不认 Fabric 的身份）。暂停的目标不接受激活、恢复、重提和重新下发（`REDELIVER`，0.44.0 起）。产品负责人核实代次后执行恢复，写入代次并清除暂停；对账有了结果也会自动解除 `GENERATION_UNCERTAIN`（随 worker 的提交在下一版本实现）。
 
-**一次操作展开成若干条提交。** 网关路由目标上的 `ACTIVATE`、`RESTORE` 和新增的 `RESUBMIT` 照常过槽位的比较交换、阻断和检查，另外要求路由表每一行都是 Release 的一个操作：`operationId` 和方法相同，路径等于逻辑路径或在它下面（`ROUTE_NOT_IN_RELEASE`）。Release 有、路由表没有的操作只出现在文档里。通过之后，同一事务里：
+**一次操作展开成若干条提交。** 网关路由目标上的 `ACTIVATE`、`RESTORE`、`RESUBMIT` 和 `REDELIVER`（0.44.0，[ADR-0011](../decisions/ADR-0011.md)）照常过槽位的比较交换、阻断和检查，另外要求路由表每一行都是 Release 的一个操作：`operationId` 和方法相同，路径等于逻辑路径或在它下面（`ROUTE_NOT_IN_RELEASE`）。Release 有、路由表没有的操作只出现在文档里。通过之后，同一事务里：
 
 1. 写槽位和操作记录；
 2. 把这个槽位上还没送出过的条目（`PENDING` 且一次也没发过）记为 `UNSENT_SUPERSEDED`；
 3. 每个要提交的路由行写一条 `publication.gateway_submission`，状态 `PENDING`，幂等键 `fabric-op:{operation_id}:{行号}`，带 Release 和它依据的检查。
 
-`ACTIVATE` 提交所有行。`RESTORE` 和 `RESUBMIT` 只提交网关没读到以这个 Release 处于 `ACTIVE` 的行；一行都不用提交时答 `RELEASE_ALREADY_ACTIVE`。`RESUBMIT` 不动指针、槽位代次加一、要写理由，操作记录的 Release 就是指针上的那个（表约束 `operation_resubmit_keeps_release`）。门户目标不接受 `RESUBMIT`。`WITHDRAW` 在网关路由目标上答 `GATEWAY_WITHDRAW_UNAVAILABLE`。
+`ACTIVATE` 和 `REDELIVER` 提交所有行。`RESTORE` 和 `RESUBMIT` 跳过已经以这个 Release 生效的行：这一行最近一次提交（按排队时间，不论状态）是这个 Release，网关状态为 `ACTIVE`，期望摘要与观测摘要都有且相同；其余的行都提交，一行都不用提交时答 `RELEASE_ALREADY_ACTIVE`。0.44.0 之前看的是网关是否读到过这一行以这个 Release 处于 `ACTIVE`。`RESUBMIT` 和 `REDELIVER` 不动指针、槽位代次加一、要写理由，操作记录的 Release 就是指针上的那个（表约束 `operation_resubmit_keeps_release`，迁移 `publication/004_redeliver` 起也管 `REDELIVER`）。门户目标不接受这两个操作。`WITHDRAW` 在网关路由目标上答 `GATEWAY_WITHDRAW_UNAVAILABLE`。
 
 **提交条目的状态。** 状态是 Fabric 的词，不用网关的词：
 
@@ -748,7 +748,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 门户目标的 `ACTIVE` 只说明文档读得到，与路由无关。
 
-**访问阻断。** 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 `UNSENT_SUPERSEDED`；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。
+**访问阻断。** 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 `UNSENT_SUPERSEDED`；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复、重提或重新下发。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。
 
 **权限。** 新表应用角色的权限：`gateway_target`、`gateway_route`、`gateway_state`、`gateway_submission` 为 `SELECT`、`INSERT`、`UPDATE`；`gateway_readback` 为 `SELECT`、`INSERT`。没有 `DELETE`。
 

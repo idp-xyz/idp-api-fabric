@@ -1803,14 +1803,14 @@
 </ul>
 <p><strong>一个目标只发一个资产。</strong> 网关路由目标登记时指定它发布的外部提供方 API（<code>api_asset_id</code>），提供方必须与资产相同。路由表就是这家提供方的网关目录，同一目标上两个资产会争同一批意图，所以别的资产在这个目标上答 <code>ASSET_ORIGIN_MISMATCH</code>。这是实现时对 ADR-0009 第 3 条的补充：方案把路由表挂在目标上，又按目标 × 资产建槽位，没有说一个目标上能否有两个资产。</p>
 <p><strong>路由表。</strong> <code>publication.gateway_route</code> 每行是操作、方法、意图（<code>intent_id</code>）、逻辑路径、<code>authz_profile</code> 和 <code>policy_bundle_ref</code>，抄自网关目录行。逻辑路径必须在 <code>/providers/{provider_id}/</code> 下。行号、操作、方法和意图不变，触发器拒绝改动；同一目标内意图唯一、操作加方法唯一。行不删除：网关没有撤回，路由一旦发出就收不回（§8 撤回不可用）。改配置时按意图对上原来的行，新行排在最后。</p>
-<p><strong>已知代次和暂停。</strong> <code>publication.gateway_state</code> 每个目标一行：已知代次、暂停原因和 worker 的租约。登记时代次由产品负责人按网关确认的值给出，新池为 0。暂停原因三种：<code>GENERATION_CONFLICT</code>（网关说代次不对）、<code>GENERATION_UNCERTAIN</code>（某条路由交给网关对账）、<code>IDENTITY_REJECTED</code>（网关不认 Fabric 的身份）。暂停的目标不接受激活、恢复和重提。产品负责人核实代次后执行恢复，写入代次并清除暂停；对账有了结果也会自动解除 <code>GENERATION_UNCERTAIN</code>（随 worker 的提交在下一版本实现）。</p>
-<p><strong>一次操作展开成若干条提交。</strong> 网关路由目标上的 <code>ACTIVATE</code>、<code>RESTORE</code> 和新增的 <code>RESUBMIT</code> 照常过槽位的比较交换、阻断和检查，另外要求路由表每一行都是 Release 的一个操作：<code>operationId</code> 和方法相同，路径等于逻辑路径或在它下面（<code>ROUTE_NOT_IN_RELEASE</code>）。Release 有、路由表没有的操作只出现在文档里。通过之后，同一事务里：</p>
+<p><strong>已知代次和暂停。</strong> <code>publication.gateway_state</code> 每个目标一行：已知代次、暂停原因和 worker 的租约。登记时代次由产品负责人按网关确认的值给出，新池为 0。暂停原因三种：<code>GENERATION_CONFLICT</code>（网关说代次不对）、<code>GENERATION_UNCERTAIN</code>（某条路由交给网关对账）、<code>IDENTITY_REJECTED</code>（网关不认 Fabric 的身份）。暂停的目标不接受激活、恢复、重提和重新下发（<code>REDELIVER</code>，0.44.0 起）。产品负责人核实代次后执行恢复，写入代次并清除暂停；对账有了结果也会自动解除 <code>GENERATION_UNCERTAIN</code>（随 worker 的提交在下一版本实现）。</p>
+<p><strong>一次操作展开成若干条提交。</strong> 网关路由目标上的 <code>ACTIVATE</code>、<code>RESTORE</code>、<code>RESUBMIT</code> 和 <code>REDELIVER</code>（0.44.0，<a href="../decisions/ADR-0011.md">ADR-0011</a>）照常过槽位的比较交换、阻断和检查，另外要求路由表每一行都是 Release 的一个操作：<code>operationId</code> 和方法相同，路径等于逻辑路径或在它下面（<code>ROUTE_NOT_IN_RELEASE</code>）。Release 有、路由表没有的操作只出现在文档里。通过之后，同一事务里：</p>
 <ol>
 <li>写槽位和操作记录；</li>
 <li>把这个槽位上还没送出过的条目（<code>PENDING</code> 且一次也没发过）记为 <code>UNSENT_SUPERSEDED</code>；</li>
 <li>每个要提交的路由行写一条 <code>publication.gateway_submission</code>，状态 <code>PENDING</code>，幂等键 <code>fabric-op:{operation_id}:{行号}</code>，带 Release 和它依据的检查。</li>
 </ol>
-<p><code>ACTIVATE</code> 提交所有行。<code>RESTORE</code> 和 <code>RESUBMIT</code> 只提交网关没读到以这个 Release 处于 <code>ACTIVE</code> 的行；一行都不用提交时答 <code>RELEASE_ALREADY_ACTIVE</code>。<code>RESUBMIT</code> 不动指针、槽位代次加一、要写理由，操作记录的 Release 就是指针上的那个（表约束 <code>operation_resubmit_keeps_release</code>）。门户目标不接受 <code>RESUBMIT</code>。<code>WITHDRAW</code> 在网关路由目标上答 <code>GATEWAY_WITHDRAW_UNAVAILABLE</code>。</p>
+<p><code>ACTIVATE</code> 和 <code>REDELIVER</code> 提交所有行。<code>RESTORE</code> 和 <code>RESUBMIT</code> 跳过已经以这个 Release 生效的行：这一行最近一次提交（按排队时间，不论状态）是这个 Release，网关状态为 <code>ACTIVE</code>，期望摘要与观测摘要都有且相同；其余的行都提交，一行都不用提交时答 <code>RELEASE_ALREADY_ACTIVE</code>。0.44.0 之前看的是网关是否读到过这一行以这个 Release 处于 <code>ACTIVE</code>。<code>RESUBMIT</code> 和 <code>REDELIVER</code> 不动指针、槽位代次加一、要写理由，操作记录的 Release 就是指针上的那个（表约束 <code>operation_resubmit_keeps_release</code>，迁移 <code>publication/004_redeliver</code> 起也管 <code>REDELIVER</code>）。门户目标不接受这两个操作。<code>WITHDRAW</code> 在网关路由目标上答 <code>GATEWAY_WITHDRAW_UNAVAILABLE</code>。</p>
 <p><strong>提交条目的状态。</strong> 状态是 Fabric 的词，不用网关的词：</p>
 <div aria-label="可左右滚动的领域模型与验收表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
@@ -1851,7 +1851,7 @@
 <li><code>NOT_PUBLISHED</code>：槽位没有指针。</li>
 </ul>
 <p>门户目标的 <code>ACTIVE</code> 只说明文档读得到，与路由无关。</p>
-<p><strong>访问阻断。</strong> 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 <code>UNSENT_SUPERSEDED</code>；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复或重提。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。</p>
+<p><strong>访问阻断。</strong> 阻断网关路由目标、其中的资产或某个 Release 时，同一事务里把被覆盖、还没送出过的条目记为 <code>UNSENT_SUPERSEDED</code>；已经送出的照常跟到底，阻断不停止网关上的流量。被阻断的 Release 在网关路由目标上不能激活、恢复、重提或重新下发。解除网关路由目标上的阻断不要求先撤回（没有隐藏过任何内容），须由安全评审人执行，0.43.0 起可以是建立人（CR-0004）。</p>
 <p><strong>权限。</strong> 新表应用角色的权限：<code>gateway_target</code>、<code>gateway_route</code>、<code>gateway_state</code>、<code>gateway_submission</code> 为 <code>SELECT</code>、<code>INSERT</code>、<code>UPDATE</code>；<code>gateway_readback</code> 为 <code>SELECT</code>、<code>INSERT</code>。没有 <code>DELETE</code>。</p>
 <h3 id="section-5-18">5.18 提交和回读（ADR-0009 第 6、7 条，0.41.0 之后的构建）</h3>
 <p>本节记录 0.41.0 之后的构建在 §5.17 的表上做什么，管理 API 契约不变。运行和配置见 <a href="../cmd/fabric-worker/README.md">fabric-worker 说明</a>，安全见 F05 §6.18。没有新的迁移。</p>

@@ -143,6 +143,67 @@ func TestAResubmissionKeepsThePointerAndRecordsItsRelease(t *testing.T) {
 	}
 }
 
+func TestARedeliveryKeepsThePointerAndRecordsItsRelease(t *testing.T) {
+	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	slot := Slot{ID: "s", ActiveReleaseID: "r1", Generation: 3}
+	change := Change{Action: Redeliver, ExpectedGeneration: 3, Reason: "the gateway was configured anew", IdempotencyKey: "anew"}
+	if err := change.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	op, err := slot.Operation(change, "op", Principal{"i", "p"}, at)
+	if err != nil || op.Action != Redeliver || op.ReleaseID != "r1" || op.PreviousReleaseID != "r1" || op.Generation != 4 {
+		t.Fatalf("redelivery %+v, %v", op, err)
+	}
+	if !op.Matches(change, Principal{"i", "p"}) {
+		t.Error("a retry of the redelivery is another request")
+	}
+	resubmission := change
+	resubmission.Action = Resubmit
+	if op.Matches(resubmission, Principal{"i", "p"}) {
+		t.Error("a resubmission under the key of a redelivery is the same request")
+	}
+	if _, err := (Slot{ID: "s", Generation: 2}).Operation(Change{Action: Redeliver, ExpectedGeneration: 2, Reason: "x", IdempotencyKey: "k"}, "op", Principal{}, at); !errors.Is(err, ErrNoActiveRelease) {
+		t.Errorf("a redelivery of nothing: %v", err)
+	}
+	for _, invalid := range []Change{
+		{Action: Redeliver, Reason: "x", ReleaseID: "r1", IdempotencyKey: "k"},
+		{Action: Redeliver, IdempotencyKey: "k"},
+	} {
+		if err := invalid.Validate(); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v", invalid, err)
+		}
+	}
+}
+
+func TestARouteIsInEffectByItsLatestSubmission(t *testing.T) {
+	read := func(change func(*Submission)) *Submission {
+		s := &Submission{ReleaseID: "r2", Status: SubmissionSubmitted, GatewayState: "ACTIVE", DesiredDigest: "d", ObservedDigest: "d"}
+		change(s)
+		return s
+	}
+	if !read(func(*Submission) {}).InEffect("r2") {
+		t.Error("a route read ACTIVE with what was written is not in effect")
+	}
+	for name, latest := range map[string]*Submission{
+		"never submitted": nil,
+		"another release": read(func(s *Submission) { s.ReleaseID = "r1" }),
+		"not handed over": read(func(s *Submission) {
+			s.Status, s.GatewayState, s.DesiredDigest, s.ObservedDigest = SubmissionPending, "", "", ""
+		}),
+		"refused": read(func(s *Submission) {
+			s.Status, s.GatewayState, s.DesiredDigest, s.ObservedDigest = SubmissionRejected, "", "", ""
+		}),
+		"given up":        read(func(s *Submission) { s.GatewayState = "FAILED" }),
+		"digests differ":  read(func(s *Submission) { s.ObservedDigest = "e" }),
+		"no digests":      read(func(s *Submission) { s.DesiredDigest, s.ObservedDigest = "", "" }),
+		"no observed one": read(func(s *Submission) { s.ObservedDigest = "" }),
+	} {
+		if latest.InEffect("r2") {
+			t.Errorf("%s: in effect", name)
+		}
+	}
+}
+
 func TestTheRoutesOfASlotAreSummedUpInFabricsWords(t *testing.T) {
 	slot := Slot{ID: "s", ActiveReleaseID: "r2", Generation: 2}
 	route := func(line int, latest *Submission, inEffect string) RouteView {

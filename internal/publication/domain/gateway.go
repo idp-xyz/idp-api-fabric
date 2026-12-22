@@ -26,6 +26,12 @@ const (
 // pointer (ADR-0009 §8).
 const Resubmit Action = "RESUBMIT"
 
+// Redeliver hands every route of the release a gateway route target points at
+// to the gateway again, also those in effect, so that the gateway generates
+// them anew where its configuration changed and the contract did not. It does
+// not move the pointer (ADR-0011 §5).
+const Redeliver Action = "REDELIVER"
+
 // The forms a gateway route target is held to are those the gateway holds a
 // route intent to (gateway internal/fabricpub/domain/envelope.go at 2d86c43),
 // so that the gateway refuses a submission for its catalog, never for its
@@ -316,6 +322,17 @@ func SubmissionKey(operationID string, line int) string {
 	return "fabric-op:" + operationID + ":" + strconv.Itoa(line)
 }
 
+// InEffect says that the route is in effect with the release, when s is the
+// latest submission of its line: the submission is of that release and the
+// gateway was read to hold it ACTIVE with what it was to write. That the line
+// was in effect before says nothing once it was submitted again, so only the
+// latest submission is asked (ADR-0011 §6). A line with no submission is not
+// in effect.
+func (s *Submission) InEffect(releaseID string) bool {
+	return s != nil && s.ReleaseID == releaseID && s.GatewayState == "ACTIVE" &&
+		s.DesiredDigest != "" && s.DesiredDigest == s.ObservedDigest
+}
+
 // RouteView is a line of the route table of a slot as it stands: the latest
 // submission of the line and the release the gateway last took the line to
 // ACTIVE with.
@@ -387,7 +404,7 @@ func Summarize(slot Slot, paused PauseReason, routes []RouteView) RouteSummary {
 			// back what it wrote; one of another release counts only when
 			// the gateway was read to hold the line with this release.
 			if latest.ReleaseID == slot.ActiveReleaseID {
-				if latest.GatewayState != "ACTIVE" || latest.DesiredDigest == "" || latest.DesiredDigest != latest.ObservedDigest {
+				if !latest.InEffect(slot.ActiveReleaseID) {
 					return RoutesNeedAttention
 				}
 			} else if !inEffect {

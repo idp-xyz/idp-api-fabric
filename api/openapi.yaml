@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.43.0
+  version: 0.44.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -2723,8 +2723,8 @@ paths:
         authority are configured. A withdrawal requires the publisher role
         alone. A completed retry returns the original operation. The API of
         an external provider is activated and restored on targets of the
-        internal audience only (409 ASSET_ORIGIN_MISMATCH). RESUBMIT is taken
-        by gateway route targets only and is 422 here.
+        internal audience only (409 ASSET_ORIGIN_MISMATCH). RESUBMIT and
+        REDELIVER are taken by gateway route targets only and are 422 here.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/PublicationTargetId'
@@ -3303,7 +3303,7 @@ paths:
           $ref: '#/components/responses/Problem'
     post:
       operationId: changeGatewayRouteSlot
-      summary: Activate, restore or resubmit the routes of a release on a gateway route target
+      summary: Activate, restore, resubmit or redeliver the routes of a release on a gateway route target
       description: >-
         A publisher of the external provider API names the generation read
         from the slot, as for changePublicationSlot, and the same checks
@@ -3314,11 +3314,16 @@ paths:
         routes are queued in the same transaction, one submission per line,
         for the worker to hand to the gateway under the idempotency key
         fabric-op:{operation_id}:{line}. ACTIVATE queues every route. RESTORE
-        returns to a release the slot served and queues the routes the
-        gateway was not read to hold ACTIVE with it; RESUBMIT does the same
-        for the release the slot points at, without moving the pointer, and
-        needs a reason. A route nothing is queued for is 409
-        RELEASE_ALREADY_ACTIVE. What the slot queued before and did not hand
+        returns to a release the slot served and queues the routes that are
+        not in effect with it; RESUBMIT does the same for the release the
+        slot points at, without moving the pointer, and needs a reason. A
+        route is in effect when its latest submission, whatever its status,
+        is of that release and was read ACTIVE with desired and observed
+        digests that are both given and equal. When every route is in effect
+        nothing is queued and the answer is 409 RELEASE_ALREADY_ACTIVE.
+        REDELIVER queues every route of the release the slot points at, also
+        those in effect, without moving the pointer; it names no release and
+        needs a reason. What the slot queued before and did not hand
         over is superseded. The gateway cannot withdraw a route, so WITHDRAW
         is 409 GATEWAY_WITHDRAW_UNAVAILABLE; a paused target takes nothing
         (409 GATEWAY_TARGET_PAUSED). Only the asset the target was registered
@@ -4004,10 +4009,11 @@ components:
           minimum: 1
     PublicationAction:
       description: >-
-        RESUBMIT is taken by gateway route targets only: it hands over again
-        the routes of the release a slot points at that did not take effect.
+        RESUBMIT and REDELIVER are taken by gateway route targets only. Both
+        hand over again routes of the release a slot points at: RESUBMIT
+        those that are not in effect, REDELIVER all of them.
       type: string
-      enum: [ACTIVATE, WITHDRAW, RESTORE, RESUBMIT]
+      enum: [ACTIVATE, WITHDRAW, RESTORE, RESUBMIT, REDELIVER]
     GatewayEnvironment:
       description: The environment of an egress pool, as the gateway names it
       type: string

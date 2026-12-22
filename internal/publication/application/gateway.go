@@ -256,12 +256,13 @@ func (s *Publication) GetGatewaySlot(ctx context.Context, request domain.Request
 	return result, s.refused(ctx, request, "publication.read", "PublicationSlot", err)
 }
 
-// ChangeGatewaySlot activates, restores or resubmits a release of the
-// external provider API on its gateway route target, as a publisher of the
+// ChangeGatewaySlot activates, restores, resubmits or redelivers a release of
+// the external provider API on its gateway route target, as a publisher of the
 // asset (AC-04). The pointer records Fabric's decision; the routes of the
 // release are queued for the worker to hand over, a submission per line of
-// the route table, in the same transaction. A restoration and a resubmission
-// queue the lines the gateway was not read to hold ACTIVE with the release.
+// the route table, in the same transaction. An activation and a redelivery
+// queue every line. A restoration and a resubmission queue the lines whose
+// latest submission is not in effect with the release.
 // What the slot queued before and did not hand over is superseded. The gateway
 // cannot withdraw a route, so the target is not withdrawn.
 func (s *Publication) ChangeGatewaySlot(ctx context.Context, request domain.Request, change domain.Change) (domain.Operation, error) {
@@ -381,13 +382,19 @@ func (s *Publication) admitToGateway(ctx context.Context, request domain.Request
 	if err := target.Configuration.CheckRoutes(release.Operations); err != nil {
 		return nil, err
 	}
-	active, err := s.deps.Gateway.ActiveRoutes(ctx, slot.ID)
-	if err != nil {
-		return nil, err
+	inEffect := map[int]bool{}
+	if op.Action == domain.Restore || op.Action == domain.Resubmit {
+		views, err := s.deps.Gateway.RouteViews(ctx, target, slot.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, view := range views {
+			inEffect[view.Route.Line] = view.Latest.InEffect(op.ReleaseID)
+		}
 	}
 	var queued []domain.Submission
 	for _, route := range target.Configuration.Routes {
-		if op.Action != domain.Activate && active[route.Line] == op.ReleaseID {
+		if inEffect[route.Line] {
 			continue
 		}
 		queued = append(queued, domain.Submission{

@@ -176,11 +176,14 @@ func TestRunUpgradesTheReviewBuildForPublication(t *testing.T) {
 	gatewayRoutes := []string{"publication/002_gateway_route_targets"}
 	// So did clearing a block one placed (0.43.0, CR-0004).
 	ownClearance := []string{"publication/003_clear_own_block"}
+	// And redelivering the routes of a release (0.44.0, ADR-0011).
+	redelivery := []string{"publication/004_redeliver"}
 	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool {
 		return slices.Contains(publicationSteps, step.ID) || slices.Contains(checkRelease, step.ID) ||
-			slices.Contains(gatewayRoutes, step.ID) || slices.Contains(ownClearance, step.ID)
+			slices.Contains(gatewayRoutes, step.ID) || slices.Contains(ownClearance, step.ID) ||
+			slices.Contains(redelivery, step.ID)
 	})
-	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes)+len(ownClearance) {
+	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes)+len(ownClearance)+len(redelivery) {
 		t.Fatal("the plan is missing a publication migration")
 	}
 	if err := migrate.Apply(t.Context(), conn, quiet, before); err != nil {

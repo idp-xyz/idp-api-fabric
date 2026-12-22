@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -315,10 +316,139 @@ func TestABlockOfAGatewayTargetCancelsWhatWasNotHandedOverAndHidesNothing(t *tes
 		t.Fatalf("the blocked slot: %v", blocked.body)
 	}
 	s.require(s.change(s.slot, "publisher", "RESUBMIT", 1, "", "again", "blocked"), http.StatusConflict, "PUBLICATION_BLOCKED")
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 1, "", "again", "blocked-redelivery"), http.StatusConflict, "PUBLICATION_BLOCKED")
 	cleared := s.call(http.MethodPost, blocks+"/"+block.id("access_block_id")+"/clearance", "checker", `{"reason":"incident 42 closed"}`)
 	s.require(cleared, http.StatusOK, "")
 	s.require(s.change(s.slot, "publisher", "RESUBMIT", 1, "", "after the incident", "after"), http.StatusOK, "")
 	if latest := s.submissions(); len(latest) != 5 || latest[3].line != 2 || latest[4].line != 3 {
 		t.Fatalf("after clearing: %+v", latest)
+	}
+}
+
+// end records how the worker ends the pending route of the line that did not
+// take effect: refused by the gateway, or taken and given up.
+func (s *gatewayFixture) end(line int, status, state string) {
+	s.t.Helper()
+	tag, err := s.owner.Exec(s.t.Context(), `UPDATE publication.gateway_submission SET status = $2, gateway_state = NULLIF($3, ''),
+    attempts = 1, body = '\x7b7d', body_digest = repeat('b', 64), expected_generation = 0, concluded_at = now()
+WHERE line = $1 AND status = 'PENDING'`, line, status, state)
+	if err != nil || tag.RowsAffected() != 1 {
+		s.t.Fatalf("end line %d: %d rows, %v", line, tag.RowsAffected(), err)
+	}
+}
+
+// queuedBy are the lines the operation queued, all of them pending under its
+// keys.
+func (s *gatewayFixture) queuedBy(operation string) []int {
+	s.t.Helper()
+	var lines []int
+	for _, q := range s.submissions() {
+		if q.key == fmt.Sprintf("fabric-op:%s:%d", operation, q.line) {
+			if q.release != s.release || q.check != s.check || q.status != "PENDING" {
+				s.t.Fatalf("queued %+v", q)
+			}
+			lines = append(lines, q.line)
+		}
+	}
+	return lines
+}
+
+// activated is a gateway slot with every route of the release in effect.
+func activatedGateway(t *testing.T) *gatewayFixture {
+	t.Helper()
+	s := gatewayFor(t)
+	s.require(s.change(s.slot, "publisher", "ACTIVATE", 0, s.release, "", "activate"), http.StatusOK, "")
+	s.takeEffect(1, 2, 3)
+	return s
+}
+
+func TestARedeliveryQueuesEveryRouteWithoutMovingThePointer(t *testing.T) {
+	s := activatedGateway(t)
+	s.require(s.change(s.slot, "publisher", "RESUBMIT", 1, "", "again", "nothing-left"), http.StatusConflict, "RELEASE_ALREADY_ACTIVE")
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 1, s.release, "anew", "release-named"), http.StatusUnprocessableEntity, "REQUEST_UNPROCESSABLE")
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 1, "", "", "no-reason"), http.StatusUnprocessableEntity, "REQUEST_UNPROCESSABLE")
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 0, "", "anew", "stale"), http.StatusPreconditionFailed, "PRECONDITION_FAILED")
+
+	redelivered := s.change(s.slot, "publisher", "REDELIVER", 1, "", "the gateway was configured anew", "redeliver")
+	s.require(redelivered, http.StatusOK, "")
+	if redelivered.body["action"] != "REDELIVER" || redelivered.body["release_id"] != s.release ||
+		redelivered.body["previous_release_id"] != s.release || redelivered.body["generation"] != float64(2) {
+		t.Fatalf("the redelivery: %v", redelivered.body)
+	}
+	op := redelivered.id("operation_id")
+	if lines := s.queuedBy(op); !slices.Equal(lines, []int{1, 2, 3}) || len(s.submissions()) != 6 {
+		t.Fatalf("queued the lines %v of %+v", lines, s.submissions())
+	}
+	again := s.change(s.slot, "publisher", "REDELIVER", 1, "", "the gateway was configured anew", "redeliver")
+	if again.status != http.StatusOK || again.id("operation_id") != op || len(s.submissions()) != 6 {
+		t.Fatalf("a retry: %d %v, %+v", again.status, again.body, s.submissions())
+	}
+	slot := s.call(http.MethodGet, s.slot, "author", "")
+	if slot.body["active_release_id"] != s.release || slot.body["route_summary"] != "IN_PROGRESS" {
+		t.Fatalf("the slot: %v", slot.body)
+	}
+	if got := s.on("publisher", "publication.redeliver", "AC-04", true); got != 1 {
+		t.Fatalf("%d audit records of the redelivery", got)
+	}
+	if got := s.announced("fabric.publication.slot.redelivered"); got != 1 {
+		t.Fatalf("%d events of the redelivery", got)
+	}
+
+	portal, _ := s.target2()
+	s.require(s.change(assetSlot(portal, s.asset), "publisher", "REDELIVER", 0, "", "anew", "portal"), http.StatusUnprocessableEntity, "REQUEST_UNPROCESSABLE")
+	if _, err := s.owner.Exec(t.Context(), `UPDATE publication.gateway_state SET pause = 'GENERATION_CONFLICT'`); err != nil {
+		t.Fatal(err)
+	}
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 2, "", "anew", "paused"), http.StatusConflict, "GATEWAY_TARGET_PAUSED")
+}
+
+// A route that was in effect with the release and was then delivered again
+// without taking effect is handed over again, and only it.
+func TestAResubmissionHandsOverTheRouteARedeliveryLeftBehind(t *testing.T) {
+	for name, failure := range map[string]struct{ status, state string }{
+		"refused":  {"REJECTED", ""},
+		"given up": {"SUBMITTED", "FAILED"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := activatedGateway(t)
+			s.require(s.change(s.slot, "publisher", "REDELIVER", 1, "", "anew", "redeliver"), http.StatusOK, "")
+			s.takeEffect(1, 3)
+			s.end(2, failure.status, failure.state)
+			slot := s.call(http.MethodGet, s.slot, "author", "")
+			if slot.body["route_summary"] != "NEEDS_ATTENTION" {
+				t.Fatalf("the slot: %v", slot.body)
+			}
+			again := s.change(s.slot, "publisher", "RESUBMIT", 2, "", "corrected", "resubmit")
+			s.require(again, http.StatusOK, "")
+			if lines := s.queuedBy(again.id("operation_id")); !slices.Equal(lines, []int{2}) || len(s.submissions()) != 7 {
+				t.Fatalf("queued the lines %v of %+v", lines, s.submissions())
+			}
+			s.takeEffect(2)
+			done := s.call(http.MethodGet, s.slot, "author", "")
+			if done.body["route_summary"] != "ALL_ACTIVE" {
+				t.Fatalf("every route in effect: %v", done.body)
+			}
+			s.require(s.change(s.slot, "publisher", "RESUBMIT", 3, "", "once more", "once-more"), http.StatusConflict, "RELEASE_ALREADY_ACTIVE")
+		})
+	}
+}
+
+// A resubmission supersedes what was not handed over, so it has to queue the
+// routes of a redelivery the worker did not send yet.
+func TestAResubmissionKeepsTheUnsentRoutesOfARedelivery(t *testing.T) {
+	s := activatedGateway(t)
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 1, "", "anew", "redeliver"), http.StatusOK, "")
+	s.takeEffect(1)
+	again := s.change(s.slot, "publisher", "RESUBMIT", 2, "", "again", "resubmit")
+	s.require(again, http.StatusOK, "")
+	if lines := s.queuedBy(again.id("operation_id")); !slices.Equal(lines, []int{2, 3}) {
+		t.Fatalf("queued the lines %v of %+v", lines, s.submissions())
+	}
+	statuses := map[string]int{}
+	for _, q := range s.submissions() {
+		statuses[q.status]++
+	}
+	if statuses["SUBMITTED"] != 4 || statuses["UNSENT_SUPERSEDED"] != 2 || statuses["PENDING"] != 2 {
+		t.Fatalf("after the resubmission: %v", statuses)
 	}
 }
