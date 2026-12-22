@@ -2028,7 +2028,126 @@
 <li><strong>缺理由。</strong> 回退和不兼容变更都答 409 <code>PUBLISH_REASON_REQUIRED</code>，<code>detail</code> 分别说明“这个去向提供过它、正在退回”或变更分类；任何去向都不改变。</li>
 <li><strong>动态。</strong> <code>kind</code> 为 <code>REVISION_IMPORTED</code>、<code>CHECK_COMPLETED</code>、<code>RELEASE_PREPARED</code>、<code>PUBLICATION_CHANGED</code>、<code>ROUTE_FAILED</code>。同一时刻按 <code>activity_id</code> 排序。<code>ROUTE_FAILED</code> 只在某条路由最近一次提交为 <code>REJECTED</code>、<code>STOPPED</code>，或网关状态为 <code>FAILED</code>、<code>REJECTED</code>、<code>CANCELED</code> 时出现，时间是这次提交结束的时间。</li>
 <li><strong>升级。</strong> 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。</li>
+<li><strong>页面走查后补的字段。</strong> 看板每项带 <code>workspace_name</code>（可选，工作区存在时一定给出）；资产概览的 <code>latest_check</code> 带 <code>summary</code>（必有，同 <code>CheckRun.summary</code>，旧版本服务端没有）；422 <code>CONTRACT_SOURCE_INVALID</code> 带 <code>source_fault</code>：<code>code</code> 必有，<code>file</code>、<code>line</code>（从 1 起）、<code>pointer</code>（超过 256 字节时省略）在已知时给出。<code>error_code</code>、状态和 <code>detail</code> 不变，导入规则不变。</li>
 </ul>
+<div aria-label="可左右滚动的 API 治理与测试表格" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th><code>source_fault.code</code></th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entrypoint_missing</code></td>
+<td>上传的文件里没有入口文件</td>
+</tr>
+<tr>
+<td><code>invalid_file_path</code></td>
+<td>路径不是安全字符组成、200 以内的 <code>.yaml</code>、<code>.yml</code>、<code>.json</code></td>
+</tr>
+<tr>
+<td><code>invalid_file_count</code></td>
+<td>没有文件，或超过 16 个</td>
+</tr>
+<tr>
+<td><code>duplicate_file_path</code></td>
+<td>两个文件同一路径</td>
+</tr>
+<tr>
+<td><code>bundle_too_large</code></td>
+<td>合计超过 40 KiB</td>
+</tr>
+<tr>
+<td><code>not_utf8</code></td>
+<td>文件不是 UTF-8</td>
+</tr>
+<tr>
+<td><code>invalid_json</code></td>
+<td><code>.json</code> 文件不是合法 JSON</td>
+</tr>
+<tr>
+<td><code>invalid_yaml</code></td>
+<td>不是可读的 YAML 或 JSON 文档（含空文件）</td>
+</tr>
+<tr>
+<td><code>multiple_documents</code></td>
+<td>一个文件里有多个文档</td>
+</tr>
+<tr>
+<td><code>nesting_too_deep</code></td>
+<td>嵌套超过 64 层</td>
+</tr>
+<tr>
+<td><code>too_many_nodes</code></td>
+<td>全部文件合计超过 8192 个节点</td>
+</tr>
+<tr>
+<td><code>yaml_alias</code></td>
+<td>用了 YAML 别名</td>
+</tr>
+<tr>
+<td><code>unsupported_yaml_tag</code></td>
+<td>用了 JSON 类型以外的 YAML 标签</td>
+</tr>
+<tr>
+<td><code>non_string_key</code></td>
+<td>键不是字符串，例如不加引号的 <code>200</code></td>
+</tr>
+<tr>
+<td><code>duplicate_key</code></td>
+<td>同一映射里键重复</td>
+</tr>
+<tr>
+<td><code>reference_base_unsupported</code></td>
+<td>用了 <code>$id</code>、<code>$anchor</code>、<code>$dynamicAnchor</code>、<code>$dynamicRef</code>、<code>$recursiveAnchor</code> 或 <code>$recursiveRef</code></td>
+</tr>
+<tr>
+<td><code>both_openapi_and_asyncapi</code></td>
+<td>入口同时声明了两种规范</td>
+</tr>
+<tr>
+<td><code>spec_version_missing</code></td>
+<td>入口没有字符串形式的 <code>openapi</code> 或 <code>asyncapi</code> 版本</td>
+</tr>
+<tr>
+<td><code>info_incomplete</code></td>
+<td><code>info.title</code> 或 <code>info.version</code> 缺失或不是非空字符串</td>
+</tr>
+<tr>
+<td><code>invalid_reference</code></td>
+<td><code>$ref</code> 不是非空字符串，或超过 1024 字节</td>
+</tr>
+<tr>
+<td><code>too_many_references</code></td>
+<td><code>$ref</code> 超过 512 个</td>
+</tr>
+<tr>
+<td><code>external_reference</code></td>
+<td><code>$ref</code> 指向包外</td>
+</tr>
+<tr>
+<td><code>reference_file_missing</code></td>
+<td><code>$ref</code> 指向的文件没有上传</td>
+</tr>
+<tr>
+<td><code>invalid_reference_pointer</code></td>
+<td><code>#</code> 之后不是 JSON Pointer</td>
+</tr>
+<tr>
+<td><code>reference_unresolved</code></td>
+<td>指针在目标文件里指不到东西</td>
+</tr>
+<tr>
+<td><code>reference_cycle</code></td>
+<td>引用成环</td>
+</tr>
+<tr>
+<td><code>reference_too_deep</code></td>
+<td>引用链超过 16 层</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="section-12">12. API Catalog 元数据、文档产物和发布加工</h2>
 <ul>
 <li><code>contracts/examples/catalog/cargopai-api-asset.catalog.json</code> 仅为<strong>设计样本</strong>：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。</li>

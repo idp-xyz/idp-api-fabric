@@ -41,6 +41,13 @@ type OverviewCheck struct {
 	ID          string
 	Status      CheckStatus
 	CompletedAt time.Time
+	Summary     CheckSummary
+}
+
+// CheckSummary counts the rules of a check by what was concluded of them, as
+// Policy & Review counts them.
+type CheckSummary struct {
+	Pass, Warn, Fail, Unknown, NotRun, Findings int
 }
 
 // OverviewRelease is the release of the asset that was prepared last,

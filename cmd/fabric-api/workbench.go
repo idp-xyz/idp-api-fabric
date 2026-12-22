@@ -107,10 +107,19 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 		releases[release.ID] = release
 	}
 
+	// The one thing the board tells beyond the single reads: a security role
+	// lists no workspace, and would see its assets under no name.
+	var workspaces map[governancedomain.WorkspaceID]string
+	if len(listed.Items) > 0 {
+		if workspaces, err = w.governance.WorkspaceNames(ctx, governancedomain.ProductID(product)); err != nil {
+			return none, err
+		}
+	}
+
 	page := httptransport.ReleaseBoardPage{Targets: board.Targets, Gateways: board.Gateways, Next: listed.Next}
 	for _, view := range listed.Items {
 		id := string(view.Asset.ID)
-		row := httptransport.BoardRow{View: view}
+		row := httptransport.BoardRow{View: view, WorkspaceName: workspaces[governancedomain.WorkspaceID(view.Asset.WorkspaceID)]}
 		// The sequence of a revision is for whoever reads the revisions.
 		revisions := view.Overview != nil
 		if readsReleases(string(view.Asset.WorkspaceID)) {

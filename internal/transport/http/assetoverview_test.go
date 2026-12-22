@@ -297,7 +297,11 @@ func everything() catalogdomain.Overview {
 		LatestRevision: &catalogdomain.OverviewRevision{
 			ID: revisionID, Sequence: 3, Status: "APPROVED", CreatedAt: createdAt.Add(10 * time.Minute),
 		},
-		LatestCheck: &catalogdomain.OverviewCheck{ID: checkRunID, Status: catalogdomain.CheckFail, CompletedAt: createdAt.Add(20 * time.Minute)},
+		LatestCheck: &catalogdomain.OverviewCheck{
+			ID: checkRunID, Status: catalogdomain.CheckFail, CompletedAt: createdAt.Add(20 * time.Minute),
+			// A different number in every count, so that two swapped show.
+			Summary: catalogdomain.CheckSummary{Pass: 1, Warn: 2, Fail: 3, Unknown: 4, NotRun: 5, Findings: 6},
+		},
 		LatestRelease: &catalogdomain.OverviewRelease{
 			ID: releaseID, RevisionID: earlierRevision, Version: "1.2.0", PreparedAt: createdAt.Add(30 * time.Minute),
 		},
@@ -308,7 +312,13 @@ func everything() catalogdomain.Overview {
 func everythingBody() map[string]any {
 	return map[string]any{
 		"latest_revision": map[string]any{"revision_id": revisionID, "revision_sequence": float64(3), "status": "APPROVED", "created_at": stamp(10)},
-		"latest_check":    map[string]any{"check_run_id": checkRunID, "status": "FAIL", "completed_at": stamp(20)},
+		"latest_check": map[string]any{
+			"check_run_id": checkRunID, "status": "FAIL", "completed_at": stamp(20),
+			"summary": map[string]any{
+				"pass": float64(1), "warn": float64(2), "fail": float64(3), "unknown": float64(4), "not_run": float64(5),
+				"finding_count": float64(6),
+			},
+		},
 		"latest_release": map[string]any{
 			"release_id": releaseID, "revision_id": earlierRevision, "version": "1.2.0", "prepared_at": stamp(30),
 		},

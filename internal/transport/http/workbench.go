@@ -38,10 +38,12 @@ type ReleaseBoardPage struct {
 // BoardRow is an asset of the board. Releases and Placements are nil for a
 // caller that does not read them.
 type BoardRow struct {
-	View         catalog.AssetView
-	Releases     []registryports.ReleaseSummary
-	ReleaseCount int
-	Placements   []BoardSlot
+	View catalog.AssetView
+	// WorkspaceName is the display name of the workspace of the asset.
+	WorkspaceName string
+	Releases      []registryports.ReleaseSummary
+	ReleaseCount  int
+	Placements    []BoardSlot
 }
 
 // BoardSlot is a placement with the release it points at, nil where there is
@@ -144,6 +146,9 @@ func showBoard(page ReleaseBoardPage) (ReleaseBoard, error) {
 			return ReleaseBoard{}, err
 		}
 		item := BoardAsset{Asset: asset}
+		if row.WorkspaceName != "" {
+			item.WorkspaceName = &row.WorkspaceName
+		}
 		if row.Releases != nil {
 			releases := make([]BoardRelease, 0, len(row.Releases))
 			for _, release := range row.Releases {

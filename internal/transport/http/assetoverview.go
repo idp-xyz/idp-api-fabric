@@ -42,7 +42,11 @@ func overviewOf(overview domain.Overview) (AssetOverview, error) {
 		if !status.Valid() {
 			return AssetOverview{}, errors.New("the status of the latest check is absent from the contract")
 		}
-		shown.LatestCheck = &OverviewCheck{CheckRunID: check.ID, Status: status, CompletedAt: check.CompletedAt}
+		summary := check.Summary
+		shown.LatestCheck = &OverviewCheck{CheckRunID: check.ID, Status: status, CompletedAt: check.CompletedAt, Summary: CheckRunSummary{
+			Pass: summary.Pass, Warn: summary.Warn, Fail: summary.Fail, Unknown: summary.Unknown,
+			NotRun: summary.NotRun, FindingCount: summary.Findings,
+		}}
 	}
 	if release := overview.LatestRelease; release != nil {
 		shown.LatestRelease = &OverviewRelease{

@@ -951,6 +951,99 @@ func (e ReviewStatus) Valid() bool {
 	}
 }
 
+// Defines values for SourceFaultCode.
+const (
+	SourceFaultCodeBothOpenapiAndAsyncapi   SourceFaultCode = "both_openapi_and_asyncapi"
+	SourceFaultCodeBundleTooLarge           SourceFaultCode = "bundle_too_large"
+	SourceFaultCodeDuplicateFilePath        SourceFaultCode = "duplicate_file_path"
+	SourceFaultCodeDuplicateKey             SourceFaultCode = "duplicate_key"
+	SourceFaultCodeEntrypointMissing        SourceFaultCode = "entrypoint_missing"
+	SourceFaultCodeExternalReference        SourceFaultCode = "external_reference"
+	SourceFaultCodeInfoIncomplete           SourceFaultCode = "info_incomplete"
+	SourceFaultCodeInvalidFileCount         SourceFaultCode = "invalid_file_count"
+	SourceFaultCodeInvalidFilePath          SourceFaultCode = "invalid_file_path"
+	SourceFaultCodeInvalidJSON              SourceFaultCode = "invalid_json"
+	SourceFaultCodeInvalidReference         SourceFaultCode = "invalid_reference"
+	SourceFaultCodeInvalidReferencePointer  SourceFaultCode = "invalid_reference_pointer"
+	SourceFaultCodeInvalidYaml              SourceFaultCode = "invalid_yaml"
+	SourceFaultCodeMultipleDocuments        SourceFaultCode = "multiple_documents"
+	SourceFaultCodeNestingTooDeep           SourceFaultCode = "nesting_too_deep"
+	SourceFaultCodeNonStringKey             SourceFaultCode = "non_string_key"
+	SourceFaultCodeNotUTF8                  SourceFaultCode = "not_utf8"
+	SourceFaultCodeReferenceBaseUnsupported SourceFaultCode = "reference_base_unsupported"
+	SourceFaultCodeReferenceCycle           SourceFaultCode = "reference_cycle"
+	SourceFaultCodeReferenceFileMissing     SourceFaultCode = "reference_file_missing"
+	SourceFaultCodeReferenceTooDeep         SourceFaultCode = "reference_too_deep"
+	SourceFaultCodeReferenceUnresolved      SourceFaultCode = "reference_unresolved"
+	SourceFaultCodeSpecVersionMissing       SourceFaultCode = "spec_version_missing"
+	SourceFaultCodeTooManyNodes             SourceFaultCode = "too_many_nodes"
+	SourceFaultCodeTooManyReferences        SourceFaultCode = "too_many_references"
+	SourceFaultCodeUnsupportedYamlTag       SourceFaultCode = "unsupported_yaml_tag"
+	SourceFaultCodeYamlAlias                SourceFaultCode = "yaml_alias"
+)
+
+// Valid indicates whether the value is a known member of the SourceFaultCode enum.
+func (e SourceFaultCode) Valid() bool {
+	switch e {
+	case SourceFaultCodeBothOpenapiAndAsyncapi:
+		return true
+	case SourceFaultCodeBundleTooLarge:
+		return true
+	case SourceFaultCodeDuplicateFilePath:
+		return true
+	case SourceFaultCodeDuplicateKey:
+		return true
+	case SourceFaultCodeEntrypointMissing:
+		return true
+	case SourceFaultCodeExternalReference:
+		return true
+	case SourceFaultCodeInfoIncomplete:
+		return true
+	case SourceFaultCodeInvalidFileCount:
+		return true
+	case SourceFaultCodeInvalidFilePath:
+		return true
+	case SourceFaultCodeInvalidJSON:
+		return true
+	case SourceFaultCodeInvalidReference:
+		return true
+	case SourceFaultCodeInvalidReferencePointer:
+		return true
+	case SourceFaultCodeInvalidYaml:
+		return true
+	case SourceFaultCodeMultipleDocuments:
+		return true
+	case SourceFaultCodeNestingTooDeep:
+		return true
+	case SourceFaultCodeNonStringKey:
+		return true
+	case SourceFaultCodeNotUTF8:
+		return true
+	case SourceFaultCodeReferenceBaseUnsupported:
+		return true
+	case SourceFaultCodeReferenceCycle:
+		return true
+	case SourceFaultCodeReferenceFileMissing:
+		return true
+	case SourceFaultCodeReferenceTooDeep:
+		return true
+	case SourceFaultCodeReferenceUnresolved:
+		return true
+	case SourceFaultCodeSpecVersionMissing:
+		return true
+	case SourceFaultCodeTooManyNodes:
+		return true
+	case SourceFaultCodeTooManyReferences:
+		return true
+	case SourceFaultCodeUnsupportedYamlTag:
+		return true
+	case SourceFaultCodeYamlAlias:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkspaceStatus.
 const (
 	WorkspaceStatusACTIVE WorkspaceStatus = "ACTIVE"
@@ -1262,6 +1355,9 @@ type BoardAsset struct {
 
 	// Releases The five releases prepared last, newest first
 	Releases *[]BoardRelease `json:"releases,omitempty"`
+
+	// WorkspaceName The display name of the workspace of the asset, for every caller who is given the item, also one who may not list workspaces
+	WorkspaceName *string `json:"workspace_name,omitempty"`
 }
 
 // BoardDestination audience and portal_key are of a portal target; gateway_pool, gateway_key, api_asset_id and paused of a gateway route target.
@@ -2052,6 +2148,9 @@ type OverviewCheck struct {
 
 	// Status The worst result of the rules the check is responsible for, in the order FAIL, UNKNOWN, WARN, PASS. A NOT_RUN rule makes the run UNKNOWN unless it is enforced outside the check.
 	Status CheckRunStatus `json:"status"`
+
+	// Summary The summary of the check, as CheckRun.summary counts it
+	Summary CheckRunSummary `json:"summary"`
 }
 
 // OverviewRelease The release of an asset that was prepared last, as listContractReleases lists it, whichever revision it was prepared from
@@ -2095,8 +2194,11 @@ type Problem struct {
 	Detail     *string `json:"detail,omitempty"`
 	ErrorCode  string  `json:"error_code"`
 	Instance   *string `json:"instance,omitempty"`
-	Status     int     `json:"status"`
-	Title      string  `json:"title"`
+
+	// SourceFault With CONTRACT_SOURCE_INVALID, which requirement of an import the bundle breaks and where
+	SourceFault *SourceFault `json:"source_fault,omitempty"`
+	Status      int          `json:"status"`
+	Title       string       `json:"title"`
 
 	// TraceID Ties the problem to the log lines and the audit record of the request
 	TraceID *string `json:"trace_id,omitempty"`
@@ -2617,6 +2719,24 @@ type RevisionCompatibility struct {
 	Tool           CheckRunTool                `json:"tool"`
 	Truncated      bool                        `json:"truncated"`
 }
+
+// SourceFault One requirement of an import that a bundle breaks: the first one found. It carries nothing of a file but the keys a pointer is made of.
+type SourceFault struct {
+	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+	Code SourceFaultCode `json:"code"`
+
+	// File The path of the file in the uploaded bundle
+	File *string `json:"file,omitempty"`
+
+	// Line The line of the file, counting from 1
+	Line *int `json:"line,omitempty"`
+
+	// Pointer A JSON Pointer into the file, absent where it would be longer than 256 bytes
+	Pointer *string `json:"pointer,omitempty"`
+}
+
+// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+type SourceFaultCode string
 
 // Workspace defines model for Workspace.
 type Workspace struct {

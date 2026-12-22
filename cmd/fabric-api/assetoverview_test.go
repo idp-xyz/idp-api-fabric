@@ -181,6 +181,7 @@ func (c *climb) want() map[string]any {
 	if c.check != nil {
 		want["latest_check"] = map[string]any{
 			"check_run_id": c.check["check_run_id"], "status": c.check["status"], "completed_at": c.check["completed_at"],
+			"summary": c.check["summary"],
 		}
 	}
 	if c.release != nil {
@@ -291,6 +292,7 @@ func (c *climb) separately() map[string]any {
 		if latest != nil {
 			standing["latest_check"] = map[string]any{
 				"check_run_id": latest["check_run_id"], "status": latest["status"], "completed_at": latest["completed_at"],
+				"summary": latest["summary"],
 			}
 		}
 	}
