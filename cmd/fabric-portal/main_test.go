@@ -529,3 +529,33 @@ func TestPortalForwardsAPublishWithTheRetryKey(t *testing.T) {
 		t.Fatalf("POST %s returned %d", publish, got.Code)
 	}
 }
+
+func TestPortalForwardsTheReleaseBoardAndAPublishOfARelease(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"received": r.Method + " " + r.URL.RequestURI() + " " + r.Header.Get("Idempotency-Key")})
+	}))
+	defer upstream.Close()
+	handler, err := newPortal(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ method, path, key string }{
+		{http.MethodGet, "/v1/products/p/release-board?page_size=100", ""},
+		{http.MethodGet, "/v1/products/p/activity", ""},
+		{http.MethodPost, "/v1/products/p/assets/a/releases/r/publish", "release-retry"},
+	} {
+		req := httptest.NewRequest(c.method, "/api"+c.path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		if c.key != "" {
+			req.Header.Set("Idempotency-Key", c.key)
+		}
+		got := httptest.NewRecorder()
+		handler.ServeHTTP(got, req)
+		var result map[string]string
+		if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &result) != nil || result["received"] != c.method+" "+c.path+" "+c.key {
+			t.Errorf("%s %s returned %d %q", c.method, c.path, got.Code, got.Body.String())
+		}
+	}
+}

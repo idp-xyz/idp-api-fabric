@@ -1,0 +1,603 @@
+// Publishing from the panel: what would change and where it would go, then
+// the run, route by route. The panel only shows a run; closing it leaves the
+// run going (publish-run.js). A batch is one run after another.
+import {
+  batchKinds, batchPlan, destinationName, inSandbox, isOlder, maxDestinations, placementOf,
+  planDestinations, servedRelease, suggestFor, versionOf,
+} from "./board-model.js";
+import { blockers, ruleEntry, ruleText } from "./checks.js";
+import { pooled } from "./pool.js";
+import { publishBody, versionCheck } from "./publish.js";
+import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
+import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment } from "./workbench.js";
+
+export function planPanels(context, find) {
+  const runKey = run => "run:" + run.assetID + ":" + run.targets.join(",");
+  const running = assetID => dest => Boolean(context.runs.at(assetID, dest.target_id)?.busy());
+  let batch;
+
+  // --- sending ---------------------------------------------------------------
+
+  function gatewaysOf(row, dests, revisionID) {
+    const names = operationNames(row.ps.product.product_id, row.item.asset.api_asset_id, revisionID);
+    return dests.filter(dest => dest.kind === "GATEWAY_ROUTE").map(dest => ({
+      target_id: dest.target_id, name: destinationName(dest, row.destinations), names,
+      routes: placementOf(row.item, dest)?.routes || [],
+      path: "/v1/products/" + segment(row.ps.product.product_id) + "/gateway-route-targets/" + segment(dest.target_id) +
+        "/assets/" + segment(row.item.asset.api_asset_id),
+    }));
+  }
+
+  // send starts the publication of one asset to the destinations chosen: a
+  // draft through publishContract, a version through publishRelease.
+  function send(row, held, dests, { version, reason = "", waivers = [], releases = [], revisionID }) {
+    const productID = row.ps.product.product_id;
+    const assetID = row.item.asset.api_asset_id;
+    const destinations = dests.map(dest => ({ kind: dest.kind, targetID: dest.target_id, generation: placementOf(row.item, dest).generation }));
+    const served = dests.map(dest => ({ dest, releaseID: servedRelease(placementOf(row.item, dest)) }))
+      .find(item => item.releaseID && item.releaseID !== held.releaseID);
+    const path = held.draft ? assetPath(productID, assetID) + "/publish"
+      : assetPath(productID, assetID) + "/releases/" + segment(held.releaseID) + "/publish";
+    const data = held.draft ? publishBody({ revisionID, version, reason, waivers, destinations }) : {
+      ...reason.trim() ? { reason: reason.trim() } : {},
+      destinations: destinations.map(item => ({ kind: item.kind, target_id: item.targetID, expected_generation: item.generation })),
+    };
+    const known = new Map(releases.map(item => [item.release_id, item.version]));
+    return context.runs.publish({
+      productID, assetID, name: row.item.asset.display_name, path, data, version,
+      versionOf: id => known.get(id) || versionOf(row.item, id), releaseID: held.releaseID,
+      targets: dests.map(dest => dest.target_id), gateways: gatewaysOf(row, dests, revisionID),
+      portal: dests.some(dest => dest.kind === "PORTAL"), checks: Boolean(held.draft),
+      where: dests.map(dest => destinationName(dest, row.destinations)).join("和"),
+      undo: served && { dest: served.dest, releaseID: served.releaseID, version: known.get(served.releaseID) || versionOf(row.item, served.releaseID) },
+    });
+  }
+
+  // --- the plan --------------------------------------------------------------
+
+  async function openPlan(productID, assetID, held, aimed, { note = "", values = {} } = {}) {
+    let row = find(productID, assetID);
+    if (!row) return;
+    const name = destinationName(aimed, row.destinations);
+    const handle = context.openPanel({ title: "发布到" + name, subtitle: row.item.asset.display_name, key: "plan:" + assetID });
+    const { signal } = handle;
+    const wait = loading("正在读取现在的发布情况…");
+    wait.setAttribute("role", "status");
+    handle.body.append(wait);
+    let releases;
+    let revision;
+    let check;
+    try {
+      await context.board.refresh(productID);
+      const state = context.board.product(productID);
+      if (state?.status === "error") throw new Error(state.error);
+      row = find(productID, assetID);
+      if (!row) throw new Error("这个 API 已经不在发布板上了。");
+      releases = await readReleases(productID, assetID, signal);
+      if (held.draft) {
+        const path = revisionPath(productID, assetID, held.draft);
+        revision = await api(path, { signal });
+        // What the latest check of the draft found, where it can be read.
+        const runs = await list(path + "/check-runs", signal).catch(() => []);
+        const latest = runs.toSorted((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at))[0];
+        if (latest) check = await api(path + "/check-runs/" + segment(latest.check_run_id), { signal }).catch(() => null);
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      const again = button("再读一次", "", "refresh");
+      again.onclick = () => openPlan(productID, assetID, held, aimed, { note, values });
+      handle.body.replaceChildren(node("p", "没有读到发布需要的内容。" + error.message, "notice error"), again);
+      return;
+    }
+    if (signal.aborted) return;
+    const { item, destinations } = row;
+    const release = releases.find(entry => entry.release_id === held.releaseID);
+    if (!held.draft && !release) {
+      handle.body.replaceChildren(node("p", "这个版本读不到了，请刷新发布板。", "notice error"));
+      return;
+    }
+    const revisionID = held.draft || release.revision_id;
+    const placement = placementOf(item, aimed);
+    const served = servedRelease(placement);
+    const back = !held.draft && Boolean(served) && isOlder({ ...item, releases }, held.releaseID, placement);
+    const from = served ? placement.revision_id || releases.find(entry => entry.release_id === served)?.revision_id : "";
+    const comparison = !from ? null : from === revisionID ? Promise.resolve(null) : compareRevisions(productID, assetID, from, revisionID, signal);
+    comparison?.catch(() => {});
+
+    const form = node("form", "", "plan");
+    form.noValidate = true;
+    handle.setTitle((back ? "退回到" : "发布到") + name);
+
+    // Now and after.
+    const move = node("div", "", "move");
+    const now = node("div");
+    now.append(node("p", "现在"), node("span", served ? versionOf({ ...item, releases }, served, placement) : "还没有版本", "mono"));
+    const after = node("div");
+    after.append(node("p", held.draft ? "新版本" : "之后"));
+    const versionInput = node("input");
+    const versionNote = node("small", "", "field-note");
+    let suggested = "";
+    if (held.draft) {
+      versionInput.id = "plan-version";
+      versionInput.className = "mono";
+      versionInput.maxLength = 64;
+      versionInput.autocomplete = "off";
+      versionInput.spellcheck = false;
+      versionInput.value = values.version || "";
+      versionInput.setAttribute("aria-label", "版本号");
+      versionNote.id = "plan-version-note";
+      versionInput.setAttribute("aria-describedby", versionNote.id);
+      after.append(versionInput);
+    } else after.append(node("strong", release.version, "mono"));
+    move.append(now, icon("right"), after);
+    if (note) {
+      const said = node("p", note, "notice");
+      said.setAttribute("role", "status");
+      form.append(said);
+    }
+    form.append(move);
+    if (held.draft) form.append(versionNote);
+
+    // What the latest check of the draft found.
+    if (check) {
+      const { waivable, unwaivable } = blockers(check);
+      const open = [...unwaivable, ...waivable];
+      if (open.length) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "上次检查没有通过的规则"));
+        const names = node("ul");
+        names.append(...open.map(rule => node("li", ruleText(rule).name)));
+        warn.append(names, node("p", unwaivable.length
+          ? "有不能豁免的规则，发布会被拒绝，需要改契约后重新导入。"
+          : "发布时会重新检查；仍然不通过的，可以逐条写明为什么放行。"));
+        form.append(warn);
+      } else form.append(node("p", "上次检查通过。发布时会按现行规则再检查一次。", "mut"));
+    } else if (held.draft) form.append(node("p", "发布时先检查契约，没通过就停下，什么都不改。", "mut"));
+
+    form.append(changesSection(comparison, { back }));
+
+    // Where.
+    const choices = planDestinations({ ...item, releases }, destinations, held, aimed, running(assetID));
+    const where = node("fieldset", "", "sec");
+    where.append(node("legend", "发到哪里"));
+    const boxes = choices.map(choice => {
+      const label = node("label", "", "check-row");
+      const input = node("input");
+      input.type = "checkbox";
+      input.checked = values.targets ? values.targets.includes(choice.dest.target_id) && !choice.disabled : choice.checked;
+      input.disabled = choice.disabled;
+      const text = node("span", destinationName(choice.dest, destinations));
+      text.append(node("small", choice.why || (choice.served ? "现在是 " + versionOf({ ...item, releases }, choice.served, choice.placement) : "还没有版本")));
+      label.append(input, text);
+      where.append(label);
+      return { ...choice, input };
+    });
+    const whereError = node("p", "", "field-error");
+    whereError.id = "plan-where-error";
+    where.append(whereError);
+    form.append(where);
+
+    const caution = node("div");
+    const reason = node("input");
+    reason.id = "plan-reason";
+    reason.maxLength = 500;
+    reason.autocomplete = "off";
+    reason.value = values.reason || "";
+    reason.placeholder = back ? "例如：新版本有问题" : "例如：新增查询包裹接口";
+    form.append(caution, field("说明（选填，会写进发布记录）", reason, reason.id));
+
+    const submit = node("button", "", "go wide");
+    submit.type = "submit";
+    handle.foot.append(submit);
+    form.id = "plan-form";
+    submit.setAttribute("form", form.id);
+
+    const selected = () => boxes.filter(box => box.input.checked).map(box => box.dest);
+
+    function showVersion(forced = "") {
+      if (!held.draft) return;
+      const value = versionInput.value.trim();
+      const result = versionCheck(value, releases, revisionID, suggested);
+      const error = forced || (value ? result.error : "");
+      versionNote.textContent = error || result.note || "版本号，例如 1.0.0。";
+      versionNote.classList.toggle("field-error", Boolean(error));
+      versionInput.setAttribute("aria-invalid", String(Boolean(error)));
+    }
+
+    function refresh() {
+      const to = selected();
+      for (const box of boxes) box.input.disabled = box.disabled || !box.input.checked && to.length >= maxDestinations;
+      const production = to.some(dest => dest.environment === "production");
+      const untried = held.draft || !inSandbox({ ...item, releases }, destinations, held.releaseID);
+      const warnings = [];
+      if (production && !back && untried) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "这个版本没有在沙箱生效过"), node("p", "可以直接发到生产，但没人在沙箱试过它。"));
+        warnings.push(warn);
+      }
+      const hasGateway = choices.some(choice => choice.dest.kind === "GATEWAY_ROUTE" && !choice.disabled);
+      if (to.length && hasGateway && !to.some(dest => dest.kind === "GATEWAY_ROUTE")) {
+        warnings.push(node("p", "没有选网关，请求不会有变化。", "notice"));
+      }
+      if (to.some(dest => dest.kind === "GATEWAY_ROUTE" && servedRelease(placementOf(item, dest)))) {
+        warnings.push(node("p", "某条路由没有更新成功时，它继续用现在的内容。", "mut"));
+      }
+      caution.replaceChildren(...warnings);
+      const shown = held.draft ? versionInput.value.trim() : release.version;
+      submit.textContent = to.length ? (back ? "退回到 " : "发布 ") + shown : "先选择发到哪里";
+      submit.disabled = !to.length;
+      if (to.length) whereError.textContent = "";
+    }
+
+    for (const box of boxes) box.input.onchange = refresh;
+    versionInput.oninput = () => {
+      showVersion();
+      refresh();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const to = selected();
+      if (!to.length) return;
+      const version = held.draft ? versionInput.value.trim() : release.version;
+      if (held.draft) {
+        const result = versionCheck(version, releases, revisionID, suggested);
+        if (result.error) {
+          showVersion(result.error);
+          versionInput.focus();
+          return;
+        }
+      }
+      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id) };
+      const run = send(row, held, to, { ...chosen, releases, revisionID });
+      run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
+      openRun(run);
+    };
+    handle.body.replaceChildren(form);
+    refresh();
+
+    if (held.draft) {
+      // The suggestion follows how the contract compares; a version typed
+      // meanwhile stays.
+      const suggest = result => {
+        if (signal.aborted) return;
+        suggested = suggestFor(releases, result);
+        if (!versionInput.value) versionInput.value = suggested;
+        showVersion();
+        refresh();
+      };
+      if (comparison) comparison.then(suggest, () => suggest(null));
+      else suggest(null);
+    }
+  }
+
+  // --- the run ---------------------------------------------------------------
+
+  const titles = { done: "发布完成", failed: "有路由没生效", unknown: "结果未确认", refused: "没有发布", stale: "内容已经变了" };
+
+  function openRun(run, { back } = {}) {
+    const handle = context.openPanel({
+      title: titles[run.state] || "正在发布", subtitle: run.name + (run.where ? "，" + run.where : ""), key: runKey(run),
+      onClose: () => {
+        leave();
+        if (["refused", "stale"].includes(run.state)) run.stop();
+      },
+    });
+    const banner = node("div", "", "banner");
+    banner.setAttribute("role", "status");
+    const headline = node("strong");
+    const words = node("p");
+    banner.append(headline, words);
+    const steps = node("ol", "", "steps");
+    const after = node("div", "", "after");
+    handle.body.append(banner, steps, after);
+    const opened = new Set();
+    let shownState = "";
+
+    function step(entry) {
+      const item = node("li");
+      item.dataset.state = entry.state;
+      const mark = node("span", "", "step-mark");
+      mark.setAttribute("aria-hidden", "true");
+      if (entry.state !== "running") mark.append(icon({ done: "done", failed: "alert", skipped: "close" }[entry.state] || "pending"));
+      const text = node("div");
+      text.append(node("span", entry.title, "step-title"));
+      if (entry.sub) {
+        const line = node("span", "", "step-sub");
+        if (entry.method) line.append(methodTag(entry.method));
+        line.append(node("code", entry.sub));
+        text.append(line);
+      }
+      if (entry.reason) text.append(node("span", entry.reason, "step-reason"));
+      if (entry.said) {
+        const detail = node("details");
+        detail.open = opened.has(entry.id);
+        detail.ontoggle = () => detail.open ? opened.add(entry.id) : opened.delete(entry.id);
+        detail.append(node("summary", "技术详情"), node("p", "网关返回：" + entry.said));
+        text.append(detail);
+      }
+      item.append(mark, text, node("span", entry.label, "step-state"));
+      return item;
+    }
+
+    function actions() {
+      const items = [];
+      const add = (label, className, act, key) => {
+        const control = button(label, className);
+        control.dataset.f = "run-" + key;
+        control.onclick = act;
+        items.push(control);
+      };
+      const done = () => add("完成", "go wide", () => handle.close(), "done");
+      if (run.busy()) add("先去做别的", "wide", () => handle.close(), "later");
+      else if (run.state === "unknown") {
+        add("查看结果", "go wide", () => run.again(), "again");
+        add("关闭", "", () => handle.close(), "close");
+      } else if (run.state === "failed") {
+        if (run.retryable) add("重试这 " + run.retryable + " 条", "go wide", () => context.runs.retry(run), "retry");
+        if (run.halted) add("刷新状态", "wide", () => context.runs.watch(run), "reread");
+        add("完成", "", () => handle.close(), "done");
+      } else if (run.state === "refused" || run.state === "stale") {
+        const plan = run.plan;
+        if (plan) {
+          add("返回修改", "go wide", () => {
+            run.stop();
+            openPlan(plan.productID, plan.assetID, plan.held, plan.aimed, {
+              note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。" : "",
+              values: plan.values,
+            });
+          }, "back");
+        }
+        add("关闭", "", () => handle.close(), "close");
+      } else done();
+      if (back) add("回到批量", "", back, "batch");
+      return items;
+    }
+
+    function draw() {
+      const focused = handle.body.contains(document.activeElement) || handle.foot.contains(document.activeElement)
+        ? document.activeElement.dataset.f : null;
+      handle.setTitle(titles[run.state] || (run.label ? "正在" + run.label : "正在发布"));
+      if (run.label && run.state === "done") handle.setTitle(run.label + "完成");
+      banner.dataset.state = run.state;
+      if (headline.textContent !== run.title) headline.textContent = run.title;
+      if (words.textContent !== run.text) words.textContent = run.text;
+      words.hidden = !run.text;
+      steps.replaceChildren(...run.steps.map(step));
+      handle.foot.replaceChildren(...actions());
+      if (focused !== null) {
+        const again = handle.foot.querySelector("[data-f=\"" + focused + "\"]") || handle.foot.querySelector("button");
+        again?.focus({ preventScroll: true });
+      }
+      if (shownState !== run.state) {
+        shownState = run.state;
+        if (run.state === "refused") showRefusal();
+        else after.replaceChildren();
+      }
+    }
+
+    async function showRefusal() {
+      const detail = node("details", "", "technical");
+      detail.append(node("summary", "技术详情"), node("p", run.refusal.message || ""));
+      after.replaceChildren(detail);
+      const plan = run.plan;
+      if (!run.refusal.stopped || !run.refusal.checkRunID || !plan) return;
+      const wait = loading("正在读取检查结果…");
+      after.prepend(wait);
+      let check;
+      try {
+        check = await api(revisionPath(plan.productID, plan.assetID, plan.revisionID) + "/check-runs/" + segment(run.refusal.checkRunID),
+          { signal: handle.signal });
+      } catch (failure) {
+        if (!handle.signal.aborted) wait.replaceWith(node("p", "没有读到检查结果。" + failure.message, "notice error"));
+        return;
+      }
+      if (handle.signal.aborted) return;
+      const waiver = waiverForm(run, check);
+      wait.replaceWith(waiver);
+      // The waiver's own button is then the thing to do.
+      if (waiver.querySelector("input, textarea")) handle.foot.querySelector('[data-f="run-back"]')?.classList.remove("go");
+    }
+
+    const leave = run.subscribe(draw);
+    handle.signal.addEventListener("abort", leave, { once: true });
+    draw();
+  }
+
+  // waiverForm lists what stopped a publication; where every such rule can be
+  // waived, it takes a reason for each and publishes again.
+  function waiverForm(run, check) {
+    const plan = run.plan;
+    const { waivable, unwaivable } = blockers(check);
+    const names = operationNames(plan.productID, plan.assetID, plan.revisionID);
+    const known = Promise.resolve({ get: key => names.get(key)?.summary });
+    const form = node("form", "", "blockers");
+    form.noValidate = true;
+    const rules = node("ul", "", "rules");
+    const reasons = [];
+    const entry = rule => ruleEntry(rule, check.findings.filter(item => item.rule_id === rule.rule_id), { names: known, limit: 5 });
+    for (const rule of unwaivable) {
+      const item = entry(rule);
+      item.append(node("p", "这一条不能豁免，只能改契约。", "rule-description"));
+      rules.append(item);
+    }
+    for (const rule of waivable) {
+      const item = entry(rule);
+      if (!unwaivable.length) {
+        const input = node("input");
+        input.maxLength = 1000;
+        input.autocomplete = "off";
+        input.value = plan.values.waivers?.find(waiver => waiver.rule_id === rule.rule_id)?.reason || "";
+        const error = node("small", "", "field-note field-error");
+        error.id = "waiver-" + rule.rule_id + "-error";
+        input.setAttribute("aria-describedby", error.id);
+        input.oninput = () => {
+          input.removeAttribute("aria-invalid");
+          error.textContent = "";
+        };
+        const box = field("放行「" + ruleText(rule).name + "」的理由", input, "waiver-" + rule.rule_id);
+        box.append(error);
+        item.append(box);
+        reasons.push({ rule, input, error });
+      }
+      rules.append(item);
+    }
+    form.append(rules);
+    if (!reasons.length) return form;
+    const go = node("button", "带着理由发布", "go");
+    go.type = "submit";
+    form.append(node("p", "理由会随这个版本一起记录下来。", "mut"), go);
+    form.onsubmit = event => {
+      event.preventDefault();
+      let first;
+      for (const item of reasons) {
+        if (item.input.value.trim()) continue;
+        item.error.textContent = "请写一句理由。";
+        item.input.setAttribute("aria-invalid", "true");
+        first ||= item.input;
+      }
+      if (first) return first.focus();
+      const waivers = reasons.map(({ rule, input }) => ({ rule_id: rule.rule_id, reason: input.value.trim() }));
+      const row = find(plan.productID, plan.assetID);
+      if (!row) return;
+      const values = { ...plan.values, waivers };
+      run.stop();
+      const next = send(row, plan.held, plan.to, { ...values, releases: plan.releases, revisionID: plan.revisionID });
+      next.plan = { ...plan, values };
+      openRun(next);
+    };
+    return form;
+  }
+
+  // --- a batch ---------------------------------------------------------------
+
+  async function openBatch(kind, rows) {
+    if (batch?.running) return showBatch();
+    const handle = context.openPanel({ title: batchKinds[kind], subtitle: rows.length + " 个 API", key: "batch" });
+    const wait = loading("正在读取现在的发布情况…");
+    wait.setAttribute("role", "status");
+    handle.body.append(wait);
+    const ids = rows.map(row => [row.ps.product.product_id, row.item.asset.api_asset_id]);
+    await context.board.refresh();
+    if (handle.signal.aborted) return;
+    const fresh = ids.map(([productID, assetID]) => find(productID, assetID)).filter(Boolean);
+    const plan = batchPlan(kind, fresh.map(row => ({ ...row, running: running(row.item.asset.api_asset_id) })));
+    const take = await pooled(plan.take, async entry => {
+      const row = fresh.find(candidate => candidate.item === entry.item);
+      const productID = row.ps.product.product_id;
+      const assetID = row.item.asset.api_asset_id;
+      try {
+        const releases = await readReleases(productID, assetID, handle.signal);
+        if (!entry.held.draft) {
+          const release = releases.find(item => item.release_id === entry.held.releaseID);
+          return { ...entry, row, releases, revisionID: release?.revision_id, version: release?.version || entry.version };
+        }
+        const placement = placementOf(row.item, entry.dests[0]);
+        let comparison = null;
+        if (placement.revision_id && placement.revision_id !== entry.revisionID && servedRelease(placement)) {
+          comparison = await compareRevisions(productID, assetID, placement.revision_id, entry.revisionID, handle.signal).catch(() => null);
+        }
+        const version = suggestFor(releases, comparison);
+        return { ...entry, row, releases, version, why: version ? "" : "版本号要手动填，请单独发布" };
+      } catch (error) {
+        return { ...entry, row, why: "没有读到它的版本：" + error.message };
+      }
+    });
+    if (handle.signal.aborted) return;
+    batch = {
+      kind, running: false, started: false, stopping: false,
+      items: take.filter(entry => !entry.why),
+      skip: [...plan.skip, ...take.filter(entry => entry.why).map(entry => ({ name: entry.item.asset.display_name, why: entry.why }))],
+    };
+    showBatch(handle);
+  }
+
+  const outcomes = {
+    done: "已生效", failed: "有路由没生效", refused: "没有发布", unknown: "结果未确认", stale: "有人先改过，没有发布",
+    unreadable: "已提交，读不到进度", replaced: "之后又被改过", sending: "正在发布", watching: "正在生效",
+  };
+
+  function showBatch(existing) {
+    const handle = existing || context.openPanel({ title: batchKinds[batch.kind], subtitle: batch.items.length + " 个 API", key: "batch" });
+    const current = batch;
+    function draw() {
+      if (handle.signal.aborted) return;
+      const list = node("ul", "", "batch");
+      for (const entry of current.items) {
+        const item = node("li");
+        const text = node("div");
+        text.append(node("strong", entry.item.asset.display_name),
+          node("p", (entry.held.draft ? "生成 " : "") + entry.version + "，发到" +
+            entry.dests.map(dest => destinationName(dest, entry.row.destinations)).join("和"), "mut"));
+        const state = entry.run?.state;
+        if (state) text.append(node("p", outcomes[state] + (state === "refused" ? "：" + entry.run.title : ""), state === "done" ? "ok" :
+          ["failed", "refused", "unknown", "stale"].includes(state) ? "bad" : "mut"));
+        else if (current.started) text.append(node("p", current.running ? "等待" : "没有做", "mut"));
+        item.append(text);
+        if (entry.run) {
+          const see = button(state === "unknown" ? "查看结果" : "查看", "small");
+          see.dataset.f = "batch-" + entry.item.asset.api_asset_id;
+          see.setAttribute("aria-label", see.textContent + " " + entry.item.asset.display_name);
+          see.onclick = () => openRun(entry.run, { back: () => showBatch() });
+          item.append(see);
+        }
+        list.append(item);
+      }
+      const parts = [node("p", "一个接一个发布，一个出错不影响其他的。", "mut"), list];
+      if (current.skip.length) {
+        const left = node("ul", "", "skipped");
+        left.append(...current.skip.map(item => node("li", item.name + "：" + item.why)));
+        parts.push(section("不包括", left));
+      }
+      const focused = handle.foot.contains(document.activeElement);
+      handle.body.replaceChildren(...parts);
+      let control;
+      if (!current.started) {
+        control = button("发布 " + current.items.length + " 个", "go wide");
+        control.disabled = !current.items.length;
+        control.onclick = run;
+      } else if (current.running) {
+        control = button(current.stopping ? "当前这个做完就停" : "停止后面的", "wide");
+        control.disabled = current.stopping;
+        control.onclick = () => {
+          current.stopping = true;
+          draw();
+        };
+      } else {
+        control = button("完成", "go wide");
+        control.onclick = () => handle.close();
+      }
+      handle.foot.replaceChildren(control);
+      if (focused) control.focus();
+    }
+    current.draw = draw;
+    draw();
+  }
+
+  async function run() {
+    const current = batch;
+    current.started = true;
+    current.running = true;
+    for (const entry of current.items) {
+      if (current.stopping) break;
+      // Read again, so that each goes from the generations of now.
+      await context.board.refresh(entry.row.ps.product.product_id);
+      const row = find(entry.row.ps.product.product_id, entry.item.asset.api_asset_id);
+      if (!row || entry.dests.some(dest => !placementOf(row.item, dest) || running(entry.item.asset.api_asset_id)(dest))) continue;
+      entry.run = send(row, entry.held, entry.dests, { version: entry.version, releases: entry.releases, revisionID: entry.revisionID });
+      entry.run.batch = true;
+      const stop = entry.run.subscribe(() => current.draw());
+      current.draw();
+      await entry.run.settled;
+      stop();
+      current.draw();
+    }
+    current.running = false;
+    current.draw();
+    context.board.refresh();
+    const done = current.items.filter(entry => entry.run?.state === "done").length;
+    const rest = current.items.length - done;
+    context.toast(batchKinds[current.kind] + "：" + done + " 个已生效" + (rest ? "，" + rest + " 个要看一下" : ""), "查看", () => showBatch());
+  }
+
+  return { openPlan, openRun, openBatch, send, runKey };
+}

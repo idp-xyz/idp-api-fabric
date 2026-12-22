@@ -39,7 +39,7 @@ function say(status, text, error = false) {
 // identifier and the lifecycle it starts in. An asset is IDP's own API or
 // the HTTP API of an external provider, named as the egress gateway names
 // it; neither changes after registration.
-export function assetForm({ product, workspace, signal, onRegistered }) {
+export function assetForm({ product, workspace, signal, onRegistered, suggested = {} }) {
   const name = textInput(120, "如 Shipments API");
   const key = textInput(63, "如 shipments-api");
   key.pattern = keyPattern;
@@ -73,6 +73,8 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
   const fields = node("div", "", "form operation-form import-fields");
   fields.append(field("名称", name, "asset-name"), field("资产键", key, "asset-key"), field("领域键", domain, "asset-domain"),
     field("类型", kind, "asset-kind"), field("来源", origin, "asset-origin"), providerField);
+  name.value = suggested.name || "";
+  key.value = suggested.key || "";
   showOrigin();
   const form = node("form", "", "form import-form");
   form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。" +
@@ -110,11 +112,69 @@ export function assetForm({ product, workspace, signal, onRegistered }) {
 // taken, and none under a hidden folder. The source is recorded as an upload:
 // a Git origin is declared by whoever imports from the repository, such as
 // CI, through the API.
-export function importForm({ path, kind, signal, onImported }) {
-  const spec = kind === "EVENT" ? "AsyncAPI 3.1.0" : "OpenAPI 3.1.2";
-  const key = kind === "EVENT" ? "asyncapi" : "openapi";
-  const entryNames = [key + ".yaml", key + ".yml", key + ".json"];
+const contract = kind => kind === "EVENT" ? { spec: "AsyncAPI 3.1.0", key: "asyncapi" } : { spec: "OpenAPI 3.1.2", key: "openapi" };
+
+// The files picked or dropped, as {path, file}: a file by its name, the files
+// of a folder by their paths inside it.
+export const pickedFiles = (chosen, fromFolder) => [...chosen].map(file => ({
+  path: fromFolder ? file.webkitRelativePath.split("/").slice(1).join("/") : file.name, file,
+}));
+
+// readSources keeps the YAML and JSON files of those given, none under a
+// hidden folder, and reads them. Too many or too big is said without reading
+// them all.
+export async function readSources(given) {
+  const picked = given.filter(item => contractFile.test(item.path) && !item.path.split("/").some(part => part.startsWith(".")));
+  const skipped = given.length - picked.length;
+  const total = picked.reduce((sum, item) => sum + item.file.size, 0);
+  if (picked.length > maxFiles || total > maxBytes) {
+    return { skipped, files: picked.map(item => ({ path: item.path, bytes: { length: item.file.size }, text: "" })) };
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const files = await Promise.all(picked.map(async item => {
+    const bytes = new Uint8Array(await item.file.arrayBuffer());
+    let text = null;
+    try {
+      text = decoder.decode(bytes);
+    } catch {
+      // Said by sourceFaults.
+    }
+    return { path: item.path, bytes, text };
+  }));
+  return { skipped, files: files.sort((a, b) => a.path.localeCompare(b.path)) };
+}
+
+export function sourceFaults(files) {
+  const faults = [];
+  if (files.length > maxFiles) faults.push("文件超过 " + maxFiles + " 个。");
+  if (files.reduce((sum, item) => sum + item.bytes.length, 0) > maxBytes) faults.push("文件合计超过 " + maxBytes / 1024 + " KB。");
+  for (const item of files) {
+    if (!sourcePath.test(item.path) || item.path.length > 200) faults.push(item.path + "：路径只能用字母、数字、点、下划线和连字符。");
+    if (item.text === null) faults.push(item.path + "：不是 UTF-8 文本。");
+  }
+  return faults;
+}
+
+// entryOf prefers the convention for the specification, then a file declaring
+// it. sure says that there is no other reading.
+export function entryOf(files, kind) {
+  const { key } = contract(kind);
+  const names = [key + ".yaml", key + ".yml", key + ".json"];
   const declaration = new RegExp("^(\\s*" + key + "\\s*:|\\s*\\{?\\s*\"" + key + "\"\\s*:)", "m");
+  const top = files.filter(item => names.includes(item.path));
+  const declared = files.filter(item => declaration.test(item.text || ""));
+  const chosen = top[0] || (declared.length === 1 ? declared[0] : files[0]);
+  return { path: chosen?.path || "", sure: files.length === 1 || top.length === 1 || declared.length === 1 };
+}
+
+export async function sendSources(path, files, entrypoint, signal) {
+  const data = { entrypoint, files: files.map(item => ({ path: item.path, content_base64: base64(item.bytes) })) };
+  const { status, body } = await api(path, { signal, data, withStatus: true });
+  return { revision: body, created: status === 201 };
+}
+
+export function importForm({ path, kind, signal, onImported }) {
+  const { spec } = contract(kind);
   const filePicker = node("input");
   filePicker.type = "file";
   filePicker.multiple = true;
@@ -155,14 +215,8 @@ export function importForm({ path, kind, signal, onImported }) {
   sync();
 
   function sync() {
-    const faults = [];
+    const faults = sourceFaults(files);
     const bytes = files.reduce((sum, item) => sum + item.bytes.length, 0);
-    if (files.length > maxFiles) faults.push("文件超过 " + maxFiles + " 个。");
-    if (bytes > maxBytes) faults.push("文件合计超过 " + maxBytes / 1024 + " KB。");
-    for (const item of files) {
-      if (!sourcePath.test(item.path) || item.path.length > 200) faults.push(item.path + "：路径只能用字母、数字、点、下划线和连字符。");
-      if (item.text === null) faults.push(item.path + "：不是 UTF-8 文本。");
-    }
     problems.replaceChildren(...faults.map(text => node("li", text)));
     totals.textContent = files.length ? files.length + " 个文件，合计 " + size(bytes) + "。" : "";
     entryField.hidden = !files.length;
@@ -170,56 +224,23 @@ export function importForm({ path, kind, signal, onImported }) {
     filePicker.disabled = folderPicker.disabled = pickFiles.disabled = pickFolder.disabled = reading;
   }
 
-  // Prefer the convention for this specification, then a file declaring it.
-  function guessEntry() {
-    const top = files.find(item => entryNames.includes(item.path));
-    const declared = files.filter(item => declaration.test(item.text || ""));
-    return (top || (declared.length === 1 ? declared[0] : files[0]))?.path || "";
-  }
-
-  async function take(chosen, fromFolder) {
+  async function take(given) {
     reading = true;
     sync();
     say(status, "正在读取文件…");
     try {
-      const picked = [];
-      let skipped = 0;
-      for (const file of chosen) {
-        const name = fromFolder ? file.webkitRelativePath.split("/").slice(1).join("/") : file.name;
-        if (!contractFile.test(name) || name.split("/").some(part => part.startsWith("."))) {
-          skipped += 1;
-          continue;
-        }
-        picked.push({ path: name, file });
-      }
-      const total = picked.reduce((sum, item) => sum + item.file.size, 0);
-      // Too many or too big is said without reading them all.
-      if (picked.length > maxFiles || total > maxBytes) {
-        files = picked.map(item => ({ path: item.path, bytes: { length: item.file.size }, text: "" }));
-      } else {
-        const decoder = new TextDecoder("utf-8", { fatal: true });
-        files = await Promise.all(picked.map(async item => {
-          const bytes = new Uint8Array(await item.file.arrayBuffer());
-          let text = null;
-          try {
-            text = decoder.decode(bytes);
-          } catch {
-            // Reported by sync.
-          }
-          return { path: item.path, bytes, text };
-        }));
-      }
+      const read = await readSources(given);
       if (signal.aborted) return;
-      files.sort((a, b) => a.path.localeCompare(b.path));
+      files = read.files;
       listing.replaceChildren(...files.map(item => {
         const line = node("li");
         line.append(node("code", item.path, "digest"), node("span", size(item.bytes.length), "muted"));
         return line;
       }));
       entry.replaceChildren(...files.map(item => new Option(item.path, item.path)));
-      entry.value = guessEntry();
+      entry.value = entryOf(files, kind).path;
       const rule = "只导入 YAML 和 JSON 文件，不含隐藏文件夹里的文件。";
-      say(status, files.length ? (skipped ? "已略过 " + skipped + " 个文件：" + rule : "") : "没有可导入的文件：" + rule, !files.length);
+      say(status, files.length ? (read.skipped ? "已略过 " + read.skipped + " 个文件：" + rule : "") : "没有可导入的文件：" + rule, !files.length);
     } catch (error) {
       if (!signal.aborted) say(status, "读取文件失败：" + error.message, true);
     } finally {
@@ -228,8 +249,8 @@ export function importForm({ path, kind, signal, onImported }) {
     }
   }
 
-  filePicker.onchange = () => take([...filePicker.files], false).finally(() => { filePicker.value = ""; });
-  folderPicker.onchange = () => take([...folderPicker.files], true).finally(() => { folderPicker.value = ""; });
+  filePicker.onchange = () => take(pickedFiles(filePicker.files, false)).finally(() => { filePicker.value = ""; });
+  folderPicker.onchange = () => take(pickedFiles(folderPicker.files, true)).finally(() => { folderPicker.value = ""; });
   entry.onchange = sync;
 
   // A response lost on the way is answered the same when the files are sent
@@ -240,15 +261,16 @@ export function importForm({ path, kind, signal, onImported }) {
     submit.disabled = true;
     say(status, "正在导入…");
     try {
-      const data = { entrypoint: entry.value, files: files.map(item => ({ path: item.path, content_base64: base64(item.bytes) })) };
-      const { status: answered, body } = await api(path, { signal, data, withStatus: true });
+      const { revision, created } = await sendSources(path, files, entry.value, signal);
       if (signal.aborted) return;
-      onImported(body, answered === 201);
+      onImported(revision, created);
     } catch (error) {
       if (!signal.aborted) say(status, error.message, true);
     } finally {
       if (!signal.aborted) sync();
     }
   };
+  // preload fills the form with files dropped elsewhere.
+  form.preload = take;
   return form;
 }

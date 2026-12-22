@@ -1,0 +1,499 @@
+// What a cell of the board opens: the destination with its routes and what
+// can be done there, the draft, the versions of an API, and the setting up of
+// a destination it does not have yet.
+import {
+  baselineRevision, canTake, destinationName, draftOf, placementOf, publishable, slotState, versionOf,
+} from "./board-model.js";
+import { checkBadge, checkDetail } from "./checks.js";
+import { readsEvidence, readDetails } from "./evidence.js";
+import { poolBaseForm } from "./gateway.js";
+import { inEffect, routeProgress } from "./publish.js";
+import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
+import {
+  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timestamp,
+} from "./workbench.js";
+
+const routeWords = { done: "生效", waiting: "排队中", running: "进行中", failed: "没生效", replaced: "生效" };
+
+export function detailPanels(context, find, { plans, importing }) {
+  const contractButton = (productID, assetID) => {
+    const control = button("看契约", "", "contract");
+    control.onclick = () => context.navigate("contract/" + productID + "/" + assetID);
+    return control;
+  };
+
+  // A button that opens a short form in its place: the confirmation of an
+  // action that needs a reason.
+  function reasoned({ label, className = "", submit, about, submitClass = "go", act }) {
+    const box = node("div", "", "reasoned");
+    const open = button(label, className);
+    open.dataset.f = "act-" + label;
+    const form = node("form", "", "warn-form");
+    form.hidden = true;
+    form.noValidate = true;
+    const reason = node("input");
+    reason.maxLength = 500;
+    reason.autocomplete = "off";
+    reason.id = "reason-" + label;
+    const error = node("small", "", "field-note field-error");
+    error.id = reason.id + "-error";
+    reason.setAttribute("aria-describedby", error.id);
+    const send = node("button", submit, submitClass);
+    send.type = "submit";
+    const cancel = button("取消");
+    cancel.onclick = () => {
+      form.hidden = true;
+      open.hidden = false;
+      open.focus();
+    };
+    const row = node("div", "", "acts");
+    row.append(send, cancel);
+    form.append(node("p", about), field("原因（必填）", reason, reason.id), error, row);
+    open.onclick = () => {
+      form.hidden = false;
+      open.hidden = true;
+      reason.focus();
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!reason.value.trim()) {
+        error.textContent = "请写一句原因。";
+        reason.setAttribute("aria-invalid", "true");
+        return reason.focus();
+      }
+      send.disabled = true;
+      error.textContent = "";
+      try {
+        await act(reason.value.trim());
+      } catch (failure) {
+        error.textContent = failure.message;
+      } finally {
+        send.disabled = false;
+      }
+    };
+    box.append(open, form);
+    box.show = () => open.click();
+    return box;
+  }
+
+  // --- a destination ---------------------------------------------------------
+
+  function openSlot(productID, assetID, dest, { redeliver = false, mode = "" } = {}) {
+    let row = find(productID, assetID);
+    if (!row) return;
+    const name = destinationName(dest, row.destinations);
+    const handle = context.openPanel({
+      title: name, subtitle: row.item.asset.display_name, key: "slot:" + assetID + ":" + dest.target_id,
+      onClose: () => leave.forEach(stop => stop()),
+    });
+    const leave = [];
+    const isGateway = dest.kind === "GATEWAY_ROUTE";
+    const slotPath = productPath(productID) + (isGateway ? "/gateway-route-targets/" : "/publication-targets/") + segment(dest.target_id) +
+      "/assets/" + segment(assetID);
+    let releases;
+    let releaseError = "";
+    let names = new Map();
+    let namesOf;
+    let pending = redeliver ? "重新下发" : mode;
+
+    const editing = () => handle.body.querySelector("form.warn-form:not([hidden])");
+
+    async function operate(label, data, releaseID, version) {
+      const placement = placementOf(row.item, dest);
+      const run = context.runs.operate({
+        productID, assetID, name: row.item.asset.display_name, where: name, path: slotPath, data, label, releaseID, version,
+        targets: [dest.target_id], versionOf: id => releases?.find(item => item.release_id === id)?.version || versionOf(row.item, id),
+        gateways: isGateway ? [{
+          target_id: dest.target_id, name, names, path: slotPath, routes: placement.routes || [],
+        }] : [],
+      });
+      // A change of the portal is done with its answer; the gateway is followed.
+      if (isGateway) return plans.openRun(run);
+      await run.settled;
+      if (run.state !== "done") return plans.openRun(run);
+      await context.board.refresh(productID);
+      openSlot(productID, assetID, dest);
+    }
+
+    function routes(placement) {
+      const list = node("ul", "", "routes");
+      const halted = Boolean(placement.paused) || placement.blocked;
+      for (const route of placement.routes || []) {
+        const latest = route.latest_submission;
+        const progress = inEffect(latest, placement.active_release_id) ? { state: "done" }
+          : routeProgress(route, new Set([latest?.operation_id]), placement.active_release_id, halted);
+        const operation = names.get(route.method + " " + route.operation_id);
+        const item = node("li");
+        const text = node("div");
+        text.append(node("p", operation?.summary || route.operation_id));
+        if (operation?.path) text.append(node("code", operation.path, "mut"));
+        if (progress.reason) {
+          text.append(node("p", progress.reason + (route.in_effect_release_id
+            ? "现在还在用版本 " + versionOf({ ...row.item, releases }, route.in_effect_release_id) + " 的内容。" : ""), "bad"));
+        }
+        item.append(methodTag(route.method), text,
+          node("span", routeWords[progress.state] || progress.state, progress.state === "failed" ? "bad" : "mut"));
+        list.append(item);
+      }
+      return list;
+    }
+
+    function otherVersions(placement) {
+      const box = node("ul", "", "versions-list");
+      const served = placement.visibility === "ACTIVE" || isGateway ? placement.active_release_id : "";
+      if (releaseError) box.append(node("li", releaseError, "mut"));
+      else if (!releases) box.append(node("li", "正在读取版本…", "mut"));
+      else {
+        const others = releases.filter(release => release.release_id !== served);
+        if (!others.length) box.append(node("li", releases.length ? "只有这一个版本。" : "还没有版本。", "mut"));
+        for (const release of others.slice(0, 6)) {
+          const item = node("li");
+          const text = node("div");
+          text.append(node("strong", release.version, "mono"), node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
+          item.append(text);
+          const answer = canTake({ ...row.item, releases }, { releaseID: release.release_id }, dest, row.permissions, row.destinations,
+            Boolean(context.runs.at(assetID, dest.target_id)?.busy()));
+          if (answer.ok) {
+            const control = button(answer.back ? "退回" : "换上", "small");
+            control.dataset.f = "take-" + release.release_id;
+            control.setAttribute("aria-label", (answer.back ? "退回到 " : "换上 ") + release.version);
+            control.onclick = () => plans.openPlan(productID, assetID, { releaseID: release.release_id }, dest);
+            item.append(control);
+          }
+          box.append(item);
+        }
+        if (others.length > 6) box.append(node("li", "更早的版本在「看契约」里。", "mut"));
+      }
+      return box;
+    }
+
+    // What the security roles do with a portal target, through the access
+    // blocks (CR-0004).
+    function accessControl(placement) {
+      const parts = [];
+      const blocksPath = productPath(productID) + "/publication-targets/" + segment(dest.target_id) + "/access-blocks";
+      if (row.permissions.securityAdmin && !placement.blocked) {
+        parts.push(reasoned({
+          label: "紧急停止访问", className: "red", submit: "确认停止访问", submitClass: "red",
+          about: "这个发布目标上的 " + row.item.asset.display_name + " 马上没人能打开。要由安全角色解除后，发布人再恢复。",
+          act: async reason => {
+            await api(blocksPath, { data: { api_asset_id: assetID, reason } });
+            context.toast("已停止访问 " + row.item.asset.display_name);
+            await context.board.refresh(productID);
+            openSlot(productID, assetID, dest);
+          },
+        }));
+      }
+      if (row.permissions.securityReviewer && placement.blocked) {
+        const holder = node("div", "", "sec");
+        const open = button("恢复访问");
+        open.onclick = async () => {
+          open.disabled = true;
+          holder.append(loading("正在读取阻断记录…"));
+          try {
+            const found = [];
+            let after = 0;
+            for (;;) {
+              const page = await api(blocksPath + "?page_size=100" + (after ? "&after_generation=" + after : ""), { signal: handle.signal });
+              found.push(...page.items);
+              if (!page.next_after_generation || page.next_after_generation <= after) break;
+              after = page.next_after_generation;
+            }
+            const covering = found.filter(block => block.status === "BLOCK_ACTIVE" && (!block.api_asset_id || block.api_asset_id === assetID));
+            holder.replaceChildren(...covering.map(block => {
+              const box = node("div", "", "warn");
+              box.append(node("p", (block.release_id ? "阻断了一个版本" : block.api_asset_id ? "阻断了这个 API" : "阻断了整个发布目标") +
+                "：" + block.reason), node("p", block.created_by.subject + "，" + timestamp(block.created_at), "mut"), reasoned({
+                label: "解除这条阻断", submit: "确认解除", about: "请先让发布人撤下受影响的内容；解除后由发布人单独恢复。",
+                act: async reason => {
+                  await api(blocksPath + "/" + segment(block.access_block_id) + "/clearance", { data: { reason } });
+                  context.toast("已解除阻断");
+                  await context.board.refresh(productID);
+                  openSlot(productID, assetID, dest);
+                },
+              }));
+              return box;
+            }));
+            if (!covering.length) holder.replaceChildren(node("p", "没有找到生效中的阻断记录。", "mut"));
+          } catch (error) {
+            open.disabled = false;
+            holder.replaceChildren(open, node("p", error.message, "notice error"));
+          }
+        };
+        holder.append(open);
+        parts.push(holder);
+      }
+      return parts;
+    }
+
+    // Restoring takes the release that was withdrawn, which the operations of
+    // the slot tell.
+    function restore(placement) {
+      return reasoned({
+        label: "恢复", submit: "确认恢复", about: "把撤下前的版本重新放出来。",
+        act: async reason => {
+          let releaseID = placement.active_release_id;
+          if (!releaseID) {
+            const { items } = await api(slotPath + "/operations?after_generation=" + Math.max(0, placement.generation - 10) + "&page_size=10");
+            releaseID = items.findLast(item => item.action === "WITHDRAW")?.previous_release_id;
+          }
+          if (!releaseID) throw new Error("找不到撤下的是哪个版本，请从下面选一个版本换上。");
+          await operate("恢复", { action: "RESTORE", release_id: releaseID, expected_generation: placement.generation, reason }, releaseID);
+        },
+      });
+    }
+
+    function draw() {
+      if (handle.signal.aborted || editing()) return;
+      row = find(productID, assetID) || row;
+      const placement = placementOf(row.item, dest);
+      if (!placement) {
+        handle.body.replaceChildren(node("p", "当前身份读不到这里的发布状态。", "mut"));
+        return;
+      }
+      const state = slotState(placement);
+      const releaseID = placement.active_release_id;
+      const version = releaseID ? versionOf({ ...row.item, releases }, releaseID, placement) : "";
+      const revisionID = placement.revision_id || releases?.find(item => item.release_id === releaseID)?.revision_id;
+      if (isGateway && revisionID && namesOf !== revisionID) {
+        namesOf = revisionID;
+        names = operationNames(productID, assetID, revisionID);
+        setTimeout(draw, 600);
+      }
+      const focused = handle.body.contains(document.activeElement) ? document.activeElement.dataset.f : "";
+      const now = node("div", "", "sec");
+      const line = node("p", "", "now-line");
+      if (version) line.append(node("strong", version, "mono"));
+      line.append(node("span", state.text, state.state === "failed" ? "bad" : ""));
+      now.append(line);
+      if (placement.changed_at) {
+        now.append(node("p", (placement.changed_by?.subject || "") + " 在 " + timestamp(placement.changed_at) + " 操作", "mut"));
+      }
+      const parts = [now];
+      if (placement.paused) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "网关发布已暂停"), node("p", "需要产品负责人向网关负责人核实后恢复。在「看契约」的技术详情里操作。"));
+        parts.push(warn);
+      }
+      if (placement.blocked) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "访问已阻断"), node("p", isGateway
+          ? "阻断只让 Fabric 不再提交，网关上的流量不受影响。" : "这份内容现在没人能打开，需要安全角色解除。"));
+        parts.push(warn);
+      }
+      const acts = node("div", "", "acts");
+      if (isGateway && releaseID) {
+        parts.push(section("路由", routes(placement)));
+        const missing = (placement.routes || []).filter(route => !inEffect(route.latest_submission, releaseID)).length;
+        const run = context.runs.at(assetID, dest.target_id);
+        if (run?.busy()) {
+          const see = button("看进度", "go wide");
+          see.onclick = () => plans.openRun(run);
+          parts.push(see);
+        } else if (row.permissions.publisher && !placement.paused && !placement.blocked) {
+          if (missing) {
+            const retry = button("重试这 " + missing + " 条", "go", "refresh");
+            retry.dataset.f = "retry";
+            retry.onclick = () => operate("重试", {
+              action: "RESUBMIT", expected_generation: placement.generation, reason: "重试 " + missing + " 条没有生效的路由",
+            }, releaseID, version);
+            parts.push(retry);
+          }
+          const redo = reasoned({
+            label: "重新下发", submit: "确认重新下发", about: "契约不变。网关按它现在的设置，把全部路由重新生成一遍。",
+            act: reason => operate("重新下发", { action: "REDELIVER", expected_generation: placement.generation, reason }, releaseID, version),
+          });
+          acts.append(redo);
+        }
+      }
+      if (!isGateway && row.permissions.publisher) {
+        if (placement.visibility === "ACTIVE") {
+          acts.append(reasoned({
+            label: "撤下", submit: "确认撤下", about: "撤下后这里不再提供这份文档。可以再恢复。",
+            act: reason => operate("撤下", { action: "WITHDRAW", expected_generation: placement.generation, reason }, releaseID, version),
+          }));
+        } else if (placement.visibility === "WITHDRAWN" && !placement.blocked) acts.append(restore(placement));
+      }
+      if (publishable(dest) && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
+      if (!isGateway) acts.append(...accessControl(placement));
+      acts.append(contractButton(productID, assetID));
+      parts.push(acts);
+      const technical = node("details", "", "technical");
+      technical.append(node("summary", "技术详情"), facts([
+        ["发布目标 ID", node("code", dest.target_id)], ["代次", String(placement.generation)],
+        ["Release ID", releaseID ? node("code", releaseID) : null],
+        ...isGateway ? [["网关池", dest.gateway_pool + " / " + dest.gateway_key], ["汇总", placement.route_summary || null]]
+          : [["门户", dest.portal_key], ["受众", dest.audience]],
+      ], "facts compact"));
+      technical.open = Boolean(handle.body.querySelector("details.technical")?.open);
+      parts.push(technical);
+      handle.body.replaceChildren(...parts);
+      if (pending) {
+        const action = [...acts.querySelectorAll(".reasoned")].find(item => item.firstChild.dataset.f === "act-" + pending);
+        if (action) {
+          pending = "";
+          action.show();
+          return;
+        }
+      }
+      if (focused) handle.body.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]")?.focus({ preventScroll: true });
+    }
+
+    leave.push(context.board.subscribe(draw), context.runs.subscribe(draw));
+    handle.signal.addEventListener("abort", () => leave.forEach(stop => stop()), { once: true });
+    draw();
+    readReleases(productID, assetID, handle.signal).then(items => {
+      releases = items;
+      draw();
+    }, error => {
+      releaseError = "读不到版本列表：" + error.message;
+      draw();
+    });
+  }
+
+  // --- a draft ---------------------------------------------------------------
+
+  async function openDraft(productID, assetID) {
+    const row = find(productID, assetID);
+    const draft = row && draftOf(row.item);
+    if (!draft) return;
+    const handle = context.openPanel({
+      title: "草稿 " + draft.sequence,
+      subtitle: row.item.asset.display_name + "，" + timestamp(draft.createdAt) + " 导入", key: "draft:" + assetID,
+    });
+    const { signal } = handle;
+    const evidence = readsEvidence(row.permissions.workspace, row.permissions.owner);
+    const path = revisionPath(productID, assetID, draft.revisionID);
+    const baseline = baselineRevision(row.item, row.destinations, draft.revisionID);
+    const checks = node("div");
+    const checkSection = section("检查", checks);
+    handle.body.append(checkSection);
+
+    if (evidence) {
+      checks.append(loading("正在读取检查结果…"));
+      list(path + "/check-runs", signal).then(async runs => {
+        const latest = runs.toSorted((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at))[0];
+        if (!latest) return checks.replaceChildren(node("p", "还没有检查过。", "mut"));
+        const detail = await api(path + "/check-runs/" + segment(latest.check_run_id), { signal });
+        const summary = node("p");
+        summary.append(checkBadge(detail.check_run), " " + timestamp(detail.check_run.completed_at));
+        const names = operationNames(productID, assetID, draft.revisionID);
+        const all = readDetails("规则和发现", () => Promise.resolve(detail),
+          value => checkDetail(value, Promise.resolve({ get: key => names.get(key)?.summary })), signal);
+        all.open = detail.check_run.status === "FAIL";
+        checks.replaceChildren(summary, all);
+      }).catch(error => {
+        if (!signal.aborted) checks.replaceChildren(node("p", "没有读到检查结果。" + error.message, "notice error"));
+      });
+    } else checks.append(draft.check ? checkBadge(draft.check) : node("p", "还没有检查过。", "mut"));
+
+    if (row.permissions.author) {
+      const run = button("运行检查", "small", "check");
+      const status = node("p", "", "status-line");
+      status.setAttribute("role", "status");
+      run.onclick = async () => {
+        run.disabled = true;
+        status.textContent = "正在检查…";
+        try {
+          await importing.check(productID, assetID, draft.revisionID);
+          if (!signal.aborted) openDraft(productID, assetID);
+        } catch (error) {
+          status.textContent = error.message;
+          run.disabled = false;
+        }
+      };
+      checkSection.append(run, status);
+    }
+
+    if (evidence) {
+      const comparison = baseline ? compareRevisions(productID, assetID, baseline, draft.revisionID, signal) : null;
+      comparison?.catch(() => {});
+      handle.body.append(changesSection(comparison));
+    }
+    const acts = node("div", "", "acts");
+    acts.append(contractButton(productID, assetID));
+    if (row.permissions.author) {
+      const more = button("导入新的文件", "", "import");
+      more.onclick = () => importing.importTo(productID, assetID);
+      acts.append(more);
+    }
+    handle.body.append(acts);
+    if (row.permissions.author && row.permissions.publisher) {
+      const held = { assetID, draft: draft.revisionID };
+      const dest = row.destinations.filter(item => publishable(item) && (item.kind === "PORTAL" || item.api_asset_id === assetID))
+        .find(item => canTake(row.item, held, item, row.permissions, row.destinations).ok);
+      const publish = button("发布这份草稿", "go wide");
+      publish.disabled = !dest;
+      publish.onclick = () => plans.openPlan(productID, assetID, { draft: draft.revisionID }, dest);
+      handle.foot.append(publish);
+      if (!dest) handle.foot.append(node("p", "现在没有可以发布到的地方。", "mut"));
+    }
+  }
+
+  // --- the versions of an API ------------------------------------------------
+
+  async function openVersions(productID, assetID, choose) {
+    const row = find(productID, assetID);
+    if (!row) return;
+    const handle = context.openPanel({ title: "版本", subtitle: row.item.asset.display_name, key: "versions:" + assetID });
+    handle.body.append(loading("正在读取版本…"));
+    try {
+      const releases = await readReleases(productID, assetID, handle.signal);
+      const box = node("ul", "", "versions-list");
+      for (const release of releases) {
+        const item = node("li");
+        const text = node("div");
+        text.append(node("strong", release.version, "mono"), node("p", release.prepared_by.subject + "，" + timestamp(release.prepared_at), "mut"));
+        item.append(text);
+        if (row.permissions.publisher) {
+          const control = button("发到…", "small");
+          control.setAttribute("aria-haspopup", "menu");
+          control.setAttribute("aria-label", "把 " + release.version + " 发到…");
+          control.onclick = () => choose(release.release_id, control, releases);
+          item.append(control);
+        }
+        box.append(item);
+      }
+      handle.body.replaceChildren(box, contractButton(productID, assetID));
+    } catch (error) {
+      if (!handle.signal.aborted) handle.body.replaceChildren(node("p", error.message, "notice error"));
+    }
+  }
+
+  // --- a destination not there yet -------------------------------------------
+
+  function openSetup(productID, assetID, column) {
+    const row = find(productID, assetID);
+    if (!row) return;
+    const handle = context.openPanel({ title: "启用" + column.name, subtitle: row.item.asset.display_name, key: "setup:" + assetID });
+    if (column.kind === "PORTAL") {
+      const go = button("去设置里登记文档门户", "go wide");
+      go.onclick = () => context.navigate("settings/management/" + productID);
+      handle.body.append(node("p", "这个产品还没有登记" + column.name + "。登记受众和发布目标后，版本就能发到这里。"), go);
+      return;
+    }
+    const asset = row.item.asset;
+    const root = productPath(productID);
+    const form = poolBaseForm({
+      title: "启用" + column.name, signal: handle.signal, environment: column.environment,
+      submit: async (parsed, given) => {
+        if (parsed.provider !== asset.provider_id) {
+          throw new Error("pool-base 的提供方是 " + parsed.provider + "，资产的是 " + asset.provider_id + "。");
+        }
+        await api(root + "/gateway-route-targets", {
+          signal: handle.signal, data: {
+            api_asset_id: assetID, gateway_key: given.key, gateway_pool: parsed.pool, gateway_environment: parsed.environment,
+            environment: given.environment, provider_id: parsed.provider, gateway_generation: given.generation,
+            configuration: parsed.configuration,
+          },
+        });
+        await context.board.refresh(productID);
+        handle.close();
+        context.toast(column.name + "可以用了，把版本拖过去发布");
+      },
+    });
+    handle.body.append(node("p", "登记网关路由目标后，版本就能发到这里。网关会按它检查身份、签名并转给承运商。"), form);
+  }
+
+  return { openSlot, openDraft, openVersions, openSetup };
+}

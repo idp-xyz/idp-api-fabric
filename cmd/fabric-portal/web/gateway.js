@@ -49,7 +49,7 @@ function routesFromPoolBase(text) {
 // poolBaseForm reads the pool-base an owner pastes and submits what a target
 // takes of it: to register a target for the asset, or to replace the
 // configuration of one on the version read.
-function poolBaseForm({ title, existing, submit, signal }) {
+export function poolBaseForm({ title, existing, submit, signal, environment: preset = "sandbox" }) {
   const box = node("form", "", "form gateway-form");
   const text = node("textarea");
   text.rows = 8;
@@ -68,6 +68,7 @@ function poolBaseForm({ title, existing, submit, signal }) {
   const environment = node("select");
   environment.add(new Option("沙箱 sandbox", "sandbox"));
   environment.add(new Option("生产 production", "production"));
+  environment.value = preset;
   const fields = node("div", "", "form operation-form");
   const textField = field("pool-base", text, "gateway-pool-base");
   textField.classList.add("wide");

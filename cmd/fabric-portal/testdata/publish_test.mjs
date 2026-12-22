@@ -1,14 +1,12 @@
-// The choices and words of the publish page that need no page to be decided.
-// Run by TestPublishPageLogic, or: node --test cmd/fabric-portal/testdata/publish_test.mjs
+// The choices and words of a publication that need no page to be decided.
+// Run by TestPortalPageLogic, or: node --test cmd/fabric-portal/testdata/publish_test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  buttonLabel, chooseDefaults, gatewayServes, outcomeUnknown, publishBody, refusalWords, retryKey, routeProgress, suggestVersion,
-  versionCheck,
+  gatewayServes, outcomeUnknown, publishBody, refusalWords, retryKey, routeProgress, suggestVersion, versionCheck,
 } from "../web/publish.js";
 
 const release = (id, version, revision, day) => ({ release_id: id, version, revision_id: revision, prepared_at: "2026-12-" + day + "T00:00:00Z" });
-const revisions = [{ revision_id: "r1", revision_sequence: 1 }, { revision_id: "r2", revision_sequence: 2 }];
 const gateway = (releaseID, blocked = false) => ({ kind: "GATEWAY_ROUTE", releaseID, blocked, targetID: "g", generation: 3 });
 const portal = releaseID => ({ kind: "PORTAL", releaseID, targetID: "p", generation: 1 });
 
@@ -26,19 +24,6 @@ test("a version is checked before it is sent", () => {
   assert.match(versionCheck("1.0.0", releases, "r2", "").error, /用过/);
   assert.match(versionCheck("1.0.0", releases, "r1", "").note, /沿用/);
   assert.equal(versionCheck("1.0.1", releases, "r2", "").error, undefined);
-});
-
-test("the form opens on a new contract unless what is served is the newest", () => {
-  const releases = [release("a", "1.0.0", "r1", "01"), release("b", "1.0.1", "r2", "02")];
-  const mode = (destinations, author = true) => chooseDefaults({ revisions, releases, destinations, author }).mode;
-  assert.equal(chooseDefaults({ revisions, releases, destinations: [], author: true }).revisionID, "r2");
-  assert.equal(mode([gateway("a"), portal("b")]), "new");
-  assert.equal(mode([gateway("b"), portal("")]), "new");
-  assert.equal(mode([gateway("b"), portal("b")]), "again");
-  assert.equal(mode([portal("b")]), "new");
-  assert.equal(mode([gateway("b", true)]), "new");
-  assert.equal(mode([gateway("a")], false), "again");
-  assert.equal(mode([gateway("")], false), "");
 });
 
 test("the request names each destination from the generation read", () => {
@@ -60,13 +45,6 @@ test("the key stays with the request and changes with it", () => {
   assert.ok(outcomeUnknown(new Error("no answer")));
   assert.ok(outcomeUnknown({ status: 503 }));
   assert.ok(!outcomeUnknown({ status: 409 }));
-});
-
-test("the button follows the choice", () => {
-  assert.equal(buttonLabel("new", [gateway(""), portal("")]), "发布到网关和文档门户");
-  assert.equal(buttonLabel("new", [portal("")]), "发布到文档门户");
-  assert.equal(buttonLabel("again", [gateway("a")]), "重新下发到网关");
-  assert.equal(buttonLabel("new", []), "先选择发到哪里");
 });
 
 test("a route is followed through the operations of this publish only", () => {

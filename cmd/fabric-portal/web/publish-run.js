@@ -1,0 +1,345 @@
+// A publication under way, from the click until the gateway was read to hold
+// every route or not. It has no page of its own: whoever shows it subscribes,
+// and it goes on when nobody does. The retry key stays with the request, so
+// that asking again after a lost answer changes nothing twice; the gateway is
+// read every second for half a minute and then every five, and not at all
+// while the page is not looked at.
+import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, stillMoving } from "./publish.js";
+
+const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOMPLETE"];
+
+export function createRunner({
+  api, delay = (work, wait) => setTimeout(work, wait), cancel = timer => clearTimeout(timer),
+  now = () => performance.now(), hidden = () => document.hidden, newKey,
+}) {
+  const pending = new Map();
+  const runs = new Set();
+  const listeners = new Set();
+  const changed = run => {
+    run.watchers.forEach(listener => listener(run));
+    listeners.forEach(listener => listener(run));
+  };
+
+  // send sends one request under a key kept for as long as the request is the
+  // same.
+  async function send(path, data) {
+    const kept = retryKey(pending.get(path), path, data, newKey);
+    pending.set(path, kept);
+    try {
+      const answer = await api(path, { data, idempotencyKey: kept.key });
+      pending.delete(path);
+      return answer;
+    } catch (error) {
+      if (!outcomeUnknown(error) && error.status !== 401) pending.delete(path);
+      throw error;
+    }
+  }
+
+  function step(run, id, value) {
+    const found = run.steps.find(item => item.id === id);
+    if (found) Object.assign(found, value);
+    else run.steps.push({ id, ...value });
+  }
+
+  function set(run, state, title, text = "") {
+    run.state = state;
+    run.title = title;
+    run.text = text;
+    changed(run);
+    if (state !== "sending" && state !== "watching") run.settle(state);
+  }
+
+  function routeSteps(run, gateway, routes, progress) {
+    routes.forEach((route, index) => {
+      const item = progress?.[index];
+      const named = gateway.names?.get(route.method + " " + route.operation_id);
+      const serving = item?.state === "failed"
+        ? route.in_effect_release_id ? "现在还在用版本 " + run.versionOf(route.in_effect_release_id) + " 的内容。" : "它现在在网关上还没有生效过。"
+        : "";
+      step(run, gateway.target_id + "/" + route.line, {
+        kind: "route", title: gateway.name + "：" + (named?.summary || route.operation_id), method: route.method,
+        sub: named?.path || gateway.paths?.get(route.line) || route.operation_id,
+        state: item?.state || "waiting", label: item?.label || "等待",
+        reason: item?.reason ? item.reason + serving : "", said: item?.said || "",
+      });
+    });
+  }
+
+  function create(fields) {
+    const run = {
+      steps: [], watchers: new Set(), state: "sending", title: "", text: "", versionOf: id => id, started: now(),
+      ...fields,
+    };
+    run.settled = new Promise(resolve => { run.settle = resolve; });
+    run.subscribe = listener => {
+      run.watchers.add(listener);
+      return () => run.watchers.delete(listener);
+    };
+    run.busy = () => ["sending", "watching"].includes(run.state);
+    run.stop = () => {
+      cancel(run.timer);
+      run.ended = true;
+      runs.delete(run);
+      changed(run);
+    };
+    // A later run of the same asset and destination takes the place of this one.
+    for (const other of runs) {
+      if (!other.busy() && other.targets.some(a => run.targets.some(b => a === b)) && other.assetID === run.assetID) runs.delete(other);
+    }
+    runs.add(run);
+    return run;
+  }
+
+  // publish sends publishContract or publishRelease and follows the routes.
+  // spec: {productID, assetID, name, path, data, version, targets (target ids),
+  // gateways: [{target_id, name, path, routes, names, paths}], portal, checks}
+  function publish(spec) {
+    const run = create(spec);
+    const words = "版本 " + run.version;
+    const first = (state, label) => {
+      if (run.checks) {
+        step(run, "check", { title: "检查契约", state, label });
+        step(run, "version", { title: "生成版本 " + run.data.version, state, label });
+      }
+      if (run.portal) step(run, "portal", { title: "更新文档门户", state, label });
+    };
+    run.again = async () => {
+      run.settled = new Promise(resolve => { run.settle = resolve; });
+      first("running", "进行中");
+      for (const gateway of run.gateways) routeSteps(run, gateway, gateway.routes);
+      set(run, "sending", "正在发布" + words, "正在等服务器答复。可以关掉这里，发布会继续。");
+      let result;
+      try {
+        result = await send(run.path, run.data);
+      } catch (error) {
+        run.error = error;
+        if (error.status === 401) {
+          first("waiting", "未确认");
+          set(run, "unknown", "登录已失效", "重新登录后点「查看结果」。还不知道上一次请求有没有成功。");
+        } else if (outcomeUnknown(error)) {
+          first("waiting", "未确认");
+          set(run, "unknown", "还不知道有没有成功", "没有收到服务器的答复。点「查看结果」会原样再问一次，不会重复发布。");
+        } else if (error.status === 412) {
+          nothingDone(run);
+          set(run, "stale", "在你之前有人改过发布内容", "已经重新读取。请核对现状后再点一次。");
+        } else {
+          refused(run, error);
+        }
+        return run.state;
+      }
+      run.release = result.release;
+      run.version = result.release.version;
+      const before = run.versionOf;
+      run.versionOf = id => id === result.release.release_id ? result.release.version : before(id);
+      if (run.checks) {
+        step(run, "check", { title: "检查契约", state: "done", label: "通过" });
+        step(run, "version", { title: "生成版本 " + run.version, state: "done", label: "完成" });
+      }
+      if (run.portal) step(run, "portal", { title: "更新文档门户", state: "done", label: "完成" });
+      if (!run.gateways.length) {
+        set(run, "done", "版本 " + run.version + " 已生效", "");
+        return run.state;
+      }
+      run.releaseID = result.release.release_id;
+      run.operations = new Set(result.destinations.filter(item => item.kind === "GATEWAY_ROUTE").map(item => item.operation.operation_id));
+      watch(run);
+      return run.state;
+    };
+    run.again();
+    return run;
+  }
+
+  // nothingDone marks the steps of a publication that changed nothing. The
+  // route lines say nothing more once nothing was sent.
+  function nothingDone(run) {
+    const skip = (id, title) => step(run, id, { title, state: "skipped", label: "没有做" });
+    if (run.checks) {
+      if (run.refusal?.stopped) step(run, "check", { title: "检查契约", state: "failed", label: "没有通过" });
+      else run.steps = run.steps.filter(item => item.id !== "check");
+      skip("version", "生成版本 " + run.data.version);
+    }
+    if (run.portal) skip("portal", "更新文档门户");
+    run.steps = run.steps.filter(item => item.kind !== "route");
+  }
+
+  function refused(run, error) {
+    const words = refusalWords(error.code, { version: run.data.version || run.version });
+    run.refusal = { ...words, code: error.code, stopped: stopsAtCheck.includes(error.code), checkRunID: error.checkRunID, message: error.message };
+    nothingDone(run);
+    set(run, "refused", words.title, words.text + "网关和文档门户都没有任何变化。");
+  }
+
+  // operate sends one operation on a slot: REDELIVER is then followed route by
+  // route, WITHDRAW and RESTORE are done once answered.
+  // spec: {productID, assetID, name, targets, path (of the slot), data,
+  // version, releaseID, gateways, label}
+  function operate(spec) {
+    const run = create({ gateways: [], ...spec });
+    const operations = run.path + "/operations";
+    run.again = async () => {
+      run.settled = new Promise(resolve => { run.settle = resolve; });
+      step(run, "request", { title: "提交" + run.label, state: "running", label: "进行中" });
+      for (const gateway of run.gateways) routeSteps(run, gateway, gateway.routes);
+      set(run, "sending", "正在" + run.label, "正在等服务器答复。");
+      let answer;
+      try {
+        answer = await send(operations, run.data);
+      } catch (error) {
+        run.error = error;
+        if (outcomeUnknown(error) || error.status === 401) {
+          step(run, "request", { title: "提交" + run.label, state: "waiting", label: "未确认" });
+          set(run, "unknown", "还不知道有没有成功", "没有收到服务器的答复。点「查看结果」会原样再问一次，不会重复提交。");
+        } else if (error.status === 412) {
+          step(run, "request", { title: "提交" + run.label, state: "skipped", label: "没有做" });
+          run.steps = run.steps.filter(item => item.kind !== "route");
+          set(run, "stale", "在你之前有人改过发布内容", "已经重新读取。请核对现状后再点一次。");
+        } else {
+          step(run, "request", { title: "提交" + run.label, state: "failed", label: "没有提交" });
+          run.steps = run.steps.filter(item => item.kind !== "route");
+          const words = refusalWords(error.code, {});
+          run.refusal = { ...words, code: error.code, message: error.message };
+          set(run, "refused", words.known ? words.title : "服务器没有接受", words.known ? words.text : error.message);
+        }
+        return run.state;
+      }
+      step(run, "request", { title: "提交" + run.label, state: "done", label: "完成" });
+      if (!run.gateways.length) {
+        set(run, "done", run.label + "已完成");
+        return run.state;
+      }
+      // Routes a resubmission leaves alone keep the operation that sent them.
+      const kept = run.data.action === "RESUBMIT" ? run.gateways.flatMap(gateway => gateway.routes)
+        .filter(route => inEffect(route.latest_submission, run.releaseID)).map(route => route.latest_submission.operation_id) : [];
+      run.operations = new Set([answer.operation_id, ...kept]);
+      watch(run);
+      return run.state;
+    };
+    run.again();
+    return run;
+  }
+
+  // watch reads the gateway slots until no route is moving.
+  function watch(run) {
+    cancel(run.timer);
+    run.state = "watching";
+    let due = 0;
+    let watched = true;
+    const since = now();
+    const next = () => {
+      if (!run.ended) run.timer = delay(tick, 250);
+    };
+    const tick = async () => {
+      if (run.ended || run.state !== "watching") return;
+      if (hidden()) {
+        watched = false;
+        due = 0;
+        return next();
+      }
+      if (now() < due) return next();
+      let slots;
+      try {
+        slots = await Promise.all(run.gateways.map(gateway => api(gateway.path, {})));
+      } catch (error) {
+        due = now() + (now() - since < 30000 ? 1000 : 5000);
+        if (!outcomeUnknown(error)) {
+          set(run, "unreadable", "读不到网关的进度", "已经提交成功，网关会继续处理。" + error.message);
+          return;
+        }
+        set(run, "watching", "暂时读不到网关的进度", "已经提交成功，离开页面也没关系。这里会继续尝试。");
+        return next();
+      }
+      if (run.ended) return;
+      due = now() + (now() - since < 30000 ? 1000 : 5000);
+      if (!read(run, slots, watched)) next();
+    };
+    set(run, "watching", "正在发布版本 " + run.version, "已经提交，网关会继续处理。");
+    tick();
+  }
+
+  // read says whether nothing is left to wait for.
+  function read(run, slots, watched) {
+    let done = 0;
+    let failed = 0;
+    let moving = 0;
+    let replaced = false;
+    let halt = "";
+    slots.forEach((slot, index) => {
+      const gateway = run.gateways[index];
+      const halted = Boolean(slot.paused) || slot.blocked;
+      const progress = slot.routes.map(route => routeProgress(route, run.operations, run.releaseID, halted));
+      routeSteps(run, gateway, slot.routes, progress);
+      gateway.slot = slot;
+      done += progress.filter(item => item.state === "done").length;
+      failed += progress.filter(item => item.state === "failed").length;
+      moving += progress.filter(stillMoving).length;
+      replaced ||= slot.active_release_id !== run.releaseID || progress.some(item => item.state === "replaced");
+      if (slot.blocked) halt = "访问阻断需要安全评审人解除。";
+      else if (slot.paused) halt = "网关发布已暂停，需要产品负责人核对并恢复。";
+    });
+    run.done = done;
+    run.total = done + failed + moving;
+    const redelivery = run.label === "重新下发";
+    if (replaced) {
+      set(run, "replaced", "之后又有人改了网关上的内容", "这里不再跟踪这一次，以发布板上现在的情况为准。");
+      return true;
+    }
+    if (moving) {
+      set(run, "watching", (redelivery ? "正在重新下发版本 " : "正在发布版本 ") + run.version,
+        "已经提交，可以关掉这里，网关会继续处理。通常不到半分钟。" + (run.portal ? "文档门户已经更新。" : ""));
+      return false;
+    }
+    const took = watched ? "用时约 " + Math.max(1, Math.round((now() - run.started) / 1000)) + " 秒。" : "";
+    if (!failed) {
+      set(run, "done", redelivery ? "网关已重新生成版本 " + run.version : "版本 " + run.version + " 已生效",
+        done + " 条路由全部" + (redelivery ? "重新生效。" : "生效。") + took);
+      return true;
+    }
+    run.halted = Boolean(halt);
+    run.retryable = halt ? 0 : run.gateways.reduce((sum, gateway) =>
+      sum + gateway.slot.routes.filter(route => !inEffect(route.latest_submission, run.releaseID)).length, 0) || failed;
+    set(run, "failed", done + " 条路由已更新，" + failed + " 条没有",
+      (run.portal ? "文档门户已经更新到版本 " + run.version + "。" : "") + (halt || "原因和现状见下面各条。"));
+    return true;
+  }
+
+  // retry hands the routes not in effect to the gateway again (RESUBMIT).
+  async function retry(run) {
+    run.settled = new Promise(resolve => { run.settle = resolve; });
+    set(run, "sending", "正在重试没生效的路由");
+    for (const gateway of run.gateways) {
+      const count = gateway.slot.routes.filter(route => !inEffect(route.latest_submission, run.releaseID)).length;
+      if (!count) continue;
+      const data = { action: "RESUBMIT", expected_generation: gateway.slot.generation, reason: "重试 " + count + " 条没有生效的路由" };
+      try {
+        const operation = await send(gateway.path + "/operations", data);
+        run.operations.add(operation.operation_id);
+      } catch (error) {
+        if (outcomeUnknown(error)) {
+          set(run, "failed", "还不知道重试有没有提交成功", "再点一次「重试」会原样再问一次，不会重复提交。");
+        } else if (error.status === 412) {
+          run.retryable = 0;
+          set(run, "stale", "在你之前有人改过网关上的内容", "请核对现状。");
+        } else {
+          const words = refusalWords(error.code, {});
+          run.retryable = 0;
+          set(run, "failed", "没有重试：" + words.title, words.text);
+        }
+        return run.state;
+      }
+    }
+    run.started = now();
+    watch(run);
+    return run.state;
+  }
+
+  return {
+    publish, operate, retry, watch,
+    all: () => [...runs],
+    // The run of an asset on a destination, if there is one.
+    at: (assetID, targetID) => [...runs].findLast(run => run.assetID === assetID && run.targets.includes(targetID)),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

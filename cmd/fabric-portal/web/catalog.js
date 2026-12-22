@@ -9,7 +9,7 @@ import { readDetails, readsEvidence, releaseEvidence, reviewDetails, revisionSou
 import { assetForm, importForm } from "./imports.js";
 import { publicationPanel } from "./publication.js";
 import { gatewayPanel } from "./gateway.js";
-import { publishPanel, servedCard } from "./publish.js";
+import { servedCard } from "./publish.js";
 import { releaseForm } from "./releases.js";
 
 const kinds = { HTTP: "HTTP", EVENT: "事件" };
@@ -99,11 +99,11 @@ function releaseTable(items, { product, asset, evidence, signal }) {
 // operations it holds, its revisions, a revision's checks, releases and past
 // reviews, and where the asset is published. A maintainer registers assets; there an author imports
 // revisions and runs checks, and a publisher prepares releases and publishes
-// them. onDetail hears the name of the open asset,
-// or nothing once the list is back. onReference, where the caller may read
+// them. onDetail hears the name and the open asset,
+// or nothing once the list is back. onPublish starts publishing an asset. onReference, where the caller may read
 // contracts, opens the interface documentation of a revision of an asset,
 // on the operation named when there is one.
-export function catalogPanel({ product, productName, workspace, roles, owner, signal, onDetail = () => {}, onReference }) {
+export function catalogPanel({ product, productName, workspace, roles, owner, signal, onDetail = () => {}, onPublish, onReference }) {
   const author = roles.includes("internal_author");
   const publisher = roles.includes("internal_publisher");
   const maintainer = roles.includes("workspace_maintainer");
@@ -186,15 +186,11 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
   }
   const detail = node("div", "", "asset-detail");
   detail.hidden = true;
-  // The publish page stands in place of the asset it publishes.
-  const publishing = node("div");
-  publishing.hidden = true;
-  element.append(listView, detail, publishing);
+  element.append(listView, detail);
 
   let started = false;
   let request;
   let detailRequest;
-  let publishRequest;
   let next = "";
   let filters;
   let opened = "";
@@ -381,36 +377,8 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     showAsset(asset, { note: "已登记 " + asset.display_name + "。" + (author ? "可以在下方导入第一个修订。" : "") });
   }
 
-  function closePublish() {
-    publishRequest?.abort();
-    publishing.hidden = true;
-    publishing.replaceChildren();
-  }
-
-  // openPublish shows the publish page of an asset in its place. Coming back
-  // reads the asset again, as what is served may have changed.
-  function openPublish(asset) {
-    detailRequest?.abort();
-    publishRequest = new AbortController();
-    const panel = publishPanel({
-      product, asset, author, signal: AbortSignal.any([publishRequest.signal, signal]),
-      onLeave: () => {
-        showAsset(asset);
-        detail.querySelector(".publish-open")?.focus({ preventScroll: true });
-      },
-    });
-    publishing.replaceChildren(panel.element);
-    detail.hidden = true;
-    detail.replaceChildren();
-    publishing.hidden = false;
-    onDetail(asset.display_name + " · 发布");
-    scrollTo({ top: 0 });
-    panel.title.focus({ preventScroll: true });
-  }
-
   // closeAsset leaves the asset and brings the list back as it was.
   function closeAsset() {
-    closePublish();
     detailRequest?.abort();
     const previous = opened ? assetButton(opened) : null;
     opened = "";
@@ -437,7 +405,6 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
   // showAsset opens an asset on its newest revision, or on the one named. A
   // note says what was just done to it.
   async function showAsset(asset, { revisionId = "", note = "" } = {}) {
-    closePublish();
     detailRequest?.abort();
     const controller = new AbortController();
     detailRequest = controller;
@@ -459,11 +426,9 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     if (asset.origin === "EXTERNAL_PROVIDER") tags.append(providerBadge(asset));
     const top = node("div", "", "asset-hero-head");
     top.append(mark, naming, tags);
-    // Publishing new content takes an author and a publisher; a publisher
-    // alone can have a gateway generate what it serves anew.
-    if (publisher && (author || asset.origin === "EXTERNAL_PROVIDER")) {
+    if (publisher && onPublish) {
       const open = button("发布", "primary publish-open", "publish");
-      open.onclick = () => openPublish(asset);
+      open.onclick = () => onPublish(asset);
       top.append(open);
     }
     const hero = node("section", "", "card asset-hero");
@@ -482,8 +447,8 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     detail.replaceChildren(leave, hero, reading);
     listView.hidden = true;
     detail.hidden = false;
-    onDetail(asset.display_name);
-    scrollTo({ top: 0 });
+    onDetail(asset.display_name, asset);
+    document.getElementById("main").scrollTop = 0;
     title.focus({ preventScroll: true });
 
     const base = assetPath(product, asset.api_asset_id);
@@ -649,7 +614,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
         const name = operation.summary || operation.path;
         const open = button("", "asset-operation");
         open.append(methodTag(operation.method), node("span", name, "asset-operation-name"), node("code", operation.path), icon("open"));
-        open.setAttribute("aria-label", "查看 " + operation.method + " " + name + " 的接口文档");
+        open.title = "查看接口文档";
         open.onclick = () => onReference?.(asset, revision.revision_id, { method: operation.method, path: operation.path });
         const line = node("li");
         line.append(open);
@@ -873,6 +838,7 @@ export function catalogPanel({ product, productName, workspace, roles, owner, si
     showList() {
       if (opened) closeAsset();
     },
+    showing: assetID => opened === assetID,
     open(asset, revisionId = "") {
       start();
       showAsset(asset, { revisionId });
