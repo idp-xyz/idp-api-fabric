@@ -28,7 +28,7 @@ export function readDetails(label, read, render, signal) {
   return details;
 }
 
-function saveFile(content, filename) {
+export function saveFile(content, filename) {
   const url = URL.createObjectURL(content);
   const link = node("a");
   link.href = url;
@@ -67,14 +67,14 @@ export function artifactDownload(label, path, filename, signal) {
   return component;
 }
 
-function sourceFiles(source) {
+export function sourceFiles(source, id = "revision-source-file") {
   const content = node("div", "", "source-files");
   const file = node("select");
   fill(file, source.files, "path", item => item.path);
   file.value = source.entrypoint;
   const download = button("下载当前文件", "secondary small");
   const controls = node("div", "", "control-row");
-  controls.append(field("源文件", file, "revision-source-file"), download);
+  controls.append(field("源文件", file, id), download);
   const digest = node("code", "", "digest muted");
   const preview = node("pre", "", "source-preview");
   preview.tabIndex = 0;
@@ -98,10 +98,6 @@ function sourceFiles(source) {
 // read contract sources, release evidence and past reviews.
 export const readsEvidence = (roles, owner) => owner ||
   ["internal_author", "internal_publisher", "workspace_maintainer", "internal_reviewer"].some(role => roles.includes(role));
-
-export function revisionSource(path, signal) {
-  return readDetails("查看契约原文", current => api(path + "/source", { signal: current }), sourceFiles, signal);
-}
 
 const principal = who => who.subject + " · " + who.issuer;
 const sha = string => node("code", string, "digest");

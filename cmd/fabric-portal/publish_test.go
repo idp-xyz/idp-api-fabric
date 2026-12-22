@@ -38,7 +38,8 @@ func TestPortalPageLogic(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	out, err := exec.CommandContext(t.Context(), node, "--test", "testdata/publish_test.mjs", "testdata/board_test.mjs").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), node, "--test", "testdata/publish_test.mjs", "testdata/board_test.mjs",
+		"testdata/contract_test.mjs").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

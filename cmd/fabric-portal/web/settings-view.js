@@ -1,6 +1,6 @@
 // The settings: the management of a product, the access control of its
 // publication targets, its audit records and the history of the debug
-// requests sent from the documentation. Each tab is offered to the roles that
+// requests sent from the contract view. Each tab is offered to the roles that
 // can use it. #settings/<tab>/<product>
 import { scopeOf } from "./scope.js";
 import { button, node } from "./workbench.js";
@@ -9,7 +9,7 @@ const tabs = [
   { id: "management", label: "管理设置", panel: scope => scope.management(), none: "管理设置需要平台管理员或产品负责人。" },
   { id: "security", label: "发布访问控制", panel: scope => scope.blocks(), none: "发布访问控制需要安全角色。" },
   { id: "audit", label: "审计记录", panel: scope => scope.audit(), none: "审计记录需要产品审计员角色。" },
-  { id: "history", label: "请求历史", panel: scope => scope.documentation(), none: "当前身份不能读取这个工作区的接口文档。" },
+  { id: "history", label: "请求历史", panel: scope => scope.history(), none: "当前身份不能读取这个工作区的契约。" },
 ];
 
 function create(context) {
@@ -44,7 +44,7 @@ function create(context) {
     const permissions = scope.permissions();
     const offered = [
       context.identity.administrator || permissions.owner, permissions.securityAdmin || permissions.securityReviewer,
-      permissions.auditor, scope.readsDocumentation(),
+      permissions.auditor, scope.readsContracts(),
     ];
     const index = tabs.findIndex((tab, i) => tab.id === wanted && offered[i]);
     const at = index >= 0 ? index : offered.findIndex(Boolean);
@@ -59,9 +59,8 @@ function create(context) {
     }
     const tab = tabs[at];
     const panel = tab.panel(scope);
-    const content = tab.id === "history" ? panel.history : panel.element;
-    if (body.firstChild !== content) body.replaceChildren(content);
-    if (tab.id !== "history") panel.start?.();
+    if (body.firstChild !== panel.element) body.replaceChildren(panel.element);
+    panel.start?.();
   }
 
   return {

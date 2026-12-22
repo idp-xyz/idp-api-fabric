@@ -47,7 +47,7 @@ function suggest(input, parameter) {
 
 function part(title, ...content) {
   const box = node("section", "", "debug-part");
-  box.append(node("h5", title), ...content);
+  box.append(node("h3", title), ...content);
   return box;
 }
 

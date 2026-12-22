@@ -227,7 +227,7 @@ function describeError(status, code, trace) {
     RELEASE_ALREADY_ACTIVE: "这个 Release 已经生效，没有要提交的内容。",
     PRODUCT_NOT_ACTIVE: "产品已暂停，暂不接受新的操作。",
     FABRIC_UNAVAILABLE: "Fabric API 暂不可用，请稍后重试。",
-    CONTRACT_REFERENCE_UNAVAILABLE: "接口文档暂时无法读取，可切换查看契约原文。",
+    CONTRACT_REFERENCE_UNAVAILABLE: "字段暂时读不出来，可以在「原文」里看契约。",
     DEBUG_TARGET_UNKNOWN: "所选调试环境没有为此产品登记。",
     DEBUG_OPERATION_UNKNOWN: "此修订的契约没有这个接口，不能调试。",
     DEBUG_REQUEST_INVALID: "调试请求没有发出：路径参数须逐个填写，且不能带连接类或转发类请求头。",

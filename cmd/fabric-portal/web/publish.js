@@ -1,9 +1,6 @@
-import { badge, icon, node } from "./workbench.js";
-
 // What publishing decides without a page (ADR-0011): the version, the request
-// and its retry key, where each route stands and what a refusal means; and
-// how the asset detail says what each destination serves. The request is sent
-// and followed by publish-run.js, and shown by plan-panel.js.
+// and its retry key, where each route stands and what a refusal means. The
+// request is sent and followed by publish-run.js, and shown by plan-panel.js.
 
 export const versionPattern = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
 
@@ -131,78 +128,3 @@ export function refusalWords(code, { version = "" } = {}) {
   const [title, text] = words[code] || ["服务器没有接受这次发布", "请稍后再试；仍然不行时，把下面的详情发给平台维护人员。"];
   return { title, text, known: Boolean(words[code]) };
 }
-
-// --- reading where things stand ----------------------------------------
-
-const shortVersion = (releases, id) => releases.find(item => item.release_id === id)?.version || "（版本号读不到）";
-
-// gatewayServes says in words what a gateway slot serves.
-export function gatewayServes(slot, versionOf) {
-  if (!slot.active_release_id) return "还没有发布过";
-  const total = slot.routes.length;
-  let routes = total + " 条路由全部生效";
-  if (slot.route_summary === "IN_PROGRESS") routes = "路由正在更新";
-  else if (slot.route_summary !== "ALL_ACTIVE" && slot.routes.some(route => !inEffect(route.latest_submission, slot.active_release_id))) {
-    // A route whose last submission failed may still serve the same release,
-    // so what is counted is the submissions that took effect.
-    const taken = slot.routes.filter(route => inEffect(route.latest_submission, slot.active_release_id)).length;
-    routes = total + " 条路由里 " + (total - taken) + " 条没有更新成功，需要处理";
-  }
-  return "版本 " + versionOf(slot.active_release_id) + "，" + routes;
-}
-
-// servedCard says on the asset page where each destination stands, from what
-// the two publication panels read.
-export function servedCard() {
-  const element = node("section", "", "card served");
-  element.id = "asset-served";
-  const heading = node("h3", "", "card-title");
-  heading.id = "served-title";
-  heading.append(icon("publish"), node("span", "发布情况"));
-  element.setAttribute("aria-labelledby", heading.id);
-  const head = node("div", "", "card-head");
-  head.append(heading);
-  const rows = node("ul", "", "served-list");
-  element.append(head, rows);
-
-  function line(name, text, state, label) {
-    const item = node("li");
-    item.append(node("strong", name), node("span", text));
-    if (label) item.append(badge(state, label));
-    return item;
-  }
-
-  function update({ publicationRead, gatewayRead, releases, external }) {
-    const versionOf = id => shortVersion(releases, id);
-    const items = [];
-    const gateways = gatewayRead?.targets || [];
-    for (const target of gateways) {
-      const slot = gatewayRead.slots.find(item => item.gateway_route_target_id === target.gateway_route_target_id);
-      const name = "网关（" + environmentName(target.environment) + "）" + (gateways.length > 1 ? " " + target.gateway_pool : "");
-      if (!slot) items.push(line(name, "正在读取…"));
-      else {
-        items.push(line(name, gatewayServes(slot, versionOf),
-          ...(slot.blocked ? ["BLOCKED", "已被访问阻断"] : slot.paused ? ["PAUSED", "发布已暂停"] : [])));
-      }
-    }
-    const portals = publicationRead?.targets || [];
-    for (const target of portals) {
-      const slot = publicationRead.slots.find(item => item.publication_target_id === target.publication_target_id);
-      const name = "文档门户（" + environmentName(target.environment) + "）" + (portals.length > 1 ? " " + target.portal_key : "");
-      if (!slot) items.push(line(name, "正在读取…"));
-      else if (slot.visibility === "ACTIVE") {
-        items.push(line(name, "版本 " + versionOf(slot.active_release_id), ...(slot.blocked ? ["BLOCKED", "已被访问阻断"] : [])));
-      } else items.push(line(name, slot.visibility === "WITHDRAWN" ? "已撤下" : "还没有发布过"));
-    }
-    const failed = publicationRead?.failed || gatewayRead?.failed;
-    if (failed) items.push(line("", "有一部分发布情况没有读到，原因见下面的「技术详情」。"));
-    else if (!items.length) {
-      items.push(line("", !publicationRead || (external && !gatewayRead) ? "正在读取…" : "还没有登记可以发布的地方。"));
-    }
-    rows.replaceChildren(...items);
-  }
-  update({ releases: [], external: true });
-  return { element, update };
-}
-
-const environmentName = value => value === "production" ? "生产" : "沙箱";

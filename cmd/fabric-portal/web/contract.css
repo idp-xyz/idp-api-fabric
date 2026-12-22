@@ -1,0 +1,144 @@
+/* The contract view: the operations, what a revision asks and answers, and the
+   line of drafts and versions. Colours are the tokens of app.css. */
+.contract-view { max-width: 1500px; }
+.contract-view > .top h1 { min-width: 0; margin-right: 0; overflow-wrap: anywhere; }
+.contract-view > .top .origin { margin-right: auto; color: var(--mut); font-size: 13px; }
+.contract-view > .top select { margin-left: auto; max-width: 18rem; }
+.contract-view > .top .origin ~ select { margin-left: 0; }
+
+.work { display: grid; grid-template-columns: 230px minmax(0, 1fr) 232px; border-radius: 12px; background: var(--pane); }
+.work.no-ops { grid-template-columns: minmax(0, 1fr) 232px; }
+.work > * { min-width: 0; padding: 16px; }
+.work h2 { font-size: 14px; margin: 0 0 10px; }
+.work-ops { border-right: 1px solid var(--line); }
+.work-middle { display: flex; flex-direction: column; gap: 14px; }
+.work-line { border-left: 1px solid var(--line); }
+
+.ops { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.work-ops input { width: 100%; margin-bottom: 8px; }
+.op { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px; width: 100%; min-height: 42px; padding: 4px 8px; border-color: transparent; text-align: left; justify-items: start; }
+.op-method { font: 600 12px var(--mono); }
+.op-name { overflow-wrap: anywhere; }
+.op .tag { min-width: 0; }
+.op[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--pane); }
+.op[aria-current] .tag { color: var(--pane); }
+
+.cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.cmp-box { min-height: 74px; padding: 8px 12px; border: 1.5px dashed var(--line); border-radius: 10px; }
+.cmp-box > p { margin: 0 0 4px; font-size: 13px; }
+.cmp-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.standing:empty, .work-panel:empty { display: none; }
+.standing p { margin: 0; overflow-wrap: anywhere; }
+
+.work-middle .seg { margin: 0; }
+.seg button[aria-selected="true"] { background: var(--pane); color: var(--ink); }
+.work-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.work-panel > * { min-width: 0; margin-block: 0; }
+.operation { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.operation > *, .fields-section > * { margin-block: 0; min-width: 0; }
+.operation-head h2 { font-size: 18px; margin: 0; }
+.operation-route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
+.operation-route code { overflow-wrap: anywhere; }
+.fields-section { display: flex; flex-direction: column; gap: 8px; }
+.fields-section h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.fields-section h3 code, .fields-section h3 .mut { font-weight: 400; font-size: 13px; }
+.fields-section[data-change="removed"] > h3 > span:first-child { text-decoration: line-through; }
+.fields-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.fields-section .seg { margin: 0; }
+.fields-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-collapse: collapse; }
+.fields th, .fields td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.fields thead th { color: var(--mut); font-weight: 500; font-size: 13px; }
+.fields thead th:nth-child(1) { width: 34%; }
+.fields thead th:nth-child(2) { width: 18%; }
+.fields thead th:nth-child(3) { width: 9%; }
+.gateway-codes thead th:nth-child(1) { width: 14%; }
+.gateway-codes thead th:nth-child(2) { width: 62%; }
+.gateway-codes thead th:nth-child(3) { width: 24%; }
+.fields td p { margin: 0 0 2px; }
+.fields tbody th { font-weight: 400; }
+.field-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.field-toggle { width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; background: none; flex: none; }
+.field-toggle .icon { transition: transform .12s; }
+.field-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.field-leaf { width: 24px; flex: none; }
+.field-name.depth-1 { padding-left: 22px; }
+.field-name.depth-2 { padding-left: 38px; }
+.field-name.depth-3 { padding-left: 54px; }
+.field-name.depth-4 { padding-left: 66px; }
+.field-name.depth-5 { padding-left: 78px; }
+.field-name.depth-6 { padding-left: 90px; }
+.field-name.depth-7 { padding-left: 102px; }
+.field-limits { display: flex; flex-wrap: wrap; gap: 4px; }
+.field-limits span { padding: 0 7px; border-radius: 5px; background: var(--soft); font-size: 12px; }
+.field-was { margin: 0; font-size: 13px; font-weight: 600; }
+.fields tr[data-change="added"] > * { background: var(--acts); }
+.fields tr[data-change="changed"] > * { background: var(--warns); }
+.fields tr[data-change="removed"] > * { background: var(--bads); }
+.fields tr[data-change="removed"] code { text-decoration: line-through; }
+.fields .tag { min-width: 0; }
+/* On a tinted row the quiet colour would be too faint. */
+.fields tr[data-change] :is(.tag, .mut), .fields tr[data-change="changed"] .tag { color: var(--ink); }
+
+.examples > summary, .asset-technical > summary { cursor: pointer; }
+.examples > .reference-example { margin-top: 8px; }
+.about > * + * { margin-top: 6px; }
+.operation .reference-code, .work-panel .source-preview { max-width: 100%; max-height: 420px; overflow: auto; }
+.work-panel .source-preview { width: 100%; }
+.work-panel > .debug { min-width: 0; }
+
+.tl { margin: 0; padding: 0; list-style: none; }
+.tl li { position: relative; margin-left: 5px; padding: 0 0 16px 16px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.tl li::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.tl p { margin: 2px 0 0; font-size: 13px; }
+.tl-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tl-places { font-weight: 600; }
+.chip[aria-current] { box-shadow: 0 0 0 3px var(--act); }
+
+.check-list { margin: 0; padding: 0; list-style: none; }
+.check-list li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.check-list li > div { min-width: 0; }
+.check-list p { margin: 0; font-size: 13px; }
+
+.asset-technical { margin-top: 14px; }
+.technical-body { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 12px; min-width: 0; }
+.technical-body > button { align-self: flex-start; }
+.contract-view code.digest { overflow-wrap: anywhere; }
+
+@media (max-width: 102.5rem) {
+  #app.open .work { grid-template-columns: 190px minmax(0, 1fr) 210px; }
+  #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr) 210px; }
+}
+@media (max-width: 77.5rem) {
+  .work, #app.open .work { grid-template-columns: 200px minmax(0, 1fr); }
+  .work.no-ops, #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr); }
+  .work-line { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  .work-line .tl { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+}
+@media (max-width: 62rem) {
+  .work, #app.open .work, .work.no-ops, #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr); }
+  .work > * { padding: 12px; }
+  .work-ops { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ops { max-height: 36vh; overflow: auto; }
+  .contract-view > .top select { margin-left: 0; max-width: 100%; }
+}
+@media (max-width: 48rem) {
+  .cmp { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+  .cmp-swap { justify-self: center; transform: rotate(90deg); }
+  table.fields, .fields tbody, .fields tr, .fields tbody th, .fields td { display: block; width: auto; }
+  .fields thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fields tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .fields tbody th, .fields td { border: 0; padding-block: 2px; }
+  .fields td[data-label]::before { content: attr(data-label) "："; color: var(--mut); font-size: 13px; }
+  .fields td[data-label="说明"]:empty { display: none; }
+  .fields td[data-label="说明"]::before { content: none; }
+  .fields tr[data-change] td::before { color: var(--ink); }
+}
+@media (max-width: 40rem) {
+  .contract-view > .top h1 { flex: 1; order: -2; }
+  .contract-view > .top .ib { order: -1; margin-left: auto; }
+  .contract-view > .top .origin { order: -1; flex-basis: 100%; }
+  .contract-view > .top select { flex: 1 1 100%; max-width: 100%; }
+  .field-toggle { width: 32px; height: 32px; min-height: 32px; }
+}

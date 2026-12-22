@@ -185,6 +185,26 @@ export function boardActions(context) {
     if (!watching) context.toast(run.name + "：" + run.title, run.state === "unknown" ? "查看结果" : "查看", see);
   });
 
+  // publishEntry offers the destinations of any version or draft, also one
+  // the board does not show. releases are all of the asset's.
+  function publishEntry(productID, assetID, held, releases, anchor) {
+    const row = find(productID, assetID);
+    if (!row) return context.toast("这个 API 不在发布板上，不能从这里发布");
+    const item = { ...row.item, releases };
+    const items = targets({ ...row, item }, { assetID, ...held }).map(({ dest, answer }) => ({
+      label: answer.ok ? answer.text : destinationName(dest, row.destinations) + "：" + (answer.text || "现在不能发"),
+      icon: answer.ok ? answer.back ? "history" : "publish" : "stop", disabled: !answer.ok,
+      run: () => plans.openPlan(productID, assetID, held, dest),
+    }));
+    if (!items.length) return context.toast(item.asset.display_name + " 还没有可以发布到的地方");
+    context.menu(items, { anchor, title: "发布到" });
+  }
+
+  // The contract view publishes, imports and registers without leaving.
+  Object.assign(context, {
+    publishEntry, publishHere: publishFrom, importContract: importing.importTo, registerNew: () => importing.registerNew(),
+  });
+
   return {
     ...panels, ...plans, publishFrom, versionMenu, slotMenu, rowMenu, dragKind,
     openVersions: (productID, assetID) => panels.openVersions(productID, assetID,

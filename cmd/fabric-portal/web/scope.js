@@ -1,12 +1,10 @@
-// The product and workspace the views of one asset and of the settings work
-// in, and the panels of before built for them. One scope serves both views,
-// so that the debug history of the documentation is there in the settings.
+// The product and workspace the settings work in, and the panels built for
+// them.
 import { accessBlockPanel } from "./access-blocks.js";
 import { auditPanel } from "./audit.js";
-import { catalogPanel } from "./catalog.js";
-import { documentationPanel } from "./documentation.js";
 import { readsEvidence } from "./evidence.js";
 import { managementPanel } from "./management.js";
+import { historyOf } from "./request-history.js";
 import { field, fill, list, node, productPath } from "./workbench.js";
 
 const scopes = new WeakMap();
@@ -28,10 +26,9 @@ function createScope(context) {
   let product = "";
   let workspaces = [];
   let request = 0;
-  let selected; // {controller, workspace, roles, catalog, documentation}
+  let selected; // {controller, workspace}
   let productPanels = { controller: new AbortController() };
   const listeners = new Set();
-  const hooks = { detail() {}, publish() {}, reference() {}, openAsset() {}, showReference() {}, history() {} };
 
   const workspaceID = () => selected?.workspace || "";
   const roles = () => context.roles(product, workspaceID());
@@ -84,7 +81,6 @@ function createScope(context) {
 
   const scope = {
     bar,
-    hooks,
     choose,
     get product() { return product; },
     get workspace() { return workspaceID(); },
@@ -93,35 +89,17 @@ function createScope(context) {
       return () => listeners.delete(listener);
     },
     permissions: roles,
-    readsDocumentation: () => Boolean(selected) && readsEvidence(roles().workspace, roles().owner),
+    readsContracts: () => Boolean(selected) && readsEvidence(roles().workspace, roles().owner),
     reset() {
       dropProduct();
       product = "";
     },
 
-    catalog() {
-      if (!selected) return null;
-      const current = selected;
-      current.catalog ||= catalogPanel({
-        product, productName: productName(), workspace: current.workspace, roles: roles().workspace, owner: roles().owner,
-        signal: current.controller.signal,
-        onDetail: (name, asset) => hooks.detail(asset),
-        onPublish: asset => hooks.publish(asset),
-        onReference: scope.readsDocumentation() ? (asset, revisionID, operation) => hooks.reference(asset, revisionID, operation) : null,
-      });
-      return current.catalog;
-    },
-
-    documentation() {
-      if (!scope.readsDocumentation()) return null;
-      const current = selected;
-      current.documentation ||= documentationPanel({
-        product, workspace: current.workspace, signal: current.controller.signal,
-        openAsset: (asset, revisionID) => hooks.openAsset(asset, revisionID),
-        show: () => hooks.showReference(),
-        onHistory: count => hooks.history(count),
-      });
-      return current.documentation;
+    // The debug requests of the workspace, which the contract view keeps.
+    history() {
+      if (!scope.readsContracts()) return null;
+      selected.history ||= { element: historyOf(context).view(product, selected.workspace, { signal: selected.controller.signal }) };
+      return selected.history;
     },
 
     management() {

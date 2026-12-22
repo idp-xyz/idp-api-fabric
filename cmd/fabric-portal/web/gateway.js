@@ -262,6 +262,10 @@ export function gatewayPanel({
       }
       const wrap = node("div", "", "table-wrap");
       wrap.append(table);
+      // A wide table scrolls sideways, so the keyboard has to reach it.
+      wrap.tabIndex = 0;
+      wrap.setAttribute("role", "group");
+      wrap.setAttribute("aria-label", "路由明细");
       routes.replaceChildren(wrap);
       ownerTools.replaceChildren();
       if (!owner) return;

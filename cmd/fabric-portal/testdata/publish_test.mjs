@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  gatewayServes, outcomeUnknown, publishBody, refusalWords, retryKey, routeProgress, suggestVersion, versionCheck,
+  outcomeUnknown, publishBody, refusalWords, retryKey, routeProgress, suggestVersion, versionCheck,
 } from "../web/publish.js";
 
 const release = (id, version, revision, day) => ({ release_id: id, version, revision_id: revision, prepared_at: "2026-12-" + day + "T00:00:00Z" });
@@ -61,16 +61,6 @@ test("a route is followed through the operations of this publish only", () => {
   assert.deepEqual([refused.state, refused.said], ["failed", "publish_in_progress"]);
   assert.doesNotMatch(refused.reason, /publish_in_progress/);
   assert.equal(progress({ ...taken, status: "UNSENT_SUPERSEDED" }, { in_effect_release_id: "a" }).state, "done");
-});
-
-test("what a gateway serves counts the routes that did not take effect", () => {
-  const ok = { in_effect_release_id: "a", latest_submission: { release_id: "a", gateway_state: "ACTIVE", desired_digest: "d", observed_digest: "d" } };
-  const slot = (summary, routes) => ({ active_release_id: "a", route_summary: summary, routes });
-  const version = () => "1.0.0";
-  assert.equal(gatewayServes({ routes: [] }, version), "还没有发布过");
-  assert.equal(gatewayServes(slot("ALL_ACTIVE", [ok, ok]), version), "版本 1.0.0，2 条路由全部生效");
-  assert.match(gatewayServes(slot("NEEDS_ATTENTION", [ok, { in_effect_release_id: "a" }]), version), /1 条没有更新成功/);
-  assert.match(gatewayServes(slot("NEEDS_ATTENTION", [ok]), version), /全部生效/);
 });
 
 test("a refusal is said in words, and an unknown one says so", () => {

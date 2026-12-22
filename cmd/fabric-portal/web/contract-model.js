@@ -1,0 +1,376 @@
+// What the contract view decides without a page: the rows of a request and of
+// its answers, what changed from one revision of a contract to another, the
+// drafts and versions of an API, where each is in effect, what the two sides
+// of a comparison start at, and the route that reopens a view. Tested by
+// testdata/contract_test.mjs.
+import { assetDestinations, destinationName, placementOf } from "./board-model.js";
+
+const shown = value => typeof value === "string" ? value : JSON.stringify(value);
+
+// --- fields -------------------------------------------------------------
+
+// The reference words what a schema adds to its type in English, as the
+// partner portal shows it. The sentences it is known to write are put here the
+// way the limits of a parameter are; any other note is shown as written.
+const noteShape = /^(?:Always (?<fixed>.*?)\.(?: |$))?(?:One of: (?<values>.*?)\.(?: |$))?(?<readOnly>Read-only\.(?: |$))?(?<writeOnly>Write-only\.(?: |$))?(?<deprecated>Deprecated\.)?$/;
+const notes = {
+  "Repeats an enclosing schema.": "与外层结构相同，不再展开。",
+  "Nested fields are omitted; see the source bundle.": "更深一层的字段从略，见契约原文。",
+  "Further fields are omitted; see the source bundle.": "其余字段从略，见契约原文。",
+};
+
+export function noteParts(note = "") {
+  if (!note) return { limits: [], note: "" };
+  const parts = note.match(noteShape)?.groups;
+  if (notes[note] || !parts) return { limits: [], note: notes[note] || note };
+  const limits = [];
+  if (parts.fixed != null) limits.push("固定值 " + parts.fixed);
+  if (parts.values != null) limits.push("枚举值 " + parts.values.split(", ").join(" | "));
+  if (parts.readOnly) limits.push("只读");
+  if (parts.writeOnly) limits.push("只写");
+  if (parts.deprecated) limits.push("已弃用");
+  return { limits, note: "" };
+}
+
+function parameterRow(parameter) {
+  const limits = [];
+  if (parameter.minimum != null) limits.push("≥ " + parameter.minimum);
+  if (parameter.maximum != null) limits.push("≤ " + parameter.maximum);
+  if (parameter.default != null) limits.push("默认值 " + shown(parameter.default));
+  if (parameter.enum?.length) limits.push("枚举值 " + parameter.enum.join(" | "));
+  return {
+    key: parameter.name, parent: "", name: parameter.name, depth: 0, type: parameter.type || "",
+    required: Boolean(parameter.required), description: parameter.description || "", limits, note: "",
+  };
+}
+
+// bodyRows gives each field of a schema, which the reference lists in order
+// with its depth, a key that says where it is. A field without a type is the
+// note that closes a list that was cut.
+export function bodyRows(fields = []) {
+  const rows = [];
+  const stack = [];
+  const used = new Map();
+  let closing = "";
+  for (const field of fields) {
+    if (!field.type) {
+      closing = noteParts(field.note).note || closing;
+      continue;
+    }
+    const depth = field.depth || 0;
+    const parent = depth ? stack[depth - 1] ?? "" : "";
+    let key = depth ? parent + "/" + (field.name || "") : "";
+    const seen = used.get(key) || 0;
+    used.set(key, seen + 1);
+    if (seen) key += "~" + seen;
+    stack.length = depth;
+    stack[depth] = key;
+    const { limits, note } = noteParts(field.note);
+    rows.push({
+      key: key || "$", parent: depth ? parent || "$" : "", name: field.name || "", depth, type: field.type,
+      // "one of #1" names a choice, which is neither required nor optional.
+      required: !depth || / of #\d+$/.test(field.name || "") ? null : Boolean(field.required),
+      description: field.description || "", limits, note,
+    });
+  }
+  return { rows, closing };
+}
+
+const places = [["path", "路径参数"], ["query", "查询参数"], ["header", "请求头参数"], ["cookie", "Cookie 参数"]];
+
+// operationSections lays out what an operation takes and answers, one section
+// for each place of its parameters, each body and each status.
+export function operationSections(operation) {
+  if (!operation) return [];
+  const sections = [];
+  for (const [place, title] of places) {
+    const rows = (operation.parameters || []).filter(parameter => parameter.in === place).map(parameterRow);
+    if (rows.length) sections.push({ id: "param:" + place, side: "request", title, rows });
+  }
+  const body = operation.request_body;
+  if (body) {
+    const contents = body.contents?.length ? body.contents : [{ media_type: "" }];
+    for (const media of contents) {
+      const { rows, closing } = bodyRows(media.fields);
+      sections.push({
+        id: "body:" + media.media_type, side: "request", title: "请求体", media: media.media_type, rows, closing,
+        required: Boolean(body.required), description: body.description || "", examples: media.examples || [],
+      });
+    }
+  }
+  for (const response of operation.responses || []) {
+    const contents = response.contents?.length ? response.contents : [{ media_type: "" }];
+    for (const media of contents) {
+      const { rows, closing } = bodyRows(media.fields);
+      sections.push({
+        id: "response:" + response.code + ":" + media.media_type, side: "response", code: response.code, title: "返回 " + response.code,
+        media: media.media_type, rows, closing, description: response.description || "", examples: media.examples || [],
+      });
+    }
+  }
+  return sections;
+}
+
+const requiredWord = value => value === null ? "—" : value ? "必填" : "选填";
+
+// What differs between two rows of the same place, each said as before → after.
+function rowDifferences(before, after) {
+  const differences = [];
+  const compare = (label, a, b) => {
+    if (a !== b) differences.push({ label, before: a || "无", after: b || "无" });
+  };
+  compare("类型", before.type, after.type);
+  compare("必填", requiredWord(before.required), requiredWord(after.required));
+  compare("说明", before.description, after.description);
+  compare("限制", [...before.limits, before.note].filter(Boolean).join("；"), [...after.limits, after.note].filter(Boolean).join("；"));
+  return differences;
+}
+
+// diffRows merges the rows of before into those of after: what after adds, what
+// it changes, and, where it stood, what it no longer has.
+export function diffRows(before, after) {
+  const old = new Map(before.map(row => [row.key, row]));
+  const kept = new Set(after.map(row => row.key));
+  const rows = after.map(row => {
+    const was = old.get(row.key);
+    if (!was) return { ...row, change: "added", differences: [] };
+    const differences = rowDifferences(was, row);
+    return { ...row, change: differences.length ? "changed" : "", differences };
+  });
+  let previous = "";
+  for (const row of before) {
+    if (!kept.has(row.key)) {
+      let at = previous ? rows.findIndex(item => item.key === previous) + 1 : 0;
+      // What was added under the row it follows stays with that row.
+      while (at < rows.length && rows[at].depth > row.depth) at++;
+      rows.splice(at, 0, { ...row, change: "removed", differences: [] });
+    }
+    previous = row.key;
+  }
+  return rows;
+}
+
+const examplesText = section => JSON.stringify(section?.examples || []);
+
+function diffSections(before, after) {
+  const old = new Map(before.map(section => [section.id, section]));
+  const merged = after.map(section => {
+    const was = old.get(section.id);
+    old.delete(section.id);
+    const rows = diffRows(was?.rows || [], section.rows);
+    const notes = [];
+    if (was && was.required !== section.required) notes.push("必填：" + requiredWord(was.required) + " → " + requiredWord(section.required));
+    if (was && was.description !== section.description) notes.push("说明有变化");
+    if (was && examplesText(was) !== examplesText(section)) notes.push("示例有变化");
+    const change = !was ? "added" : notes.length || rows.some(row => row.change) ? "changed" : "";
+    return { ...section, rows, change, notes };
+  });
+  for (const section of old.values()) {
+    merged.push({ ...section, rows: section.rows.map(row => ({ ...row, change: "removed", differences: [] })), change: "removed", notes: [] });
+  }
+  return merged.sort((a, b) => (a.side === b.side ? 0 : a.side === "request" ? -1 : 1) || (a.code || "").localeCompare(b.code || ""));
+}
+
+const securityText = operation => JSON.stringify([operation?.credentials || [], Boolean(operation?.other_credentials)]);
+
+// diffOperation compares one operation of two revisions. Without one to compare
+// with, nothing is marked.
+export function diffOperation(before, after) {
+  const operation = after || before;
+  if (!before || !after) {
+    return { sections: operationSections(operation).map(section => ({
+      ...section, change: "", notes: [], rows: section.rows.map(row => ({ ...row, change: "", differences: [] })),
+    })), notes: [], changed: false };
+  }
+  const sections = diffSections(operationSections(before), operationSections(after));
+  const notes = [];
+  if ((before.summary || "") !== (after.summary || "")) notes.push("名称：" + (before.summary || "无") + " → " + (after.summary || "无"));
+  if ((before.description || "") !== (after.description || "")) notes.push("接口说明有变化");
+  if (securityText(before) !== securityText(after)) notes.push("认证要求有变化");
+  return { sections, notes, changed: Boolean(notes.length) || sections.some(section => section.change) };
+}
+
+// --- operations ----------------------------------------------------------
+
+export const operationKey = operation => operation.method + " " + operation.path;
+
+const methods = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
+const unescaped = part => part.replaceAll("~1", "/").replaceAll("~0", "~");
+
+// changePlace is the path, and the method where there is one, a change of the
+// comparator points at.
+export function changePlace(pointer = "") {
+  const [, section, path, method] = pointer.split("/");
+  if (section !== "paths" || !path) return null;
+  return { path: unescaped(path), method: methods.has(method) ? method.toUpperCase() : "" };
+}
+
+const touches = (place, operation) => place && place.path === operation.path && (!place.method || place.method === operation.method);
+
+export const operationWords = { add: "新增", edit: "修改", break: "不兼容", remove: "删除" };
+
+// listOperations is the operations of the revision on show, each marked against
+// the other one, and after them those only the other one has. from is null
+// where there is nothing to compare with.
+export function listOperations(from, to, comparison) {
+  const before = new Map((from || []).map(operation => [operationKey(operation), operation]));
+  const changes = comparison?.changes || [];
+  const list = (to || []).map(operation => {
+    const key = operationKey(operation);
+    const was = before.get(key);
+    before.delete(key);
+    let tag = "";
+    if (from) {
+      const about = changes.filter(change => touches(changePlace(change.pointer), operation));
+      if (!was) tag = "add";
+      else if (about.some(change => change.classification === "BREAKING")) tag = "break";
+      else if (about.length || diffOperation(was, operation).changed) tag = "edit";
+    }
+    return { key, operation, before: was || null, tag };
+  });
+  for (const [key, operation] of before) list.push({ key, operation: null, before: operation, tag: "remove" });
+  return list;
+}
+
+// addedAndRemoved names the operations the comparator did not: those it names
+// are left to its own words.
+export function addedAndRemoved(list, comparison) {
+  const changes = comparison?.changes || [];
+  return list.filter(item => item.tag === "add" || item.tag === "remove").filter(item => {
+    const code = item.tag === "add" ? /^(OPERATION|PATH)_ADDED$/ : /^(OPERATION|PATH)_REMOVED$/;
+    return !changes.some(change => code.test(change.code) && touches(changePlace(change.pointer), item.operation || item.before));
+  });
+}
+
+// --- drafts and versions ---------------------------------------------------
+
+export const entryKey = (kind, id) => kind + ":" + id;
+
+// entriesOf is the versions of an API and, as drafts, the revisions no version
+// was prepared from, the newest first. activity says who imported a revision
+// and what its latest check found, where the portal could read it.
+export function entriesOf(revisions, releases, activity = [], latestCheck = null, latestRevision = "") {
+  const sequences = new Map(revisions.map(item => [item.revision_id, item.revision_sequence]));
+  const imported = new Map();
+  const checked = new Map();
+  for (const item of activity) {
+    if (item.kind === "REVISION_IMPORTED" && !imported.has(item.revision_id)) imported.set(item.revision_id, item.performed_by);
+    if (item.kind === "CHECK_COMPLETED" && !checked.has(item.revision_id)) checked.set(item.revision_id, item.check_status);
+  }
+  if (latestCheck && latestRevision && !checked.has(latestRevision)) checked.set(latestRevision, latestCheck.status);
+  const released = new Set(releases.map(release => release.revision_id));
+  const entries = releases.map(release => ({
+    key: entryKey("release", release.release_id), kind: "version", releaseID: release.release_id, revisionID: release.revision_id,
+    sequence: sequences.get(release.revision_id) ?? release.revision_sequence, label: release.version, at: release.prepared_at,
+    by: release.prepared_by, check: checked.get(release.revision_id) || "", release,
+  }));
+  for (const revision of revisions) {
+    if (released.has(revision.revision_id)) continue;
+    entries.push({
+      key: entryKey("revision", revision.revision_id), kind: "draft", releaseID: "", revisionID: revision.revision_id,
+      sequence: revision.revision_sequence, label: "草稿 " + revision.revision_sequence, at: revision.created_at,
+      by: imported.get(revision.revision_id), check: checked.get(revision.revision_id) || "", revision,
+    });
+  }
+  return entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (b.sequence || 0) - (a.sequence || 0));
+}
+
+// placesOf is where a version is in effect, or was handed to: live, blocked, or
+// not yet all of its routes. null where the caller may not read it.
+export function placesOf(entry, item, destinations) {
+  if (!item?.placements) return null;
+  if (!entry.releaseID) return [];
+  return assetDestinations(destinations, item.asset).flatMap(dest => {
+    const placement = placementOf(item, dest);
+    if (placement.active_release_id !== entry.releaseID) return [];
+    const gateway = dest.kind === "GATEWAY_ROUTE";
+    if (!gateway && placement.visibility !== "ACTIVE") return [];
+    let state = "live";
+    if (placement.blocked) state = "blocked";
+    else if (gateway && placement.route_summary !== "ALL_ACTIVE") state = "pending";
+    return [{ dest, name: destinationName(dest, destinations), state }];
+  });
+}
+
+export const placeWords = place => place.name + (place.state === "blocked" ? "（访问已阻断）" :
+  place.state === "pending" ? "（路由未全部生效）" : "");
+
+const served = (entries, item, destinations, environment) => {
+  const list = assetDestinations(destinations, item.asset).filter(dest => dest.environment === environment)
+    .sort((a, b) => (a.kind === "GATEWAY_ROUTE" ? 0 : 1) - (b.kind === "GATEWAY_ROUTE" ? 0 : 1));
+  for (const dest of list) {
+    const placement = placementOf(item, dest);
+    if (!placement || (dest.kind === "PORTAL" && placement.visibility !== "ACTIVE")) continue;
+    const found = entries.find(entry => entry.releaseID && entry.releaseID === placement.active_release_id);
+    if (found) return found;
+  }
+  return null;
+};
+
+// defaultPair is what the two sides start at: to, the newest draft or version;
+// from, what production serves, else the sandbox, else the one before. A side
+// of the same contract as to says nothing, so it is passed over.
+export function defaultPair(entries, item, destinations = []) {
+  const to = entries[0] || null;
+  if (!to) return { from: null, to: null };
+  const other = entry => entry && entry.revisionID !== to.revisionID;
+  const from = [item?.placements && served(entries, item, destinations, "production"),
+    item?.placements && served(entries, item, destinations, "sandbox"),
+    entries.slice(1).find(other)].find(other) || null;
+  return { from: from?.key || null, to: to.key };
+}
+
+// standingOf says what a version on show is: only one in effect somewhere is
+// the documentation of the API. gone lists where it was and was taken off, the
+// latest first, as {where, by}: by is the version that replaced it, or empty
+// where it was withdrawn.
+export function standingOf(entry, places, gone = []) {
+  if (entry.kind === "draft") {
+    return { state: "REVISION", badge: "未发布", text: "这是还没有准备 Release 的修订，内容可能还会变化，不是正式文档。" };
+  }
+  if (!places) return { state: "UNKNOWN", badge: "发布状态未知", text: "当前身份读不到此 API 的发布状态，无法确认这个版本是否已生效。" };
+  const names = state => places.filter(place => place.state === state).map(place => place.name);
+  const note = (names("blocked").length ? "在 " + names("blocked").join("、") + " 的发布被访问阻断。" : "") +
+    (names("pending").length ? "在 " + names("pending").join("、") + " 的路由还没有全部生效。" : "");
+  if (names("live").length) {
+    return { state: "EFFECTIVE", badge: "已生效", text: "生效于 " + names("live").join("、") + (note ? "；" + note : "") };
+  }
+  if (places.length || !gone.length) return { state: "PREPARED", badge: "未生效", text: "这个版本没有在任何去向上生效，不是正式文档。" + note };
+  const past = "这个版本发布过，后来" + gone.map(item => "在 " + item.where +
+    (item.by ? " 被 " + item.by + " 替换" : " 被撤销")).join("、") + "，不是当前的正式文档。";
+  return gone[0].by ? { state: "REPLACED", badge: "已被替换", text: past } : { state: "WITHDRAWN", badge: "已撤销", text: past };
+}
+
+// --- the route -------------------------------------------------------------
+
+export const tabs = ["fields", "changes", "try", "source"];
+const short = key => key.replace(/^release:/, "v.").replace(/^revision:/, "r.");
+const long = text => text.replace(/^v\./, "release:").replace(/^r\./, "revision:");
+
+// readRoute reads the parts of the hash after "contract". "docs", which the
+// documentation of before had, opens the same view.
+export function readRoute(params) {
+  const [productID = "", assetID = "", ...rest] = params[0] === "docs" ? [] : params;
+  const state = { productID, assetID, from: "", to: "", op: "", tab: "" };
+  for (const part of rest) {
+    const at = part.indexOf("=");
+    const name = part.slice(0, at);
+    const value = part.slice(at + 1);
+    if (name === "from" || name === "to") state[name] = long(value);
+    else if (name === "op") state.op = value;
+    else if (name === "tab" && tabs.includes(value)) state.tab = value;
+  }
+  return state;
+}
+
+export function writeRoute({ productID, assetID, from, to, op, tab }) {
+  const parts = ["contract"];
+  if (productID && assetID) {
+    parts.push(productID, assetID);
+    if (from) parts.push("from=" + short(from));
+    if (to) parts.push("to=" + short(to));
+    if (op) parts.push("op=" + op);
+    if (tab && tab !== "fields") parts.push("tab=" + tab);
+  }
+  return "#" + parts.map(encodeURIComponent).join("/");
+}
