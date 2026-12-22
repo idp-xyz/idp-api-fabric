@@ -45,6 +45,8 @@ type Config struct {
 	PolicyReview PolicyReview
 	Releases     ContractReleases
 	Publication  Publications
+	// Publishing publishes a contract in one request.
+	Publishing ContractPublishing
 	// Audit reads the audit records of a product to its auditors.
 	Audit AuditReading
 }
@@ -66,13 +68,15 @@ func NewHandler(config Config) (http.Handler, error) {
 		return nil, errors.New("the transport needs the use cases of Policy & Review")
 	case config.Releases == nil || config.Publication == nil:
 		return nil, errors.New("the transport needs release and publication use cases")
+	case config.Publishing == nil:
+		return nil, errors.New("the transport needs the publishing of a contract")
 	case config.Audit == nil:
 		return nil, errors.New("the transport needs the use case of reading the audit records")
 	}
 	return newHandler(config.Logger, config.Verifier, operations{
 		build: config.Build, governance: config.Governance, catalog: config.Catalog, registry: config.Registry,
 		policyReview: config.PolicyReview, releases: config.Releases, publication: config.Publication,
-		audit: config.Audit,
+		publishing: config.Publishing, audit: config.Audit,
 	})
 }
 
@@ -127,6 +131,7 @@ type operations struct {
 	policyReview PolicyReview
 	releases     ContractReleases
 	publication  Publications
+	publishing   ContractPublishing
 	audit        AuditReading
 }
 
@@ -172,6 +177,10 @@ func (f failures) operationFailed(w http.ResponseWriter, r *http.Request, err er
 			"correlation_id", correlationID, "method", r.Method, "path", r.URL.Path, "error", err)
 		answer(w, r, problem(http.StatusInternalServerError, CodeInternalError, ""))
 		return
+	}
+	var stopped *CheckStopped
+	if errors.As(err, &stopped) {
+		expected.CheckRunID = &stopped.CheckRunID
 	}
 	switch {
 	case errors.Is(err, application.ErrRefusalNotAudited), errors.Is(err, catalog.ErrRefusalNotAudited), errors.Is(err, registry.ErrRefusalNotAudited), errors.Is(err, checks.ErrRefusalNotAudited), errors.Is(err, checks.ErrReviewNotAudited), errors.Is(err, publication.ErrRefusalNotAudited), errors.Is(err, auditing.ErrRefusalNotAudited):

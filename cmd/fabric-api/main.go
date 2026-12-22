@@ -216,6 +216,10 @@ type auditTrail struct {
 }
 
 func (a auditTrail) Record(ctx context.Context, entry governanceports.AuditEntry) error {
+	// A publish writes its refusals after its transaction (publish.go).
+	if holdRefusal(ctx, entry) {
+		return nil
+	}
 	outcome := operationsdomain.OutcomeDenied
 	if entry.Allowed {
 		outcome = operationsdomain.OutcomeSucceeded
@@ -394,6 +398,10 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 		Logger: logger, Build: buildinfo.Current(), Verifier: verifier, Governance: productGovernance, Catalog: apiCatalog, Registry: contractRegistry,
 		PolicyReview: policyReview{Checks: contractChecks, Reviews: contractReviews, ReviewQueue: reviewQueue},
 		Releases:     contractReleases, Publication: publications, Audit: auditReading,
+		Publishing: contractPublisher{
+			transactions: transactions, checks: contractChecks, releases: contractReleases,
+			publications: publications, audit: audit, limit: publishTimeLimit,
+		},
 	})
 	if err != nil {
 		return nil, err

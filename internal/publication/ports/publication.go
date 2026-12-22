@@ -21,6 +21,9 @@ type Store interface {
 	Targets(ctx context.Context, productID string, after *TargetPosition, limit int) ([]domain.Target, error)
 	Slot(ctx context.Context, request domain.Request, locked bool) (domain.Slot, bool, error)
 	EnsureSlot(context.Context, domain.Slot) error
+	// KeyedTargets are the targets on whose slots of the asset the caller
+	// put the release under the key.
+	KeyedTargets(context.Context, domain.Request, string, string) ([]string, error)
 	OperationByKey(ctx context.Context, slotID, keyDigest string) (domain.Operation, bool, error)
 	Operations(ctx context.Context, slotID string, after int64, limit int) ([]domain.Operation, error)
 	// Slots are the slots of the target on the assets named that have taken

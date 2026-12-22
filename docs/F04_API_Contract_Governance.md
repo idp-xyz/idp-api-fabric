@@ -828,6 +828,21 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **契约。** 没有新的操作、成员和错误码。
 - **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/004_redeliver`，再更换 API 进程；没有新表，不需要重新授权。回到旧版本只换进程，数据库不用退。
 
+### 11.19 一次请求完成检查、准备 Release 和发布（ADR-0011，0.45.0）
+
+本节记录管理 API 0.45.0 的变更，决定见 [ADR-0011](../decisions/ADR-0011.md) 第 1–4 条，权限见 F05 §6.22。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL` 或 `GATEWAY_ROUTE`、`target_id`、`expected_generation`） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
+
+- **事务。** 检查单独提交，不论结论都留下记录。准备 Release 和各去向的 `ACTIVATE` 在同一事务里，全部成功或全部不变。网关路由仍由 Worker 送出。
+- **基线。** 服务端对每个去向取最近提供过的 Release 的修订，与要发布的修订不同时才需要基线。需要的基线多于一个时答 409 `COMPATIBILITY_BASELINE_AMBIGUOUS`，什么都不写。
+- **拒绝。** 三个原接口的拒绝原样返回。因检查结论被拒（`RELEASE_BLOCKED`、`WAIVER_REQUIRED`、`RELEASE_CHECK_INCOMPLETE`）时，问题对象带 `check_run_id`。同一目标写两次或两个同类目标答 422。
+- **重试。** 同一幂等键且修订、版本号、理由、豁免和去向都相同时返回记录下的结果，不再检查；否则 409 `IDEMPOTENCY_CONFLICT`。
+- **时限。** 调用方断开后工作照常进行，上限 20 秒；超时答 503 `OUTCOME_UNCERTAIN`，用同一个键重试是安全的。
+- **升级。** 没有数据库迁移，直接更换 API 和门户代理进程。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

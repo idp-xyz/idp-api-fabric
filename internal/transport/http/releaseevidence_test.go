@@ -67,7 +67,7 @@ func newReleaseReadService(t *testing.T, fake *releaseReads) *service {
 	handler, err := NewHandler(Config{
 		Logger: slog.New(slog.NewTextHandler(s.log, nil)), Build: testBuild, Verifier: tokens{}, Governance: s.governance,
 		Catalog: unusedCatalog{}, Registry: unusedRegistry{}, PolicyReview: unusedPolicyReview{},
-		Releases: fake, Publication: unusedPublications{}, Audit: unusedAudit{},
+		Releases: fake, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Audit: unusedAudit{},
 	})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)

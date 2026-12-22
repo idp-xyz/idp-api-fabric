@@ -171,6 +171,9 @@ func checkProblem(err error) (Problem, bool) {
 		return problem(http.StatusBadRequest, CodeRequestInvalid, "The baseline must be a different revision of the same API asset."), true
 	case errors.Is(err, checks.ErrProductSuspended):
 		return problem(http.StatusConflict, CodeProductNotActive, "The product is suspended and takes no new work."), true
+	case errors.Is(err, ErrBaselineAmbiguous):
+		return problem(http.StatusConflict, "COMPATIBILITY_BASELINE_AMBIGUOUS",
+			"The destinations need different compatibility baselines. Publish to them one at a time."), true
 	case errors.Is(err, checks.ErrBaselineMismatch):
 		return problem(http.StatusConflict, "COMPATIBILITY_BASELINE_MISMATCH", "The release must rest on a check against the last active revision."), true
 	case errors.Is(err, domain.ErrCheckStale):

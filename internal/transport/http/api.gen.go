@@ -798,6 +798,24 @@ func (e PublicationSlotVisibility) Valid() bool {
 	}
 }
 
+// Defines values for PublicationTargetKind.
+const (
+	PublicationTargetKindGATEWAYROUTE PublicationTargetKind = "GATEWAY_ROUTE"
+	PublicationTargetKindPORTAL       PublicationTargetKind = "PORTAL"
+)
+
+// Valid indicates whether the value is a known member of the PublicationTargetKind enum.
+func (e PublicationTargetKind) Valid() bool {
+	switch e {
+	case PublicationTargetKindGATEWAYROUTE:
+		return true
+	case PublicationTargetKindPORTAL:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReleaseProvenanceRevisionSourceKind.
 const (
 	ReleaseProvenanceRevisionSourceKindGIT    ReleaseProvenanceRevisionSourceKind = "GIT"
@@ -1360,6 +1378,29 @@ type CompatibilityClassification string
 // ContractDigest defines model for ContractDigest.
 type ContractDigest = string
 
+// ContractPublication defines model for ContractPublication.
+type ContractPublication struct {
+	// Destinations One portal target, one gateway route target or one of each. The same target twice or two of one kind are refused (422).
+	Destinations []PublishDestination `json:"destinations"`
+
+	// Reason Recorded with the operation of every destination
+	Reason *string `json:"reason,omitempty"`
+
+	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	RevisionID Identifier `json:"revision_id"`
+	Version    string     `json:"version"`
+
+	// Waivers As in ReleasePreparation
+	Waivers *[]ReleaseWaiver `json:"waivers,omitempty"`
+}
+
+// ContractPublicationResult defines model for ContractPublicationResult.
+type ContractPublicationResult struct {
+	CheckRun     CheckRunOverview             `json:"check_run"`
+	Destinations []PublishedDestinationResult `json:"destinations"`
+	Release      ContractRelease              `json:"release"`
+}
+
 // ContractRecordedFile One file of a recorded source, as it was submitted
 type ContractRecordedFile struct {
 	// ContentBase64 The bytes of the file in standard Base64
@@ -1900,11 +1941,13 @@ type Principal struct {
 
 // Problem The error body of every operation. Callers branch on error_code, never on title or detail.
 type Problem struct {
-	Detail    *string `json:"detail,omitempty"`
-	ErrorCode string  `json:"error_code"`
-	Instance  *string `json:"instance,omitempty"`
-	Status    int     `json:"status"`
-	Title     string  `json:"title"`
+	// CheckRunID The check that stopped a publish, for the caller to read what failed
+	CheckRunID *string `json:"check_run_id,omitempty"`
+	Detail     *string `json:"detail,omitempty"`
+	ErrorCode  string  `json:"error_code"`
+	Instance   *string `json:"instance,omitempty"`
+	Status     int     `json:"status"`
+	Title      string  `json:"title"`
 
 	// TraceID Ties the problem to the log lines and the audit record of the request
 	TraceID *string `json:"trace_id,omitempty"`
@@ -2097,6 +2140,9 @@ type PublicationTarget struct {
 	PublicationTargetID Identifier `json:"publication_target_id"`
 }
 
+// PublicationTargetKind defines model for PublicationTargetKind.
+type PublicationTargetKind string
+
 // PublicationTargetList defines model for PublicationTargetList.
 type PublicationTargetList struct {
 	Items []PublicationTarget `json:"items"`
@@ -2110,6 +2156,25 @@ type PublicationTargetRegistration struct {
 	// AudienceConfigID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	AudienceConfigID Identifier `json:"audience_config_id"`
 	PortalKey        string     `json:"portal_key"`
+}
+
+// PublishDestination defines model for PublishDestination.
+type PublishDestination struct {
+	// ExpectedGeneration The generation read from the slot of the asset on the target
+	ExpectedGeneration int64                 `json:"expected_generation"`
+	Kind               PublicationTargetKind `json:"kind"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
+}
+
+// PublishedDestinationResult defines model for PublishedDestinationResult.
+type PublishedDestinationResult struct {
+	Kind      PublicationTargetKind `json:"kind"`
+	Operation PublicationOperation  `json:"operation"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
 }
 
 // Reference A reference into another system, compared for equality and never interpreted: 1 to 255 characters, without control characters.
@@ -2453,6 +2518,12 @@ type ListAssetPublicationsParams struct {
 	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
 }
 
+// PublishContractParams defines parameters for PublishContract.
+type PublishContractParams struct {
+	// IdempotencyKey A stable retry key of the publish. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
 // ListContractReleasesParams defines parameters for ListContractReleases.
 type ListContractReleasesParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -2669,6 +2740,9 @@ type RegisterProductJSONRequestBody = ProductRegistration
 // RegisterAssetJSONRequestBody defines body for RegisterAsset for application/json ContentType.
 type RegisterAssetJSONRequestBody = AssetRegistration
 
+// PublishContractJSONRequestBody defines body for PublishContract for application/json ContentType.
+type PublishContractJSONRequestBody = ContractPublication
+
 // PrepareContractReleaseJSONRequestBody defines body for PrepareContractRelease for application/json ContentType.
 type PrepareContractReleaseJSONRequestBody = ReleasePreparation
 
@@ -2746,6 +2820,9 @@ type ServerInterface interface {
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params ListAssetPublicationsParams)
+	// PublishContract Check a revision, prepare its release and put it on its destinations
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/publish)
+	PublishContract(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params PublishContractParams)
 	// ListContractReleases List the immutable releases of the API asset
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/releases)
 	ListContractReleases(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params ListContractReleasesParams)
@@ -3288,6 +3365,69 @@ func (siw *ServerInterfaceWrapper) ListAssetPublications(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssetPublications(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishContract operation middleware
+func (siw *ServerInterfaceWrapper) PublishContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PublishContractParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishContract(w, r, productID, apiAssetID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6263,6 +6403,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/workspaces/{workspace_id}/memberships", wrapper.GrantMembership)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/products/{product_id}/workspaces/{workspace_id}/memberships/{membership_id}", wrapper.RevokeMembership)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/workspaces/{workspace_id}/memberships/{membership_id}", wrapper.GetMembership)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/publish", wrapper.PublishContract)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases", wrapper.ListContractReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases", wrapper.PrepareContractRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/releases/{release_id}", wrapper.GetContractRelease)
@@ -7235,6 +7376,173 @@ type ListAssetPublicationsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAssetPublicationsdefaultApplicationProblemPlusJSONResponse) VisitListAssetPublicationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContractRequestObject struct {
+	ProductID  ProductID    `json:"product_id"`
+	APIAssetID CheckAssetID `json:"api_asset_id"`
+	Params     PublishContractParams
+	Body       *PublishContractJSONRequestBody
+}
+
+type PublishContractResponseObject interface {
+	VisitPublishContractResponse(w http.ResponseWriter) error
+}
+
+type PublishContract200ResponseHeaders struct {
+	CacheControl string
+}
+
+type PublishContract200JSONResponse struct {
+	Body    ContractPublicationResult
+	Headers PublishContract200ResponseHeaders
+}
+
+func (response PublishContract200JSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishContract400ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishContract401ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract403ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract404ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract409ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract409ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract412ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract412ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract422ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract422ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContract503ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishContract503ApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishContractdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishContractdefaultApplicationProblemPlusJSONResponse) VisitPublishContractResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14461,6 +14769,9 @@ type StrictServerInterface interface {
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(ctx context.Context, request ListAssetPublicationsRequestObject) (ListAssetPublicationsResponseObject, error)
+	// PublishContract Check a revision, prepare its release and put it on its destinations
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/publish)
+	PublishContract(ctx context.Context, request PublishContractRequestObject) (PublishContractResponseObject, error)
 	// ListContractReleases List the immutable releases of the API asset
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/releases)
 	ListContractReleases(ctx context.Context, request ListContractReleasesRequestObject) (ListContractReleasesResponseObject, error)
@@ -14909,6 +15220,41 @@ func (sh *strictHandler) ListAssetPublications(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssetPublicationsResponseObject); ok {
 		if err := validResponse.VisitListAssetPublicationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishContract operation middleware
+func (sh *strictHandler) PublishContract(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params PublishContractParams) {
+	var request PublishContractRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body PublishContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PublishContract(ctx, request.(PublishContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishContractResponseObject); ok {
+		if err := validResponse.VisitPublishContractResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
