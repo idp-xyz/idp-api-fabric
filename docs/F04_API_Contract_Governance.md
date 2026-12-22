@@ -819,6 +819,15 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **契约。** 只少一种拒绝，没有新的成员和操作，调用方不用改；`ProductRole` 的说明随之修改。
 - **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/003_clear_own_block`，再更换 API 进程；没有新表，不需要重新授权。新进程在没有这一步的库上让建立人解除，会被触发器拒绝。回到旧版本不必回滚迁移：旧进程自己拒绝建立人。但旧版本的 `fabric-migrate` 不认识这一步，会拒绝运行，所以回退时只换进程，不再执行迁移（Compose 部署用 `docker compose up -d --no-deps api portal worker`）。
 
+### 11.18 重新下发（ADR-0011 第 5、6 条，0.44.0）
+
+本节记录管理 API 0.44.0 的变更，决定见 [ADR-0011](../decisions/ADR-0011.md) 第 5、6 条，权限见 F05 §6.21。
+
+- **新动作。** `PublicationAction` 增加 `REDELIVER`，对把动作当作封闭集合的客户端属于 `RISKY`（§5.1）。`changeGatewayRouteSlot` 收到它时不换 Release，代数加一，把路由表的全部路由重新排队，每条用本次操作的新幂等键。请求不带 `release_id`、必须有 `reason`，否则 422；`changePublicationSlot` 收到它答 422。准入与重提相同，409 和 412 也相同。
+- **重提和恢复排哪些路由。** 改为看每条路由最近一次提交：是这个 Release、网关状态 `ACTIVE`、两个摘要都有且相同才跳过。重新下发后被拒收或放弃的路由，重提时重新排队。全部跳过仍答 409 `RELEASE_ALREADY_ACTIVE`。没有送出就被取代的提交也算最近一次，所以偶尔会多送一次内容相同的路由。
+- **契约。** 没有新的操作、成员和错误码。
+- **升级。** 先执行 `fabric-migrate -apply` 应用 `publication/004_redeliver`，再更换 API 进程；没有新表，不需要重新授权。回到旧版本只换进程，数据库不用退。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

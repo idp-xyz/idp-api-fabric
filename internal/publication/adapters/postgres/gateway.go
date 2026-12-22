@@ -233,7 +233,9 @@ WHERE target_id = $1`, targetID, state.KnownGeneration, string(state.Pause), sta
 	return err
 }
 
-func (s *GatewayStore) ActiveRoutes(ctx context.Context, slotID string) (map[int]string, error) {
+// activeRoutes are the lines of the slot the gateway was read to hold ACTIVE,
+// each with the release of the last such submission.
+func (s *GatewayStore) activeRoutes(ctx context.Context, slotID string) (map[int]string, error) {
 	active := map[int]string{}
 	if slotID == "" {
 		return active, nil
@@ -353,7 +355,7 @@ WHERE s.slot_id = $1 ORDER BY s.line, s.queued_at DESC, s.submission_id DESC`, s
 	if err != nil {
 		return nil, err
 	}
-	active, err := s.ActiveRoutes(ctx, slotID)
+	active, err := s.activeRoutes(ctx, slotID)
 	if err != nil {
 		return nil, err
 	}

@@ -149,7 +149,7 @@ func (c Change) Validate() error {
 		if c.ReleaseID == "" || c.Reason == "" {
 			return ErrInvalid
 		}
-	case Resubmit:
+	case Resubmit, Redeliver:
 		if c.ReleaseID != "" || c.Reason == "" {
 			return ErrInvalid
 		}
@@ -164,9 +164,13 @@ func (c Change) Validate() error {
 
 func (c Change) KeyDigest() string { return fmt.Sprintf("%x", sha256.Sum256([]byte(c.IdempotencyKey))) }
 
+// keepsPointer says that the action hands the release a slot points at to the
+// gateway again: the caller names no release, and the pointer stays.
+func (a Action) keepsPointer() bool { return a == Resubmit || a == Redeliver }
+
 func (op Operation) Matches(c Change, actor Principal) bool {
 	return op.By == actor && op.Generation-1 == c.ExpectedGeneration && op.Action == c.Action &&
-		(op.ReleaseID == c.ReleaseID || c.Action == Resubmit) && op.Reason == c.Reason
+		(op.ReleaseID == c.ReleaseID || c.Action.keepsPointer()) && op.Reason == c.Reason
 }
 
 func (s Slot) Operation(c Change, id string, by Principal, at time.Time) (Operation, error) {
@@ -174,11 +178,11 @@ func (s Slot) Operation(c Change, id string, by Principal, at time.Time) (Operat
 	switch {
 	case s.Generation != c.ExpectedGeneration:
 		return Operation{}, ErrGeneration
-	case (c.Action == Withdraw || c.Action == Resubmit) && s.ActiveReleaseID == "":
+	case (c.Action == Withdraw || c.Action.keepsPointer()) && s.ActiveReleaseID == "":
 		return Operation{}, ErrNoActiveRelease
-	case c.Action == Resubmit:
-		// A resubmission keeps the pointer and records the release it
-		// hands over again.
+	case c.Action.keepsPointer():
+		// A resubmission and a redelivery keep the pointer and record the
+		// release they hand over again.
 		release = s.ActiveReleaseID
 	case c.Action != Withdraw && c.ReleaseID == s.ActiveReleaseID:
 		return Operation{}, ErrAlreadyActive

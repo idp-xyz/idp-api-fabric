@@ -737,16 +737,19 @@ func (e ProductRole) Valid() bool {
 
 // Defines values for PublicationAction.
 const (
-	PublicationActionACTIVATE PublicationAction = "ACTIVATE"
-	PublicationActionRESTORE  PublicationAction = "RESTORE"
-	PublicationActionRESUBMIT PublicationAction = "RESUBMIT"
-	PublicationActionWITHDRAW PublicationAction = "WITHDRAW"
+	PublicationActionACTIVATE  PublicationAction = "ACTIVATE"
+	PublicationActionREDELIVER PublicationAction = "REDELIVER"
+	PublicationActionRESTORE   PublicationAction = "RESTORE"
+	PublicationActionRESUBMIT  PublicationAction = "RESUBMIT"
+	PublicationActionWITHDRAW  PublicationAction = "WITHDRAW"
 )
 
 // Valid indicates whether the value is a known member of the PublicationAction enum.
 func (e PublicationAction) Valid() bool {
 	switch e {
 	case PublicationActionACTIVATE:
+		return true
+	case PublicationActionREDELIVER:
 		return true
 	case PublicationActionRESTORE:
 		return true
@@ -1996,12 +1999,12 @@ type ProductRoleGrant struct {
 // ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
 type ProviderID = string
 
-// PublicationAction RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
+// PublicationAction RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
 type PublicationAction string
 
 // PublicationChange defines model for PublicationChange.
 type PublicationChange struct {
-	// Action RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
 	Action             PublicationAction `json:"action"`
 	ExpectedGeneration int64             `json:"expected_generation"`
 	Reason             *string           `json:"reason,omitempty"`
@@ -2012,7 +2015,7 @@ type PublicationChange struct {
 
 // PublicationOperation defines model for PublicationOperation.
 type PublicationOperation struct {
-	// Action RESUBMIT is taken by gateway route targets only: it hands over again the routes of the release a slot points at that did not take effect.
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
 	Action     PublicationAction `json:"action"`
 	Generation int64             `json:"generation"`
 	OccurredAt time.Time         `json:"occurred_at"`
@@ -2827,7 +2830,7 @@ type ServerInterface interface {
 	// ListGatewayRouteOperations Read a page of the operations of a gateway route slot in generation order
 	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
 	ListGatewayRouteOperations(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ListGatewayRouteOperationsParams)
-	// ChangeGatewayRouteSlot Activate, restore or resubmit the routes of a release on a gateway route target
+	// ChangeGatewayRouteSlot Activate, restore, resubmit or redeliver the routes of a release on a gateway route target
 	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
 	ChangeGatewayRouteSlot(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID, apiAssetID CheckAssetID, params ChangeGatewayRouteSlotParams)
 	// ConfigureGatewayRouteTarget Replace what of a gateway route target follows the gateway catalog
@@ -14542,7 +14545,7 @@ type StrictServerInterface interface {
 	// ListGatewayRouteOperations Read a page of the operations of a gateway route slot in generation order
 	// (GET /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
 	ListGatewayRouteOperations(ctx context.Context, request ListGatewayRouteOperationsRequestObject) (ListGatewayRouteOperationsResponseObject, error)
-	// ChangeGatewayRouteSlot Activate, restore or resubmit the routes of a release on a gateway route target
+	// ChangeGatewayRouteSlot Activate, restore, resubmit or redeliver the routes of a release on a gateway route target
 	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations)
 	ChangeGatewayRouteSlot(ctx context.Context, request ChangeGatewayRouteSlotRequestObject) (ChangeGatewayRouteSlotResponseObject, error)
 	// ConfigureGatewayRouteTarget Replace what of a gateway route target follows the gateway catalog

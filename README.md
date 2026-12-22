@@ -93,6 +93,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.43.0 按 [CR-0004](decisions/CR-0004.md) 让建立阻断的人也可以解除它：本项目只有一个人维护，他放置的阻断原来没有人能解除。解除人仍须是产品的安全评审人，仍须填写理由，仍记入审计，受影响的 Release 仍须先撤回；`SECURITY_REVIEWER_NOT_INDEPENDENT` 不再返回。迁移 `publication/003_clear_own_block` 去掉触发器里同样的条件，升级先执行 `fabric-migrate -apply`，再更换 API 进程，不需要重新授权。CR-0004 同时以单人项目在内部使用范围内完成采用（WP-01）：项目清单按它填写，ADR-0001–0007 接受，追认 2026-12-03 起的内部上线。见 F04 §11.17、F05 §6.20。
 
+管理 API 0.44.0 按 [ADR-0011](decisions/ADR-0011.md) 第 5、6 条让网关槽位可以重新下发（新动作 `REDELIVER`）：Release 不变，代数加一，把它的全部路由重新交给网关，用于网关配置变了而契约没变。重提和恢复改看每条路由最近一次提交是否已经以该 Release 生效，不再看它是否生效过。迁移 `publication/004_redeliver` 放宽操作记录的动作约束，升级先执行 `fabric-migrate -apply`，再更换 API 进程，不需要重新授权。见 F04 §11.18、F05 §6.21。
+
 ## 阅读入口
 
 - [index.html](index.html) — 统一的离线 HTML 文档阅读入口。

@@ -143,7 +143,7 @@ func (s *Publication) GetSlot(ctx context.Context, request domain.Request) (doma
 }
 
 func (s *Publication) ChangeSlot(ctx context.Context, request domain.Request, change domain.Change) (domain.Operation, error) {
-	if err := change.Validate(); err != nil || change.Action == domain.Resubmit {
+	if err := change.Validate(); err != nil || change.Action == domain.Resubmit || change.Action == domain.Redeliver {
 		return domain.Operation{}, domain.ErrInvalid
 	}
 	var result domain.Operation
@@ -412,6 +412,8 @@ func operationNames(action domain.Action) (audit, rule, event string) {
 		return "publication.restore", "AC-04", "slot.restored"
 	case domain.Resubmit:
 		return "publication.resubmit", "AC-04", "slot.resubmitted"
+	case domain.Redeliver:
+		return "publication.redeliver", "AC-04", "slot.redelivered"
 	default:
 		return "publication.activate", "AC-04", "slot.activated"
 	}

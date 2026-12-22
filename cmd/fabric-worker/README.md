@@ -55,6 +55,8 @@ Fabric 一侧：从 `run.py` 生成的 pool-base 抄录网关路由目标，网�
 | P0-16–P0-18 | 把上游改成目录里没有的主机后发布新 Release，网关对每一条都答 422 `catalog`，Fabric 记为网关拒收；双方代次不动；池继续服务上一个 Release（对应 FB-04） |
 | P0-19、P0-20 | 改回上游后重提，四条全部生效，双方代次都到 12；parcels 仍为 200 |
 
+P0-12 是记录当时的行为。管理 API 0.44.0 起（[ADR-0011](../../decisions/ADR-0011.md)），重提看每条路由最近一次提交：每一行最近一次提交都已以这个 Release 生效时才答 409。要把已生效的路由再交给网关，用 `REDELIVER`。
+
 同一台机器上，网关自己的套件按 ADR-0009 P0 的要求作为基线原样跑了两遍默认，加两个对照，同样只改回环上游名的大小写。结果与网关 2026-11-24 的记录一致：默认两遍都是 90/90；`--control skip-authz-reload` 5/5，`--control bad-binding` 6/6。
 
 这不是验收通过。P1 用同一个脚本：设置 `P1_WANB_TOKEN_FILE` 指向万邦沙箱凭证的文件后，池调用目录里真实的万邦沙箱，另加一项经池调用万邦 `whoami` 的检查（`tests/integration/gateway/README.md`）。

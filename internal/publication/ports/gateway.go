@@ -32,9 +32,6 @@ type GatewayStore interface {
 	// until the transaction ends.
 	HoldGatewayState(ctx context.Context, targetID string) (domain.GatewayState, error)
 	SetGatewayState(ctx context.Context, targetID string, state domain.GatewayState) error
-	// ActiveRoutes are the lines of the slot the gateway was read to hold
-	// ACTIVE, each with the release of the last such submission.
-	ActiveRoutes(ctx context.Context, slotID string) (map[int]string, error)
 	// SupersedeUnsent ends the submissions of the slot that were not handed
 	// over yet: a later operation of the slot replaces them.
 	SupersedeUnsent(ctx context.Context, slotID string, at time.Time) error
