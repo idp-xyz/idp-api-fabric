@@ -95,7 +95,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	for _, name := range []string{
 		"access-blocks.js", "access.js", "activity-model.js", "activity.js", "app.css", "app.js", "audit.js", "board-actions.js",
 		"board-model.js", "board-panels.js", "board.js", "checks.js", "compare.js", "contract-fields.js", "contract-model.js",
-		"contract-side.js", "contract-view.js", "contract.css", "drag.js", "evidence.js", "gateway-responses.js", "gateway.js",
+		"contract-side.js", "contract-view.js", "contract.css", "drag.js", "evidence.js", "favicon.svg", "gateway-responses.js", "gateway.js",
 		"import-drop.js", "imports.js", "management-fields.js", "management-targets.js", "management.js", "map-model.js",
 		"map.js", "menu.js", "palette.js", "panel.js", "panels.css", "people-model.js", "people.js", "plan-panel.js", "pool.js",
 		"publication.js", "publish-run.js", "publish.js", "reads.js", "reference-debug.js", "releases.js", "request-history.js",
@@ -204,7 +204,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		protected.ServeHTTP(w, r)
 	}), nil
 }
