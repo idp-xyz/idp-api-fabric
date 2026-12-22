@@ -115,7 +115,7 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .seg { display: flex; gap: 2px; width: max-content; max-width: 100%; overflow-x: auto; margin-bottom: 14px; padding: 3px; border-radius: 9px; background: light-dark(#c6ced5, #23282d); }
 .top .seg { margin: 0; }
 .seg button { flex: none; min-height: 34px; padding: 0 12px; border: 0; background: none; color: light-dark(#2d343b, #c6ced6); white-space: nowrap; }
-.seg button[aria-pressed="true"] { background: var(--pane); color: var(--ink); }
+.seg button:is([aria-pressed="true"], [aria-selected="true"]) { background: light-dark(#fff, #434c55); color: var(--ink); }
 .seg b { font-weight: 700; }
 .seg button:focus-visible { outline-offset: -3px; }
 .hint-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 6px 8px 6px 15px; border-radius: 9px; background: var(--acts); }
@@ -388,7 +388,7 @@ dialog::backdrop { background: #0c0f1299; }
   #app.open ~ #bar ~ #toast { top: auto; bottom: 2px; }
   #side { z-index: 35; bottom: 60px; }
   .top input[type="search"] { flex: 1 1 8rem; width: auto; }
-  .top h1 { flex: 1; }
+  .top h1 { flex: 1; min-width: min(5.2em, 100%); }
   .top select { max-width: 9rem; }
   .top .ib { order: -1; margin-left: auto; }
   .top h1 { order: -2; }

@@ -70,8 +70,8 @@
   .map-leaf small.map-of { display: none; }
   .map-teams, .map-apis { display: flex; flex-direction: column; gap: 14px; }
   .map-team > .map-node { position: static; margin-bottom: 10px; }
-  .map-apis { padding-left: 10px !important; border-left: 2px solid var(--line); }
-  .map-versions { margin-top: 6px; padding-left: 10px !important; border-left: 2px solid var(--line); }
+  .map .map-apis { padding-left: 10px; border-left: 2px solid var(--line); }
+  .map .map-versions { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--line); }
   .map-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
 }
 
