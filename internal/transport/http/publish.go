@@ -15,7 +15,28 @@ import (
 // composed outside them, and the transport declares what it needs of it.
 type ContractPublishing interface {
 	Publish(context.Context, PublishContract) (PublishedContract, error)
+	// PublishRelease puts a release that is prepared on its destinations
+	// (ADR-0012).
+	PublishRelease(context.Context, PublishRelease) (PublishedRelease, error)
 }
+
+type PublishRelease struct {
+	registryports.ScopeQuery
+	ReleaseID      string
+	Reason         string
+	IdempotencyKey string
+	Destinations   []ContractDestination
+}
+
+type PublishedRelease struct {
+	Release registrydomain.Release
+	// Destinations are in the order the request names them.
+	Destinations []PublishedDestination
+}
+
+// ErrRollbackReason says a publish returns a destination to an earlier
+// release and gives no reason.
+var ErrRollbackReason = errors.New("returning a destination to an earlier release requires a reason")
 
 type PublishContract struct {
 	registryports.ScopeQuery
@@ -74,25 +95,54 @@ func (o operations) PublishContract(ctx context.Context, request PublishContract
 			command.Waivers = append(command.Waivers, registrydomain.Waiver{RuleID: waiver.RuleID, Reason: waiver.Reason})
 		}
 	}
-	for _, destination := range request.Body.Destinations {
-		command.Destinations = append(command.Destinations, ContractDestination{
-			Kind: domain.TargetKind(destination.Kind), TargetID: destination.TargetID,
-			ExpectedGeneration: destination.ExpectedGeneration,
-		})
-	}
+	command.Destinations = destinationsOf(request.Body.Destinations)
 	result, err := o.publishing.Publish(ctx, command)
 	if err != nil {
 		return nil, err
 	}
 	body := ContractPublicationResult{
 		CheckRun: showCheckOverview(result.Check.Overview()), Release: showRelease(result.Release),
-		Destinations: make([]PublishedDestinationResult, 0, len(result.Destinations)),
+		Destinations: showPublished(result.Destinations),
 	}
-	for _, destination := range result.Destinations {
-		body.Destinations = append(body.Destinations, PublishedDestinationResult{
+	return PublishContract200JSONResponse{Body: body, Headers: PublishContract200ResponseHeaders{CacheControl: noStore}}, nil
+}
+
+func (o operations) PublishRelease(ctx context.Context, request PublishReleaseRequestObject) (PublishReleaseResponseObject, error) {
+	scope, err := revisionScope(ctx, request.ProductID, request.APIAssetID)
+	if err != nil {
+		return nil, err
+	}
+	result, err := o.publishing.PublishRelease(ctx, PublishRelease{
+		ScopeQuery: scope, ReleaseID: request.ReleaseID, Reason: valueOf(request.Body.Reason),
+		IdempotencyKey: request.Params.IdempotencyKey, Destinations: destinationsOf(request.Body.Destinations),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return PublishRelease200JSONResponse{
+		Body:    ReleasePublicationResult{Release: showRelease(result.Release), Destinations: showPublished(result.Destinations)},
+		Headers: PublishRelease200ResponseHeaders{CacheControl: noStore},
+	}, nil
+}
+
+func destinationsOf(listed []PublishDestination) []ContractDestination {
+	destinations := make([]ContractDestination, 0, len(listed))
+	for _, destination := range listed {
+		destinations = append(destinations, ContractDestination{
+			Kind: domain.TargetKind(destination.Kind), TargetID: destination.TargetID,
+			ExpectedGeneration: destination.ExpectedGeneration,
+		})
+	}
+	return destinations
+}
+
+func showPublished(destinations []PublishedDestination) []PublishedDestinationResult {
+	shown := make([]PublishedDestinationResult, 0, len(destinations))
+	for _, destination := range destinations {
+		shown = append(shown, PublishedDestinationResult{
 			Kind: PublicationTargetKind(destination.Kind), TargetID: destination.TargetID,
 			Operation: showOperation(destination.Operation),
 		})
 	}
-	return PublishContract200JSONResponse{Body: body, Headers: PublishContract200ResponseHeaders{CacheControl: noStore}}, nil
+	return shown
 }

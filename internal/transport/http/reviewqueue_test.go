@@ -52,7 +52,7 @@ func newQueueService(t *testing.T, fake *workspaceQueue) *service {
 	handler, err := NewHandler(Config{
 		Logger: slog.New(slog.NewTextHandler(s.log, nil)), Build: testBuild, Verifier: tokens{}, Governance: s.governance,
 		Catalog: unusedCatalog{}, Registry: unusedRegistry{}, PolicyReview: fake,
-		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Audit: unusedAudit{},
+		Releases: unusedReleases{}, Publication: unusedPublications{}, Publishing: unusedPublishing{}, Workbench: unusedWorkbench{}, Audit: unusedAudit{},
 	})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)

@@ -42,6 +42,12 @@ type GatewayStore interface {
 	// RouteViews are the lines of the route table of the target with the
 	// latest submission of each on the slot, in the order of the lines.
 	RouteViews(ctx context.Context, target domain.GatewayTarget, slotID string) ([]domain.RouteView, error)
+	// SlotRouteViews are the RouteViews of each target on the slot it is
+	// keyed by, at once, by the identifier of the slot.
+	SlotRouteViews(ctx context.Context, slots map[string]domain.GatewayTarget) (map[string][]domain.RouteView, error)
+	// FailedRoutes are the routes of the assets whose latest submission
+	// failed, behind the position, newest first.
+	FailedRoutes(ctx context.Context, productID string, assets []string, before *FactPosition, limit int) ([]FailedRoute, error)
 }
 
 // GatewayRelease is what a gateway route target hands over of a release:
@@ -50,6 +56,8 @@ type GatewayStore interface {
 type GatewayRelease struct {
 	CheckRunID string
 	Operations []domain.ServedOperation
+	// Compatibility is the classification Admission returns.
+	Compatibility string
 }
 
 // GatewayAuthority asks the rest of Fabric what a gateway route target needs
@@ -60,7 +68,7 @@ type GatewayAuthority interface {
 	ProviderAsset(ctx context.Context, productID, assetID string) (providerID string, found bool, err error)
 	// GatewayAdmission verifies a release as Admission does, and reads what
 	// a gateway route target hands over of it.
-	GatewayAdmission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string) (GatewayRelease, error)
+	GatewayAdmission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string, compare bool) (GatewayRelease, error)
 }
 
 // ErrLeaseLost says another worker took the lease of a gateway route target

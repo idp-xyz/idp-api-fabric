@@ -233,34 +233,6 @@ WHERE target_id = $1`, targetID, state.KnownGeneration, string(state.Pause), sta
 	return err
 }
 
-// activeRoutes are the lines of the slot the gateway was read to hold ACTIVE,
-// each with the release of the last such submission.
-func (s *GatewayStore) activeRoutes(ctx context.Context, slotID string) (map[int]string, error) {
-	active := map[int]string{}
-	if slotID == "" {
-		return active, nil
-	}
-	read, err := s.db.ReadExecutor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := read.Query(ctx, `SELECT DISTINCT ON (line) line, release_id::text FROM publication.gateway_submission
-WHERE slot_id = $1 AND gateway_state = 'ACTIVE' ORDER BY line, queued_at DESC, submission_id DESC`, slotID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var line int
-		var release string
-		if err := rows.Scan(&line, &release); err != nil {
-			return nil, err
-		}
-		active[line] = release
-	}
-	return active, rows.Err()
-}
-
 // A submission that was never sent is ended unsent. One the worker began to
 // send has attempts, written before it went out, and is followed to its end:
 // the gateway may have taken it.
@@ -335,37 +307,111 @@ func scanSubmission(row pgx.Row) (domain.Submission, error) {
 }
 
 func (s *GatewayStore) RouteViews(ctx context.Context, target domain.GatewayTarget, slotID string) ([]domain.RouteView, error) {
-	views := make([]domain.RouteView, 0, len(target.Configuration.Routes))
-	for _, route := range target.Configuration.Routes {
-		views = append(views, domain.RouteView{Route: route})
+	views, err := s.SlotRouteViews(ctx, map[string]domain.GatewayTarget{slotID: target})
+	return views[slotID], err
+}
+
+// SlotRouteViews reads the route lines of many slots with two statements:
+// the latest submission of each line, and the release of the last submission
+// of each line the gateway was read to hold ACTIVE. An empty identifier is a
+// slot that is not there yet: its lines have neither.
+func (s *GatewayStore) SlotRouteViews(ctx context.Context, slots map[string]domain.GatewayTarget) (map[string][]domain.RouteView, error) {
+	ids := make([]string, 0, len(slots))
+	for id := range slots {
+		if id != "" {
+			ids = append(ids, id)
+		}
 	}
-	if slotID == "" {
-		return views, nil
+	type line struct {
+		slot string
+		line int
+	}
+	latest, active := map[line]domain.Submission{}, map[line]string{}
+	if len(ids) > 0 {
+		read, err := s.db.ReadExecutor(ctx)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := read.Query(ctx, `SELECT DISTINCT ON (s.slot_id, s.line) `+submissionFields+`
+WHERE s.slot_id = ANY($1::text[]::uuid[]) ORDER BY s.slot_id, s.line, s.queued_at DESC, s.submission_id DESC`, ids)
+		if err != nil {
+			return nil, err
+		}
+		found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Submission, error) { return scanSubmission(row) })
+		if err != nil {
+			return nil, err
+		}
+		for _, submission := range found {
+			latest[line{submission.SlotID, submission.Line}] = submission
+		}
+		rows, err = read.Query(ctx, `SELECT DISTINCT ON (slot_id, line) slot_id::text, line, release_id::text
+FROM publication.gateway_submission WHERE slot_id = ANY($1::text[]::uuid[]) AND gateway_state = 'ACTIVE'
+ORDER BY slot_id, line, queued_at DESC, submission_id DESC`, ids)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var at line
+			var release string
+			if err := rows.Scan(&at.slot, &at.line, &release); err != nil {
+				return nil, err
+			}
+			active[at] = release
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+	}
+	result := make(map[string][]domain.RouteView, len(slots))
+	for id, target := range slots {
+		views := make([]domain.RouteView, 0, len(target.Configuration.Routes))
+		for _, route := range target.Configuration.Routes {
+			view := domain.RouteView{Route: route, ActiveReleaseID: active[line{id, route.Line}]}
+			if submission, found := latest[line{id, route.Line}]; found {
+				view.Latest = &submission
+			}
+			views = append(views, view)
+		}
+		result[id] = views
+	}
+	return result, nil
+}
+
+// A route failed where its latest submission was refused or stopped, or the
+// gateway settled it without it taking effect. Those are ends: none of them
+// moves again, so the fact keeps its place until the line is submitted again.
+func (s *GatewayStore) FailedRoutes(ctx context.Context, productID string, assets []string,
+	before *ports.FactPosition, limit int) ([]ports.FailedRoute, error) {
+	if len(assets) == 0 {
+		return nil, nil
 	}
 	read, err := s.db.ReadExecutor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := read.Query(ctx, `SELECT DISTINCT ON (s.line) `+submissionFields+`
-WHERE s.slot_id = $1 ORDER BY s.line, s.queued_at DESC, s.submission_id DESC`, slotID)
+	at, id := factAfter(before)
+	rows, err := read.Query(ctx, `
+SELECT f.submission_id, f.api_asset_id, f.target_id, t.environment, f.release_id, r.operation_id,
+       coalesce(f.last_error, ''), f.at
+FROM (SELECT DISTINCT ON (s.slot_id, s.line) s.submission_id, slot.api_asset_id, s.target_id, s.line, s.release_id,
+             s.status, s.gateway_state, s.last_error, coalesce(s.concluded_at, s.read_at, s.queued_at) AS at
+      FROM publication.slot slot
+      JOIN publication.gateway_submission s ON s.slot_id = slot.slot_id
+      WHERE slot.product_id = $1 AND slot.api_asset_id = ANY($2::text[]::uuid[])
+      ORDER BY s.slot_id, s.line, s.queued_at DESC, s.submission_id DESC) f
+JOIN publication.target t ON t.target_id = f.target_id
+JOIN publication.gateway_route r ON r.target_id = f.target_id AND r.line = f.line
+WHERE (f.status IN ('REJECTED', 'STOPPED') OR f.gateway_state IN ('FAILED', 'REJECTED', 'CANCELED'))
+  AND ($3::timestamptz IS NULL OR (f.at, f.submission_id) < ($3, $4::uuid))
+ORDER BY f.at DESC, f.submission_id DESC LIMIT $5`, productID, assets, at, id, limit)
 	if err != nil {
 		return nil, err
 	}
-	latest, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Submission, error) { return scanSubmission(row) })
-	if err != nil {
-		return nil, err
-	}
-	active, err := s.activeRoutes(ctx, slotID)
-	if err != nil {
-		return nil, err
-	}
-	for i := range views {
-		views[i].ActiveReleaseID = active[views[i].Route.Line]
-		for j := range latest {
-			if latest[j].Line == views[i].Route.Line {
-				views[i].Latest = &latest[j]
-			}
-		}
-	}
-	return views, nil
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.FailedRoute, error) {
+		var f ports.FailedRoute
+		err := row.Scan(&f.SubmissionID, &f.AssetID, &f.TargetID, &f.Environment, &f.ReleaseID, &f.RouteOperationID, &f.Reason, &f.At)
+		f.At = f.At.UTC()
+		return f, err
+	})
 }

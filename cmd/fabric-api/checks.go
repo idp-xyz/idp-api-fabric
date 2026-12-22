@@ -48,12 +48,7 @@ func (r checkRevisions) Source(ctx context.Context, target checkports.Target) (c
 	if err != nil {
 		return checkdomain.RevisionRef{}, checkdomain.Source{}, err
 	}
-	source := checkdomain.Source{
-		Specification: checkdomain.Specification(recorded.Revision.Specification),
-		Entrypoint:    recorded.Revision.Entrypoint, Digest: recorded.Revision.RefClosureDigest,
-		Files: make([]checkdomain.SourceFile, 0, len(recorded.Files)),
-	}
-	source.Closure = verifyReferenceClosure(source.Entrypoint, source.Digest, recorded.Files)
+	source := sourceOfRevision(recorded.Revision, recorded.Files)
 	// The provider of the asset decides the policy the revision is checked
 	// under.
 	asset, err := r.scopes.Asset(ctx, checkScope(target))
@@ -61,10 +56,21 @@ func (r checkRevisions) Source(ctx context.Context, target checkports.Target) (c
 		return checkdomain.RevisionRef{}, checkdomain.Source{}, err
 	}
 	source.ProviderID = asset.ProviderID
-	for _, file := range recorded.Files {
+	return checkRevision(recorded.Revision), source, nil
+}
+
+// sourceOfRevision is what the tools of a check read of a recorded revision.
+func sourceOfRevision(revision registrydomain.Revision, files []registrydomain.RecordedFile) checkdomain.Source {
+	source := checkdomain.Source{
+		Specification: checkdomain.Specification(revision.Specification),
+		Entrypoint:    revision.Entrypoint, Digest: revision.RefClosureDigest,
+		Files: make([]checkdomain.SourceFile, 0, len(files)),
+	}
+	source.Closure = verifyReferenceClosure(source.Entrypoint, source.Digest, files)
+	for _, file := range files {
 		source.Files = append(source.Files, checkdomain.SourceFile{Path: file.Path, Content: file.Content})
 	}
-	return checkRevision(recorded.Revision), source, nil
+	return source
 }
 
 func verifyReferenceClosure(entrypoint, digest string, files []registrydomain.RecordedFile) checkdomain.ReferenceClosure {

@@ -398,6 +398,10 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 		Logger: logger, Build: buildinfo.Current(), Verifier: verifier, Governance: productGovernance, Catalog: apiCatalog, Registry: contractRegistry,
 		PolicyReview: policyReview{Checks: contractChecks, Reviews: contractReviews, ReviewQueue: reviewQueue},
 		Releases:     contractReleases, Publication: publications, Audit: auditReading,
+		Workbench: workbench{
+			catalog: apiCatalog, governance: productGovernance, registry: registrydb.NewFacts(database.Framework),
+			checks: checkRuns, publications: publications,
+		},
 		Publishing: contractPublisher{
 			transactions: transactions, checks: contractChecks, releases: contractReleases,
 			publications: publications, audit: audit, limit: publishTimeLimit,

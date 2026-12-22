@@ -47,6 +47,8 @@ type Config struct {
 	Publication  Publications
 	// Publishing publishes a contract in one request.
 	Publishing ContractPublishing
+	// Workbench reads the release board and the activity of a product.
+	Workbench Workbench
 	// Audit reads the audit records of a product to its auditors.
 	Audit AuditReading
 }
@@ -70,13 +72,15 @@ func NewHandler(config Config) (http.Handler, error) {
 		return nil, errors.New("the transport needs release and publication use cases")
 	case config.Publishing == nil:
 		return nil, errors.New("the transport needs the publishing of a contract")
+	case config.Workbench == nil:
+		return nil, errors.New("the transport needs the reads of the workbench")
 	case config.Audit == nil:
 		return nil, errors.New("the transport needs the use case of reading the audit records")
 	}
 	return newHandler(config.Logger, config.Verifier, operations{
 		build: config.Build, governance: config.Governance, catalog: config.Catalog, registry: config.Registry,
 		policyReview: config.PolicyReview, releases: config.Releases, publication: config.Publication,
-		publishing: config.Publishing, audit: config.Audit,
+		publishing: config.Publishing, workbench: config.Workbench, audit: config.Audit,
 	})
 }
 
@@ -132,6 +136,7 @@ type operations struct {
 	releases     ContractReleases
 	publication  Publications
 	publishing   ContractPublishing
+	workbench    Workbench
 	audit        AuditReading
 }
 
