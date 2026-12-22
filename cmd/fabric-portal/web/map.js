@@ -289,7 +289,7 @@ function create(context) {
       const item = node("li", "", "map-team");
       const own = box("button", team.node, team.name, team.apis.length + " 个 API");
       own.onclick = () => context.navigate("people/" + productID + "/" + team.id);
-      own.setAttribute("aria-label", team.name + "，" + team.apis.length + " 个 API。查看成员和权限");
+      own.append(node("span", "。查看成员和权限", "visually-hidden"));
       const apis = node("ul", "", "map-apis");
       apis.setAttribute("aria-label", team.name + " 的 API");
       apis.append(...team.apis.map(api => apiItem(productID, team, api, state.destinations)));

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  addedAndRemoved, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
+  addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
   placesOf, readRoute, standingOf, writeRoute,
 } from "../web/contract-model.js";
 
@@ -172,4 +172,16 @@ test("the limits of fields and parameters are said, and a change of one marks it
   const parameter = limits => operationSections(op("GET", "/a", { parameters: [{ name: "n", in: "query", type: "integer", minimum: 3, maximum: 8, limits }] }))[0].rows[0];
   assert.deepEqual(parameter({ exclusive_minimum: 3 }).limits, ["≤ 8", "> 3"]);
   assert.deepEqual(parameter(undefined).limits, ["≥ 3", "≤ 8"]);
+});
+
+test("a block of one release is said of the version, where it is not in effect too", () => {
+  const entries = entriesOf(revisions, releases);
+  const version = entries.find(entry => entry.label === "1.0.0");
+  const shown = item([placed("gs", "1.1.0"), placed("ds", "1.1.0")]);
+  shown.blocks = [{ target_id: "gs", release_id: version.releaseID }];
+  const barred = barredFrom(version, shown, destinations, []);
+  assert.deepEqual(barred.map(place => place.name), ["沙箱网关"]);
+  assert.match(standingOf(version, [], [], barred).text, /这个版本在沙箱网关已停止提交/);
+  assert.match(standingOf(version, [], [{ where: "沙箱网关", by: "1.1.0" }], barred).text, /这个版本在沙箱网关已停止提交/);
+  assert.deepEqual(barredFrom(entries.find(entry => entry.label === "1.1.0"), shown, destinations, []), []);
 });

@@ -9,7 +9,7 @@ import { assetDestinations, destinationName, placementOf, draftCheckWords } from
 import { changeWords } from "./compare.js";
 import { fieldsView } from "./contract-fields.js";
 import {
-  addedAndRemoved, defaultPair, diffOperation, entriesOf, listOperations, operationKey, operationWords, placeWords, placesOf,
+  addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, operationWords, placeWords, placesOf,
   readRoute, standingOf, writeRoute,
 } from "./contract-model.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
@@ -344,7 +344,6 @@ function create(context) {
       open.append(node("span", operation.method, "op-method"), node("span", name, "op-name"));
       if (item.tag) open.append(node("span", operationWords[item.tag], "tag " + (item.tag === "remove" ? "break" : item.tag)));
       open.title = operation.method + " " + operation.path;
-      open.setAttribute("aria-label", operation.method + " " + name + (item.tag ? "，" + operationWords[item.tag] : ""));
       open.dataset.f = "op-" + item.key;
       if (item === state.chosen) open.setAttribute("aria-current", "true");
       open.onclick = () => show({ op: item.key });
@@ -424,7 +423,7 @@ function create(context) {
     const found = current();
     const places = placesOf(item, found.item, found.destinations);
     const gone = item.kind === "version" && places && !places.length ? goneOf(item).value || [] : [];
-    return standingOf(item, places, gone);
+    return standingOf(item, places, gone, barredFrom(item, found.item, found.destinations, places));
   }
 
   function drawStanding(standing) {
@@ -700,8 +699,14 @@ function create(context) {
       const older = button("显示更早的 " + Math.min(rest, shownAtOnce) + " 个", "small wide");
       older.dataset.f = "tl-more";
       older.onclick = () => {
+        const shown = new Set(visible.map(item => "tl-" + item.key));
         page.shown += shownAtOnce;
         render();
+        // With nothing more to show the button is gone: the first entry it
+        // brought takes the focus.
+        if (document.activeElement === document.body) {
+          [...document.querySelectorAll(".tl .chip")].find(chip => !shown.has(chip.dataset.f))?.focus();
+        }
       };
       parts.push(older);
     }

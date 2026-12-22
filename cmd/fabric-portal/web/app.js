@@ -34,6 +34,7 @@
 import { permissions } from "./access.js";
 import { activityView } from "./activity.js";
 import { board } from "./board.js";
+import { blockedBy, destinationName } from "./board-model.js";
 import { contractView } from "./contract-view.js";
 import { createDrag } from "./drag.js";
 import { readDetails } from "./evidence.js";
@@ -126,7 +127,18 @@ const context = {
   renderRail: () => renderRail(),
 };
 context.board = boardStore({ api, context });
-context.runs = createRunner({ api });
+context.runs = createRunner({
+  api,
+  async blocked(run) {
+    await context.board.refresh(run.productID);
+    const item = context.board.asset(run.productID, run.assetID);
+    const destinations = context.board.product(run.productID)?.destinations || [];
+    return item ? destinations.filter(dest => run.targets.includes(dest.target_id)).flatMap(dest => {
+      const why = blockedBy(item, dest, run.releaseID);
+      return why ? [destinationName(dest, destinations) + "：" + why] : [];
+    }) : [];
+  },
+});
 
 const offered = () => views.filter(view => view.available(context));
 

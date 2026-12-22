@@ -2,7 +2,7 @@
 // palette: every way ends in the same few panels. It also says, by toast,
 // what became of a publication whose panel is closed.
 import {
-  behind, blockedBy, canTake, itemDestinations, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
+  behind, blockedBy, blockWords, canTake, itemDestinations, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
 } from "./board-model.js";
 import { detailPanels } from "./board-panels.js";
 import { importer } from "./import-drop.js";
@@ -66,11 +66,20 @@ export function boardActions(context) {
     const row = find(productID, assetID);
     if (!row) return;
     const item = releases ? { ...row.item, releases } : row.item;
-    const items = targets({ ...row, item }, { assetID, releaseID }).filter(entry => entry.answer.ok).map(entry => ({
-      label: entry.answer.text, icon: entry.answer.back ? "history" : "publish",
+    const answers = targets({ ...row, item }, { assetID, releaseID });
+    // A destination a block keeps the version from stays in the menu with the
+    // words of the block; one that only has nothing to do is left out.
+    const barred = entry => !entry.answer.ok && [blockWords(entry.dest.kind).refusal, blockWords(entry.dest.kind).releaseRefusal].includes(entry.answer.text);
+    const items = answers.filter(entry => entry.answer.ok || row.permissions.publisher && barred(entry)).map(entry => ({
+      label: entry.answer.ok ? entry.answer.text : destinationName(entry.dest, row.destinations) + "：" + entry.answer.text,
+      icon: entry.answer.ok ? entry.answer.back ? "history" : "publish" : "stop", disabled: !entry.answer.ok,
       run: () => plans.openPlan(productID, assetID, { assetID, releaseID }, entry.dest),
     }));
-    if (!items.length && row.permissions.publisher) items.push({ label: "现在没有可以发的地方", icon: "stop", disabled: true, run() {} });
+    if (!items.length && row.permissions.publisher) {
+      // With nowhere to go the menu says why, a place that serves it already last.
+      const why = (answers.find(entry => entry.answer.text && entry.answer.text !== "已经是这个版本") || answers[0])?.answer.text;
+      items.push({ label: "现在没有可以发的地方" + (why ? "：" + why : ""), icon: "stop", disabled: true, run() {} });
+    }
     items.push(contractItem(productID, assetID));
     context.menu(items, { anchor, title: releaseName(item, releaseID) });
   }

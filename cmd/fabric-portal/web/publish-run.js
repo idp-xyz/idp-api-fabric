@@ -4,7 +4,7 @@
 // that asking again after a lost answer changes nothing twice; the gateway is
 // read every second for half a minute and then every five, and not at all
 // while the page is not looked at.
-import { blockWords } from "./board-model.js";
+import { blockWords, unreadableVersion } from "./board-model.js";
 import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, stillMoving } from "./publish.js";
 
 const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOMPLETE"];
@@ -12,6 +12,9 @@ const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOM
 export function createRunner({
   api, delay = (work, wait) => setTimeout(work, wait), cancel = timer => clearTimeout(timer),
   now = () => performance.now(), hidden = () => document.hidden, newKey,
+  // blocked says what blocks stand in the way of a run, one line a place, in
+  // the words the board refuses with.
+  blocked = async () => [],
 }) {
   const pending = new Map();
   const runs = new Set();
@@ -54,8 +57,9 @@ export function createRunner({
     routes.forEach((route, index) => {
       const item = progress?.[index];
       const named = gateway.names?.get(route.method + " " + route.operation_id);
+      const old = route.in_effect_release_id && run.versionOf(route.in_effect_release_id);
       const serving = item?.state === "failed"
-        ? route.in_effect_release_id ? "现在还在用版本 " + run.versionOf(route.in_effect_release_id) + " 的内容。" : "它现在在网关上还没有生效过。"
+        ? old ? "现在还在用" + (old === unreadableVersion ? "原来" : "版本 " + old + " ") + "的内容。" : "它现在在网关上还没有生效过。"
         : "";
       step(run, gateway.target_id + "/" + route.line, {
         kind: "route", title: gateway.name + "：" + (named?.summary || route.operation_id), method: route.method,
@@ -142,7 +146,7 @@ export function createRunner({
           nothingDone(run);
           set(run, "stale", "在你之前有人改过发布内容", "已经重新读取。请核对现状后再点一次。");
         } else {
-          refused(run, error);
+          await refused(run, error);
         }
         return run.state;
       }
@@ -181,8 +185,16 @@ export function createRunner({
     run.steps = run.steps.filter(item => item.kind !== "route");
   }
 
-  function refused(run, error) {
-    const words = refusalWords(error.code, { version: run.data.version || run.version });
+  // refusal is refusalWords, with a block named where it stands: the server
+  // answers the same code for every kind of block.
+  async function refusal(run, code, version = "") {
+    const words = refusalWords(code, { version });
+    const lines = code === "PUBLICATION_BLOCKED" ? await blocked(run).catch(() => []) : [];
+    return lines.length ? { ...words, title: "有去向现在不接受发布", text: lines.join("。") + "。" } : words;
+  }
+
+  async function refused(run, error) {
+    const words = await refusal(run, error.code, run.data.version || run.version);
     run.refusal = { ...words, code: error.code, stopped: stopsAtCheck.includes(error.code), checkRunID: error.checkRunID, message: error.message };
     nothingDone(run);
     set(run, "refused", words.title, words.text + "网关和文档门户都没有任何变化。");
@@ -216,7 +228,7 @@ export function createRunner({
         } else {
           step(run, "request", { title: "提交" + run.label, state: "failed", label: "没有提交" });
           run.steps = run.steps.filter(item => item.kind !== "route");
-          const words = refusalWords(error.code, {});
+          const words = await refusal(run, error.code);
           run.refusal = { ...words, code: error.code, message: error.message };
           set(run, "refused", words.known ? words.title : "服务器没有接受", words.known ? words.text : error.message);
         }
@@ -340,7 +352,7 @@ export function createRunner({
           run.retryable = 0;
           set(run, "stale", "在你之前有人改过网关上的内容", "请核对现状。");
         } else {
-          const words = refusalWords(error.code, {});
+          const words = await refusal(run, error.code);
           run.retryable = 0;
           set(run, "failed", "没有重试：" + words.title, words.text);
         }

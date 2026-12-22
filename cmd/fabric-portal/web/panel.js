@@ -41,8 +41,9 @@ export function createPanel({ aside, app, main }) {
   // about, so that a view can tell whether it is open already.
   function open({ title, subtitle = "", key = "", onClose, focus = true } = {}) {
     const active = document.activeElement;
-    // Going from one panel to the next keeps where the first was opened from.
-    const opener = current && aside.contains(active) ? current.opener :
+    // Going from one panel to the next keeps where the first was opened from,
+    // also when the control that led on was disabled and focus fell away.
+    const opener = current && (aside.contains(active) || active === document.body) ? current.opener :
       { key: active?.dataset?.f || "", element: active };
     end();
     const controller = new AbortController();

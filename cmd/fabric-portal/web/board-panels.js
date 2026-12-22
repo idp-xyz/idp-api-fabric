@@ -2,7 +2,7 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, releaseName, slotState, unreadableVersion, versionOf,
+  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
 import { readsEvidence, readDetails } from "./evidence.js";
@@ -129,11 +129,15 @@ export function detailPanels(context, find, { plans, importing }) {
         text.append(node("p", operation?.summary || route.operation_id));
         if (operation?.path) text.append(pathCode(operation.path, "mut"));
         if (progress.reason) {
-          text.append(node("p", progress.reason + (route.in_effect_release_id
-            ? "现在还在用" + releaseName({ ...row.item, releases }, route.in_effect_release_id) + " 的内容。" : ""), "bad"));
+          // What a route still serves is not the version in effect, so one that
+          // cannot be read is not called that.
+          const old = route.in_effect_release_id && versionOf({ ...row.item, releases }, route.in_effect_release_id);
+          text.append(node("p", progress.reason + (old
+            ? "现在还在用" + (old === unreadableVersion ? "原来" : "版本 " + old + " ") + "的内容。" : ""), "bad"));
         }
-        item.append(methodTag(route.method), text,
-          node("span", routeWords[progress.state] || progress.state, progress.state === "failed" ? "bad" : "mut"));
+        // One that was sent and not yet answered is no longer in the queue.
+        const word = progress.state === "waiting" && latest.attempts > 0 ? "已送出" : routeWords[progress.state] || progress.state;
+        item.append(methodTag(route.method), text, node("span", word, progress.state === "failed" ? "bad" : "mut"));
         list.append(item);
       }
       return list;
@@ -205,6 +209,7 @@ export function detailPanels(context, find, { plans, importing }) {
         const holder = node("div", "", "sec");
         const open = button(words.lift.label);
         open.onclick = async () => {
+          const focused = document.activeElement === open;
           open.disabled = true;
           holder.append(loading("正在读取阻断记录…"));
           try {
@@ -232,9 +237,14 @@ export function detailPanels(context, find, { plans, importing }) {
               return box;
             }));
             if (!covering.length) holder.replaceChildren(node("p", "没有找到生效中的阻断记录。", "mut"));
+            // The button that had focus is gone: the first thing to do with a
+            // block takes it, else the panel does.
+            if (focused) holder.querySelector("button")?.focus();
+            if (focused && !holder.contains(document.activeElement)) handle.focusTitle();
           } catch (error) {
             open.disabled = false;
             holder.replaceChildren(open, node("p", error.message, "notice error"));
+            if (focused) open.focus();
           }
         };
         holder.append(open);
@@ -275,7 +285,9 @@ export function detailPanels(context, find, { plans, importing }) {
       const told = releaseID ? versionOf({ ...row.item, releases }, releaseID, placement) : "";
       const version = told === unreadableVersion ? "" : told;
       const revisionID = placement.revision_id || releases?.find(item => item.release_id === releaseID)?.revision_id;
-      if (isGateway && revisionID && namesOf !== revisionID) {
+      // The names of the operations are in the contract, which not everybody
+      // reads who reads the slot.
+      if (isGateway && revisionID && namesOf !== revisionID && readsEvidence(row.permissions.workspace, row.permissions.owner)) {
         namesOf = revisionID;
         names = operationNames(productID, assetID, revisionID);
         setTimeout(draw, 600);
@@ -307,7 +319,7 @@ export function detailPanels(context, find, { plans, importing }) {
         // The security roles are told no versions.
         const named = barred.map(block => versionOf({ ...row.item, releases }, block.release_id));
         warn.append(node("strong", blockWords(dest.kind).some), node("p", (named.includes(unreadableVersion)
-          ? "被阻断的版本" : "版本 " + named.join("、")) + "换不上去，需要安全评审人解除。"));
+          ? "被阻断的版本" : "版本 " + named.join("、") + " ") + "换不上去，需要安全评审人解除。"));
         parts.push(warn);
       }
       if (placement.blocked) {
@@ -352,7 +364,11 @@ export function detailPanels(context, find, { plans, importing }) {
           }));
         } else if (placement.visibility === "WITHDRAWN" && !placement.blocked && !placement.disabled) acts.append(restore(placement));
       }
-      if (publishable(dest) && !placement.disabled && row.item.releases && (row.permissions.publisher || releases?.length)) parts.push(section("换一个版本", otherVersions(placement)));
+      if (publishable(dest) && !placement.disabled && row.item.releases && (row.permissions.publisher || releases?.length)) {
+        const others = otherVersions(placement);
+        // Only a list that offers something is a list to change from.
+        parts.push(section(others.querySelector("button") ? "换一个版本" : releaseID ? "其他版本" : "版本", others));
+      }
       acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
       parts.push(acts);
