@@ -859,6 +859,37 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **缺理由。** 回退和不兼容变更都答 409 `PUBLISH_REASON_REQUIRED`，`detail` 分别说明“这个去向提供过它、正在退回”或变更分类；任何去向都不改变。
 - **动态。** `kind` 为 `REVISION_IMPORTED`、`CHECK_COMPLETED`、`RELEASE_PREPARED`、`PUBLICATION_CHANGED`、`ROUTE_FAILED`。同一时刻按 `activity_id` 排序。`ROUTE_FAILED` 只在某条路由最近一次提交为 `REJECTED`、`STOPPED`，或网关状态为 `FAILED`、`REJECTED`、`CANCELED` 时出现，时间是这次提交结束的时间。
 - **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
+- **页面走查后补的字段。** 看板每项带 `workspace_name`（可选，工作区存在时一定给出）；资产概览的 `latest_check` 带 `summary`（必有，同 `CheckRun.summary`，旧版本服务端没有）；422 `CONTRACT_SOURCE_INVALID` 带 `source_fault`：`code` 必有，`file`、`line`（从 1 起）、`pointer`（超过 256 字节时省略）在已知时给出。`error_code`、状态和 `detail` 不变，导入规则不变。
+
+| `source_fault.code` | 含义 |
+|---|---|
+| `entrypoint_missing` | 上传的文件里没有入口文件 |
+| `invalid_file_path` | 路径不是安全字符组成、200 以内的 `.yaml`、`.yml`、`.json` |
+| `invalid_file_count` | 没有文件，或超过 16 个 |
+| `duplicate_file_path` | 两个文件同一路径 |
+| `bundle_too_large` | 合计超过 40 KiB |
+| `not_utf8` | 文件不是 UTF-8 |
+| `invalid_json` | `.json` 文件不是合法 JSON |
+| `invalid_yaml` | 不是可读的 YAML 或 JSON 文档（含空文件） |
+| `multiple_documents` | 一个文件里有多个文档 |
+| `nesting_too_deep` | 嵌套超过 64 层 |
+| `too_many_nodes` | 全部文件合计超过 8192 个节点 |
+| `yaml_alias` | 用了 YAML 别名 |
+| `unsupported_yaml_tag` | 用了 JSON 类型以外的 YAML 标签 |
+| `non_string_key` | 键不是字符串，例如不加引号的 `200` |
+| `duplicate_key` | 同一映射里键重复 |
+| `reference_base_unsupported` | 用了 `$id`、`$anchor`、`$dynamicAnchor`、`$dynamicRef`、`$recursiveAnchor` 或 `$recursiveRef` |
+| `both_openapi_and_asyncapi` | 入口同时声明了两种规范 |
+| `spec_version_missing` | 入口没有字符串形式的 `openapi` 或 `asyncapi` 版本 |
+| `info_incomplete` | `info.title` 或 `info.version` 缺失或不是非空字符串 |
+| `invalid_reference` | `$ref` 不是非空字符串，或超过 1024 字节 |
+| `too_many_references` | `$ref` 超过 512 个 |
+| `external_reference` | `$ref` 指向包外 |
+| `reference_file_missing` | `$ref` 指向的文件没有上传 |
+| `invalid_reference_pointer` | `#` 之后不是 JSON Pointer |
+| `reference_unresolved` | 指针在目标文件里指不到东西 |
+| `reference_cycle` | 引用成环 |
+| `reference_too_deep` | 引用链超过 16 层 |
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

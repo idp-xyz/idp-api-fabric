@@ -750,7 +750,8 @@ paths:
 
 
         Each member says what the single reads answer the same caller, and no
-        more. releases and release_count are those of listContractReleases and
+        more, but for workspace_name: whoever is given an item is told the
+        name of the workspace of its asset. releases and release_count are those of listContractReleases and
         are absent for a caller who may not list them; placements are those of
         listAssetPublications and getGatewayRouteSlot and are absent for a
         caller who may not read them. A caller who reads slots and not releases
@@ -4023,6 +4024,11 @@ components:
       properties:
         asset:
           $ref: '#/components/schemas/APIAsset'
+        workspace_name:
+          description: >-
+            The display name of the workspace of the asset, for every caller
+            who is given the item, also one who may not list workspaces
+          type: string
         releases:
           description: The five releases prepared last, newest first
           type: array
@@ -5950,7 +5956,7 @@ components:
       description: The check of the latest revision that was concluded last, as listRevisionChecks lists it
       type: object
       additionalProperties: false
-      required: [check_run_id, status, completed_at]
+      required: [check_run_id, status, completed_at, summary]
       properties:
         check_run_id:
           $ref: '#/components/schemas/Identifier'
@@ -5959,6 +5965,9 @@ components:
         completed_at:
           type: string
           format: date-time
+        summary:
+          description: The summary of the check, as CheckRun.summary counts it
+          $ref: '#/components/schemas/CheckRunSummary'
     OverviewRelease:
       description: >-
         The release of an asset that was prepared last, as listContractReleases
@@ -6264,3 +6273,59 @@ components:
         check_run_id:
           description: The check that stopped a publish, for the caller to read what failed
           type: string
+        source_fault:
+          description: >-
+            With CONTRACT_SOURCE_INVALID, which requirement of an import the
+            bundle breaks and where
+          $ref: '#/components/schemas/SourceFault'
+    SourceFault:
+      description: >-
+        One requirement of an import that a bundle breaks: the first one
+        found. It carries nothing of a file but the keys a pointer is made of.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          description: >-
+            entrypoint_missing: the entrypoint is not among the files.
+            invalid_file_path: a path is not a .yaml, .yml or .json path of
+            safe characters within 200. invalid_file_count: no file or more
+            than 16. duplicate_file_path. bundle_too_large: over 40 KiB
+            together. not_utf8. invalid_json: a .json file is not JSON.
+            invalid_yaml: a file is not a YAML or JSON document.
+            multiple_documents: a file holds more than one.
+            nesting_too_deep: more than 64 levels. too_many_nodes: more than
+            8192 nodes in the files together. yaml_alias.
+            unsupported_yaml_tag: a tag that is no JSON type.
+            non_string_key: a key is not a string, as an unquoted 200.
+            duplicate_key. reference_base_unsupported: $id, $anchor,
+            $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef.
+            both_openapi_and_asyncapi. spec_version_missing: no openapi or
+            asyncapi version string. info_incomplete: info.title or
+            info.version is not a non-empty string. invalid_reference: a $ref
+            is not a non-empty string of at most 1024 bytes.
+            too_many_references: more than 512. external_reference: a $ref
+            leaves the bundle. reference_file_missing: a $ref names a file
+            that was not uploaded. invalid_reference_pointer: the fragment is
+            no JSON Pointer. reference_unresolved: the pointer leads nowhere.
+            reference_cycle. reference_too_deep: more than 16 references in a
+            chain.
+          type: string
+          enum: [entrypoint_missing, invalid_file_path, invalid_file_count, duplicate_file_path, bundle_too_large, not_utf8,
+            invalid_json, invalid_yaml, multiple_documents, nesting_too_deep, too_many_nodes, yaml_alias,
+            unsupported_yaml_tag, non_string_key, duplicate_key, reference_base_unsupported, both_openapi_and_asyncapi,
+            spec_version_missing, info_incomplete, invalid_reference, too_many_references, external_reference,
+            reference_file_missing, invalid_reference_pointer, reference_unresolved, reference_cycle, reference_too_deep]
+        file:
+          description: The path of the file in the uploaded bundle
+          type: string
+          maxLength: 200
+        line:
+          description: The line of the file, counting from 1
+          type: integer
+          minimum: 1
+        pointer:
+          description: A JSON Pointer into the file, absent where it would be longer than 256 bytes
+          type: string
+          maxLength: 256

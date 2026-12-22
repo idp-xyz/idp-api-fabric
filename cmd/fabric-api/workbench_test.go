@@ -181,6 +181,12 @@ func TestTheBoardSaysWhatTheSingleReadsAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := "/v1/products/" + w.product
+	// The name of the workspace of an asset is told to every caller who is
+	// given the asset; the owner reads the names from their own list.
+	names := map[any]any{}
+	for _, workspace := range objects(w.read(base+"/workspaces?page_size=100", "owner")["items"]) {
+		names[workspace["workspace_id"]] = workspace["display_name"]
+	}
 	seen := map[string]bool{}
 	for _, subject := range workbenchReaders {
 		listing := w.call(http.MethodGet, base+"/assets?page_size=100", subject, "")
@@ -219,7 +225,20 @@ func TestTheBoardSaysWhatTheSingleReadsAnswer(t *testing.T) {
 				t.Errorf("%s: the asset %v, the list shows %v", subject, item["asset"], assets[i])
 			}
 			asset := base + "/assets/" + assets[i]["api_asset_id"].(string)
-			want := map[string]any{"asset": item["asset"]}
+			want := map[string]any{"asset": item["asset"], "workspace_name": names[assets[i]["workspace_id"]]}
+			if want["workspace_name"] == nil {
+				t.Fatalf("no workspace of %v", assets[i])
+			}
+			// The summary of the latest check is that of the check run.
+			overview, _ := assets[i]["overview"].(map[string]any)
+			if check, found := overview["latest_check"].(map[string]any); found {
+				revision := overview["latest_revision"].(map[string]any)["revision_id"].(string)
+				run := w.read(asset+"/revisions/"+revision+"/check-runs/"+check["check_run_id"].(string), subject)
+				if !reflect.DeepEqual(check["summary"], run["check_run"].(map[string]any)["summary"]) {
+					t.Errorf("%s: the overview counts %v, the check run %v", subject, check["summary"], run["check_run"])
+				}
+				seen["summary"] = true
+			}
 			if releases := w.read(asset+"/releases?page_size=100", subject); releases != nil {
 				all := objects(releases["items"])
 				latest := []any{}
@@ -263,7 +282,7 @@ func TestTheBoardSaysWhatTheSingleReadsAnswer(t *testing.T) {
 			}
 		}
 	}
-	for _, what := range []string{"releases", "no releases", "blocked", "paused", "attention", "withdrawn", "version", "no version"} {
+	for _, what := range []string{"releases", "no releases", "blocked", "paused", "attention", "withdrawn", "version", "no version", "summary"} {
 		if !seen[what] {
 			t.Errorf("no caller was shown %q: the comparison proves nothing of it", what)
 		}
