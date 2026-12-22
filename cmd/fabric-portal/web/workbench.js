@@ -245,7 +245,7 @@ export function describeError(status, code, trace) {
     ACCESS_BLOCK_CLEARED: "此阻断已解除，请刷新记录。",
     WITHDRAW_BEFORE_CLEARING: "请由发布人先撤下受此阻断影响的发布。",
     PUBLICATION_BLOCKED: "访问阻断覆盖此发布操作。",
-    RELEASE_NOT_IN_SLOT_HISTORY: "这个版本从未在这里生效，无法恢复。",
+    RELEASE_NOT_IN_SLOT_HISTORY: "这个版本没有在这里生效过，不能恢复。要让它生效，操作请选「发布」。",
     PRECONDITION_FAILED: "服务上的数据已变化，请刷新后重新提交。",
     PRECONDITION_REQUIRED: "更新前需要重新读取当前版本。",
     PRODUCT_KEY_TAKEN: "已有产品使用这个产品键，换一个。",
