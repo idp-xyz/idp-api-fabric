@@ -264,6 +264,10 @@ export async function api(path, {
   if (!response.ok) {
     const error = new Error(describeError(response.status, body?.error_code, body?.trace_id));
     error.status = response.status;
+    // For a page that says of a refusal more than this sentence does.
+    error.code = body?.error_code;
+    error.trace = body?.trace_id;
+    error.checkRunID = body?.check_run_id;
     throw error;
   }
   if (!body) throw new Error("Fabric API 返回了无法读取的结果。");

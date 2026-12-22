@@ -42,6 +42,7 @@ type server struct {
 
 type operation struct {
 	Anchor      string       `json:"-"`
+	OperationID string       `json:"operation_id,omitempty"`
 	Method      string       `json:"method"`
 	Path        string       `json:"path"`
 	Summary     string       `json:"summary,omitempty"`
@@ -154,7 +155,7 @@ func Read(source Source, query string) (Document, error) {
 				continue
 			}
 			entry := operation{Anchor: fmt.Sprintf("operation-%d", len(view.Operations)+1),
-				Method: method, Path: path, Summary: op.Summary, Description: op.Description}
+				OperationID: op.OperationID, Method: method, Path: path, Summary: op.Summary, Description: op.Description}
 			parameters := operationParameters(item.Parameters, op.Parameters)
 			for _, p := range parameters {
 				field := parameter{Name: p.Name, In: p.In, Type: "any", Description: p.Description, Required: p.Required}
