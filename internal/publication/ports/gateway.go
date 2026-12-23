@@ -103,8 +103,9 @@ type SubmitResult struct {
 // Every method but LeaseTarget runs in a transaction that holds the lease it
 // names; a lease that was taken over is ErrLeaseLost and records nothing.
 type GatewayQueue interface {
-	// LeaseTarget leases a target with a submission due at now, for the
-	// lease duration, under the token.
+	// LeaseTarget leases a target whose next submission, the one Work
+	// returns, is due at now, for the duration of lease under token. The
+	// target that has waited longest goes first.
 	LeaseTarget(ctx context.Context, now time.Time, lease time.Duration, token string) (targetID string, found bool, err error)
 	// Work reads what is next for the leased target, found false when
 	// nothing is.

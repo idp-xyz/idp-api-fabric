@@ -19,10 +19,13 @@ import (
 // of the target first and checks the token on it: whoever lost the lease
 // writes nothing.
 
-// LeaseTarget leases a target that has a submission due: one not ended, due
-// now, and either the target sends or the submission is one whose status is
-// being read. A target whose lease has not run out is skipped, and so is one
-// another worker is leasing at the same time.
+// LeaseTarget leases a target whose next submission is due: the first of its
+// queue that has not ended, the one Work returns, is due now, and either the
+// target sends or that submission is one whose status is being read. The
+// submissions behind it do not count, for nothing can be done for them yet.
+// Of several targets the one that has waited longest goes first. A target
+// whose lease has not run out is skipped, and so is one another worker is
+// leasing at the same time.
 func (s *GatewayStore) LeaseTarget(ctx context.Context, now time.Time, lease time.Duration, token string) (string, bool, error) {
 	tx, err := s.db.RequireExecutor(ctx)
 	if err != nil {
@@ -32,12 +35,13 @@ func (s *GatewayStore) LeaseTarget(ctx context.Context, now time.Time, lease tim
 	err = tx.QueryRow(ctx, `UPDATE publication.gateway_state st SET lease_token = $2, lease_until = $1::timestamptz + $3::interval
 WHERE st.target_id = (
     SELECT due.target_id FROM publication.gateway_state due
+    CROSS JOIN LATERAL (SELECT sub.status, sub.next_attempt_at FROM publication.gateway_submission sub
+                        WHERE sub.target_id = due.target_id AND sub.concluded_at IS NULL
+                        ORDER BY sub.queued_at, sub.line, sub.submission_id LIMIT 1) head
     WHERE (due.lease_until IS NULL OR due.lease_until < $1)
-      AND EXISTS (SELECT 1 FROM publication.gateway_submission sub
-                  WHERE sub.target_id = due.target_id AND sub.concluded_at IS NULL AND sub.next_attempt_at <= $1
-                    AND (due.pause IS NULL OR sub.status = 'SUBMITTED'))
-    ORDER BY due.lease_until NULLS FIRST, due.target_id
-    LIMIT 1 FOR UPDATE SKIP LOCKED)
+      AND head.next_attempt_at <= $1 AND (due.pause IS NULL OR head.status = 'SUBMITTED')
+    ORDER BY head.next_attempt_at, due.target_id
+    LIMIT 1 FOR UPDATE OF due SKIP LOCKED)
 RETURNING st.target_id::text`, now, token, lease).Scan(&target)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
