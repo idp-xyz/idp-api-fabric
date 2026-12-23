@@ -176,7 +176,9 @@ func TestAContractIsPublishedToTheIngressAndShownOnTheBoard(t *testing.T) {
 	destination, placement := destinations[0].(map[string]any), placements[0].(map[string]any)
 	if destination["kind"] != "GATEWAY_INGRESS" || destination["public_base_url"] != "https://api.idp.test" ||
 		len(destination["backends"].([]any)) != 2 || placement["route_summary"] != "NOT_PUBLISHED" ||
-		placement["ingress"].(map[string]any)["backend_key"] != "parcels" {
+		placement["ingress"].(map[string]any)["backend_key"] != "parcels" ||
+		placement["ingress"].(map[string]any)["in_effect_operation_count"] != float64(2) ||
+		placement["ingress"].(map[string]any)["serving"].(map[string]any)["source"] != "HANDWRITTEN" {
 		t.Fatalf("the board before: %v %v", destination, placement)
 	}
 
@@ -246,7 +248,7 @@ func TestAContractIsPublishedToTheIngressAndShownOnTheBoard(t *testing.T) {
 	ingress := placement["ingress"].(map[string]any)
 	if placement["route_summary"] != "ALL_ACTIVE" || placement["active_release_id"] != release || placement["version"] != "1.0.0" ||
 		ingress["route_count"] != float64(2) || ingress["in_effect_release_id"] != release ||
-		ingress["serving"].(map[string]any)["source"] != "FABRIC" {
+		ingress["serving"].(map[string]any)["source"] != "FABRIC" || ingress["in_effect_operation_count"] != float64(3) {
 		t.Fatalf("the board: %v", placement)
 	}
 }

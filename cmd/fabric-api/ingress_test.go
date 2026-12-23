@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -241,6 +242,12 @@ func TestAnIngressTargetIsRegisteredConfiguredAndBoundByTheProductOwner(t *testi
 		len(backends) != 2 || backends[0].(map[string]any)["api_asset_id"] != last(s.asset) || backends[1].(map[string]any)["api_asset_id"] != nil {
 		t.Fatalf("the target: %v", read.body)
 	}
+	// The gateway was not read: what the excerpt says serves.
+	for i, want := range []map[string]any{{"source": "HANDWRITTEN", "route_count": float64(2)}, {"source": "NONE", "route_count": float64(0)}} {
+		if got := backends[i].(map[string]any)["serving"]; !reflect.DeepEqual(got, want) {
+			t.Errorf("backend %d serves %v, want %v", i, got, want)
+		}
+	}
 	again := s.call(http.MethodPost, s.targets, "owner", ingressRegistration("ingress-a", 7, excerpt(all, "parcels")))
 	if again.status != http.StatusOK || again.id("ingress_target_id") != id || len(again.body["backends"].([]any)) != 2 {
 		t.Fatalf("a repeated registration: %d %v", again.status, again.body)
@@ -341,7 +348,9 @@ func TestAnIngressTargetIsRegisteredConfiguredAndBoundByTheProductOwner(t *testi
 func TestAReleaseIsPublishedToItsBackendAndWithdrawn(t *testing.T) {
 	s := ingressFor(t)
 	empty := s.summary("NOT_PUBLISHED")
-	if empty["backend_key"] != "parcels" || empty["visibility"] != "EMPTY" || empty["latest_submission"] != nil {
+	if empty["backend_key"] != "parcels" || empty["visibility"] != "EMPTY" || empty["latest_submission"] != nil ||
+		!reflect.DeepEqual(empty["serving"], map[string]any{"source": "HANDWRITTEN", "route_count": float64(2)}) ||
+		empty["in_effect_operation_count"] != float64(2) {
 		t.Fatalf("before the first publication: %v", empty)
 	}
 
@@ -376,7 +385,7 @@ func TestAReleaseIsPublishedToItsBackendAndWithdrawn(t *testing.T) {
 	s.require(first, http.StatusOK, "")
 	op := first.id("operation_id")
 	queued := latestOf(s.summary("IN_PROGRESS"))
-	if queued["status"] != "PENDING" || queued["route_count"] != float64(2) || queued["idempotency_key"] != "fabric-op:"+op+":1" ||
+	if queued["status"] != "PENDING" || queued["route_count"] != float64(2) || queued["operation_count"] != float64(3) || queued["idempotency_key"] != "fabric-op:"+op+":1" ||
 		queued["action"] != "ACTIVATE" {
 		t.Fatalf("queued: %v", queued)
 	}
@@ -393,7 +402,8 @@ func TestAReleaseIsPublishedToItsBackendAndWithdrawn(t *testing.T) {
 	done := s.summary("ALL_ACTIVE")
 	serving := done["serving"].(map[string]any)
 	if done["in_effect_release_id"] != s.release || serving["source"] != "FABRIC" || serving["release_id"] != s.release ||
-		serving["route_count"] != float64(2) || latestOf(done)["gateway_state"] != "ACTIVE" {
+		serving["route_count"] != float64(2) || serving["read_at"] == nil || done["in_effect_operation_count"] != float64(3) ||
+		latestOf(done)["gateway_state"] != "ACTIVE" {
 		t.Fatalf("in effect: %v", done)
 	}
 	if len(s.gateway.Taken) != 1 {
@@ -457,6 +467,7 @@ func TestAReleaseIsPublishedToItsBackendAndWithdrawn(t *testing.T) {
 	s.deliver(4)
 	gone := s.summary("NOT_PUBLISHED")
 	if latestOf(gone)["gateway_state"] != "REVOKED" || gone["in_effect_release_id"] != nil ||
+		gone["in_effect_operation_count"] != float64(0) || latestOf(gone)["operation_count"] != float64(0) ||
 		gone["serving"].(map[string]any)["source"] != "NONE" {
 		t.Fatalf("withdrawn: %v", gone)
 	}

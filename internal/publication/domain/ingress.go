@@ -54,8 +54,15 @@ type IngressBackend struct {
 	Handwritten []IngressRoute
 	// AssetID is empty while nothing is bound.
 	AssetID string
-	// Serving is nil until the status of the backend was read.
+	// Serving is what the gateway was last read to serve, nil until the
+	// status of the backend was read. Served is what to show.
 	Serving *IngressServing
+	// TookEffect says that a set of Fabric was read to hold on the backend
+	// at some time.
+	TookEffect bool
+	// Uncertain says that the gateway has not decided whether a set it took
+	// is in effect, so that nobody can say what serves.
+	Uncertain bool
 }
 
 // IngressRoute is a path as the contract of an application writes it, with
@@ -77,7 +84,9 @@ type IngressServing struct {
 	Source     string
 	ReleaseID  string
 	RouteCount int
-	ReadAt     time.Time
+	// ReadAt is zero where the gateway was not read and this is as the
+	// excerpt says.
+	ReadAt time.Time
 }
 
 // RouteProblem is one thing that stands against a set of routes. Path and
@@ -109,7 +118,9 @@ type IngressSlotView struct {
 	Action            Action
 	InEffectReleaseID string
 	Serving           *IngressServing
-	Summary           RouteSummary
+	// InEffectOperations is nil where it cannot be known.
+	InEffectOperations *int
+	Summary            RouteSummary
 }
 
 // PreviewRoute is a method of a path a publication would open or close.

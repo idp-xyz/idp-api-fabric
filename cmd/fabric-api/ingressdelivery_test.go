@@ -176,7 +176,9 @@ func TestASetIsFollowedUntilItSettles(t *testing.T) {
 	s.restart()
 	s.deliver(3)
 	slot := s.summary("NEEDS_ATTENTION")
-	if latestOf(slot)["gateway_state"] != "UNKNOWN" || s.pool()["paused"] != "GENERATION_UNCERTAIN" || slot["serving"] != nil {
+	if latestOf(slot)["gateway_state"] != "UNKNOWN" || s.pool()["paused"] != "GENERATION_UNCERTAIN" ||
+		// The gateway may serve the set already: nobody can say what does.
+		slot["serving"] != nil || slot["in_effect_operation_count"] != nil {
 		t.Fatalf("uncertain: %v %v", slot, s.pool())
 	}
 	s.require(s.publishOn("publisher", "WITHDRAW", 1, "", "stop", "paused"), http.StatusConflict, "GATEWAY_TARGET_PAUSED")

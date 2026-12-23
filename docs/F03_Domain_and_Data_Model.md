@@ -830,7 +830,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **第三种目标。** `publication.target.kind` 增加 `GATEWAY_INGRESS`。它与网关路由目标共用 `publication.gateway_target`（增加 `kind` 和 `public_base_url`，提供方、资产、凭证和上游各列只属于网关路由目标）、槽位、操作历史、访问阻断、已知代次与暂停（增加 `reported_generation`）和提交队列。`gateway_key` 在两种网关目标之间唯一。
 
-**后端。** `publication.ingress_backend` 每行是摘录里的一个后端：主机名、服务引用、开放的路径前缀和方法、手写路由、绑定的资产，以及网关最后一次读到它在服务什么（`HANDWRITTEN`、`FABRIC`、`NONE`，Release、路由数、读取时间）。一个资产在每个环境至多绑定一次；绑定着的后端不能删除。
+**后端。** `publication.ingress_backend` 每行是摘录里的一个后端：主机名、服务引用、开放的路径前缀和方法、手写路由、绑定的资产，以及网关最后一次读到它在服务什么（`HANDWRITTEN`、`FABRIC`、`NONE`，Release、路由数、读取时间）。还没读过、也从没有 Fabric 的路由生效过时这几列为空，接口按摘录回答手写路由在服务（或没有东西在服务）。一个资产在每个环境至多绑定一次；绑定着的后端不能删除。
 
 **提交。** 入站目标上一次操作一个提交，没有行号：`backend_key`、`routes`（生成时即固定）、`acknowledged_closures`、`withdrawal`（空集，仍记被撤下的 Release 和它的检查）、网关拒收时的 `problems`（至多 100 条）和 `problem_count`。提交状态的词与 §5.17 相同。
 

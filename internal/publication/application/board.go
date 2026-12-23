@@ -32,6 +32,8 @@ type IngressPlacement struct {
 	Action            domain.Action
 	InEffectReleaseID string
 	Serving           *domain.IngressServing
+	// InEffectOperations is nil where it cannot be known.
+	InEffectOperations *int
 }
 
 // Board is what each destination of a product serves of some assets.
@@ -211,7 +213,7 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 			}
 			places = append(places, place{asset: backend.AssetID, ingress: ingress, placement: Placement{
 				Kind: domain.KindGatewayIngress, SlotView: domain.SlotView{Slot: slot.Slot}, ChangedAt: slot.ChangedAt,
-				ChangedBy: slot.ChangedBy, Ingress: &IngressPlacement{BackendKey: backend.Key, Serving: backend.Serving},
+				ChangedBy: slot.ChangedBy, Ingress: &IngressPlacement{BackendKey: backend.Key, Serving: backend.Served()},
 			}})
 		}
 	}
@@ -242,6 +244,8 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 			on := queued[p.placement.ID]
 			of := p.placement.Ingress
 			of.Latest, of.Action, of.InEffectReleaseID = on.Latest, on.Action, on.InEffectReleaseID
+			backend, _ := p.ingress.BoundTo(p.asset)
+			of.InEffectOperations = backend.InEffectOperations(on.InEffect)
 			p.placement.Paused = p.ingress.State.Pause
 			p.placement.Summary = domain.SummarizeIngress(p.placement.Slot, p.placement.Paused, of.Latest, of.InEffectReleaseID)
 		}

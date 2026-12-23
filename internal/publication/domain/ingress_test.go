@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"go.idp.xyz/idp-api-fabric/internal/publication/domain"
 )
@@ -202,5 +203,54 @@ func TestASlotOfAnIngressIsSummedUp(t *testing.T) {
 	}
 	if domain.Exposed(nil) || domain.Exposed(revoked) || !domain.Exposed(&active) {
 		t.Fatal("what is exposed")
+	}
+}
+
+// Before the gateway was read the routes written by hand serve, or nothing;
+// once a set of Fabric took effect only the gateway's word says what does.
+func TestWhatABackendServesAsFarAsFabricKnows(t *testing.T) {
+	backend := ingressTarget().Backends[0]
+	inEffect := &domain.Submission{ReleaseID: "release", Routes: []domain.IngressRoute{{Path: "/api/a", Methods: []string{"GET", "POST", "PUT"}}}}
+	read := func(source, release string) *domain.IngressServing {
+		return &domain.IngressServing{Source: source, ReleaseID: release, RouteCount: 9, ReadAt: time.Unix(1, 0)}
+	}
+	two, three, none := 2, 3, 0
+	bare := backend
+	bare.Handwritten = nil
+	for name, c := range map[string]struct {
+		backend   domain.IngressBackend
+		serving   *domain.IngressServing
+		took      bool
+		undecided bool
+		inEffect  *domain.Submission
+		source    string
+		routes    int
+		byHand    bool
+		count     *int
+	}{
+		"never read":                    {backend: backend, source: domain.ServingHandwritten, routes: 1, byHand: true, count: &two},
+		"never read, nothing by hand":   {backend: bare, source: domain.ServingNone, byHand: true, count: &none},
+		"read by hand":                  {backend: backend, serving: read(domain.ServingHandwritten, ""), source: domain.ServingHandwritten, routes: 9, byHand: true, count: &two},
+		"a set in effect":               {backend: backend, serving: read(domain.ServingFabric, "release"), took: true, inEffect: inEffect, source: domain.ServingFabric, routes: 9, count: &three},
+		"the set of another slot":       {backend: backend, serving: read(domain.ServingFabric, "other"), took: true, inEffect: inEffect, source: domain.ServingFabric, routes: 9},
+		"a set this slot has no record": {backend: backend, serving: read(domain.ServingFabric, "release"), took: true, source: domain.ServingFabric, routes: 9},
+		"withdrawn":                     {backend: backend, serving: read(domain.ServingNone, ""), took: true, source: domain.ServingNone, routes: 9, count: &none},
+		"took effect, not read since":   {backend: backend, took: true, inEffect: inEffect, count: &three},
+		"took effect, nothing known":    {backend: backend, took: true},
+		"the first set undecided":       {backend: backend, undecided: true, byHand: true},
+		"a later set undecided":         {backend: backend, serving: read(domain.ServingFabric, "release"), took: true, undecided: true, inEffect: inEffect},
+	} {
+		c.backend.Serving, c.backend.TookEffect, c.backend.Uncertain = c.serving, c.took, c.undecided
+		served := c.backend.Served()
+		source, routes := "", 0
+		if served != nil {
+			source, routes = served.Source, served.RouteCount
+		}
+		if source != c.source || routes != c.routes || c.backend.ByHand() != c.byHand {
+			t.Errorf("%s: %+v, by hand %v", name, served, c.backend.ByHand())
+		}
+		if got := c.backend.InEffectOperations(c.inEffect); !reflect.DeepEqual(got, c.count) {
+			t.Errorf("%s: %v operations", name, got)
+		}
 	}
 }

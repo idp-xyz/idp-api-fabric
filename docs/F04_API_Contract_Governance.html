@@ -949,7 +949,7 @@
 </tbody>
 </table></div>
 <p>这些资源登记后不变，所以没有 <code>ETag</code> 和 <code>If-Match</code>。全部响应带 <code>Cache-Control: no-store</code>。</p>
-<p><strong>导入。</strong> 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节，其他操作仍不超过 65536 字节（§11.26）。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 <code>CONTRACT_SOURCE_INVALID</code>。Base64 不合法返回 400 <code>REQUEST_INVALID</code>。产品已暂停时返回 409 <code>PRODUCT_NOT_ACTIVE</code>。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。</p>
+<p><strong>导入。</strong> 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节（§11.26）；除入站网关的几个操作（§11.27）外，其他操作仍不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 <code>CONTRACT_SOURCE_INVALID</code>。Base64 不合法返回 400 <code>REQUEST_INVALID</code>。产品已暂停时返回 409 <code>PRODUCT_NOT_ACTIVE</code>。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。</p>
 <p><strong>Git 来源。</strong> <code>git_origin</code> 的三个字段的形式都写在契约里：仓库是不含凭证、查询串和片段的 https 网址，主机名小写，至多 300 个字符；提交是 40 或 64 位小写十六进制的完整提交名，缩写、分支名和标签名都不接受；引用是 <code>refs/</code> 开头的完整引用名，至多 200 个字符。形式不符的请求在进入用例之前返回 400 <code>REQUEST_INVALID</code>，带凭证的网址不会被写入数据库或日志。带来源时，入口和文件路径就是文件在仓库里的路径。Fabric 记录声明，不读取仓库。同一仓库、提交和入口带着另一份闭包再次提交，返回 409 <code>GIT_ORIGIN_CONFLICT</code>，不留下任何记录。</p>
 <p><strong>读取原文。</strong> 响应包含 <code>revision_id</code>、<code>source_snapshot_id</code>、<code>entrypoint</code>、<code>source_digest</code>、<code>ref_closure_digest</code> 和 <code>files</code>。入口文件的摘要就是 <code>source_digest</code>。提交时没有被引用到的文件不在其中。Fabric 在返回前按存储内容重新计算摘要；与修订记录不符时不返回文件，响应为 500 <code>INTERNAL_ERROR</code>；修订编号和原因写入日志，日志的 <code>correlation_id</code> 就是响应里的 <code>trace_id</code>。此时修订的元数据仍可读取。</p>
 <p><strong>兼容性。</strong> 0.11.0 给 <code>ContractRevision.source_kind</code> 增加了 <code>GIT</code>，并给 <code>ContractRevision</code> 增加了可选的 <code>git_origin</code>。按 §5.1，响应枚举增加成员属于 RISKY：把枚举当作封闭集合、或拒绝未知字段的客户端，需要先升级才能读取从 Git 导入的修订。没有带来源导入之前，响应与 0.10.0 相同。</p>
@@ -1980,7 +1980,7 @@
 <tbody>
 <tr>
 <td><code>POST /v1/products/{product_id}/assets/{api_asset_id}/publish</code>（<code>publishContract</code>）</td>
-<td>请求头 <code>Idempotency-Key</code>；请求体 <code>revision_id</code>、<code>version</code>、可选 <code>reason</code> 和 <code>waivers</code>、<code>destinations</code>（一到两项，每项 <code>kind</code> 为 <code>PORTAL</code>、<code>GATEWAY_ROUTE</code> 或 <code>GATEWAY_INGRESS</code>、<code>target_id</code>、<code>expected_generation</code>，<code>GATEWAY_INGRESS</code> 另有可选的 <code>acknowledged_closures</code>，见 §11.26）</td>
+<td>请求头 <code>Idempotency-Key</code>；请求体 <code>revision_id</code>、<code>version</code>、可选 <code>reason</code> 和 <code>waivers</code>、<code>destinations</code>（一到两项，每项 <code>kind</code> 为 <code>PORTAL</code>、<code>GATEWAY_ROUTE</code> 或 <code>GATEWAY_INGRESS</code>、<code>target_id</code>、<code>expected_generation</code>，<code>GATEWAY_INGRESS</code> 另有可选的 <code>acknowledged_closures</code>，见 §11.27）</td>
 <td>200：<code>check_run</code>（概览）、<code>release</code>、<code>destinations</code>（各带槽位操作）</td>
 </tr>
 </tbody>
@@ -2377,7 +2377,7 @@
 <tr>
 <td><code>importRevision</code> 的请求体</td>
 <td>65536 字节</td>
-<td>1572864 字节；其他操作仍是 65536</td>
+<td>1572864 字节；除 §11.27 列出的操作外，其他仍是 65536</td>
 </tr>
 <tr>
 <td>节点数（导入与检查）</td>
@@ -2514,6 +2514,7 @@
 </table></div>
 <ul>
 <li><strong>撤下。</strong> <code>WITHDRAW</code> 必须带 <code>reason</code>，向网关送空集；访问阻断期间可用，阻断也不取消排队中的撤下。空集没有读到 <code>REVOKED</code> 且没有提交在路上时可以再撤一次。下线资产之前必须撤下并读到 <code>REVOKED</code>，<code>gateway_routes_removed</code> 对这种目标无效。</li>
+<li><strong>正在服务什么。</strong> <code>serving</code> 带 <code>read_at</code> 时是网关最后一次读到的结果；还没读过、也从没有 Fabric 的路由生效过的后端，按摘录给出：手写路由在服务（<code>HANDWRITTEN</code>，条数取摘录），摘录没有手写路由时是 <code>NONE</code>，没有 <code>read_at</code>。<code>route_count</code> 按路径数；<code>operation_count</code>（提交）和 <code>in_effect_operation_count</code>（槽位、看板）按“方法加路径”数，后者由 Fabric 手里的路由和摘录算出，无从知道时不给。 网关对一组路由还没有定论（<code>UNKNOWN</code>、<code>PARTIAL</code>）时没有 <code>serving</code>，也没有 <code>in_effect_operation_count</code>：新的一组可能已经生效。</li>
 <li><strong>动态和看板。</strong> 网关拒收或没有生效的一组路由记为 <code>ROUTE_FAILED</code>，没有 <code>route_operation_id</code>。绑定了的资产在看板上从一开始就有这个目标的位置。</li>
 <li><strong>请求体上限。</strong> 登记和配置入站目标 1 MiB；<code>publishContract</code>、<code>publishRelease</code>、<code>changeIngressSlot</code> 256 KiB；只对令牌已验证的调用人放宽。</li>
 <li><strong>升级。</strong> 先迁移和授权（<code>publication/005_gateway_ingress_targets</code>），再更换全部 API 和 Worker 进程；旧进程不认得这种目标，全部换完以后再登记。</li>
