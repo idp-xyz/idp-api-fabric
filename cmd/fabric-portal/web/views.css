@@ -28,7 +28,6 @@
 .map-versions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .map-leaf { position: relative; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; padding-right: 4px; background: var(--pane); }
 .map-leaf small { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.25; }
-.map-leaf small.map-of { color: var(--mut); }
 .map-leaf small.bad { font-weight: 600; }
 .map-leaf .chip { flex: none; }
 .map button.map-node { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
@@ -67,7 +66,6 @@
   .map { display: block; padding: 12px; }
   .map-lines, .map-heads, .map .map-dests, .map-said { display: none; }
   .map-body, .map-team, .map-api { display: block; }
-  .map-leaf small.map-of { display: none; }
   .map-teams, .map-apis { display: flex; flex-direction: column; gap: 14px; }
   .map-team > .map-node { position: static; margin-bottom: 10px; }
   .map .map-apis { padding-left: 10px; border-left: 2px solid var(--line); }
@@ -105,6 +103,13 @@
   .act-buttons .ib { width: 44px; height: 44px; }
   .activity-view .act-who .row-link { min-height: 32px; }
 }
+
+/* Records are read across: on a wide screen a row stays short enough to be
+   taken in at once, and the space beyond it is left empty. The settings have
+   their navigation beside the records. */
+.activity-view { max-width: 70rem; }
+.settings-view:is([data-page="audit"], [data-page="security"], [data-page="history"]) { max-width: 82rem; }
+.settings-view:is([data-page="audit"], [data-page="security"], [data-page="history"]):has(> .settings-frame.alone) { max-width: 70rem; }
 
 /* The settings that are forms: side by side where there is room for both. */
 @container settings (min-width: 70rem) {

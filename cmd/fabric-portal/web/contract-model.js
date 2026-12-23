@@ -348,7 +348,7 @@ export function entriesOf(revisions, releases, activity = [], latestCheck = null
     entries.push({
       key: entryKey("revision", revision.revision_id), kind: "draft", releaseID: "", revisionID: revision.revision_id,
       sequence: revision.revision_sequence, label: "草稿 " + revision.revision_sequence, at: revision.created_at,
-      by: imported.get(revision.revision_id), check: checked.get(revision.revision_id) || "", revision,
+      by: revision.imported_by || imported.get(revision.revision_id), check: checked.get(revision.revision_id) || "", revision,
     });
   }
   // The latest check says more than its status, where the server gives it.
@@ -440,6 +440,37 @@ export function standingOf(entry, places, gone = [], barred = []) {
   const past = "这个版本发布过，后来" + gone.map(item => "在" + item.where +
     (item.by ? "被 " + item.by + " 替换" : "被撤下")).join("、") + "，不是当前的正式文档。" + note;
   return gone[0].by ? { state: "REPLACED", badge: "已被替换", text: past } : { state: "WITHDRAWN", badge: "已撤下", text: past };
+}
+
+// --- published documentation -----------------------------------------------
+
+const documents = dest => dest.kind === "PORTAL" && dest.audience === "internal";
+
+// publishedEntries are the versions in effect at an internal portal, which
+// whoever reads no revision may still read, each with the publication target
+// it is read from: production where it is there.
+export function publishedEntries(entries, item, destinations) {
+  return entries.flatMap(entry => {
+    const at = (placesOf(entry, item, destinations) || []).filter(place => place.state === "live" && documents(place.dest))
+      .sort((a, b) => (b.dest.environment === "production") - (a.dest.environment === "production"));
+    return at.length ? [{ ...entry, slot: at[0].dest.target_id }] : [];
+  });
+}
+
+// documentationFaults says of each documentation destination that hands out
+// nothing why: its audience was removed, its access is blocked, or what was
+// there was withdrawn.
+export function documentationFaults(entries, item, destinations) {
+  if (!item?.placements) return [];
+  return assetDestinations(destinations, item.asset).filter(documents).flatMap(dest => {
+    const placement = placementOf(item, dest);
+    const held = placement.active_release_id || placement.visibility === "WITHDRAWN";
+    const version = entries.find(entry => entry.releaseID && entry.releaseID === placement.active_release_id)?.label;
+    const words = placement.disabled ? held && "受众已停用，没人能打开"
+      : placement.blocked ? (version ? "版本 " + version + " 的访问已阻断" : "访问已阻断")
+      : placement.visibility === "WITHDRAWN" && "已撤下";
+    return words ? [destinationName(dest, destinations) + "：" + words + "。"] : [];
+  });
 }
 
 // --- long lists ------------------------------------------------------------

@@ -152,6 +152,7 @@ func revisionOf(revision domain.Revision) (ContractRevision, error) {
 		SourceKind: ContractRevisionSourceKind(revision.SourceKind), Entrypoint: revision.Entrypoint,
 		Specification: ContractRevisionSpecification(revision.Specification), SpecVersion: ContractRevisionSpecVersion(revision.SpecVersion),
 		SourceDigest: revision.SourceDigest, RefClosureDigest: revision.RefClosureDigest, CreatedAt: revision.CreatedAt,
+		ImportedBy: Principal(revision.CreatedBy),
 	}
 	if origin := revision.Origin; origin.Declared() {
 		body.GitOrigin = &GitOrigin{Repository: origin.Repository, Commit: origin.Commit}

@@ -1597,6 +1597,9 @@ type CheckRunOverview struct {
 	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ProductID Identifier `json:"product_id"`
 
+	// RequestedBy Who asked for the check
+	RequestedBy Principal `json:"requested_by"`
+
 	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	RevisionID Identifier `json:"revision_id"`
 	StartedAt  time.Time  `json:"started_at"`
@@ -1767,6 +1770,9 @@ type ContractRevision struct {
 
 	// GitOrigin The origin the source was submitted with. It is present exactly when source_kind is GIT.
 	GitOrigin *GitOrigin `json:"git_origin,omitempty"`
+
+	// ImportedBy Who imported the revision
+	ImportedBy Principal `json:"imported_by"`
 
 	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ProductID        Identifier     `json:"product_id"`

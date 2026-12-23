@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
-  placesOf, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
+  placesOf, publishedEntries, documentationFaults, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
   filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
@@ -260,4 +260,28 @@ test("a limit is taken apart into its name and its values", () => {
   assert.equal(valueFamily("默认值", "false", "boolean"), "word");
   assert.equal(valueFamily("最短", "3", "string"), "number");
   assert.equal(valueFamily("正则", "1", ""), "string");
+});
+
+test("a reader is shown what is in effect at a documentation destination, and why one hands out nothing", () => {
+  const destinations = [
+    { kind: "PORTAL", target_id: "s", environment: "sandbox", audience: "internal" },
+    { kind: "PORTAL", target_id: "p", environment: "production", audience: "internal" },
+    { kind: "PORTAL", target_id: "x", environment: "production", audience: "partner" },
+    { kind: "GATEWAY_ROUTE", target_id: "g", environment: "production", api_asset_id: "a" },
+  ];
+  const slot = (target_id, release, extra = {}) => ({ kind: target_id === "g" ? "GATEWAY_ROUTE" : "PORTAL", target_id,
+    active_release_id: release, visibility: "ACTIVE", generation: 1, blocked: false, ...extra });
+  const entries = [1, 2, 3].map(n => ({ key: "release:r" + n, releaseID: "r" + n, label: "1." + n }));
+  const item = placements => ({ asset: { api_asset_id: "a" }, placements });
+  // One version in two environments is one entry, read from production; what
+  // only a gateway or a partner portal serves is no documentation to read.
+  assert.deepEqual(publishedEntries(entries, item([slot("s", "r2"), slot("p", "r2"), slot("x", "r1"), slot("g", "r3")]), destinations)
+    .map(entry => [entry.label, entry.slot]), [["1.2", "p"]]);
+  const stopped = item([slot("s", "r1", { visibility: "WITHDRAWN" }), slot("p", "r2", { blocked: true })]);
+  assert.deepEqual(publishedEntries(entries, stopped, destinations), []);
+  assert.deepEqual(documentationFaults(entries, stopped, destinations),
+    ["沙箱文档：已撤下。", "生产文档：版本 1.2 的访问已阻断。"]);
+  const removed = destinations.map(dest => dest.target_id === "s" ? { ...dest, disabled: true } : dest);
+  assert.deepEqual(documentationFaults(entries, item([slot("s", "r1")]), removed), ["沙箱文档：受众已停用，没人能打开。"]);
+  assert.deepEqual(publishedEntries(entries, { asset: { api_asset_id: "a" } }, destinations), []);
 });

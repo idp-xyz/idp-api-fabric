@@ -206,7 +206,7 @@ export function activityPage(context, element) {
       { id: "event", header: "事件", card: "lead", className: "act-event", cell: eventCell },
       { id: "who", header: "操作人", className: "act-who", cell: item => {
         const who = item.performed_by;
-        if (!who) return nothing("导入、检查和路由出错没有记录操作人");
+        if (!who) return nothing("路由出错没有操作人");
         const control = button(personName(who, undefined, everyone()), "row-link");
         control.title = "只看此人的记录（" + fullName(who) + "）";
         control.dataset.f = "activity-who-" + item.activity_id;
@@ -228,7 +228,7 @@ export function activityPage(context, element) {
     tools: [refresh],
     clear,
   });
-  const note = node("p", "按操作人筛选时，导入、检查和路由出错没有记录操作人，不会出现。", "hint");
+  const note = node("p", "路由出错没有操作人，按操作人筛选时不会出现。", "hint");
   element.replaceChildren(top, bar.element, apiBox.options, notices, note, table.element);
 
   // --- what the controls show -------------------------------------------------

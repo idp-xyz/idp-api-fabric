@@ -31,7 +31,7 @@ JOIN contractregistry.contract_revision r ON r.revision_id = v.revision_id
 WHERE` + ofAssets
 
 const revisionSummaries = `
-SELECT v.revision_id, v.api_asset_id, v.revision_sequence, s.captured_at
+SELECT v.revision_id, v.api_asset_id, v.revision_sequence, s.captured_at, s.captured_by_issuer, s.captured_by_subject
 FROM contractregistry.contract_revision v
 JOIN contractregistry.source_snapshot s ON s.source_snapshot_id = v.source_snapshot_id
 WHERE` + ofAssets
@@ -46,7 +46,7 @@ func scanReleaseSummary(row pgx.CollectableRow) (ports.ReleaseSummary, error) {
 
 func scanRevisionSummary(row pgx.CollectableRow) (ports.RevisionSummary, error) {
 	var r ports.RevisionSummary
-	err := row.Scan(&r.ID, &r.AssetID, &r.Sequence, &r.CreatedAt)
+	err := row.Scan(&r.ID, &r.AssetID, &r.Sequence, &r.CreatedAt, &r.CreatedBy.Issuer, &r.CreatedBy.Subject)
 	r.CreatedAt = r.CreatedAt.UTC()
 	return r, err
 }
@@ -134,13 +134,16 @@ ORDER BY v.prepared_at DESC, v.release_id DESC LIMIT $10`, scanReleaseSummary, p
 }
 
 func (s *Facts) Imported(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time,
-	before *ports.Position, limit int) ([]ports.RevisionSummary, error) {
+	by domain.Principal, before *ports.Position, limit int) ([]ports.RevisionSummary, error) {
 	at, id := positionOf(before)
 	return summaries(ctx, s, revisionSummaries+`
   AND ($4::timestamptz IS NULL OR (s.captured_at, v.revision_id) < ($4, $5::uuid))
   AND ($6::timestamptz IS NULL OR s.captured_at >= $6)
   AND ($7::timestamptz IS NULL OR s.captured_at < $7)
-ORDER BY s.captured_at DESC, v.revision_id DESC LIMIT $8`, scanRevisionSummary, product, assets, at, id, since, until, limit)
+  AND ($8 = '' OR s.captured_by_issuer = $8)
+  AND ($9 = '' OR s.captured_by_subject = $9)
+ORDER BY s.captured_at DESC, v.revision_id DESC LIMIT $10`, scanRevisionSummary, product, assets,
+		at, id, since, until, by.Issuer, by.Subject, limit)
 }
 
 func positionOf(position *ports.Position) (*time.Time, *string) {

@@ -51,6 +51,11 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	links, err := parseConsoleLinks(os.Getenv(consoleLinksVariable))
+	if err != nil {
+		return err
+	}
+	handler = serveConsoleLinks(links, handler)
 	if len(targets) > 0 {
 		logger.Info("fabric-portal sends debug requests", "targets", len(targets))
 	}
@@ -96,11 +101,11 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"access-block-model.js", "access-blocks.js", "access.js", "activity-model.js", "activity-page.js", "activity.js", "app.css", "app.js",
 		"audit-model.js", "audit.js", "board-actions.js", "board-model.js", "board-panels.js", "board.js", "boot.js", "checks.js",
 		"code-editor.js", "code-model.js", "code-view.js", "compare.js", "contract-fields.js", "contract-lists.js", "contract-model.js", "contract-side.js",
-		"contract-view.js", "contract.css", "date-model.js", "date-range.js", "drag.js", "evidence.js", "favicon.svg", "filters.js",
+		"contract-view.js", "contract.css", "console-link.js", "date-model.js", "date-range.js", "drag.js", "evidence.js", "favicon.svg", "filters.js",
 		"gateway-responses.js", "gateway.js", "import-drop.js", "imports.js", "management-fields.js", "management-targets.js", "management.js",
 		"map-model.js", "map.js", "menu.js", "pager.js", "palette.js", "panel.js", "panels.css", "people-model.js", "people-page.js",
 		"people.js", "person-model.js", "person.js", "plan-panel.js", "pool.js", "popover.js", "publication.js", "publish-run.js", "publish.js", "reads.js",
-		"reference-debug.js", "releases.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
+		"reference-debug.js", "releases.js", "role-hint.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
@@ -176,6 +181,11 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	}
 	mux.Handle("GET "+release+"/artifact", artifactProxy)
 	mux.Handle("GET "+slot+"/artifact", artifactProxy)
+	// Published documentation, for those who read no revision (ADR-0014 §1).
+	mux.Handle("GET "+slot+"/reference", fabricProxy(upstream, portalSlotReference, targets))
+	if len(targets) > 0 {
+		mux.Handle("POST "+slot+"/debug-requests", newDebugger(upstream, targets, debugTimeout))
+	}
 	mux.Handle("POST /api/v1/products", proxy)
 	mux.Handle("POST "+product+"/workspaces", proxy)
 	mux.Handle("POST "+memberships, proxy)
@@ -224,6 +234,7 @@ const (
 	portalJSON portalRepresentation = iota
 	portalArtifact
 	portalReference
+	portalSlotReference
 )
 
 // fabricProxy forwards to the Fabric API. A reference also lists those of
@@ -238,12 +249,20 @@ func fabricProxy(upstream *url.URL, representation portalRepresentation, targets
 			request.SetURL(upstream)
 			request.Out.URL.Path = strings.TrimPrefix(request.In.URL.Path, "/api")
 			request.Out.URL.RawPath = strings.TrimPrefix(request.In.URL.RawPath, "/api")
-			if representation == portalReference {
-				// Read the revision under the existing source endpoint's permissions.
+			// A reference is read under the permissions of the endpoint that
+			// has its bytes: a revision's source, or a slot's artifact.
+			from := ""
+			switch representation {
+			case portalReference:
+				from = "/source"
+			case portalSlotReference:
+				from = "/artifact"
+			}
+			if from != "" {
 				request.Out.Method = http.MethodGet
-				request.Out.URL.Path = strings.TrimSuffix(request.Out.URL.Path, "/reference") + "/source"
+				request.Out.URL.Path = strings.TrimSuffix(request.Out.URL.Path, "/reference") + from
 				if request.Out.URL.RawPath != "" {
-					request.Out.URL.RawPath = strings.TrimSuffix(request.Out.URL.RawPath, "/reference") + "/source"
+					request.Out.URL.RawPath = strings.TrimSuffix(request.Out.URL.RawPath, "/reference") + from
 				}
 			}
 			request.Out.Header = make(http.Header)
@@ -255,7 +274,8 @@ func fabricProxy(upstream *url.URL, representation portalRepresentation, targets
 		},
 		ModifyResponse: func(response *http.Response) error {
 			mediaType, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type"))
-			binary := representation == portalArtifact && response.StatusCode == http.StatusOK && mediaType == "application/octet-stream"
+			binary := (representation == portalArtifact || representation == portalSlotReference) &&
+				response.StatusCode == http.StatusOK && mediaType == "application/octet-stream"
 			json := mediaType == "application/json" || mediaType == "application/problem+json"
 			if response.StatusCode >= 300 && response.StatusCode < 400 || !binary && !json && response.StatusCode != http.StatusNoContent {
 				return errors.New("unexpected response from Fabric API")
@@ -264,17 +284,21 @@ func fabricProxy(upstream *url.URL, representation portalRepresentation, targets
 			response.Header.Del("Location")
 			response.Header.Del("Cache-Control")
 			response.Header.Del("Content-Disposition")
-			if binary {
+			if binary && representation == portalArtifact {
 				response.Header.Set("Content-Disposition", `attachment; filename="fabric-release.json"`)
 			}
-			if representation == portalReference && response.StatusCode == http.StatusOK {
+			switch {
+			case response.StatusCode != http.StatusOK:
+			case representation == portalReference:
 				return renderRevisionReference(response, targets)
+			case representation == portalSlotReference:
+				return renderSlotReference(response, targets)
 			}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			code := "FABRIC_UNAVAILABLE"
-			if representation == portalReference {
+			if representation == portalReference || representation == portalSlotReference {
 				code = "CONTRACT_REFERENCE_UNAVAILABLE"
 			}
 			w.Header().Set("Content-Type", "application/problem+json")

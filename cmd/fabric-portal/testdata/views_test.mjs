@@ -1,5 +1,7 @@
 // What the map, the activity and the permission views decide without a page.
 // Run by TestPortalViewLogic, or: node --test cmd/fabric-portal/testdata/views_test.mjs
+import { linksFor } from "../web/console-link.js";
+import { whoDoes } from "../web/role-hint.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -376,4 +378,30 @@ test("「我」 and a short identifier find one of the known", () => {
   assert.equal(matches(long, "service-acco…", self), true);
   assert.equal(matches(self, "我", self), true);
   assert.equal(matches(one, "我", self), false);
+});
+
+test("who does what the caller may not is named where the members are read, and only that", () => {
+  const who = subject => ({ issuer: "i", subject });
+  const members = [{ member: who("pat"), role: "internal_publisher" }, { member: who("lin"), role: "internal_author" },
+    { member: who("bo"), role: "internal_author" }];
+  assert.deepEqual(whoDoes({ publisher: true, author: true }, members), []);
+  assert.deepEqual(whoDoes({ publisher: false, author: true }, members), ["发布要由发布人来做", "：", who("pat"), "。"]);
+  assert.deepEqual(whoDoes({}, members).filter(piece => typeof piece === "string").join(""),
+    "发布要由发布人来做：；导入和运行检查要由契约作者来做：、。");
+  assert.deepEqual(whoDoes({}, []), ["发布要由发布人来做", "（这个工作区还没有发布人）", "；导入和运行检查要由契约作者来做", "（这个工作区还没有契约作者）", "。"]);
+  assert.deepEqual(whoDoes({ publisher: true }, null, { draft: true }),
+    ["导入、运行检查和发布草稿要由契约作者来做。请找这个 API 所属工作区的负责人。"]);
+});
+
+test("the console is linked for the API itself, else for the pools of its gateway destinations", () => {
+  const destinations = [
+    { kind: "GATEWAY_ROUTE", api_asset_id: "a", gateway_pool: "sand", environment: "sandbox" },
+    { kind: "GATEWAY_ROUTE", api_asset_id: "a", gateway_pool: "prod", environment: "production" },
+    { kind: "GATEWAY_ROUTE", api_asset_id: "b", gateway_pool: "other", environment: "sandbox" },
+  ];
+  const links = [{ gateway_pool: "sand", url: "https://s" }, { gateway_pool: "prod", url: "https://p" },
+    { gateway_pool: "other", url: "https://o" }, { api_asset_id: "c", url: "https://c" }];
+  assert.deepEqual(linksFor(links, "a", destinations).map(link => link.url), ["https://s", "https://p"]);
+  assert.deepEqual(linksFor(links, "c", destinations), [{ url: "https://c", environment: "" }]);
+  assert.deepEqual(linksFor(links, "d", destinations), []);
 });

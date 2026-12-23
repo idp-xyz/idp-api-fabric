@@ -84,6 +84,7 @@ curl http://127.0.0.1:<API_PORT>/version  # 运行着的版本和提交
 
 - **升级**：构建新镜像，改 `.env` 的 `FABRIC_IMAGE`，`docker compose up -d`。迁移先跑，失败时 API 不会换成新的。
 - **调试台**：`.env` 的 `PORTAL_DEBUG_TARGETS` 填 JSON 数组（见 `cmd/fabric-portal/README.md`），再 `docker compose up -d portal`。
+- **看调用情况**：`.env` 的 `PORTAL_CONSOLE_LINKS` 填 JSON 数组，把网关池或 API 对到网关操作台的地址（格式见 `cmd/fabric-portal/README.md`，可以留空），再 `docker compose up -d portal`。操作台要另外登录。
 - **换客户端密钥**：改 `secrets/login.env` 的 `OIDC_CLIENT_SECRET`，再 `docker compose up -d --force-recreate login`。
 - **退出登录**：`<PUBLIC_URL>/oauth2/sign_out` 只结束门户的会话，签发方那边的登录还在。
 

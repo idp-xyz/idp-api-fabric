@@ -91,10 +91,16 @@ func TestTheActivityIsNarrowedByTimeAndPerformer(t *testing.T) {
 		instants[i] = when(t, fact["occurred_at"])
 	}
 	ranges := spans(t, instants)
+	for _, fact := range all {
+		kind := fact["kind"]
+		if _, said := fact["performed_by"]; said == (kind == "ROUTE_FAILED") {
+			t.Errorf("the %v of %v says who performed it: %v", kind, fact["activity_id"], fact["performed_by"])
+		}
+	}
 
 	type performer struct{ issuer, subject string }
 	performers := []performer{
-		{"", "publisher"}, {"", "eng-publisher"}, {issuer, ""}, {issuer, "publisher"},
+		{"", "publisher"}, {"", "eng-publisher"}, {"", "author"}, {issuer, ""}, {issuer, "publisher"},
 		{"", "nobody"}, {"https://elsewhere.example", "publisher"}, {"https://elsewhere.example", ""},
 	}
 	matches := func(fact map[string]any, by performer) bool {

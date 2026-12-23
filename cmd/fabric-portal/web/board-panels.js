@@ -12,7 +12,9 @@ import { poolBaseForm } from "./gateway.js";
 import { pager } from "./pager.js";
 import { person } from "./person.js";
 import { inEffect, routeProgress } from "./publish.js";
+import { consoleLinks } from "./console-link.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
+import { roleHint } from "./role-hint.js";
 import {
   api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timeText,
 } from "./workbench.js";
@@ -434,6 +436,7 @@ export function detailPanels(context, find, { plans, importing }) {
       acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
       parts.push(acts);
+      if (isGateway) parts.push(consoleLinks(assetID, [dest]));
       const technical = node("details", "", "technical");
       technical.append(node("summary", "技术详情"), facts([
         ["发布目标 ID", node("code", dest.target_id)], ["代次", String(placement.generation)],
@@ -475,16 +478,25 @@ export function detailPanels(context, find, { plans, importing }) {
     const row = find(productID, assetID);
     const draft = row && draftOf(row.item);
     if (!draft) return;
+    const evidence = readsEvidence(row.permissions.workspace, row.permissions.owner);
     const handle = context.openPanel({
       title: "草稿 " + draft.sequence,
-      subtitle: row.item.asset.display_name + "，" + shortTime(draft.createdAt) + " 导入", key: "draft:" + assetID,
+      subtitle: row.item.asset.display_name + (evidence ? "" : "，" + shortTime(draft.createdAt) + " 导入"), key: "draft:" + assetID,
     });
     const { signal } = handle;
-    const evidence = readsEvidence(row.permissions.workspace, row.permissions.owner);
     const path = revisionPath(productID, assetID, draft.revisionID);
     const baseline = baselineRevision(row.item, row.destinations, draft.revisionID);
     const checks = node("div");
     const checkSection = section("检查", checks);
+    // Who imported it is for whoever reads the revision.
+    if (evidence) {
+      const imported = node("p", "", "mut");
+      imported.append(timeText(draft.createdAt), " 导入");
+      api(path, { signal }).then(revision => {
+        imported.replaceChildren(person(revision.imported_by), " 在 ", timeText(revision.created_at), " 导入");
+      }, () => {});
+      handle.body.append(imported);
+    }
     handle.body.append(checkSection);
 
     if (evidence) {
@@ -494,7 +506,8 @@ export function detailPanels(context, find, { plans, importing }) {
         if (!latest) return checks.replaceChildren(node("p", "还没有检查过。", "mut"));
         const detail = await api(path + "/check-runs/" + segment(latest.check_run_id), { signal });
         const summary = node("p");
-        summary.append(checkBadge(detail.check_run), " ", timeText(detail.check_run.completed_at));
+        summary.append(checkBadge(detail.check_run), " ", person(detail.check_run.requested_by), " 在 ",
+          timeText(detail.check_run.completed_at), " 运行");
         const names = operationNames(productID, assetID, draft.revisionID);
         const all = readDetails("规则和发现", () => Promise.resolve(detail),
           value => checkDetail(value, Promise.resolve({ get: key => names.get(key)?.summary })), signal);
@@ -536,6 +549,8 @@ export function detailPanels(context, find, { plans, importing }) {
       acts.append(more);
     }
     handle.body.append(acts);
+    const who = roleHint(productID, row.item.asset.workspace_id, row.permissions, { signal, draft: true });
+    if (who) handle.body.append(who);
     if (row.permissions.author && row.permissions.publisher) {
       const held = { assetID, draft: draft.revisionID };
       const dest = row.destinations.filter(item => publishable(item) && (item.kind === "PORTAL" || item.api_asset_id === assetID))

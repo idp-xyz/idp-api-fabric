@@ -326,11 +326,14 @@ func (w *workbenchWorld) facts(subject string) map[string]map[string]any {
 			facts[id.(string)] = members
 		}
 		for _, revision := range objects(w.read(path+"/revisions?page_size=100", subject)["items"]) {
-			fact("REVISION_IMPORTED", revision["revision_id"], revision["created_at"], pick(revision, "revision_id", "revision_sequence"))
+			imported := pick(revision, "revision_id", "revision_sequence")
+			imported["performed_by"] = revision["imported_by"]
+			fact("REVISION_IMPORTED", revision["revision_id"], revision["created_at"], imported)
 			checks := w.read(path+"/revisions/"+revision["revision_id"].(string)+"/check-runs?page_size=100", subject)
 			for _, check := range objects(checks["items"]) {
 				members := pick(check, "check_run_id", "revision_id")
 				members["check_status"], members["revision_sequence"] = check["status"], revision["revision_sequence"]
+				members["performed_by"] = check["requested_by"]
 				fact("CHECK_COMPLETED", check["check_run_id"], check["completed_at"], members)
 			}
 		}
