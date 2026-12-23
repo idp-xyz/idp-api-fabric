@@ -20,6 +20,8 @@ import (
 type Workbench interface {
 	Board(context.Context, BoardQuery) (ReleaseBoardPage, error)
 	Activity(context.Context, ActivityQuery) (ActivityPage, error)
+	// Search finds operations in the contracts the caller reads (search.go).
+	Search(context.Context, SearchQuery) (SearchPage, error)
 }
 
 type BoardQuery struct {

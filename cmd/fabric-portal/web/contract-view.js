@@ -9,8 +9,8 @@ import { assetDestinations, destinationName, placementOf, draftCheckWords } from
 import { changeWords } from "./compare.js";
 import { fieldsView, placeNodes } from "./contract-fields.js";
 import {
-  addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
-  readRoute, standingOf, writeRoute,
+  addedAndRemoved, atWords, barredFrom, defaultPair, diffOperation, entriesOf, fieldsIn, listOperations, operationKey, placeWords,
+  placesOf, readRoute, standingOf, writeRoute,
 } from "./contract-model.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
 import { shortTime } from "./date-model.js";
@@ -219,9 +219,47 @@ function create(context) {
     });
   }
 
+  // --- the field a search or the list opened the view at ------------------
+
+  const soughtFor = 4000;
+
+  // forget lets the field of the address be pointed out again.
+  function forget() {
+    if (page) [page.pointed, page.until] = [null, 0];
+  }
+
+  const focusOf = operation => route.at ? fieldsIn(operation).find(field => field.at + "/" + field.path === route.at) : undefined;
+
+  // pointOut scrolls to the row of the field and marks it for a moment. What
+  // is read later draws the row anew, and it is pointed out again.
+  function pointOut() {
+    const row = page.parts.panel.querySelector("tr[data-found]");
+    if (!row || row === page.pointed) return;
+    if (page.until && Date.now() >= page.until) return row.removeAttribute("data-found");
+    if (!page.until) {
+      const [at, ...path] = route.at.split("/");
+      context.announce("已定位到" + atWords(at) + " " + path.join("/"));
+      page.until = Date.now() + soughtFor;
+    }
+    page.pointed = row;
+    const name = row.querySelector("th");
+    name.tabIndex = -1;
+    name.dataset.f = "found";
+    // After the dialog that led here has given the focus back.
+    setTimeout(() => {
+      if (!row.isConnected) return;
+      name.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    });
+    setTimeout(() => row.removeAttribute("data-found"), page.until - Date.now());
+  }
+
   // --- choosing -------------------------------------------------------------
 
   function show(change) {
+    // The field stays with its operation, version and tab.
+    if (change.at) forget();
+    else if ("op" in change || "to" in change || "tab" in change) route.at = "";
     Object.assign(route, change);
     if (change.to !== undefined || change.from !== undefined) page.byUser = true;
     page.restore = null;
@@ -259,7 +297,7 @@ function create(context) {
 
   function skeleton() {
     const panes = {
-      ops: lists.opsPane({ choose: key => show({ op: key }), change: narrowList }),
+      ops: lists.opsPane({ choose: (key, at) => show(at ? { op: key, at, tab: "fields" } : { op: key }), change: narrowList }),
       line: lists.linePane({
         row: lineRow, change: narrowList,
         clear: () => narrowList({ kind: "", find: "", range: "", since: "", until: "", page: "" }),
@@ -520,6 +558,7 @@ function create(context) {
       state.beforeError ? node("p", "读不到“从这个版本”的契约，下面没有标出改动。" + state.beforeError.message, "notice error") : null,
       state.comparison?.error ? node("p", "读不到兼容性比较，不兼容的接口没有标出。" + state.comparison.error.message, "notice error") : null,
       fieldsView({
+        focus: focusOf(item.operation),
         entry: item, difference: diffOperation(state.before ? item.before : null, item.operation), contract: state.contract,
         gateway: current().item.asset.origin === "EXTERNAL_PROVIDER", against: state.before ? entry(route.from)?.label : "",
       }),
@@ -732,7 +771,7 @@ function create(context) {
     const source = tab === "source" ? sourceOf(sourceSide().revisionID) : null;
     // What is typed in the console stays until another operation is chosen.
     const content = tab === "try" ? [tab, to.revisionID, state.chosen?.key, state.pending, Boolean(state.error)]
-      : [tab, side, state.chosen?.key, read, page.sourceSide, source && Object.keys(source)[0]];
+      : [tab, side, state.chosen?.key, route.at, read, page.sourceSide, source && Object.keys(source)[0]];
     part("panel", content.join("|"), () => {
       if (tab === "fields") return drawFields(state);
       if (tab === "changes") return drawChanges(state);
@@ -740,6 +779,7 @@ function create(context) {
       if (tab === "source") return drawSource();
       return [];
     });
+    pointOut();
     redraw("line", [side, query, placed, page.entries.map(one => [one.key, one.check, one.by?.subject]),
       page.permissions.publisher, page.evidence], () => page.panes.line.draw({
       entries: page.entries, to: route.to, from: route.from, evidence: page.evidence, query,
@@ -846,7 +886,8 @@ function create(context) {
       else if (location.hash !== written) {
         // Another address of the same API: a link, or back and forward.
         const named = Boolean(next.from || next.to);
-        route = { ...next, from: next.from || route.from, to: next.to || route.to, op: next.op || route.op };
+        // A field is opened at with the sides its version takes by itself.
+        route = { ...next, from: next.from || (next.at ? "" : route.from), to: next.to || route.to, op: next.op || route.op };
         page.byUser ||= named;
       }
       if (!running) {
@@ -854,6 +895,7 @@ function create(context) {
         leave = [context.board.subscribe(sync), context.drag.register(dragKind), context.drag.onEnd(render)];
       }
       context.board.ensure();
+      forget();
       if (same && page.ready) takeRecall();
       sync();
     },

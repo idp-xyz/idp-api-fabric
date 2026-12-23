@@ -25,16 +25,19 @@ type Dependencies struct {
 	Revisions    ports.Revisions
 	Audit        func(context.Context, ports.AuditEntry) error
 	Events       ports.Events
-	Clock        ports.Clock
-	Identifiers  ports.Identifiers
+	// Indexed records a new revision for the search by operation and field,
+	// in the transaction that records it.
+	Indexed     func(context.Context, domain.Revision, []domain.SourceFile) error
+	Clock       ports.Clock
+	Identifiers ports.Identifiers
 }
 
 type Registry struct{ deps Dependencies }
 
 func New(deps Dependencies) (*Registry, error) {
 	if deps.Transactions == nil || deps.Scopes == nil || deps.Capture == nil || deps.Revisions == nil ||
-		deps.Audit == nil || deps.Events == nil || deps.Clock == nil || deps.Identifiers == nil {
-		return nil, errors.New("Contract Registry needs transactions, asset scope, source capture, revision storage, audit, events, clock and identifiers")
+		deps.Audit == nil || deps.Events == nil || deps.Indexed == nil || deps.Clock == nil || deps.Identifiers == nil {
+		return nil, errors.New("Contract Registry needs transactions, asset scope, source capture, revision storage, audit, events, a search index, clock and identifiers")
 	}
 	return &Registry{deps: deps}, nil
 }
@@ -85,6 +88,9 @@ func (r *Registry) ImportRevision(ctx context.Context, command ImportRevision) (
 			Asset: scope.Asset, Origin: command.Origin, CapturedAt: r.deps.Clock.Now(), CapturedBy: command.Caller,
 		}, source)
 		if err != nil || !registered.Created {
+			return err
+		}
+		if err := r.deps.Indexed(tx, registered.Revision, source.Files()); err != nil {
 			return err
 		}
 		if err := r.deps.Audit(tx, ports.AuditEntry{

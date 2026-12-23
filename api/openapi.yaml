@@ -907,6 +907,82 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/contract-search:
+    get:
+      operationId: searchContracts
+      summary: Find operations of the product by what their contracts say
+      description: >-
+        Looks for operations in the contracts the caller reads (ADR-0014). q
+        is cut at white space into words, compared without regard to case and
+        with no character having a meaning of its own; every word has to be
+        found in one operation: in its method, path, operationId, summary or
+        tags, or in the name or description of one of its parameters or
+        fields. A field is named by where it stands, as receiver.city or
+        items[].sku. Of an event contract the channels, operations and message
+        names are looked into; method then names the action (PUBLISH,
+        SUBSCRIBE, SEND or RECEIVE), or CHANNEL for a channel without one, and
+        path is the channel.
+
+
+        Of each asset are searched: the releases in effect on portal targets
+        of the internal audience that no access block names, for whoever may
+        download them as by getPublishedArtifact; and the latest revision, for
+        whoever may read revisions as by getRevision. An operation found in
+        several of them is listed once: from production, else the sandbox,
+        else the latest revision. What the caller may not read is not looked
+        at, is not counted and is not hinted at. A retired asset is not
+        searched. Whoever may not list the assets is refused as by listAssets.
+
+
+        The best come first: those whose path, operationId or summary is the
+        query or a word of it, then starts with it, then holds it or a tag
+        does, then those found by a name of a field, then by a description;
+        equals in the order of the asset name and the path. There is no total
+        and no further page. A revision recorded before there was an index is
+        indexed by the first search that reads it, a bounded number of them at
+        a time: indexing is true while some are left, and their operations are
+        not yet found.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: The operations found, the best first
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractSearchResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/products/{product_id}/access-blocks:
     get:
       operationId: listProductAccessBlocks
@@ -4261,6 +4337,110 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GatewayRouteState'
+    ContractSearchResult:
+      type: object
+      additionalProperties: false
+      required: [items, indexing]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ContractSearchHit'
+        indexing:
+          type: boolean
+          description: Some contracts the caller reads are not indexed yet
+    ContractSearchHit:
+      type: object
+      additionalProperties: false
+      description: >-
+        One operation. It has release where it was found in a release that is
+        in effect, else revision.
+      required: [asset, method, path, matched]
+      properties:
+        asset:
+          type: object
+          additionalProperties: false
+          required: [api_asset_id, asset_key, display_name, api_kind]
+          properties:
+            api_asset_id:
+              $ref: '#/components/schemas/Identifier'
+            asset_key:
+              type: string
+            display_name:
+              type: string
+            api_kind:
+              type: string
+              enum: [HTTP, EVENT]
+        method:
+          type: string
+        path:
+          type: string
+        operation_id:
+          type: string
+        summary:
+          type: string
+        release:
+          type: object
+          additionalProperties: false
+          required: [release_id, revision_id, version, destinations]
+          properties:
+            release_id:
+              $ref: '#/components/schemas/Identifier'
+            revision_id:
+              $ref: '#/components/schemas/Identifier'
+            version:
+              type: string
+            destinations:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [publication_target_id, environment]
+                properties:
+                  publication_target_id:
+                    $ref: '#/components/schemas/Identifier'
+                  environment:
+                    type: string
+        revision:
+          type: object
+          additionalProperties: false
+          required: [revision_id, revision_sequence]
+          properties:
+            revision_id:
+              $ref: '#/components/schemas/Identifier'
+            revision_sequence:
+              type: integer
+              format: int64
+        matched:
+          type: array
+          maxItems: 3
+          description: Why the operation was found
+          items:
+            $ref: '#/components/schemas/ContractSearchMatch'
+    ContractSearchMatch:
+      type: object
+      additionalProperties: false
+      description: >-
+        A part of the operation itself (in is operation, with part and text) or
+        a parameter, field or message (with field and description).
+      required: [in]
+      properties:
+        in:
+          type: string
+          enum: [operation, path, query, header, cookie, body, response, message]
+        part:
+          type: string
+          enum: [method, path, operation_id, summary, tag]
+        text:
+          type: string
+        status:
+          type: string
+          description: The status of the response the field stands in
+        field:
+          type: string
+        description:
+          type: string
     ProductActivityKind:
       type: string
       enum: [REVISION_IMPORTED, CHECK_COMPLETED, RELEASE_PREPARED, PUBLICATION_CHANGED, ROUTE_FAILED]

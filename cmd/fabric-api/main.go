@@ -47,6 +47,7 @@ import (
 	catalogdb "go.idp.xyz/idp-api-fabric/internal/apicatalog/adapters/postgres"
 	catalog "go.idp.xyz/idp-api-fabric/internal/apicatalog/application"
 	registryopenapi "go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi"
+	"go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/openapi/reference"
 	registryoutbox "go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/outbox"
 	registrydb "go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/postgres"
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
@@ -312,6 +313,13 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	revisionScope := revisionScopes{catalog: apiCatalog, governance: productGovernance}
 	revisions := registrydb.NewRevisions(database.Framework)
 	registryEvents := registryoutbox.NewEvents(outbox, identifiers)
+	contractSearch, err := registry.NewSearch(registry.SearchDependencies{
+		Transactions: transactions, Index: registrydb.NewSearchIndex(database.Framework), Revisions: revisions,
+		Describe: reference.Index, Clock: clock,
+	})
+	if err != nil {
+		return nil, err
+	}
 	contractRegistry, err := registry.New(registry.Dependencies{
 		Transactions: transactions,
 		Scopes:       revisionScope,
@@ -319,6 +327,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 		Revisions:    revisions,
 		Audit:        audit.recordRevision,
 		Events:       registryEvents,
+		Indexed:      contractSearch.Index,
 		Clock:        clock,
 		Identifiers:  identifiers,
 	})
@@ -400,7 +409,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 		Releases:     contractReleases, Publication: publications, Audit: auditReading,
 		Workbench: workbench{
 			catalog: apiCatalog, governance: productGovernance, registry: registrydb.NewFacts(database.Framework),
-			checks: checkRuns, publications: publications,
+			checks: checkRuns, publications: publications, heads: revisionHeads, search: contractSearch,
 		},
 		Publishing: contractPublisher{
 			transactions: transactions, checks: contractChecks, releases: contractReleases,
