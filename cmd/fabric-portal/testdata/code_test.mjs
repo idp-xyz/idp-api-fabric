@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { tokens } from "../web/code-model.js";
+import { addressRuns, errorLine, lineRuns, tokens } from "../web/code-model.js";
 
-const languages = ["json", "shell", "go", "typescript", "yaml"];
+const languages = ["json", "shell", "go", "typescript", "yaml", "http"];
 
 // Every call also checks that the runs join back to the source.
 function cut(source, language) {
@@ -115,6 +115,45 @@ test("YAML", () => {
   assert.deepEqual(of(source, "yaml", "number"), ["1", "-2"]);
   assert.deepEqual(of(source, "yaml", "word"), ["true", "null", "false"]);
   assert.deepEqual(of("a: |\r\n  b: c\r\nd: 1\r\n", "yaml", "key"), ["a", "d"]);
+});
+
+test("headers as lines of name and value", () => {
+  const source = "Accept: application/json\r\n// X-Off: 1\r\n  X-Count :  12 \nX-Flag: true\nLink: <https://a.test/x>; rel=next\nno colon here\nX-Empty:\n\n";
+  assert.deepEqual(of(source, "http", "key"), ["Accept", "X-Count ", "Link", "no colon here", "X-Empty", "X-Flag"].sort((a, b) => source.indexOf(a) - source.indexOf(b)));
+  assert.deepEqual(of(source, "http", "note"), ["// X-Off: 1"]);
+  assert.deepEqual(of(source, "http", "string"), ["application/json", "<https://a.test/x>; rel=next"]);
+  assert.deepEqual(of(source, "http", "number"), ["12"]);
+  assert.deepEqual(of(source, "http", "word"), ["true"]);
+});
+
+test("runs line by line", () => {
+  const source = "a: |\n  b\n  c\n\nd: 1\n";
+  const lines = lineRuns(source, "yaml");
+  assert.equal(lines.length, 6);
+  assert.equal(lines.map((runs) => runs.map(([, text]) => text).join("")).join("\n"), source);
+  assert.deepEqual(lines[2], [["string", "  c"]]);
+  assert.deepEqual(lines[3], []);
+});
+
+test("the line a JSON message points at", () => {
+  const source = "{\n  \"a\": 1,\n}";
+  assert.equal(errorLine("Expected double-quoted property name in JSON at position 12", source), 3);
+  assert.equal(errorLine("Expected ',' or '}' after property value in JSON at position 9 (line 2 column 8)", source), 2);
+  assert.equal(errorLine("JSON.parse: unexpected character at line 4 column 1 of the JSON data", source), 4);
+  assert.equal(errorLine("Unexpected end of JSON input", source), 0);
+});
+
+test("an address in parts", () => {
+  const runs = (address, path) => {
+    const cut = addressRuns(address, path);
+    assert.equal(cut.map(([, text]) => text).join(""), address);
+    return cut.filter(([kind]) => kind).map(([kind, text]) => kind + " " + text);
+  };
+  assert.deepEqual(runs("https://a.test/base/v1/orders/A%2F1/items/{itemId}?lang=zh&flag", "/v1/orders/{orderId}/items/{itemId}"),
+    ["number A%2F1", "need {itemId}", "mut ?", "key lang", "mut =", "string zh", "mut &", "key flag"]);
+  assert.deepEqual(runs("https://a.test/v1/files/7.json", "/v1/files/{id}.json"), ["number 7"]);
+  assert.deepEqual(runs("https://a.test/v1/files/%7Bid%7D", "/v1/files/{id}"), ["need %7Bid%7D"]);
+  assert.deepEqual(runs("https://a.test/elsewhere?a=b=c", "/v1/files/{id}"), ["mut ?", "key a", "mut =", "string b=c"]);
 });
 
 test("an unknown language is one run", () => {

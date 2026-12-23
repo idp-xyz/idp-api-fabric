@@ -277,7 +277,30 @@ const yaml = [
   plainScalar,
 ];
 
-const languages = { json, shell, go, typescript, yaml };
+// valueKind tells what one value typed or sent as text reads as.
+export const valueKind = text => /^(?:true|false|null)$/.test(text) ? "word"
+  : /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text) ? "number" : "string";
+
+// Headers as a bulk edit and an answer write them: a line "name: value" each,
+// and a line begun with "//" is left out of the request.
+function headerLine(source, i, add) {
+  const end = lineEnd(source, i);
+  const line = source.slice(i, end).trimEnd();
+  const colon = line.indexOf(":");
+  if (line.startsWith("//")) add("note", i, i + line.length);
+  else if (colon < 0) add("key", i, i + line.length);
+  else {
+    const value = line.slice(colon + 1).trimStart();
+    add("key", i, i + colon);
+    add("", i + colon, i + line.length - value.length);
+    add(valueKind(value), i + line.length - value.length, i + line.length);
+  }
+  add("", i + line.length, end);
+  return end;
+}
+const http = [blanks, headerLine];
+
+const languages = { json, shell, go, typescript, yaml, http };
 
 // tokens cuts source into runs: [kind, text] pairs in order, whose texts joined
 // are source, exactly.
@@ -304,4 +327,56 @@ export function tokens(source, language) {
     i = end;
   }
   return runs.map(([kind, from, to]) => [kind, source.slice(from, to)]);
+}
+
+// lineRuns are the tokens of source line by line, without the line breaks.
+export function lineRuns(source, language) {
+  const lines = [[]];
+  for (const [kind, text] of tokens(source, language)) {
+    text.split("\n").forEach((piece, index) => {
+      if (index) lines.push([]);
+      if (piece) lines[lines.length - 1].push([kind, piece]);
+    });
+  }
+  return lines;
+}
+
+// errorLine is the line a JSON parser's message points at, or 0: browsers name
+// either the line or the position in the source.
+export function errorLine(message, source) {
+  const line = /\bline (\d+)/.exec(message);
+  if (line) return Number(line[1]);
+  const position = /\bposition (\d+)/.exec(message);
+  return position ? source.slice(0, Number(position[1])).split("\n").length : 0;
+}
+
+// addressRuns cuts the address of a request into [kind, text] runs whose texts
+// joined are the address. path is the operation's, whose variables are
+// "number" once filled and "need" while they still read "{name}".
+export function addressRuns(address, path) {
+  const runs = [];
+  const add = (kind, text) => { if (text) runs.push([kind, text]); };
+  const at = address.indexOf("?");
+  const route = at < 0 ? address : address.slice(0, at);
+  const literal = part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const found = new RegExp(path.split(/\{[^{}]*\}/).map(literal).join("([^/]*)") + "$", "d").exec(route);
+  let done = 0;
+  for (const [from, to] of found?.indices.slice(1) || []) {
+    add("", route.slice(done, from));
+    const value = route.slice(from, to);
+    add(/^(?:\{|%7B)/i.test(value) ? "need" : "number", value);
+    done = to;
+  }
+  add("", route.slice(done));
+  if (at < 0) return runs;
+  add("mut", "?");
+  address.slice(at + 1).split("&").forEach((pair, index) => {
+    if (index) add("mut", "&");
+    const equals = pair.indexOf("=");
+    add("key", equals < 0 ? pair : pair.slice(0, equals));
+    if (equals < 0) return;
+    add("mut", "=");
+    add("string", pair.slice(equals + 1));
+  });
+  return runs;
 }

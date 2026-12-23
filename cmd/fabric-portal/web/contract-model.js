@@ -471,6 +471,13 @@ export function historyReached(read, start, since, most, generation) {
 
 // --- the route -------------------------------------------------------------
 
+const typeFamilies = { string: "string", number: "number", integer: "number", boolean: "word", object: "word", array: "word", null: "word" };
+
+// typeRuns cuts the words for a type into [family, text] runs whose texts joined
+// are the words, exactly.
+export const typeRuns = words => words.split(/(\s*\|\s*|\s*\([^)]*\))/).filter(Boolean)
+  .map(text => [/^\s*[|(]/.test(text) ? "mut" : typeFamilies[text.split(" ")[0]] || "", text]);
+
 export const tabs = ["fields", "changes", "try", "source"];
 // What filters the lists of the view: kind, find, range, since, until and page
 // of the drafts and versions, ops and seek of the operations.

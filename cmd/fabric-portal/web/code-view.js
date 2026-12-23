@@ -5,10 +5,12 @@ import { copyButton, node } from "./workbench.js";
 
 // A longer source is shown plain. A turn draws so many coloured spans, and the
 // rest of a long source follows turn by turn, so that none holds the page up.
-const paintLimit = 60_000;
+export const paintLimit = 60_000;
 const turnSpans = 800;
 
 export const jsonMedia = media => /^application\/(?:[^;]*\+)?json\s*(?:;|$)/i.test(media);
+
+export const painted = ([kind, text]) => kind ? node("span", text, "tok-" + kind) : text;
 
 // paint puts the source into code. Its textContent is the source exactly at
 // every moment, which is what gets copied and selected.
@@ -22,15 +24,15 @@ function paint(code, source, language) {
   const turn = () => {
     // Something else is shown by now.
     if (rest.parentNode !== code) return;
-    const painted = document.createDocumentFragment();
+    const drawn = document.createDocumentFragment();
     for (let spans = 0; next < runs.length && spans < turnSpans; next++) {
       const [kind, text] = runs[next];
-      painted.append(kind ? node("span", text, "tok-" + kind) : text);
+      drawn.append(painted(runs[next]));
       done += text.length;
       if (kind) spans++;
     }
     rest.data = source.slice(done);
-    rest.before(painted);
+    rest.before(drawn);
     if (next < runs.length) setTimeout(turn);
     else rest.remove();
   };
