@@ -31,6 +31,12 @@
   --code-number: #e0a07a;
   --code-word: #b79bff;
   --code-note: #8b98ab;
+  /* The same kinds of thing outside a box of code: names, values, types. */
+  --syn-key: light-dark(#0b57b0, #7cbcf8);
+  --syn-string: light-dark(#0a6c62, #8ed0c0);
+  --syn-number: light-dark(#9a4a08, #e8ad87);
+  --syn-word: light-dark(#6b3fc0, #c3abff);
+  --syn-need: light-dark(#b0400c, #f3a06f);
   --ui: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   /* The names the panels of before use. */
