@@ -75,10 +75,19 @@ func TestTokensStayLinear(t *testing.T) {
 	for language := range languages {
 		for _, unit := range units {
 			source := strings.Repeat(unit, size/len(unit)+1)[:size]
-			started := time.Now()
-			cut(t, source, language)
-			if took := time.Since(started); took > 3*time.Second {
-				t.Errorf("%s %q took %v", language, unit, took)
+			took := func(source string) time.Duration {
+				started := time.Now()
+				cut(t, source, language)
+				return time.Since(started)
+			}
+			// The race detector and a busy machine make this a hundred times
+			// slower, so that a slow run is judged by how it grew: an eighth
+			// of the source takes an eighth of the time, and a sixty-fourth
+			// where the work is of the square of the length.
+			if whole := took(source); whole > 3*time.Second {
+				if eighth := took(source[:size/8]); whole > 32*eighth {
+					t.Errorf("%s %q took %v, an eighth of it %v", language, unit, whole, eighth)
+				}
 			}
 		}
 	}
