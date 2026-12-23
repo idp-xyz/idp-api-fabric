@@ -350,8 +350,8 @@ const jsonWants = {
 };
 
 // jsonFault says where source stops reading as JSON and what should stand
-// there, "" for nothing more, or is null where it is JSON. Browsers word this each in their own way
-// and leave the place out of their commonest message.
+// there, "" for nothing more, or is null where it is JSON. Browsers word this
+// each in their own way and leave the place out of their commonest message.
 export function jsonFault(source) {
   const open = [];
   let wants = "value";

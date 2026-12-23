@@ -64,7 +64,7 @@ export function activityPage(context, element) {
   person.dataset.f = "activity-person";
   const subject = node("input");
   subject.maxLength = 255;
-  subject.placeholder = "主体、短编号或「我」";
+  subject.placeholder = "短编号或「我」";
   subject.autocomplete = "off";
   subject.spellcheck = false;
   subject.setAttribute("aria-label", "操作人主体");

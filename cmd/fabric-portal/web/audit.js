@@ -82,7 +82,7 @@ export function auditPanel({ product, signal }) {
   for (const [value, words] of Object.entries(outcomeWords)) outcome.add(new Option(words, value));
   outcome.onchange = () => apply({ outcome: outcome.value });
 
-  const actor = textBox(255, "主体、短编号或「我」");
+  const actor = textBox(255, "短编号或「我」");
   const setActor = onText(actor, value => {
     const who = findPerson(value, [...actors.values()]);
     apply(who ? { actor: who.subject, issuer: who.issuer } : { actor: value });
