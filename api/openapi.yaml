@@ -1524,7 +1524,8 @@ paths:
         into an active product. Submit UTF-8 YAML or JSON files as standard
         Base64, with a canonical relative entrypoint. The bundle holds up to
         16 files and 1048576 decoded bytes (1 MiB). The request body of this
-        operation may be 1572864 bytes; every other operation takes 65536. An
+        operation may be 1572864 bytes; an operation that does not say
+        otherwise takes 65536. An
         HTTP asset takes an OpenAPI 3.1.0, 3.1.1 or 3.1.2 entrypoint and an
         event asset an AsyncAPI 3.1.0 one. An entrypoint of another version,
         or of the specification of the other kind of asset, is refused (422
@@ -2724,6 +2725,10 @@ paths:
         IDEMPOTENCY_CONFLICT). The work goes on if the caller goes away and
         ends within 20 seconds; when it could not end in time the answer is
         503 OUTCOME_UNCERTAIN, and a retry with the same key is safe.
+
+
+        The request body of this operation may be 262144 bytes (256 KiB); an
+        operation that does not say otherwise takes 65536.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/CheckAssetId'
@@ -2981,6 +2986,10 @@ paths:
         goes away and ends within 20 seconds; when it could not end in time
         the answer is 503 OUTCOME_UNCERTAIN, and a retry with the same key is
         safe.
+
+
+        The request body of this operation may be 262144 bytes (256 KiB); an
+        operation that does not say otherwise takes 65536.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/CheckAssetId'
@@ -4137,6 +4146,10 @@ paths:
         for a new pool. A repeated registration of the same endpoint for the
         same pool and environment returns the target as it is; the description
         is replaced by configureIngressTarget.
+
+
+        The request body of this operation may be 1048576 bytes (1 MiB); an
+        operation that does not say otherwise takes 65536.
       parameters:
         - $ref: '#/components/parameters/ProductId'
       requestBody:
@@ -4229,6 +4242,10 @@ paths:
         bound to an asset cannot leave the excerpt (409 INGRESS_BACKEND_BOUND).
         Routes already queued are made from the releases and are not changed by
         this.
+
+
+        The request body of this operation may be 1048576 bytes (1 MiB); an
+        operation that does not say otherwise takes 65536.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/IngressTargetId'
@@ -4503,7 +4520,11 @@ paths:
         points at again and need a reason. A paused target takes nothing (409
         GATEWAY_TARGET_PAUSED). WITHDRAW may be repeated on a
         withdrawn slot for as long as the empty set was not read REVOKED and
-        nothing of the slot is on its way (409 NO_ACTIVE_RELEASE otherwise).
+        nothing of the slot is on its way (409 NO_ACTIVE_RELEASE otherwise). A
+        block leaves a queued withdrawal alone: it is still handed over.
+        acknowledged_closures on a WITHDRAW is for a backend nothing of Fabric
+        took effect on yet: the gateway judges the empty set by the routes
+        written by hand too, and refuses it unless each is acknowledged.
 
 
         A release is refused with 409 INGRESS_ROUTES_REFUSED, with problems and
@@ -4515,6 +4536,10 @@ paths:
         (409 INGRESS_CLOSES_HANDWRITTEN_ROUTES, with problems and
         problem_count). An asset no backend of the target is bound to is 404
         INGRESS_ASSET_NOT_BOUND.
+
+
+        The request body of this operation may be 262144 bytes (256 KiB); an
+        operation that does not say otherwise takes 65536.
       parameters:
         - $ref: '#/components/parameters/ProductId'
         - $ref: '#/components/parameters/IngressTargetId'
@@ -5770,13 +5795,15 @@ components:
         backend_key:
           $ref: '#/components/schemas/IngressBackendKey'
         route_count:
-          description: How many routes the latest submission holds
+          description: How many routes, one per path, the latest submission holds
           type: integer
           minimum: 0
         latest_submission:
           $ref: '#/components/schemas/IngressSubmission'
         in_effect_release_id:
           $ref: '#/components/schemas/Identifier'
+        in_effect_operation_count:
+          $ref: '#/components/schemas/IngressOperationCount'
         serving:
           $ref: '#/components/schemas/IngressServing'
     BoardBlock:
@@ -6988,11 +7015,25 @@ components:
           minimum: 1
         api_asset_id:
           $ref: '#/components/schemas/Identifier'
+    IngressOperationCount:
+      description: >-
+        How many operations, a method on a path, are served: those of the set
+        of Fabric in effect, those of the excerpt where the routes written by
+        hand serve, 0 where nothing serves. Absent where Fabric cannot know.
+        It is counted from what Fabric holds, so it does not show what the
+        operator of the gateway narrowed; serving.route_count does.
+      type: integer
+      minimum: 0
     IngressServing:
-      description: What the gateway was last read to serve of a backend
+      description: >-
+        What the gateway serves of a backend. Without read_at the gateway was
+        not read yet, and this is as the excerpt says: nothing of Fabric ever
+        took effect on the backend, so its routes written by hand serve
+        (HANDWRITTEN, their number), or nothing where the excerpt has none
+        (NONE). With read_at it is what the gateway was last read to serve.
       type: object
       additionalProperties: false
-      required: [source, route_count, read_at]
+      required: [source, route_count]
       properties:
         source:
           $ref: '#/components/schemas/IngressServingSource'
@@ -7002,6 +7043,7 @@ components:
           type: integer
           minimum: 0
         read_at:
+          description: When the gateway was read; absent while it was not
           type: string
           format: date-time
     IngressServingSource:
@@ -7037,7 +7079,10 @@ components:
         api_asset_id:
           $ref: '#/components/schemas/Identifier'
         serving:
-          description: Absent until the status of the backend was read
+          description: >-
+            Absent where a set of Fabric took effect on the backend and its
+            status was not read since, and while the gateway has not decided
+            on a set (UNKNOWN or PARTIAL)
           $ref: '#/components/schemas/IngressServing'
     IngressTarget:
       type: object
@@ -7128,7 +7173,7 @@ components:
       type: object
       additionalProperties: false
       required: [submission_id, operation_id, action, release_id, idempotency_key, status, attempts, route_count,
-        problems, problem_count, queued_at]
+        operation_count, problems, problem_count, queued_at]
       properties:
         submission_id:
           $ref: '#/components/schemas/Identifier'
@@ -7148,6 +7193,11 @@ components:
           type: integer
           minimum: 0
         route_count:
+          description: How many routes, one per path, the set holds
+          type: integer
+          minimum: 0
+        operation_count:
+          description: How many operations, a method on a path, the set holds
           type: integer
           minimum: 0
         last_error:
@@ -7219,6 +7269,8 @@ components:
             ACTIVE, also where a later one failed; absent after a withdrawal
             took effect
           $ref: '#/components/schemas/Identifier'
+        in_effect_operation_count:
+          $ref: '#/components/schemas/IngressOperationCount'
         serving:
           $ref: '#/components/schemas/IngressServing'
     IngressPublicationChange:

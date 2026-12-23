@@ -322,10 +322,10 @@ func TestARefusedOriginIsAProblemThatRepeatsNothing(t *testing.T) {
 	}
 }
 
-// The import of a revision takes a body that carries 1 MiB of source; no
-// other operation reads more than 64 KiB, and a caller whose token does not
-// verify has no larger body read at all.
-func TestOnlyAnImportTakesALargerBodyAndOnlyFromAKnownCaller(t *testing.T) {
+// The import of a revision takes a body that carries 1 MiB of source; an
+// operation that has no bound of its own reads no more than 64 KiB, and a
+// caller whose token does not verify has no larger body read at all.
+func TestAnImportTakesALargerBodyAndOnlyFromAKnownCaller(t *testing.T) {
 	upload := func(size int) string {
 		content := contractSource + "#" + strings.Repeat("x", size-len(contractSource)-1)
 		return `{"entrypoint":"api/openapi.yaml","files":[{"path":"api/openapi.yaml","content_base64":"` +

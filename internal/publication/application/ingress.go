@@ -170,8 +170,11 @@ func (s *Publication) changeTarget(ctx context.Context, request domain.Request, 
 		if err := s.deps.Gateway.ConfigureIngress(tx, next, now); err != nil {
 			return err
 		}
-		next.State.UpdatedAt = now
-		result = next
+		// Read back: a backend that left the excerpt and came back has a
+		// history the excerpt does not say.
+		if result, err = s.ingressTarget(tx, request, ports.Unlocked); err != nil {
+			return err
+		}
 		return s.record(tx, request, action, "AC-09", "PublicationTarget", target.ID, ports.Event{
 			Name: event, Aggregate: "publication_target", AggregateID: target.ID,
 			AggregateVersion: next.ConfigurationVersion, TargetID: target.ID, AssetID: request.AssetID, At: now,
@@ -361,8 +364,9 @@ func (s *Publication) GetIngressSlot(ctx context.Context, request domain.Request
 		}
 		result = domain.IngressSlotView{
 			SlotView: view, BackendKey: backend.Key, Paused: target.State.Pause, Latest: queued.Latest, Action: queued.Action,
-			InEffectReleaseID: queued.InEffectReleaseID, Serving: backend.Serving,
-			Summary: domain.SummarizeIngress(slot, target.State.Pause, queued.Latest, queued.InEffectReleaseID),
+			InEffectReleaseID: queued.InEffectReleaseID, Serving: backend.Served(),
+			InEffectOperations: backend.InEffectOperations(queued.InEffect),
+			Summary:            domain.SummarizeIngress(slot, target.State.Pause, queued.Latest, queued.InEffectReleaseID),
 		}
 		return nil
 	})
@@ -554,11 +558,7 @@ func (s *Publication) admitToIngress(ctx context.Context, request domain.Request
 	if len(problems) > 0 {
 		return none(refusedRoutes(false, problems))
 	}
-	first, err := s.handwrittenServes(ctx, target, backend)
-	if err != nil {
-		return none(err)
-	}
-	if first {
+	if backend.ByHand() {
 		if left := domain.Unacknowledged(backend.Closures(routes), change.AcknowledgedClosures); len(left) > 0 {
 			return none(refusedRoutes(true, left))
 		}
@@ -567,16 +567,6 @@ func (s *Publication) admitToIngress(ctx context.Context, request domain.Request
 		return none(domain.ErrAlreadyActive)
 	}
 	return routes, release.CheckRunID, nil
-}
-
-// handwrittenServes says that no set of Fabric took effect on the backend
-// yet, as far as the gateway was read, so its routes written by hand serve.
-func (s *Publication) handwrittenServes(ctx context.Context, target domain.IngressTarget, backend domain.IngressBackend) (bool, error) {
-	if backend.Serving != nil {
-		return backend.Serving.Source == domain.ServingHandwritten, nil
-	}
-	took, err := s.deps.Gateway.TookEffect(ctx, target.ID, backend.Key)
-	return !took, err
 }
 
 // PreviewIngressPublication says what publishing a release, or a revision,
@@ -595,7 +585,7 @@ func (s *Publication) PreviewIngressPublication(ctx context.Context, request dom
 		if err != nil {
 			return err
 		}
-		target, backend, err := s.boundBackend(tx, request, ports.Unlocked)
+		_, backend, err := s.boundBackend(tx, request, ports.Unlocked)
 		if err != nil {
 			return err
 		}
@@ -611,15 +601,12 @@ func (s *Publication) PreviewIngressPublication(ctx context.Context, request dom
 		if err != nil {
 			return err
 		}
-		handwritten, err := s.handwrittenServes(tx, target, backend)
-		if err != nil {
-			return err
-		}
+		served, byHand := backend.Served(), backend.ByHand()
 		routes := contract.Routes()
 		problems := append(slices.Clone(contract.Problems), backend.OutOfScope(routes)...)
 		preview := domain.IngressPreview{
 			BackendKey: backend.Key, PublicHostname: backend.PublicHostname, ServingSource: domain.ServingNone,
-			FirstPublication: handwritten, RouteCount: len(routes), OperationCount: len(contract.Operations),
+			FirstPublication: byHand, RouteCount: len(routes), OperationCount: len(contract.Operations),
 			ProblemCount: len(problems), Problems: problems[:min(len(problems), domain.MaxRouteProblems)],
 		}
 		var current []domain.IngressRoute
@@ -633,13 +620,15 @@ func (s *Publication) PreviewIngressPublication(ctx context.Context, request dom
 				return err
 			}
 			preview.ServingVersion, named = served.Version, served.Operations
-		case handwritten:
-			preview.ServingSource, current = domain.ServingHandwritten, backend.Handwritten
+		case byHand:
+			if current = backend.Handwritten; len(current) > 0 {
+				preview.ServingSource = domain.ServingHandwritten
+			}
 			for _, closed := range backend.Closures(routes) {
 				preview.HandwrittenClosures = append(preview.HandwrittenClosures, closed.Method+" "+closed.Path)
 			}
-		case backend.Serving != nil:
-			preview.ServingSource, preview.ServingReleaseID = backend.Serving.Source, backend.Serving.ReleaseID
+		case served != nil:
+			preview.ServingSource, preview.ServingReleaseID = served.Source, served.ReleaseID
 		}
 		preview.Opened, preview.Closed, preview.KeptCount = domain.Differences(contract.Operations, current, named)
 		result = preview

@@ -45,8 +45,12 @@ func backendsOf(ctx context.Context, read bentopostgres.Querier, targets []domai
 	}
 	rows, err := read.Query(ctx, `SELECT target_id, backend_key, public_hostname, backend_service_ref, path_prefixes, methods,
        handwritten_routes, coalesce(api_asset_id::text, ''), coalesce(serving_source, ''),
-       coalesce(serving_release_id::text, ''), coalesce(serving_route_count, 0), serving_read_at
-FROM publication.ingress_backend WHERE target_id = ANY($1::text[]::uuid[]) ORDER BY target_id, position`, ids)
+       coalesce(serving_release_id::text, ''), coalesce(serving_route_count, 0), serving_read_at,
+       EXISTS (SELECT 1 FROM publication.gateway_submission s WHERE s.target_id = b.target_id
+           AND s.backend_key = b.backend_key AND s.gateway_state IN ('ACTIVE', 'REVOKED')),
+       EXISTS (SELECT 1 FROM publication.gateway_submission s WHERE s.target_id = b.target_id
+           AND s.backend_key = b.backend_key AND s.gateway_state IN ('UNKNOWN', 'PARTIAL') AND s.concluded_at IS NULL)
+FROM publication.ingress_backend b WHERE target_id = ANY($1::text[]::uuid[]) ORDER BY target_id, position`, ids)
 	if err != nil {
 		return fmt.Errorf("read ingress backends: %w", err)
 	}
@@ -58,7 +62,7 @@ FROM publication.ingress_backend WHERE target_id = ANY($1::text[]::uuid[]) ORDER
 		var handwritten []byte
 		var readAt *time.Time
 		if err := rows.Scan(&target, &b.Key, &b.PublicHostname, &b.ServiceRef, &b.PathPrefixes, &b.Methods, &handwritten,
-			&b.AssetID, &serving.Source, &serving.ReleaseID, &serving.RouteCount, &readAt); err != nil {
+			&b.AssetID, &serving.Source, &serving.ReleaseID, &serving.RouteCount, &readAt, &b.TookEffect, &b.Uncertain); err != nil {
 			return err
 		}
 		if err := json.Unmarshal(handwritten, &b.Handwritten); err != nil {
@@ -297,17 +301,6 @@ ORDER BY s.slot_id, s.queued_at DESC, s.submission_id DESC`, slotIDs)
 		return nil, err
 	}
 	return result, nil
-}
-
-func (s *GatewayStore) TookEffect(ctx context.Context, targetID, backendKey string) (bool, error) {
-	read, err := s.db.ReadExecutor(ctx)
-	if err != nil {
-		return false, err
-	}
-	var took bool
-	err = read.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM publication.gateway_submission
-WHERE target_id = $1 AND backend_key = $2 AND gateway_state = 'ACTIVE')`, targetID, backendKey).Scan(&took)
-	return took, err
 }
 
 func (s *GatewayStore) SubmissionOf(ctx context.Context, operationID string) (domain.Submission, bool, error) {

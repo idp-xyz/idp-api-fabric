@@ -50,8 +50,6 @@ type IngressStore interface {
 	AssetBinding(ctx context.Context, assetID, environment string) (bool, error)
 	// IngressSlots reads what was queued for the slots, by their identifier.
 	IngressSlots(ctx context.Context, slotIDs []string) (map[string]IngressSlot, error)
-	// TookEffect says that a set of Fabric was read to hold on the backend.
-	TookEffect(ctx context.Context, targetID, backendKey string) (bool, error)
 	// SubmissionOf is the submission a slot operation on an ingress target
 	// queued.
 	SubmissionOf(ctx context.Context, operationID string) (domain.Submission, bool, error)

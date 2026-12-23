@@ -247,6 +247,7 @@ func showPlacement(slot BoardSlot) BoardPlacement {
 		shown := BoardIngress{
 			BackendKey: on.BackendKey, LatestSubmission: showIngressSubmission(on.Latest, on.Action),
 			InEffectReleaseID: optionalString(on.InEffectReleaseID), Serving: showServing(on.Serving),
+			InEffectOperationCount: on.InEffectOperations,
 		}
 		if on.Latest != nil {
 			count := len(on.Latest.Routes)

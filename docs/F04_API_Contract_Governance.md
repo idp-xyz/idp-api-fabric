@@ -342,7 +342,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 这些资源登记后不变，所以没有 `ETag` 和 `If-Match`。全部响应带 `Cache-Control: no-store`。
 
-**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节，其他操作仍不超过 65536 字节（§11.26）。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或无法结束的循环（§11.26）返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
+**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节（§11.26）；除入站网关的几个操作（§11.27）外，其他操作仍不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或无法结束的循环（§11.26）返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
 
 **Git 来源。** `git_origin` 的三个字段的形式都写在契约里：仓库是不含凭证、查询串和片段的 https 网址，主机名小写，至多 300 个字符；提交是 40 或 64 位小写十六进制的完整提交名，缩写、分支名和标签名都不接受；引用是 `refs/` 开头的完整引用名，至多 200 个字符。形式不符的请求在进入用例之前返回 400 `REQUEST_INVALID`，带凭证的网址不会被写入数据库或日志。带来源时，入口和文件路径就是文件在仓库里的路径。Fabric 记录声明，不读取仓库。同一仓库、提交和入口带着另一份闭包再次提交，返回 409 `GIT_ORIGIN_CONFLICT`，不留下任何记录。
 
@@ -834,7 +834,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 
 | 接口 | 请求 | 成功应答 |
 |---|---|---|
-| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL`、`GATEWAY_ROUTE` 或 `GATEWAY_INGRESS`、`target_id`、`expected_generation`，`GATEWAY_INGRESS` 另有可选的 `acknowledged_closures`，见 §11.26） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL`、`GATEWAY_ROUTE` 或 `GATEWAY_INGRESS`、`target_id`、`expected_generation`，`GATEWAY_INGRESS` 另有可选的 `acknowledged_closures`，见 §11.27） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
 
 - **事务。** 检查单独提交，不论结论都留下记录。准备 Release 和各去向的 `ACTIVATE` 在同一事务里，全部成功或全部不变。网关路由仍由 Worker 送出。
 - **基线。** 服务端对每个去向取最近提供过的 Release 的修订，与要发布的修订不同时才需要基线。需要的基线多于一个时答 409 `COMPATIBILITY_BASELINE_AMBIGUOUS`，什么都不写。
@@ -991,7 +991,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 项 | 之前 | 现在 |
 |---|---|---|
 | 一个修订的源文件（解码后） | 40960 字节 | 1048576 字节；文件仍不超过 16 个 |
-| `importRevision` 的请求体 | 65536 字节 | 1572864 字节；其他操作仍是 65536 |
+| `importRevision` 的请求体 | 65536 字节 | 1572864 字节；除 §11.27 列出的操作外，其他仍是 65536 |
 | 节点数（导入与检查） | 8192 | 262144 |
 | `$ref` 处数 | 512 | 16384 |
 | Release 制品 | 65536 字节 | 1441792 字节（迁移 `contractregistry/009`） |
@@ -1035,6 +1035,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 第一次发布会关掉没有确认的手写路由 | 409 `INGRESS_CLOSES_HANDWRITTEN_ROUTES`，带 `problems`、`problem_count` |
 
 - **撤下。** `WITHDRAW` 必须带 `reason`，向网关送空集；访问阻断期间可用，阻断也不取消排队中的撤下。空集没有读到 `REVOKED` 且没有提交在路上时可以再撤一次。下线资产之前必须撤下并读到 `REVOKED`，`gateway_routes_removed` 对这种目标无效。
+- **正在服务什么。** `serving` 带 `read_at` 时是网关最后一次读到的结果；还没读过、也从没有 Fabric 的路由生效过的后端，按摘录给出：手写路由在服务（`HANDWRITTEN`，条数取摘录），摘录没有手写路由时是 `NONE`，没有 `read_at`。`route_count` 按路径数；`operation_count`（提交）和 `in_effect_operation_count`（槽位、看板）按“方法加路径”数，后者由 Fabric 手里的路由和摘录算出，无从知道时不给。 网关对一组路由还没有定论（`UNKNOWN`、`PARTIAL`）时没有 `serving`，也没有 `in_effect_operation_count`：新的一组可能已经生效。
 - **动态和看板。** 网关拒收或没有生效的一组路由记为 `ROUTE_FAILED`，没有 `route_operation_id`。绑定了的资产在看板上从一开始就有这个目标的位置。
 - **请求体上限。** 登记和配置入站目标 1 MiB；`publishContract`、`publishRelease`、`changeIngressSlot` 256 KiB；只对令牌已验证的调用人放宽。
 - **升级。** 先迁移和授权（`publication/005_gateway_ingress_targets`），再更换全部 API 和 Worker 进程；旧进程不认得这种目标，全部换完以后再登记。

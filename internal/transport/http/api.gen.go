@@ -2127,16 +2127,19 @@ type BoardDestination struct {
 type BoardIngress struct {
 	BackendKey IngressBackendKey `json:"backend_key"`
 
+	// InEffectOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+	InEffectOperationCount *IngressOperationCount `json:"in_effect_operation_count,omitempty"`
+
 	// InEffectReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
 
 	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
 	LatestSubmission *IngressSubmission `json:"latest_submission,omitempty"`
 
-	// RouteCount How many routes the latest submission holds
+	// RouteCount How many routes, one per path, the latest submission holds
 	RouteCount *int `json:"route_count,omitempty"`
 
-	// Serving What the gateway was last read to serve of a backend
+	// Serving What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
 	Serving *IngressServing `json:"serving,omitempty"`
 }
 
@@ -3066,7 +3069,7 @@ type IngressBackend struct {
 	PathPrefixes   []string        `json:"path_prefixes"`
 	PublicHostname string          `json:"public_hostname"`
 
-	// Serving Absent until the status of the backend was read
+	// Serving Absent where a set of Fabric took effect on the backend and its status was not read since, and while the gateway has not decided on a set (UNKNOWN or PARTIAL)
 	Serving *IngressServing `json:"serving,omitempty"`
 }
 
@@ -3107,6 +3110,9 @@ type IngressDescriptionFormat string
 
 // IngressMethod defines model for IngressMethod.
 type IngressMethod string
+
+// IngressOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+type IngressOperationCount = int
 
 // IngressPool defines model for IngressPool.
 type IngressPool = string
@@ -3192,9 +3198,10 @@ type IngressRoute struct {
 	Path    string          `json:"path"`
 }
 
-// IngressServing What the gateway was last read to serve of a backend
+// IngressServing What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
 type IngressServing struct {
-	ReadAt time.Time `json:"read_at"`
+	// ReadAt When the gateway was read; absent while it was not
+	ReadAt *time.Time `json:"read_at,omitempty"`
 
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ReleaseID  *Identifier `json:"release_id,omitempty"`
@@ -3220,6 +3227,9 @@ type IngressSlot struct {
 	Blocked    bool  `json:"blocked"`
 	Generation int64 `json:"generation"`
 
+	// InEffectOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+	InEffectOperationCount *IngressOperationCount `json:"in_effect_operation_count,omitempty"`
+
 	// InEffectReleaseID The release of the last submission the gateway was read to hold ACTIVE, also where a later one failed; absent after a withdrawal took effect
 	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
 
@@ -3233,7 +3243,7 @@ type IngressSlot struct {
 	// RouteSummary NOT_PUBLISHED before the first publication and once a withdrawal was read REVOKED; a withdrawal on its way is IN_PROGRESS or NEEDS_ATTENTION.
 	RouteSummary IngressSlotRouteSummary `json:"route_summary"`
 
-	// Serving What the gateway was last read to serve of a backend
+	// Serving What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
 	Serving *IngressServing `json:"serving,omitempty"`
 
 	// SlotID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -3263,6 +3273,9 @@ type IngressSubmission struct {
 	LastError      *string `json:"last_error,omitempty"`
 	ObservedDigest *string `json:"observed_digest,omitempty"`
 
+	// OperationCount How many operations, a method on a path, the set holds
+	OperationCount int `json:"operation_count"`
+
 	// OperationID The slot operation that queued it
 	OperationID  Identifier `json:"operation_id"`
 	ProblemCount int        `json:"problem_count"`
@@ -3273,7 +3286,9 @@ type IngressSubmission struct {
 	ReadAt   *time.Time       `json:"read_at,omitempty"`
 
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
-	ReleaseID  Identifier              `json:"release_id"`
+	ReleaseID Identifier `json:"release_id"`
+
+	// RouteCount How many routes, one per path, the set holds
 	RouteCount int                     `json:"route_count"`
 	Status     IngressSubmissionStatus `json:"status"`
 

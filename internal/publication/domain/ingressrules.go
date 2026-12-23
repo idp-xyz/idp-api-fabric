@@ -133,6 +133,7 @@ func (t IngressTarget) Reconfigure(next IngressTarget, expectedVersion int64) (I
 		b := &configured.Backends[i]
 		before, _ := t.Backend(b.Key)
 		b.AssetID, b.Serving = before.AssetID, before.Serving
+		b.TookEffect, b.Uncertain = before.TookEffect, before.Uncertain
 	}
 	for _, before := range t.Backends {
 		if _, kept := configured.Backend(before.Key); !kept && before.AssetID != "" {
@@ -161,6 +162,63 @@ func (t IngressTarget) Bind(key, assetID string, expectedVersion int64) (Ingress
 		}
 	}
 	return IngressTarget{}, ErrBackendNotFound
+}
+
+// Served is what the backend serves as far as Fabric knows: what the gateway
+// was last read to serve, or, where it was not read and nothing of Fabric ever
+// took effect, the routes written by hand as the excerpt says them. It is nil
+// where a set took effect and the status was not read since, and while the
+// gateway has not decided on a set.
+func (b IngressBackend) Served() *IngressServing {
+	if b.Uncertain {
+		return nil
+	}
+	if b.Serving != nil || b.TookEffect {
+		return b.Serving
+	}
+	if len(b.Handwritten) == 0 {
+		return &IngressServing{Source: ServingNone}
+	}
+	return &IngressServing{Source: ServingHandwritten, RouteCount: len(b.Handwritten)}
+}
+
+// ByHand says that no set of Fabric is in place of the routes written by hand,
+// as far as Fabric knows, so that a publication is the first one.
+func (b IngressBackend) ByHand() bool {
+	if b.Serving != nil {
+		return b.Serving.Source == ServingHandwritten
+	}
+	return !b.TookEffect
+}
+
+// InEffectOperations counts the operations the backend serves, nil where
+// Fabric cannot know. inEffect is the submission of the set in effect on the
+// slot of the asset, if there is one.
+func (b IngressBackend) InEffectOperations(inEffect *Submission) *int {
+	served := b.Served()
+	var routes []IngressRoute
+	switch {
+	case b.Uncertain:
+		return nil
+	case b.ByHand():
+		routes = b.Handwritten
+	case served != nil && served.Source == ServingNone:
+	case inEffect != nil && (served == nil || served.ReleaseID == inEffect.ReleaseID):
+		routes = inEffect.Routes
+	default:
+		return nil
+	}
+	count := OperationCount(routes)
+	return &count
+}
+
+// OperationCount counts the methods over all routes.
+func OperationCount(routes []IngressRoute) int {
+	count := 0
+	for _, route := range routes {
+		count += len(route.Methods)
+	}
+	return count
 }
 
 // Routes are the set of a contract: a route per path in the order of the

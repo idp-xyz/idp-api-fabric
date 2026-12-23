@@ -245,7 +245,7 @@ func showServing(serving *domain.IngressServing) *IngressServing {
 	}
 	return &IngressServing{
 		Source: IngressServingSource(serving.Source), ReleaseID: optionalString(serving.ReleaseID),
-		RouteCount: serving.RouteCount, ReadAt: serving.ReadAt,
+		RouteCount: serving.RouteCount, ReadAt: optionalTime(serving.ReadAt),
 	}
 }
 
@@ -263,7 +263,7 @@ func showIngressTarget(target domain.IngressTarget) IngressTarget {
 			BackendKey: b.Key, PublicHostname: b.PublicHostname, BackendServiceRef: b.ServiceRef,
 			PathPrefixes: append([]string{}, b.PathPrefixes...), Methods: showMethods(b.Methods),
 			HandwrittenRoutes: make([]IngressRoute, 0, len(b.Handwritten)),
-			APIAssetID:        optionalString(b.AssetID), Serving: showServing(b.Serving),
+			APIAssetID:        optionalString(b.AssetID), Serving: showServing(b.Served()),
 		}
 		for _, route := range b.Handwritten {
 			backend.HandwrittenRoutes = append(backend.HandwrittenRoutes, IngressRoute{Path: route.Path, Methods: showMethods(route.Methods)})
@@ -288,7 +288,7 @@ func showIngressSubmission(latest *domain.Submission, action domain.Action) *Ing
 	shown := &IngressSubmission{
 		SubmissionID: latest.ID, OperationID: latest.OperationID, Action: PublicationAction(action), ReleaseID: latest.ReleaseID,
 		IdempotencyKey: latest.IdempotencyKey, Status: IngressSubmissionStatus(latest.Status), Attempts: latest.Attempts,
-		RouteCount: len(latest.Routes), LastError: optionalString(latest.LastError), Problems: showProblems(latest.Problems),
+		RouteCount: len(latest.Routes), OperationCount: domain.OperationCount(latest.Routes), LastError: optionalString(latest.LastError), Problems: showProblems(latest.Problems),
 		ProblemCount: latest.ProblemCount, DesiredDigest: optionalString(latest.DesiredDigest),
 		ObservedDigest: optionalString(latest.ObservedDigest), QueuedAt: latest.QueuedAt,
 		ReadAt: optionalTime(latest.ReadAt), ConcludedAt: optionalTime(latest.ConcludedAt),
@@ -307,6 +307,7 @@ func showIngressSlot(slot domain.IngressSlotView) IngressSlot {
 		ActiveReleaseID: optionalString(slot.ActiveReleaseID), Blocked: slot.Blocked, Paused: pauseOf(slot.Paused),
 		RouteSummary: IngressSlotRouteSummary(slot.Summary), LatestSubmission: showIngressSubmission(slot.Latest, slot.Action),
 		InEffectReleaseID: optionalString(slot.InEffectReleaseID), Serving: showServing(slot.Serving),
+		InEffectOperationCount: slot.InEffectOperations,
 	}
 }
 
