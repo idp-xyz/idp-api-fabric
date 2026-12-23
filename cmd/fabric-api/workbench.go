@@ -199,8 +199,7 @@ type gathered struct {
 	previous map[string]string
 }
 
-// Activity says who did a thing only where a read of the thing says it, which
-// the reads of a revision and of a check do not.
+// Activity says who did a thing only where a read of the thing says it.
 //
 // The newest facts of each context are merged. Every context is asked
 // for one more than a page holds behind the same position, in the same order,
@@ -242,8 +241,7 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 		}
 	}
 	wanted := func(kind httptransport.ProductActivityKind) bool { return query.Kind == "" || query.Kind == kind }
-	// Nobody is said to have performed an import, a check or a failed route,
-	// so none of them is anybody's.
+	// Nobody is said to have performed a failed route, so none is anybody's.
 	byAnyone := query.PerformedBy == httptransport.Principal{}
 	got := gathered{previous: map[string]string{}}
 	var before *registryports.Position
@@ -256,27 +254,29 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 	}
 	limit := size + 1
 
-	if byAnyone && wanted(httptransport.ProductActivityKindREVISIONIMPORTED) {
-		revisions, err := w.registry.Imported(ctx, product, revisioned, since, until, before, limit)
+	if wanted(httptransport.ProductActivityKindREVISIONIMPORTED) {
+		revisions, err := w.registry.Imported(ctx, product, revisioned, since, until,
+			registrydomain.Principal(query.PerformedBy), before, limit)
 		if err != nil {
 			return none, err
 		}
 		for _, r := range revisions {
 			got.facts = append(got.facts, httptransport.Activity{
 				ID: r.ID, Kind: httptransport.ProductActivityKindREVISIONIMPORTED, At: r.CreatedAt,
-				AssetID: r.AssetID, RevisionID: r.ID, RevisionSequence: r.Sequence,
+				By: httptransport.Principal(r.CreatedBy), AssetID: r.AssetID, RevisionID: r.ID, RevisionSequence: r.Sequence,
 			})
 		}
 	}
-	if byAnyone && wanted(httptransport.ProductActivityKindCHECKCOMPLETED) {
-		checks, err := w.checks.Completed(ctx, product, checked, since, until, checkedBefore, limit)
+	if wanted(httptransport.ProductActivityKindCHECKCOMPLETED) {
+		checks, err := w.checks.Completed(ctx, product, checked, since, until,
+			checkdomain.Principal(query.PerformedBy), checkedBefore, limit)
 		if err != nil {
 			return none, err
 		}
 		for _, c := range checks {
 			got.facts = append(got.facts, httptransport.Activity{
 				ID: c.ID, Kind: httptransport.ProductActivityKindCHECKCOMPLETED, At: c.CompletedAt,
-				AssetID: c.AssetID, RevisionID: c.RevisionID,
+				By: httptransport.Principal(c.RequestedBy), AssetID: c.AssetID, RevisionID: c.RevisionID,
 				CheckRunID: c.ID, CheckStatus: string(c.Status),
 			})
 		}

@@ -79,6 +79,7 @@ func fromGit() registrydomain.Revision {
 		SourceDigest:     "sha256:" + fmt.Sprintf("%064x", 1),
 		RefClosureDigest: "sha256:" + fmt.Sprintf("%064x", 2),
 		CreatedAt:        createdAt,
+		CreatedBy:        registrydomain.Principal{Issuer: "https://issuer.example", Subject: "alice"},
 	}
 }
 

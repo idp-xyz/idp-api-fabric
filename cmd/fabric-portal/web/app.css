@@ -624,3 +624,10 @@ dialog::backdrop { background: #0c0f1299; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The way to the gateway's console, and who does what the caller may not. */
+.console-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13px; }
+.console-links[hidden] { display: none; }
+.console-links a { display: inline-block; min-height: 24px; line-height: 24px; }
+.top .console-links { order: 1; flex-basis: 100%; }
+#main :is(.role-hint) { margin: 0 0 8px; max-width: 90ch; }

@@ -306,3 +306,4 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
   .tl-top .ib { margin-right: -6px; }
   .field-toggle { width: 32px; height: 32px; min-height: 32px; }
 }
+.tl-meta > span { white-space: nowrap; }

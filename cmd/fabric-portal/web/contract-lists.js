@@ -324,7 +324,9 @@ export function linePane({ row, change, clear }) {
   element.append(heading, kinds, filters, note, pinned, rows, none, hint, pages.element);
   let paged = "";
 
-  function draw({ entries, to, from, evidence, query }) {
+  function draw({ entries, to, from, evidence, reading, query }) {
+    heading.textContent = reading ? "生效的版本" : "草稿和版本";
+    element.setAttribute("aria-label", heading.textContent);
     const { kind = "", find = "" } = query;
     const picked = readRange(query);
     const resolved = resolveRange(picked);
@@ -333,7 +335,7 @@ export function linePane({ row, change, clear }) {
     const of = name => entries.filter(entry => !name || entry.kind === name).length;
     keepFocus(element, () => {
       note.hidden = entries.length > 0;
-      note.textContent = evidence ? "还没有导入契约。" : "没有可以看到的版本。";
+      note.textContent = evidence ? "还没有导入契约。" : reading ? "没有可以读的版本。" : "没有可以看到的版本。";
       kinds.hidden = !kind && !(of("version") && of("draft"));
       for (const [name, control] of kindButtons) {
         control.replaceChildren(node("span", kindWords[name] + " " + of(name)));
@@ -348,7 +350,7 @@ export function linePane({ row, change, clear }) {
       pinned.replaceChildren(...held.map(one => row(one.entry, one.role)));
       pinned.hidden = !held.length;
       rows.replaceChildren(...page.items.map(entry =>
-        row(entry, !evidence ? "" : entry.key === to ? "正在查看" : entry.key === from ? "对比起点" : "")));
+        row(entry, !evidence && !reading ? "" : entry.key === to ? "正在查看" : entry.key === from ? "对比起点" : "")));
       rows.hidden = !page.items.length;
       none.hidden = !entries.length || found.length > 0;
       pages.draw({ index: page.index, size: linePage, sizes: [linePage], noun: "个", total: found.length });

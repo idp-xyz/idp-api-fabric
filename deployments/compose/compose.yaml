@@ -82,6 +82,7 @@ services:
       IDP_FABRIC_PORTAL_HTTP_ADDR: 0.0.0.0:8081
       IDP_FABRIC_PORTAL_API_URL: http://api:8080
       IDP_FABRIC_PORTAL_DEBUG_TARGETS: ${PORTAL_DEBUG_TARGETS:-}
+      IDP_FABRIC_PORTAL_CONSOLE_LINKS: ${PORTAL_CONSOLE_LINKS:-}
     depends_on: [api]
 
   # The sessions of the login proxy. They are kept here and not in the cookie

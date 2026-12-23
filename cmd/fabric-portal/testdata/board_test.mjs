@@ -247,8 +247,8 @@ test("a check without a comparison is not said to be unknown", () => {
   assert.equal(draftCheckWords(null), "还没检查");
   const summary = unknown => ({ pass: 1, warn: 0, fail: 0, unknown, not_run: 1 });
   assert.equal(draftCheckWords({ status: "FAIL", summary: summary(0) }), "检查没通过");
-  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(0) }), "检查无失败");
-  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(2) }), "检查有 2 条无结论");
+  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(0) }), "部分规则没执行，其余通过");
+  assert.equal(draftCheckWords({ status: "UNKNOWN", summary: summary(2) }), "检查有 2 条没有结论");
   assert.equal(draftCheckWords({ status: "UNKNOWN" }), "检查没有全部得出结论");
 });
 
@@ -461,4 +461,10 @@ test("each page of the settings is offered to the roles that can use it, and old
   // Before there is a product, an administrator can only register one.
   assert.deepEqual(settingsPage("management", { administrator: true, product: false }), { offered: ["register"], id: "register" });
   assert.deepEqual(settingsPage("history", of({})), { offered: [], id: "" });
+});
+
+test("a check that skipped rules is not said to have passed like one that ran them all", () => {
+  const summary = { pass: 3, warn: 1, fail: 0, unknown: 0, not_run: 1, finding_count: 1 };
+  assert.equal(draftCheckWords({ status: "PASS", summary }), "检查通过");
+  assert.equal(draftCheckWords({ status: "UNKNOWN", summary }), "部分规则没执行，有警告");
 });

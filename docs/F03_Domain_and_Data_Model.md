@@ -772,6 +772,10 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **和网关的状态分开。** 条目状态只用 Fabric 的五个词，网关的词原样记在 `gateway_state` 和回读记录里，两套词不混用。
 
+### 5.19 导入人和检查请求人
+
+修订保存导入它的主体（`captured_by_issuer`、`captured_by_subject`），检查运行保存请求它的主体（`requested_by_issuer`、`requested_by_subject`）。两者随记录写入后不再改变，管理 API 在修订上给出 `imported_by`，在检查概览和动态里给出请求人，接口见 F04 §11.22。没有为此新增表、列或迁移。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

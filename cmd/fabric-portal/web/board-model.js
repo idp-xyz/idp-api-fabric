@@ -224,8 +224,8 @@ export function draftCheckWords(check) {
   if (check.status === "PASS") return "检查通过";
   if (check.status === "WARN") return "检查有警告";
   if (!check.summary) return "检查没有全部得出结论";
-  const reading = checkReading(check).label;
-  return (reading.startsWith("无") ? "检查" : "检查有 ") + reading;
+  const { state, label } = checkReading(check);
+  return state === "UNKNOWN" ? "检查有 " + label : label;
 }
 
 // Where a release stands among those of its asset: higher is newer.

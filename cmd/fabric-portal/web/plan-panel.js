@@ -160,7 +160,7 @@ export function planPanels(context, find) {
           : "发布时会重新检查；仍然不通过的，可以逐条写明为什么放行。"));
         form.append(warn);
       } else {
-        const passed = ["PASS", "WARN"].includes(check.check_run.status) ? "上次检查通过" : "上次检查没有失败的规则";
+        const passed = ["PASS", "WARN"].includes(check.check_run.status) ? "上次检查通过" : "上次检查有规则没执行，已执行的都通过";
         form.append(node("p", passed + "。发布时会按现行规则再检查一次。", "mut"));
       }
     } else if (held.draft) form.append(node("p", "发布时先检查契约，没通过就停下，什么都不改。", "mut"));

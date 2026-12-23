@@ -816,9 +816,9 @@ paths:
         releases as listContractReleases, slot operations and routes as
         listPublicationOperations and getGatewayRouteSlot. A member a fact
         takes from another read (version, revision_id, revision_sequence) is
-        absent where the caller does not read that. performed_by is that of a
-        release or of a slot operation: the reads of a revision and of a check
-        say nothing of who made it, so neither does this list.
+        absent where the caller does not read that. performed_by is who
+        imported the revision, asked for the check, prepared the release or
+        made the slot operation; a failed route has none.
 
 
         ROUTE_FAILED is not stored as an event: it is what the latest
@@ -832,9 +832,8 @@ paths:
         Each filter keeps the facts that match it, and the filters narrow the
         list together; occurred_since is included and occurred_before is not.
         performed_by_issuer and performed_by_subject keep the facts whose
-        performed_by is that: a fact without one, which every
-        REVISION_IMPORTED, CHECK_COMPLETED and ROUTE_FAILED is, is not listed
-        with either of them. They are applied before paging: keep them the
+        performed_by is that: a fact without one, which every ROUTE_FAILED is,
+        is not listed with either of them. They are applied before paging: keep them the
         same when following a page token. An occurred_since that is not
         earlier than occurred_before is refused (422 REQUEST_UNPROCESSABLE).
         An instant is best sent in UTC, ending in Z; the + of a numeric offset
@@ -5478,7 +5477,7 @@ components:
     CheckRunOverview:
       type: object
       additionalProperties: false
-      required: [check_run_id, product_id, api_asset_id, revision_id, input_digest, policy_snapshot_id, policy_set_id, policy_digest, tool_manifest, status, summary, started_at, completed_at]
+      required: [check_run_id, product_id, api_asset_id, revision_id, input_digest, policy_snapshot_id, policy_set_id, policy_digest, tool_manifest, status, summary, started_at, completed_at, requested_by]
       properties:
         check_run_id:
           $ref: '#/components/schemas/Identifier'
@@ -5514,6 +5513,9 @@ components:
         completed_at:
           type: string
           format: date-time
+        requested_by:
+          description: Who asked for the check
+          $ref: '#/components/schemas/Principal'
     CheckRuleOutcome:
       type: object
       additionalProperties: false
@@ -5882,7 +5884,7 @@ components:
       pattern: '^sha256:[a-f0-9]{64}$'
     ContractRevision:
       type: object
-      required: [revision_id, source_snapshot_id, product_id, api_asset_id, revision_sequence, status, source_kind, entrypoint, specification, spec_version, source_digest, ref_closure_digest, created_at]
+      required: [revision_id, source_snapshot_id, product_id, api_asset_id, revision_sequence, status, source_kind, entrypoint, specification, spec_version, source_digest, ref_closure_digest, created_at, imported_by]
       additionalProperties: false
       properties:
         revision_id:
@@ -5936,6 +5938,9 @@ components:
         created_at:
           type: string
           format: date-time
+        imported_by:
+          description: Who imported the revision
+          $ref: '#/components/schemas/Principal'
     ContractRevisionList:
       type: object
       required: [items]

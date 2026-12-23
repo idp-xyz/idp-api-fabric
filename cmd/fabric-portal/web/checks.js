@@ -317,8 +317,8 @@ export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity
 export function checkReading(run) {
   const { status, summary } = run;
   if (status !== "UNKNOWN" || !summary) return { state: status, label: statuses[status] || status };
-  if (summary.unknown > 0) return { state: "UNKNOWN", label: summary.unknown + " 条无结论" };
-  return summary.warn > 0 ? { state: "WARN", label: "无失败，有警告" } : { state: "PASS", label: "无失败" };
+  if (summary.unknown > 0) return { state: "UNKNOWN", label: summary.unknown + " 条没有结论" };
+  return summary.warn > 0 ? { state: "WARN", label: "部分规则没执行，有警告" } : { state: "PASS", label: "部分规则没执行，其余通过" };
 }
 
 // checkBadge names what a check came to, as checkReading reads it.
