@@ -17,6 +17,8 @@ const publishReasonRequired = "PUBLISH_REASON_REQUIRED"
 func publicationProblem(err error) (Problem, bool) {
 	var unexplained *domain.ReasonRequired
 	switch {
+	case errors.Is(err, errIngressNotBuilt):
+		return problem(http.StatusServiceUnavailable, "INGRESS_NOT_AVAILABLE", "Publishing to an ingress is not available yet."), true
 	case errors.Is(err, ErrRollbackReason):
 		return problem(http.StatusConflict, publishReasonRequired,
 			"A reason is required: a destination served this release before and is being returned to it."), true

@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.48.0
+  version: 0.49.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -1417,7 +1417,9 @@ paths:
         queued for the gateway and was never sent is then dropped; while a sent
         route is still being followed the answer is 409 ASSET_DELIVERY_PENDING.
         Restoring does not put routes back on the gateway: the release is
-        redelivered. A retired asset takes no import, check, release,
+        redelivered. An ingress target can withdraw: while its backend serves
+        the asset, or a withdrawal of it was not read REVOKED, the answer is 409
+        ASSET_IN_EFFECT whatever gateway_routes_removed says. A retired asset takes no import, check, release,
         publication or new access (409 ASSET_RETIRED); withdrawing and blocking
         stay, and its history is kept. A publication made at the same time as a
         retirement either commits first and refuses the retirement, or is
@@ -2706,7 +2708,8 @@ paths:
         to them one at a time. The check is recorded whatever it concludes.
         The release and the change of every destination then commit together,
         or none of them does. The routes of a gateway route target are handed
-        over by the worker, as after changeGatewayRouteSlot.
+        over by the worker, as after changeGatewayRouteSlot, and those of an
+        ingress target as after changeIngressSlot, with its refusals.
 
 
         Every refusal of the three operations is answered with its own code.
@@ -2942,7 +2945,7 @@ paths:
 
 
         For each destination the server chooses the operation of
-        changePublicationSlot or changeGatewayRouteSlot. A release the slot
+        changePublicationSlot, changeGatewayRouteSlot or changeIngressSlot. A release the slot
         served before and that is not the last one it served is a rollback:
         RESTORE, which requires a reason. Every other release is an ACTIVATE:
         one never served there, and the last one a withdrawn slot served. A
@@ -4086,6 +4089,524 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets:
+    get:
+      operationId: listIngressTargets
+      summary: List a product's ingress targets
+      description: >-
+        Whoever may list the portal targets of the product lists its ingress
+        targets, oldest first.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: A page of ingress targets
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTargetList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: registerIngressTarget
+      summary: Register an ingress pool of the gateway as a target for APIs of IDP
+      description: >-
+        The product owner registers one ingress pool of the gateway by the
+        excerpt the gateway made of its own specification (mkfabric.py
+        ingress-target, ADR-0010). One pool is one target; its backends are the
+        applications the excerpt says are opened to Fabric. gateway_key names
+        the endpoint in the worker's deployment configuration; one endpoint
+        serves one target, of either kind (409 GATEWAY_KEY_TAKEN). The
+        environment is production exactly for a PROD pool (422).
+        known_generation is the generation the owner confirmed the pool holds, 0
+        for a new pool. A repeated registration of the same endpoint for the
+        same pool and environment returns the target as it is; the description
+        is replaced by configureIngressTarget.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngressTargetRegistration'
+      responses:
+        '200':
+          description: The target was recorded already
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '201':
+          description: The target was registered
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}:
+    get:
+      operationId: getIngressTarget
+      summary: Read an ingress target with its backends
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+      responses:
+        '200':
+          description: The ingress target
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/configuration:
+    put:
+      operationId: configureIngressTarget
+      summary: Replace the excerpt and the public address of an ingress target
+      description: >-
+        The product owner replaces what the excerpt of the gateway says, as a
+        whole, and the public address, on the configuration version read (412
+        PRECONDITION_FAILED otherwise). A public_base_url that is not given is
+        removed. The pool and its environment stay (422). A backend that is
+        bound to an asset cannot leave the excerpt (409 INGRESS_BACKEND_BOUND).
+        Routes already queued are made from the releases and are not changed by
+        this.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngressTargetConfigurationChange'
+      responses:
+        '200':
+          description: The target with its new configuration
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/resumption:
+    post:
+      operationId: resumeIngressTarget
+      summary: Record the generation of the pool and let the target send again
+      description: >-
+        As resumeGatewayRouteTarget. reported_generation of the target says what
+        the pool was read to hold after it refused a generation.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayRouteResumption'
+      responses:
+        '200':
+          description: The target as it now stands
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding:
+    put:
+      operationId: bindIngressBackend
+      summary: Bind a backend of an ingress target to an API of IDP
+      description: >-
+        The product owner binds one backend to one HTTP API of IDP, on the
+        configuration version read (412 PRECONDITION_FAILED otherwise); the
+        version advances. An asset is bound at most once per environment (409
+        INGRESS_ASSET_BOUND). An API of an external provider, or of another kind
+        than HTTP, is 409 ASSET_ORIGIN_MISMATCH. The binding can be changed or
+        taken away only while nothing of the asset bound was ever published on
+        the target, or after it was withdrawn and the gateway was read REVOKED
+        (409 INGRESS_BINDING_IN_USE). A backend the excerpt does not have is 404
+        INGRESS_BACKEND_NOT_FOUND. Binding the asset the backend is bound to
+        changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/BackendKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngressBindingChange'
+      responses:
+        '200':
+          description: The target with the binding
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: unbindIngressBackend
+      summary: Take the binding of a backend away
+      description: >-
+        The product owner takes the binding away, on the configuration version
+        read (412 PRECONDITION_FAILED otherwise). The binding can be changed or
+        taken away only while nothing of the asset bound was ever published on
+        the target, or after it was withdrawn and the gateway was read REVOKED
+        (409 INGRESS_BINDING_IN_USE).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/BackendKey'
+        - name: expected_version
+          in: query
+          required: true
+          description: The configuration version of the target as read
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: The target without the binding
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressTarget'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}:
+    get:
+      operationId: getIngressSlot
+      summary: Read the slot of an API of IDP on an ingress target
+      description: >-
+        Whoever may read the slots of the asset reads it. The pointer is what
+        Fabric decided the backend serves; latest_submission says how far the
+        set of routes was handed to the gateway and what the gateway said of it;
+        in_effect_release_id and serving say what the gateway was read to serve.
+        An asset no backend of the target is bound to is 404
+        INGRESS_ASSET_NOT_BOUND.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+      responses:
+        '200':
+          description: The slot
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressSlot'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations:
+    get:
+      operationId: listIngressOperations
+      summary: Read a page of the operations of an ingress slot in generation order
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - $ref: '#/components/parameters/AfterGeneration'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of slot operations
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationOperationList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: changeIngressSlot
+      summary: Publish, restore, resubmit, redeliver or withdraw the routes of an API of IDP on an ingress target
+      description: >-
+        A publisher of the asset names the generation read from the slot, and
+        the same checks hold as for changePublicationSlot. The set of all routes
+        of the release is made from its contract and queued in the same
+        transaction; the gateway puts it in place in one publication, and what
+        the release no longer has is closed. WITHDRAW queues the empty set,
+        names no release, needs a reason and is taken while an access block
+        covers the asset. RESUBMIT and REDELIVER hand over the release the slot
+        points at again and need a reason. A paused target takes nothing (409
+        GATEWAY_TARGET_PAUSED).
+
+
+        A release is refused with 409 INGRESS_ROUTES_REFUSED, with problems and
+        problem_count, where its paths cannot be expressed at the gateway, two
+        paths of one shape share a method, an operation declares a request
+        header whose name starts with x-idp-, or a path or method is outside
+        what the excerpt opens. The first publication of a backend that would
+        close a route written by hand needs that route in acknowledged_closures
+        (409 INGRESS_CLOSES_HANDWRITTEN_ROUTES, with problems and
+        problem_count). An asset no backend of the target is bound to is 404
+        INGRESS_ASSET_NOT_BOUND.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key scoped to the slot. Reusing it with changed input is a conflict.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9._:-]{1,128}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngressPublicationChange'
+      responses:
+        '200':
+          description: The committed slot operation
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationOperation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/preview:
+    post:
+      operationId: previewIngressPublication
+      summary: Say what publishing a revision or a release on an ingress slot would open and close
+      description: >-
+        Reads only, for whoever reads the slots of the asset and the revision or
+        release named. The routes are compared with what is in effect now. What
+        would stop the publication is listed as problems; nothing is refused for
+        it. An asset no backend of the target is bound to is 404
+        INGRESS_ASSET_NOT_BOUND.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/IngressTargetId'
+        - $ref: '#/components/parameters/CheckAssetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngressPreviewRequest'
+      responses:
+        '200':
+          description: What the publication would do
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngressPreview'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
   /v1/consumers:
     get:
       operationId: listConsumers
@@ -4877,6 +5398,19 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Identifier'
+    IngressTargetId:
+      name: ingress_target_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Identifier'
+    BackendKey:
+      name: backend_key
+      in: path
+      required: true
+      description: The key of a backend of the ingress pool, as the excerpt names it
+      schema:
+        $ref: '#/components/schemas/IngressBackendKey'
     ContractReleaseId:
       name: release_id
       in: path
@@ -5066,8 +5600,10 @@ components:
             $ref: '#/components/schemas/ReleaseWaiver'
         destinations:
           description: >-
-            One portal target, one gateway route target or one of each. The
-            same target twice or two of one kind are refused (422).
+            At most one target of each kind, and at most two: a portal target,
+            and the gateway route target of an external provider API or the
+            ingress target an API of IDP is bound on. The same target twice or
+            two of one kind are refused (422).
           type: array
           minItems: 1
           maxItems: 2
@@ -5075,7 +5611,7 @@ components:
             $ref: '#/components/schemas/PublishDestination'
     PublicationTargetKind:
       type: string
-      enum: [PORTAL, GATEWAY_ROUTE]
+      enum: [PORTAL, GATEWAY_ROUTE, GATEWAY_INGRESS]
     PublishDestination:
       type: object
       additionalProperties: false
@@ -5090,6 +5626,9 @@ components:
           type: integer
           format: int64
           minimum: 0
+        acknowledged_closures:
+          description: Only of GATEWAY_INGRESS (422 otherwise), as in IngressPublicationChange
+          $ref: '#/components/schemas/AcknowledgedClosures'
     ContractPublicationResult:
       type: object
       additionalProperties: false
@@ -5130,8 +5669,10 @@ components:
           maxLength: 500
         destinations:
           description: >-
-            One portal target, one gateway route target or one of each. The
-            same target twice or two of one kind are refused (422).
+            At most one target of each kind, and at most two: a portal target,
+            and the gateway route target of an external provider API or the
+            ingress target an API of IDP is bound on. The same target twice or
+            two of one kind are refused (422).
           type: array
           minItems: 1
           maxItems: 2
@@ -5169,7 +5710,9 @@ components:
     BoardDestination:
       description: >-
         audience and portal_key are of a portal target; gateway_pool,
-        gateway_key, api_asset_id and paused of a gateway route target.
+        gateway_key and paused of a gateway route target and of an ingress
+        target; api_asset_id of a gateway route target; backends and
+        public_base_url of an ingress target.
       type: object
       additionalProperties: false
       required: [kind, target_id, environment]
@@ -5192,12 +5735,47 @@ components:
           $ref: '#/components/schemas/Identifier'
         paused:
           $ref: '#/components/schemas/GatewayPause'
+        public_base_url:
+          $ref: '#/components/schemas/PublicBaseURL'
+        backends:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardBackend'
         disabled:
           description: >-
             Given, as true, for a portal target whose audience configuration
             was removed: nothing is published there and nothing there is
             served
           type: boolean
+    BoardBackend:
+      type: object
+      additionalProperties: false
+      required: [backend_key, public_hostname]
+      properties:
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        public_hostname:
+          type: string
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+    BoardIngress:
+      description: What a placement on an ingress target says of the backend bound to the asset
+      type: object
+      additionalProperties: false
+      required: [backend_key]
+      properties:
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        route_count:
+          description: How many routes the latest submission holds
+          type: integer
+          minimum: 0
+        latest_submission:
+          $ref: '#/components/schemas/IngressSubmission'
+        in_effect_release_id:
+          $ref: '#/components/schemas/Identifier'
+        serving:
+          $ref: '#/components/schemas/IngressServing'
     BoardBlock:
       description: >-
         What an access block stops on a target: without release_id the whole
@@ -5268,8 +5846,11 @@ components:
     BoardPlacement:
       description: >-
         The slot of the asset on a destination. changed_at and changed_by are
-        those of its last operation. route_summary, paused and routes are of a
-        gateway route target only.
+        those of its last operation. route_summary and paused are of a gateway
+        route target and of an ingress target, routes of a gateway route target
+        only and ingress of an ingress target only. A gateway route target is
+        listed for its asset, and an ingress target for every asset bound on
+        it, from the start.
       type: object
       additionalProperties: false
       required: [kind, target_id, generation, visibility, blocked]
@@ -5311,6 +5892,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GatewayRouteState'
+        ingress:
+          $ref: '#/components/schemas/BoardIngress'
     ContractSearchResult:
       type: object
       additionalProperties: false
@@ -5483,7 +6066,10 @@ components:
           description: The reason of the operation, or of a failed route what went wrong
           type: string
         route_operation_id:
-          description: The operationId of the route that failed, as GatewayRouteState names it
+          description: >-
+            The operationId of the route that failed, as GatewayRouteState names
+            it. A ROUTE_FAILED fact of an ingress target has none: its set of
+            routes failed as a whole.
           type: string
     ReleaseWaiver:
       description: >-
@@ -5940,9 +6526,10 @@ components:
           $ref: '#/components/schemas/NextPageToken'
     PublicationAction:
       description: >-
-        RESUBMIT and REDELIVER are taken by gateway route targets only. Both
-        hand over again routes of the release a slot points at: RESUBMIT
-        those that are not in effect, REDELIVER all of them.
+        RESUBMIT and REDELIVER are taken by gateway route targets and ingress
+        targets only. Both hand over again routes of the release a slot points
+        at: RESUBMIT those that are not in effect, REDELIVER all of them. An
+        ingress target hands over the whole set either way.
       type: string
       enum: [ACTIVATE, WITHDRAW, RESTORE, RESUBMIT, REDELIVER]
     GatewayEnvironment:
@@ -6252,6 +6839,483 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GatewayRouteState'
+    PublicBaseURL:
+      description: >-
+        The https origin, with an optional path and without a trailing slash,
+        that callers use in front of the pool, which the pool does not know. An
+        application answers under /{backend_key} of it. It is shown only and
+        never sent to the gateway.
+      type: string
+      maxLength: 200
+      pattern: '^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*$'
+    IngressBackendKey:
+      type: string
+      pattern: '^[a-z][a-z0-9-]{1,31}$'
+    IngressPool:
+      type: string
+      maxLength: 64
+      pattern: '^ingress-(dev|test|prod)(-[a-z0-9]+)*$'
+    IngressMethod:
+      type: string
+      enum: [GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE]
+    IngressRoute:
+      description: A path as the contract of the application writes it, without the /{backend_key} prefix, and its methods
+      type: object
+      additionalProperties: false
+      required: [path, methods]
+      properties:
+        path:
+          type: string
+          maxLength: 2048
+          pattern: '^/'
+        methods:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/IngressMethod'
+    AcknowledgedClosures:
+      description: >-
+        Routes written by hand that the first publication of the backend may
+        close, each as "METHOD /path". Paths are compared by shape, and naming
+        one that is not closed is no error.
+      type: array
+      maxItems: 1000
+      uniqueItems: true
+      items:
+        type: string
+        maxLength: 2056
+        pattern: '^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE) /[^ ]*$'
+    IngressBackendDescription:
+      type: object
+      additionalProperties: false
+      required: [backend_key, public_hostname, backend_service_ref, path_prefixes, methods, handwritten_routes]
+      properties:
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        public_hostname:
+          type: string
+          maxLength: 253
+          pattern: '^([a-z0-9-]+\.)+[a-z]{2,}$'
+        backend_service_ref:
+          type: string
+          pattern: '^service:[a-z0-9][a-z0-9._/-]{2,127}$'
+        path_prefixes:
+          type: array
+          minItems: 1
+          maxItems: 64
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 512
+            pattern: '^(/|(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+)$'
+        methods:
+          description: The methods that may be opened; empty when all may
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/IngressMethod'
+        handwritten_routes:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/IngressRoute'
+    IngressDescription:
+      description: The excerpt the gateway makes for registration, as it makes it
+      type: object
+      additionalProperties: false
+      required: [format, gateway_pool, gateway_environment, backends]
+      properties:
+        format:
+          type: string
+          enum: [idp-ingress-target/v1]
+        gateway_pool:
+          $ref: '#/components/schemas/IngressPool'
+        gateway_environment:
+          $ref: '#/components/schemas/GatewayEnvironment'
+        backends:
+          type: array
+          minItems: 1
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/IngressBackendDescription'
+    IngressTargetRegistration:
+      type: object
+      additionalProperties: false
+      required: [gateway_key, environment, known_generation, description]
+      properties:
+        gateway_key:
+          description: The gateway endpoint in the worker's deployment configuration
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        known_generation:
+          description: The generation of the pool, as confirmed with the gateway
+          type: integer
+          format: int64
+          minimum: 0
+        description:
+          $ref: '#/components/schemas/IngressDescription'
+        public_base_url:
+          $ref: '#/components/schemas/PublicBaseURL'
+    IngressTargetConfigurationChange:
+      type: object
+      additionalProperties: false
+      required: [expected_version, description]
+      properties:
+        expected_version:
+          type: integer
+          format: int64
+          minimum: 1
+        description:
+          $ref: '#/components/schemas/IngressDescription'
+        public_base_url:
+          $ref: '#/components/schemas/PublicBaseURL'
+    IngressBindingChange:
+      type: object
+      additionalProperties: false
+      required: [expected_version, api_asset_id]
+      properties:
+        expected_version:
+          type: integer
+          format: int64
+          minimum: 1
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+    IngressServing:
+      description: What the gateway was last read to serve of a backend
+      type: object
+      additionalProperties: false
+      required: [source, route_count, read_at]
+      properties:
+        source:
+          $ref: '#/components/schemas/IngressServingSource'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        route_count:
+          type: integer
+          minimum: 0
+        read_at:
+          type: string
+          format: date-time
+    IngressServingSource:
+      description: >-
+        HANDWRITTEN, the routes written by hand in the specification of the
+        pool; FABRIC, a set Fabric published; NONE, nothing.
+      type: string
+      enum: [HANDWRITTEN, FABRIC, NONE]
+    IngressBackend:
+      type: object
+      additionalProperties: false
+      required: [backend_key, public_hostname, backend_service_ref, path_prefixes, methods, handwritten_routes]
+      properties:
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        public_hostname:
+          type: string
+        backend_service_ref:
+          type: string
+        path_prefixes:
+          type: array
+          items:
+            type: string
+        methods:
+          description: Empty when all methods may be opened
+          type: array
+          items:
+            $ref: '#/components/schemas/IngressMethod'
+        handwritten_routes:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngressRoute'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        serving:
+          description: Absent until the status of the backend was read
+          $ref: '#/components/schemas/IngressServing'
+    IngressTarget:
+      type: object
+      additionalProperties: false
+      required: [ingress_target_id, product_id, environment, gateway_key, gateway_pool, gateway_environment,
+        configuration_version, known_generation, created_at, updated_at, backends]
+      properties:
+        ingress_target_id:
+          $ref: '#/components/schemas/Identifier'
+        product_id:
+          $ref: '#/components/schemas/Identifier'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        gateway_key:
+          type: string
+        gateway_pool:
+          type: string
+        gateway_environment:
+          $ref: '#/components/schemas/GatewayEnvironment'
+        public_base_url:
+          $ref: '#/components/schemas/PublicBaseURL'
+        configuration_version:
+          type: integer
+          format: int64
+          minimum: 1
+        known_generation:
+          description: The generation Fabric knows the pool holds
+          type: integer
+          format: int64
+          minimum: 0
+        reported_generation:
+          description: The generation the gateway was read to hold after it refused the one Fabric sent
+          type: integer
+          format: int64
+          minimum: 0
+        paused:
+          description: Why the target sends nothing, when it does not
+          $ref: '#/components/schemas/GatewayPause'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          description: When the configuration or what Fabric knows of the pool last changed
+          type: string
+          format: date-time
+        backends:
+          description: In the order of the excerpt
+          type: array
+          items:
+            $ref: '#/components/schemas/IngressBackend'
+    IngressTargetList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IngressTarget'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    IngressProblem:
+      description: >-
+        One thing that stands against a set of routes. path and method are
+        empty for a problem of the whole set.
+      type: object
+      additionalProperties: false
+      required: [reason, path, method]
+      properties:
+        reason:
+          description: >-
+            Fabric's path_not_expressible, duplicate_route, reserved_header,
+            path_not_opened, method_not_opened and
+            handwritten_route_would_close, or the word the gateway gave
+          type: string
+        path:
+          type: string
+        method:
+          type: string
+    IngressSubmission:
+      description: >-
+        The latest submission of the set of routes of a slot, as
+        GatewaySubmission is of one route. A withdrawal has no release and no
+        route.
+      type: object
+      additionalProperties: false
+      required: [submission_id, operation_id, action, idempotency_key, status, attempts, route_count,
+        problems, problem_count, queued_at]
+      properties:
+        submission_id:
+          $ref: '#/components/schemas/Identifier'
+        operation_id:
+          description: The slot operation that queued it
+          $ref: '#/components/schemas/Identifier'
+        action:
+          $ref: '#/components/schemas/PublicationAction'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        idempotency_key:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, SUBMITTED, REJECTED, UNSENT_SUPERSEDED, STOPPED]
+        attempts:
+          type: integer
+          minimum: 0
+        route_count:
+          type: integer
+          minimum: 0
+        last_error:
+          description: The gateway's reason for a refusal, or what went wrong with the last attempt
+          type: string
+        problems:
+          description: What the gateway listed when it refused the set, at most 100
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IngressProblem'
+        problem_count:
+          type: integer
+          minimum: 0
+        gateway_state:
+          $ref: '#/components/schemas/GatewayReleaseState'
+        desired_digest:
+          type: string
+        observed_digest:
+          type: string
+        read_at:
+          type: string
+          format: date-time
+        queued_at:
+          type: string
+          format: date-time
+        concluded_at:
+          type: string
+          format: date-time
+    IngressSlot:
+      type: object
+      additionalProperties: false
+      required: [ingress_target_id, api_asset_id, backend_key, generation, visibility, blocked, route_summary]
+      properties:
+        slot_id:
+          $ref: '#/components/schemas/Identifier'
+        ingress_target_id:
+          $ref: '#/components/schemas/Identifier'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        generation:
+          type: integer
+          format: int64
+          minimum: 0
+        visibility:
+          type: string
+          enum: [EMPTY, ACTIVE, WITHDRAWN]
+        active_release_id:
+          $ref: '#/components/schemas/Identifier'
+        blocked:
+          description: As in GatewayRouteSlot
+          type: boolean
+        paused:
+          $ref: '#/components/schemas/GatewayPause'
+        route_summary:
+          description: >-
+            NOT_PUBLISHED before the first publication and once a withdrawal
+            was read REVOKED; a withdrawal on its way is IN_PROGRESS or
+            NEEDS_ATTENTION.
+          type: string
+          enum: [NOT_PUBLISHED, ALL_ACTIVE, IN_PROGRESS, NEEDS_ATTENTION]
+        latest_submission:
+          $ref: '#/components/schemas/IngressSubmission'
+        in_effect_release_id:
+          description: The release of the latest submission, where the gateway was read to hold it ACTIVE with equal digests
+          $ref: '#/components/schemas/Identifier'
+        serving:
+          $ref: '#/components/schemas/IngressServing'
+    IngressPublicationChange:
+      type: object
+      additionalProperties: false
+      required: [action, expected_generation]
+      properties:
+        action:
+          $ref: '#/components/schemas/PublicationAction'
+        expected_generation:
+          type: integer
+          format: int64
+          minimum: 0
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        acknowledged_closures:
+          $ref: '#/components/schemas/AcknowledgedClosures'
+    IngressPreviewRequest:
+      description: One of the two
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        revision_id:
+          $ref: '#/components/schemas/Identifier'
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+    IngressPreviewRoute:
+      type: object
+      additionalProperties: false
+      required: [method, path]
+      properties:
+        method:
+          $ref: '#/components/schemas/IngressMethod'
+        path:
+          type: string
+        operation_id:
+          type: string
+        summary:
+          type: string
+    IngressPreview:
+      type: object
+      additionalProperties: false
+      required: [backend_key, public_hostname, serving, first_publication, route_count, operation_count,
+        kept_count, opened, closed, handwritten_closures, problems, problem_count]
+      properties:
+        backend_key:
+          $ref: '#/components/schemas/IngressBackendKey'
+        public_hostname:
+          type: string
+        serving:
+          description: What is in effect now, with which the routes are compared
+          type: object
+          additionalProperties: false
+          required: [source]
+          properties:
+            source:
+              $ref: '#/components/schemas/IngressServingSource'
+            release_id:
+              $ref: '#/components/schemas/Identifier'
+            version:
+              type: string
+        first_publication:
+          description: Nothing of Fabric took effect on the backend yet, so the routes written by hand serve
+          type: boolean
+        route_count:
+          description: The paths of the set
+          type: integer
+          minimum: 0
+        operation_count:
+          description: The method and path pairs of the set
+          type: integer
+          minimum: 0
+        kept_count:
+          description: The method and path pairs that stay open
+          type: integer
+          minimum: 0
+        opened:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngressPreviewRoute'
+        closed:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngressPreviewRoute'
+        handwritten_closures:
+          description: >-
+            The routes written by hand the publication would close, each as
+            acknowledged_closures takes it
+          type: array
+          items:
+            type: string
+        problems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IngressProblem'
+        problem_count:
+          type: integer
+          minimum: 0
     Health:
       type: object
       required: [status]
@@ -7717,6 +8781,18 @@ components:
             With CONTRACT_SOURCE_INVALID, which requirement of an import the
             bundle breaks and where
           $ref: '#/components/schemas/SourceFault'
+        problems:
+          description: >-
+            With INGRESS_CLOSES_HANDWRITTEN_ROUTES and INGRESS_ROUTES_REFUSED,
+            what stands against the set of routes, at most 100 of them
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/IngressProblem'
+        problem_count:
+          description: With problems, how many there are
+          type: integer
+          minimum: 1
     SourceFault:
       description: >-
         One requirement of an import that a bundle breaks: the first one

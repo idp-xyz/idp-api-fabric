@@ -24,7 +24,7 @@ const gatewayFields = `t.target_id, t.product_id, t.environment, t.block_generat
        g.configuration_version, g.credential_binding_ref, g.upstream_hostname, g.upstream_port, g.upstream_tls,
        st.known_generation, coalesce(st.pause, ''), st.updated_at
 FROM publication.target t
-JOIN publication.gateway_target g ON g.target_id = t.target_id
+JOIN publication.gateway_target g ON g.target_id = t.target_id AND g.kind = 'GATEWAY_ROUTE'
 JOIN publication.gateway_state st ON st.target_id = t.target_id`
 
 func scanGatewayTarget(row pgx.Row) (domain.GatewayTarget, error) {

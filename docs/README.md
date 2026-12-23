@@ -47,7 +47,7 @@ CR-0001（取消评审和批准，Release 依据检查准备，管理 API 0.37.0
 - [CR-0002](../decisions/CR-0002.md)：内部使用从简，裁决四处设计与实现不一致，已决定（2026-11-26）：按编号下载看这个 Release 的阻断（管理 API 0.38.0 已实现），审计员看到行动人的原值，平台管理员留在部署配置，暂不建 `AssetSearchIndex`。
 - [ADR-0009](../decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，Accepted（2026-12-01，网关负责人由项目开发负责人兼任，已答复并接收）。
 - [CR-0003](../decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，已决定（项目开发负责人，2026-11-26）；网关路由不另设确认，网关一侧 2026-12-01 接受；F01–F08 正文随实现同步。
-- [ADR-0010](../decisions/ADR-0010.md)：Fabric 经入站网关发布 IDP 自有 API 的路由，Proposed（2026-12-03）：第 1–3 条已定，第 4–9 条待确认。
+- [ADR-0010](../decisions/ADR-0010.md)：Fabric 经入站网关发布 IDP 自有 API 的路由，Accepted（2026-12-23）。
 - [ADR-0011](../decisions/ADR-0011.md)：一次请求完成检查、准备 Release 和发布，以及重新下发，Accepted（2026-12-22）。
 - [ADR-0012](../decisions/ADR-0012.md)：发布看板、发布已有 Release 和产品动态，Accepted（2026-12-22）。
 - [ADR-0013](../decisions/ADR-0013.md)：产品动态按时间区间和操作人筛选，产品级访问阻断列表，Accepted（2026-12-22）。

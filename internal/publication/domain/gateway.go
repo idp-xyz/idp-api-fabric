@@ -138,6 +138,9 @@ type GatewayState struct {
 	KnownGeneration int64
 	Pause           PauseReason
 	UpdatedAt       time.Time
+	// ReportedGeneration is the generation the gateway was read to hold
+	// after it refused the one of an ingress target, nil otherwise.
+	ReportedGeneration *int64
 }
 
 // Ref is the target_id of the envelopes sent for the target, which the
@@ -313,6 +316,14 @@ type Submission struct {
 	ObservedDigest string
 	ReadAt         time.Time
 	ConcludedAt    time.Time
+	// The rest is of a submission to an ingress target, which is the whole
+	// set of routes of an operation and has no line. A withdrawal has no
+	// release, no check and no route.
+	BackendKey           string
+	Routes               []IngressRoute
+	AcknowledgedClosures []string
+	Problems             []RouteProblem
+	ProblemCount         int
 }
 
 // SubmissionKey is the idempotency key of the route on the line of a slot

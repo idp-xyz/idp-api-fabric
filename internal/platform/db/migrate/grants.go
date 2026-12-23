@@ -105,6 +105,9 @@ func ApplicationPrivileges() []TablePrivileges {
 		{"publication", "gateway_state", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_submission", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_readback", []string{"SELECT", "INSERT"}},
+		// A backend that nothing is bound to leaves with the excerpt
+		// (ADR-0010); a trigger keeps a bound one.
+		{"publication", "ingress_backend", []string{"SELECT", "INSERT", "UPDATE", "DELETE"}},
 		// Developer Access (ADR-0014 §5). A consumer application is registered,
 		// read and changed. The privilege to change is also what locks one
 		// while access is asked for it. No statement removes one.
