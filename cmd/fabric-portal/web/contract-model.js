@@ -16,6 +16,7 @@ const shown = value => typeof value === "string" ? value : JSON.stringify(value)
 const noteShape = /^(?:Always (?<fixed>.*?)\.(?: |$))?(?:One of: (?<values>.*?)\.(?: |$))?(?<readOnly>Read-only\.(?: |$))?(?<writeOnly>Write-only\.(?: |$))?(?<deprecated>Deprecated\.)?$/;
 const notes = {
   "Repeats an enclosing schema.": "与外层结构相同，不再展开。",
+  "Its values repeat an enclosing schema.": "其中的值与外层结构相同，不再展开。",
   "Nested fields are omitted; see the source bundle.": "更深一层的字段从略，见契约原文。",
   "Further fields are omitted; see the source bundle.": "其余字段从略，见契约原文。",
 };

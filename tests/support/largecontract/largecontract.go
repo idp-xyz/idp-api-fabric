@@ -21,7 +21,8 @@ type Options struct {
 	// Version is the openapi member.
 	Version string
 	// Changed is how many operations differ from the unchanged document: each
-	// of them takes one more required query parameter.
+	// of them takes one more required query parameter, and the tree node one
+	// more property.
 	Changed int
 	// Notes repeats the sentences of the descriptions, to make the document
 	// larger without adding to it.
@@ -70,6 +71,16 @@ func Document(options Options) object {
 		}
 		return text
 	}
+	// A tree, whose node returns to itself, as a list and as a choice.
+	node := object{
+		"name":     object{"type": "string", "title": "Name", "description": "Name of the node. 节点名称。"},
+		"children": object{"type": "array", "title": "Children", "items": ref("TreeNode")},
+		"parent":   object{"anyOf": []any{ref("TreeNode"), object{"type": "null"}}},
+	}
+	if options.Changed > 0 {
+		node["order"] = object{"type": "integer", "title": "Order", "description": "Added in the second version. 第二版新增。"}
+	}
+	schemas["TreeNode"] = object{"type": "object", "title": "TreeNode", "required": []any{"name"}, "properties": node}
 	changed := 0
 	for r := range options.Operations / 5 {
 		name, kind := fmt.Sprintf("resource-%02d", r), fmt.Sprintf("Resource%02d", r)
@@ -132,6 +143,9 @@ func Document(options Options) object {
 			if suffix == "Read" {
 				properties["id"] = object{"type": "string", "format": "uuid", "title": "Id"}
 				required = append(required, "id")
+				if r == 0 {
+					properties["tree"] = ref("TreeNode")
+				}
 			}
 			schemas[kind+suffix] = object{"type": "object", "title": kind + suffix, "properties": properties, "required": required}
 		}
@@ -151,3 +165,37 @@ func Document(options Options) object {
 }
 
 func ref(name string) object { return object{"$ref": "#/components/schemas/" + name} }
+
+// Dense is a contract of many schemas that all refer to one another, the worst
+// a reader of recursive schemas is given: each of schemas has refs properties
+// that are lists of others, and label is the type of one property of the
+// first.
+func Dense(schemas, refs, operations int, label string) []byte {
+	components, paths := object{}, object{}
+	name := func(i int) string { return fmt.Sprintf("S%d", i%schemas) }
+	for i := range schemas {
+		typ := "string"
+		if i == 0 {
+			typ = label
+		}
+		properties := object{"label": object{"type": typ}}
+		for j := range refs {
+			properties[fmt.Sprintf("p%d", j)] = object{"type": "array", "items": ref(name(i + j + 1))}
+		}
+		components[name(i)] = object{"type": "object", "properties": properties}
+	}
+	body := func(i int) object { return object{"application/json": object{"schema": ref(name(i))}} }
+	for i := range operations {
+		paths[fmt.Sprintf("/o%d", i)] = object{"post": object{
+			"operationId": fmt.Sprintf("o%d", i),
+			"requestBody": object{"content": body(i)},
+			"responses":   object{"200": object{"description": "ok", "content": body(i + 1)}},
+		}}
+	}
+	out, err := json.Marshal(object{"openapi": "3.1.0", "info": object{"title": "Dense", "version": "1"},
+		"paths": paths, "components": object{"schemas": components}})
+	if err != nil {
+		panic(err) // maps, slices and scalars always encode
+	}
+	return out
+}

@@ -1531,7 +1531,7 @@ paths:
         or of the specification of the other kind of asset, is refused (422
         UNSUPPORTED_SPEC_VERSION). Capture supports relative
         JSON Pointer references within the bundle. It refuses
-        remote references, paths outside the bundle and cycles. The original
+        remote references, paths outside the bundle and cycles that no value ends (see reference_cycle). The original
         entrypoint and referenced files are preserved with SHA-256 digests.
         Inaccessible assets are hidden using the API Catalog read rules.
         A source may name the Git commit its files were read at
@@ -8884,8 +8884,16 @@ components:
             leaves the bundle. reference_file_missing: a $ref names a file
             that was not uploaded. invalid_reference_pointer: the fragment is
             no JSON Pointer. reference_unresolved: the pointer leads nowhere.
-            reference_cycle. reference_too_deep: more than 16 references in a
-            chain.
+            reference_cycle: references form a cycle that no value ends. A
+            schema may return to itself through a value inside its value
+            (properties, patternProperties, additionalProperties,
+            unevaluatedProperties, items, prefixItems, contains,
+            unevaluatedItems or propertyNames), as a tree does. A $ref to
+            itself or through bare references, a cycle through allOf, anyOf,
+            oneOf, not, if, then, else or dependentSchemas alone, and one
+            through anything that is not a schema are refused.
+            reference_too_deep: more than 16 references in a chain; a
+            reference within such a cycle adds nothing to the count.
           type: string
           enum: [entrypoint_missing, invalid_file_path, invalid_file_count, duplicate_file_path, bundle_too_large, not_utf8,
             invalid_json, invalid_yaml, multiple_documents, nesting_too_deep, too_many_nodes, yaml_alias,

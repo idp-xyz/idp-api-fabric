@@ -74,7 +74,7 @@ F04 将 **`SourceSnapshot → ContractRevision → CheckRun（准备 Release 时
 
 ### 2.2 引用安全与供应链信任
 
-默认**禁止解析器发起互联网抓取**。相对引用只允许在本次上传/仓库受控工作区内解析，拒绝路径穿越、符号链接逃逸和循环/深度/文件数/总字节数超出上限的闭包；远程引用必须经批准的固定域名、固定内容摘要或已镜像制品处理。上限的具体字节数由 F05/F07 基于威胁模型与容量测试确定，本稿**不捏造**。HTML/Markdown 示例经可信渲染器严格清理；`servers` 与外部链接不作为请求代理的信任依据。
+默认**禁止解析器发起互联网抓取**。相对引用只允许在本次上传/仓库受控工作区内解析，拒绝路径穿越、符号链接逃逸和无法结束的循环/深度/文件数/总字节数超出上限的闭包；远程引用必须经批准的固定域名、固定内容摘要或已镜像制品处理。上限的具体字节数由 F05/F07 基于威胁模型与容量测试确定，本稿**不捏造**。HTML/Markdown 示例经可信渲染器严格清理；`servers` 与外部链接不作为请求代理的信任依据。
 
 ## 3. OpenAPI HTTP 契约设计基线
 
@@ -342,7 +342,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 这些资源登记后不变，所以没有 `ETag` 和 `If-Match`。全部响应带 `Cache-Control: no-store`。
 
-**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节（§11.26）；除入站网关的几个操作（§11.27）外，其他操作仍不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
+**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节（§11.26）；除入站网关的几个操作（§11.27）外，其他操作仍不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或无法结束的循环（§11.26）返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
 
 **Git 来源。** `git_origin` 的三个字段的形式都写在契约里：仓库是不含凭证、查询串和片段的 https 网址，主机名小写，至多 300 个字符；提交是 40 或 64 位小写十六进制的完整提交名，缩写、分支名和标签名都不接受；引用是 `refs/` 开头的完整引用名，至多 200 个字符。形式不符的请求在进入用例之前返回 400 `REQUEST_INVALID`，带凭证的网址不会被写入数据库或日志。带来源时，入口和文件路径就是文件在仓库里的路径。Fabric 记录声明，不读取仓库。同一仓库、提交和入口带着另一份闭包再次提交，返回 409 `GIT_ORIGIN_CONFLICT`，不留下任何记录。
 
@@ -889,8 +889,8 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `reference_file_missing` | `$ref` 指向的文件没有上传 |
 | `invalid_reference_pointer` | `#` 之后不是 JSON Pointer |
 | `reference_unresolved` | 指针在目标文件里指不到东西 |
-| `reference_cycle` | 引用成环 |
-| `reference_too_deep` | 引用链超过 16 层 |
+| `reference_cycle` | 引用成环，而且绕一圈不经过任何子值，或者经过了不是 Schema 的对象。经过子值的递归 Schema（如树形节点）可以导入（§11.26） |
+| `reference_too_deep` | 引用链超过 16 层；递归结构内部的引用不计层数 |
 
 ### 11.21 动态的时间和操作人筛选、产品级访问阻断列表（ADR-0013，0.47.0）
 
@@ -999,6 +999,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 
 - **更大的请求体只给认得出的调用者。** 令牌验证不通过时不读超过 65536 字节的请求体，应答仍按认证结果给出。
 - **正则表达式。** `format: regex`（如 Schema 的 `pattern`、`patternProperties` 的键）按 JSON Schema 的要求以 ECMA-262 判断：环视、反向引用、命名分组、`\uXXXX`、`\/`、`\cX`、`[^]` 和大于 1000 的次数都可以。写坏的表达式（如 `(`、`[a`、`*a`）仍是发现。只在 RE2 里有效、ECMA-262 里无效的写法（如 `(?i)abc`、`(?P<name>…)`）现在是发现。
+- **递归结构。** Schema 可以经过子值回到自己，如树形节点的 `children` 又是节点：`properties`、`patternProperties`、`additionalProperties`、`unevaluatedProperties`、`items`、`prefixItems`、`contains`、`unevaluatedItems`、`propertyNames`，经数组、映射、`anyOf` 里带 `null` 的选项或互相递归都可以。仍然拒绝：`$ref` 指向自己或只靠 `$ref` 串成的环；只经过 `allOf`、`anyOf`、`oneOf`、`not`、`if`、`then`、`else`、`dependentSchemas` 的环；经过路径、参数、回调等非 Schema 对象的环。16 层的引用深度限制不计环内部的引用，结论与从哪里开始读无关。字段表里递归的字段只列一次并注明与外层结构相同，示例在这里收住。比较两个版本时不展开引用，递归结构里的改动和普通结构里的改动报得一样。
 - **参考页的上限。** 一份参考至多列 50000 个字段，示例正文和代码至多 4 MiB；超出部分标明已省略，原文下载是完整的。
 - **已有记录。** 检查工具和比较器升了版本。按 CR-0001 决定 5 的做法，已有 Release 仍可发布、恢复和读取；为修订准备新的 Release 要先用现在的工具重新检查。策略没有变化。
 - **兼容性。** `ContractRevision.spec_version` 增加成员 `3.1.1`，且 HTTP 修订现在可能是 `3.1.0`。按 §5.1，响应枚举增加成员属于 RISKY。
