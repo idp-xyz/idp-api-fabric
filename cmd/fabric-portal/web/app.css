@@ -20,7 +20,7 @@
   --ok: light-dark(#0d6b4a, #6fd3a8);
   --oks: light-dark(#e2f4ec, #15382b);
   --shade: light-dark(#0c0f1233, #00000066);
-  --faint: light-dark(#66707a, #8c97a1);
+  --faint: light-dark(#58626c, #98a3ad);
   /* A box of code is dark in either scheme. */
   --code-bg: #0f1626;
   --code-line: #2c3852;
@@ -80,6 +80,7 @@ button .icon { width: 16px; height: 16px; }
 .go:hover:not(:disabled), .primary:hover:not(:disabled) { border-color: var(--ink); }
 .red { color: var(--bad); }
 button.go.red, .warn-form button.red, .primary.danger { background: var(--bad); border-color: var(--bad); color: light-dark(#fff, #2b0705); }
+:is(.go, .primary):is(:disabled, [aria-disabled="true"]) { border-color: var(--line); background: var(--soft); color: var(--mut); }
 .ghost { border-color: transparent; background: transparent; color: var(--mut); }
 .small { min-height: 30px; padding: 3px 10px; font-size: 13px; }
 .wide { width: 100%; min-height: 44px; }
@@ -162,7 +163,7 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .board .dt-table .c-changed { padding-inline: 10px; }
 .nm-line { display: flex; align-items: center; gap: 6px; }
 .nm-line .name { display: block; flex: 1; min-width: 7.5rem; min-height: 0; padding: 2px 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.nm-line .name > span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
+.nm-line .name > span:not(.badge) { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
 .nm-line .name:hover { color: var(--act); }
 .nm-line .of-product { font-family: var(--ui); }
 .board:not(.sorted) .of-product { display: none; }
@@ -255,6 +256,7 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .no-access h1 { font-size: 20px; }
 .no-access > p { margin: 8px 0 18px; }
 .nothing { padding: 54px 20px; border-radius: 12px; background: var(--pane); color: var(--mut); text-align: center; }
+.nothing-ways { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .new-zone { display: none; margin-top: 12px; padding: 22px; border: 2px dashed var(--act); border-radius: 12px; background: var(--acts); text-align: center; font-weight: 700; }
 .filing .new-zone { display: block; }
 .filing tr.row { outline: 2px dashed var(--act); outline-offset: -4px; }
@@ -352,15 +354,33 @@ details.technical code { overflow-wrap: anywhere; }
 .menu-title { margin: 0; padding: 7px 11px; font-weight: 700; }
 dialog { width: min(620px, calc(100% - 32px)); padding: 0; border: 0; border-radius: 14px; background: var(--pane); color: var(--ink); box-shadow: 0 30px 80px var(--shade); }
 dialog::backdrop { background: #0c0f1299; }
-#palette { margin-top: 12vh; }
+#palette { width: min(760px, calc(100% - 32px)); margin-top: 12vh; }
 #palette input { width: 100%; min-height: 56px; padding: 0 20px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-size: 17px; }
 #palette input:focus-visible { outline-offset: -3px; }
-#palette ul { max-height: 52vh; overflow: auto; margin: 0; padding: 8px; list-style: none; }
+#palette ul { margin: 0; padding: 0; list-style: none; }
+#palette > ul { max-height: 58vh; overflow: auto; padding: 8px; }
 #palette li { display: flex; gap: 12px; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 7px; cursor: pointer; }
 #palette li[aria-selected="true"] { background: var(--act); color: var(--onact); }
 #palette li small { margin-left: auto; font-size: 13px; text-align: right; }
-.palette-none { margin: 0; padding: 0 20px 14px; color: var(--mut); }
-.palette-none:empty { display: none; }
+#palette li.palette-group { display: block; padding: 0; cursor: default; }
+.palette-head { margin: 8px 0 2px; padding: 0 13px; color: var(--mut); font-size: 12px; font-weight: 600; }
+#palette li.found { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 12rem); gap: 2px 12px; align-items: start; padding: 7px 13px; }
+.found > .reference-method { justify-self: start; margin-top: 1px; }
+.found-words, .found-from { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+#palette li .found-from { align-items: flex-end; color: var(--mut); }
+.found-path, .found-why { color: var(--mut); font-size: 12.5px; }
+.found-why { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+mark { background: var(--warns); color: inherit; border-radius: 2px; }
+#palette li[aria-selected="true"] :is(.found-path, .found-why, .found-from) { color: var(--onact); }
+#palette li[aria-selected="true"] .reference-method { background: var(--pane); }
+#palette li[aria-selected="true"] mark { background: none; color: inherit; text-decoration: underline; }
+.palette-status { display: flex; flex-direction: column; margin: 0; padding: 6px 20px 14px; color: var(--mut); font-size: 13px; }
+.palette-status:empty { display: none; }
+@media (max-width: 32rem) {
+  #palette li.found { grid-template-columns: 4rem minmax(0, 1fr); }
+  .found-from { grid-column: 2; }
+  #palette li.found .found-from { flex-direction: row; gap: 10px; align-items: baseline; }
+}
 #help[open] { padding: 24px; }
 #help dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 16px; margin: 16px 0 20px; }
 #help dt kbd { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
@@ -525,7 +545,7 @@ dialog::backdrop { background: #0c0f1299; }
 .dt-table tbody tr[data-outcome="DENIED"] > :first-child { box-shadow: inset 3px 0 var(--bad); }
 .dt-stacked { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; }
 .dt-stacked > small { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
-.dt-stacked > .row-link { min-height: 18px; line-height: 1.35; }
+.dt-stacked > .row-link { min-height: 24px; margin-block: -3px; line-height: 1.35; }
 .dt-stacked > small.dt-clip { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-table .dt-empty td { padding: 40px 16px; color: var(--mut); text-align: center; }
 .dt-empty button { margin-top: 8px; }
@@ -624,3 +644,10 @@ dialog::backdrop { background: #0c0f1299; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* The way to the gateway's console, and who does what the caller may not. */
+.console-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13px; }
+.console-links[hidden] { display: none; }
+.console-links a { display: inline-block; min-height: 24px; line-height: 24px; }
+.top .console-links { order: 1; flex-basis: 100%; }
+#main :is(.role-hint) { margin: 0 0 8px; }

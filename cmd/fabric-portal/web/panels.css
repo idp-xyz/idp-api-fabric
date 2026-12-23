@@ -121,7 +121,7 @@ h4.card-title { font-size: 15px; }
 .request-history .dt { margin-top: 8px; }
 .request-history > button { margin-top: 10px; }
 .request-history > .hint { margin: 12px 0 0; }
-.request-history .row-link { gap: 6px; min-height: 24px; }
+.request-history .dt-value .row-link { gap: 6px; min-height: 24px; }
 .request-history .debug-status[data-class="2"] { padding: 0; background: none; color: var(--mut); }
 
 /* The reference of one contract: what the contract says of itself, the list
@@ -432,7 +432,6 @@ h4.card-title { font-size: 15px; }
 .access-blocks > .hint { margin: 0 0 8px; }
 .access-blocks .filters-fields .block-api { flex: 1 1 15rem; max-width: 16rem; }
 .access-blocks .dt-table :is(.block-at, .block-where, .block-by, .block-status, .block-acts) { width: 1%; white-space: nowrap; }
-.access-blocks .dt-table .block-acts { text-align: right; }
 .access-blocks .dt-table .block-scope { min-width: 9rem; }
 @media (max-width: 40rem) {
   .access-blocks .filters-fields .block-api { max-width: none; }
@@ -566,3 +565,25 @@ h4.card-title { font-size: 15px; }
 .set-page .notice, .people-pane > .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
 .people-pane > .notice { margin-bottom: 12px; }
 .set-page > div:has(> .notice) { display: grid; }
+
+/* 「API 信息」: the lifecycle moves, and where a release is still in effect. */
+.asset-steps, .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.asset-steps .status-line { flex-basis: 100%; margin: 0; }
+.asset-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.asset-places li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.asset-gateway { display: grid; gap: 8px; }
+.asset-gateway p { margin: 0; }
+.asset-routes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.asset-routes li { display: flex; align-items: baseline; gap: 8px; }
+.asset-routes code { min-width: 0; overflow-wrap: anywhere; }
+.asset-tell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.asset-tell p { flex: 1 1 16rem; margin: 0; }
+.asset-check { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.asset-check input { flex: none; width: auto; margin: 0; }
+.responsible-account { display: grid; gap: 14px; }
+.responsible-account[hidden] { display: none; }
+/* What every reader of a deprecated or retired API is told. */
+.notice.asset-end { border-color: var(--warn); background: var(--amber-soft); }
+button.small.danger { border-color: var(--bad); color: var(--bad); }
+/* A button on its own in the panel keeps its own width. */
+.panel-body > :is(button[data-f="asset-edit"], button[data-f="asset-cancel"], button[data-f="asset-remove"]) { align-self: flex-start; }

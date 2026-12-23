@@ -53,3 +53,18 @@ AC-51,internal_author,Review,review.withdraw,internal,workspace.member & product
 AC-52,internal_author_or_reviewer,Review,review.read,internal,workspace.member & product.same & action.role & revision.same & review.history_read_only,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,CR-0001
 AC-53,internal_reviewer,ContractRevision,revision.read,internal,workspace.member & product.same & action.role & membership.granted_before_cr0001 & read_only,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,CR-0001
 AC-54,product_owner_or_governance_reader,Review,review.read,internal,product.same & workspace.same & (role.product_owner OR workspace.reader_role) & review.history_read_only,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,CR-0001
+AC-65,product_owner,APIAsset,asset.update,internal,role.product_owner & product.same & product.active & cas.match,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-66,product_owner_or_workspace_maintainer,APIAsset,asset.lifecycle,internal,product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-67,product_owner_or_workspace_maintainer,APIAsset,asset.delete,internal,product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match & revision.none,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-70,authenticated,ConsumerApplication,consumer.register,internal,actor.authenticated & input.carries_no_secret,control-plane,DENY,PROPOSED,NOT_RUN,
+AC-71,consumer_holder_or_product_maintainer,ConsumerApplication,consumer.read,internal,consumer.holder OR (role.decides_in_product & consumer.has_grant_in_product),control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-72,consumer_holder,ConsumerApplication,consumer.change,internal,consumer.holder & input.carries_no_secret & cas.match,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-73,consumer_holder,AccessGrant,access.request,internal,consumer.holder & product.has_current_role_or_membership & product.active & asset.accepts_grants & grant.none_open,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-74,workspace_maintainer_or_product_owner,AccessGrant,access.decide,internal,(role.product_owner OR workspace.maintainer) & product.same & cas.match; approve_and_record.require_product_active_and_asset_accepts_grants,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-75,consumer_holder,AccessGrant,access.withdraw,internal,consumer.holder & grant.requested & cas.match,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-76,consumer_holder_or_decider,AccessGrant,access.read,internal,consumer.holder OR role.product_owner OR workspace.maintainer; filter_before_paging,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-77,workspace_maintainer_publisher_or_product_owner,Announcement,announcement.publish,internal,(role.product_owner OR workspace.maintainer OR workspace.publisher) & product.same,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-78,workspace_maintainer_publisher_or_product_owner,Announcement,announcement.withdraw,internal,(role.product_owner OR workspace.maintainer OR workspace.publisher) & product.same & announcement.not_withdrawn,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-79,asset_reader,Announcement,announcement.read,internal,(workspace.member OR role.product_owner OR role.security) & product.same,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-80,consumer_holder,Announcement,announcement.acknowledge,internal,consumer.holder & consumer.uses_asset & announcement.not_withdrawn,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,
+AC-81,workspace_maintainer_publisher_or_product_owner,Announcement,announcement.recipients.read,internal,role.product_owner OR workspace.maintainer OR workspace.publisher,control-plane,DENY_OR_404,PROPOSED,NOT_RUN,

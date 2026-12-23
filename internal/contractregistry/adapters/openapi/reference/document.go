@@ -123,29 +123,10 @@ func ReadWithLimits(source Source) (Document, error) {
 
 func read(source Source, query string, limited bool) (Document, error) {
 	sources := make([]registry.SourceFile, 0, len(source.Files))
-	files := make(map[string][]byte, len(source.Files))
 	for _, file := range source.Files {
 		sources = append(sources, registry.SourceFile{Path: file.Path, Content: string(file.Content)})
-		files["/"+file.Path] = file.Content
 	}
-	snapshot, err := bundle.Capture(source.Entrypoint, sources)
-	if err != nil {
-		return Document{}, err
-	}
-	if snapshot.Specification != registry.OpenAPI {
-		return Document{}, errors.New("the reference viewer needs an OpenAPI source")
-	}
-	entrypoint := &url.URL{Scheme: "https", Host: "fabric-bundle.invalid", Path: "/" + source.Entrypoint}
-	loader := openapi3.NewLoader()
-	loader.IsExternalRefsAllowed = true
-	loader.ReadFromURIFunc = func(_ *openapi3.Loader, location *url.URL) ([]byte, error) {
-		if file, ok := files[location.Path]; ok && location.Scheme == entrypoint.Scheme &&
-			location.Host == entrypoint.Host && location.RawQuery == "" && location.User == nil {
-			return file, nil
-		}
-		return nil, errors.New("reference outside the captured source bundle")
-	}
-	doc, err := loader.LoadFromURI(entrypoint)
+	doc, err := load(source.Entrypoint, sources)
 	if err != nil {
 		return Document{}, err
 	}
@@ -218,6 +199,32 @@ func read(source Source, query string, limited bool) (Document, error) {
 		}
 	}
 	return view, nil
+}
+
+// load resolves a captured OpenAPI bundle. Nothing outside it is read.
+func load(entrypointPath string, sources []registry.SourceFile) (*openapi3.T, error) {
+	files := make(map[string][]byte, len(sources))
+	for _, file := range sources {
+		files["/"+file.Path] = []byte(file.Content)
+	}
+	snapshot, err := bundle.Capture(entrypointPath, sources)
+	if err != nil {
+		return nil, err
+	}
+	if snapshot.Specification != registry.OpenAPI {
+		return nil, errors.New("the reference viewer needs an OpenAPI source")
+	}
+	entrypoint := &url.URL{Scheme: "https", Host: "fabric-bundle.invalid", Path: "/" + entrypointPath}
+	loader := openapi3.NewLoader()
+	loader.IsExternalRefsAllowed = true
+	loader.ReadFromURIFunc = func(_ *openapi3.Loader, location *url.URL) ([]byte, error) {
+		if file, ok := files[location.Path]; ok && location.Scheme == entrypoint.Scheme &&
+			location.Host == entrypoint.Host && location.RawQuery == "" && location.User == nil {
+			return file, nil
+		}
+		return nil, errors.New("reference outside the captured source bundle")
+	}
+	return loader.LoadFromURI(entrypoint)
 }
 
 // operationParameters lists the path's shared parameters, each replaced by an

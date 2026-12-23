@@ -23,7 +23,8 @@ import (
 // API, so it is held to what an operator and a recorded contract allow
 // (F05 §11). The operator lists the services a product's contracts may be
 // tried against; without that list the portal sends nothing. The caller must
-// be able to read the revision, and the request must be an operation of it.
+// be able to read the revision, or the published artifact of the slot, and
+// the request must be an operation of it.
 // A redirect is returned, not followed. Nothing of a request or its response
 // is kept, and the log names only the operation and its outcome.
 const (
@@ -143,7 +144,7 @@ const (
 type debugger struct {
 	fabric  *url.URL
 	targets []debugTarget
-	source  *http.Client // reads the revision from the Fabric API as the caller
+	source  *http.Client // reads the contract from the Fabric API as the caller
 	egress  *http.Client // sends to a target
 	out     chan struct{}
 }
@@ -175,7 +176,7 @@ func (d *debugger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		debugProblem(w, http.StatusBadRequest, string(debugRequestInvalid), "")
 		return
 	}
-	// The Fabric API decides whether the caller reads this revision, before
+	// The Fabric API decides whether the caller reads this contract, before
 	// the caller learns anything of the targets.
 	document, status, code, trace := d.contract(r)
 	if status != http.StatusOK {
@@ -205,10 +206,13 @@ func (d *debugger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		debugProblem(w, http.StatusTooManyRequests, "DEBUG_BUSY", "")
 		return
 	}
-	sent := []any{
-		"product", product, "asset", r.PathValue("asset"), "revision", r.PathValue("revision"),
-		"target", target.ID, "method", call.Method, "path", call.Path,
+	sent := []any{"product", product, "asset", r.PathValue("asset")}
+	if slot := r.PathValue("target"); slot != "" {
+		sent = append(sent, "publication_target", slot)
+	} else {
+		sent = append(sent, "revision", r.PathValue("revision"))
 	}
+	sent = append(sent, "target", target.ID, "method", call.Method, "path", call.Path)
 	started := time.Now()
 	response, err := d.egress.Do(request)
 	var data []byte
@@ -245,22 +249,26 @@ func (d *debugger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(result)
 }
 
-// contract reads the revision's reference with the caller's own access token.
-// A status other than 200 comes with the error code to answer with.
+// contract reads the reference of a revision, or of what a publication slot
+// serves, with the caller's own access token. A status other than 200 comes with the error code to answer with.
 func (d *debugger) contract(r *http.Request) (document reference.Document, status int, code, trace string) {
-	revision := func(path string) string {
-		return strings.TrimSuffix(strings.TrimPrefix(path, "/api"), "/debug-requests") + "/source"
+	of, read := "/source", readRevisionReference
+	if r.PathValue("target") != "" {
+		of, read = "/artifact", readArtifactReference
+	}
+	upstream := func(path string) string {
+		return strings.TrimSuffix(strings.TrimPrefix(path, "/api"), "/debug-requests") + of
 	}
 	address := *d.fabric
-	address.Path = revision(r.URL.Path)
+	address.Path = upstream(r.URL.Path)
 	if r.URL.RawPath != "" {
-		address.RawPath = revision(r.URL.RawPath)
+		address.RawPath = upstream(r.URL.RawPath)
 	}
 	request, err := http.NewRequestWithContext(r.Context(), http.MethodGet, address.String(), nil)
 	if err != nil {
 		return document, http.StatusBadGateway, "FABRIC_UNAVAILABLE", ""
 	}
-	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Accept", "application/json, application/octet-stream")
 	if authorization := r.Header.Get("Authorization"); authorization != "" {
 		request.Header.Set("Authorization", authorization)
 	}
@@ -280,7 +288,7 @@ func (d *debugger) contract(r *http.Request) (document reference.Document, statu
 		}
 		return document, response.StatusCode, refusal.ErrorCode, refusal.TraceID
 	}
-	document, err = readRevisionReference(response.Body)
+	document, err = read(response.Body)
 	if err != nil {
 		return document, http.StatusBadGateway, "CONTRACT_REFERENCE_UNAVAILABLE", ""
 	}

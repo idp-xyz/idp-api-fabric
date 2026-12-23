@@ -674,6 +674,171 @@
         "(role.product_owner OR workspace.reader_role)",
         "review.history_read_only"
       ]
+    },
+    {
+      "rule_id": "AC-65",
+      "principal_role": "product_owner",
+      "action": "asset.update",
+      "resource": "APIAsset",
+      "when_all": [
+        "role.product_owner",
+        "product.same",
+        "product.active",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-66",
+      "principal_role": "product_owner_or_workspace_maintainer",
+      "action": "asset.lifecycle",
+      "resource": "APIAsset",
+      "when_all": [
+        "product.same",
+        "workspace.same",
+        "(role.product_owner OR role.maintainer)",
+        "product.active",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-67",
+      "principal_role": "product_owner_or_workspace_maintainer",
+      "action": "asset.delete",
+      "resource": "APIAsset",
+      "when_all": [
+        "product.same",
+        "workspace.same",
+        "(role.product_owner OR role.maintainer)",
+        "product.active",
+        "cas.match",
+        "revision.none"
+      ]
+    },
+    {
+      "rule_id": "AC-70",
+      "principal_role": "authenticated",
+      "action": "consumer.register",
+      "resource": "ConsumerApplication",
+      "when_all": [
+        "actor.authenticated",
+        "input.carries_no_secret"
+      ]
+    },
+    {
+      "rule_id": "AC-71",
+      "principal_role": "consumer_holder_or_product_maintainer",
+      "action": "consumer.read",
+      "resource": "ConsumerApplication",
+      "when_all": [
+        "consumer.holder OR (role.decides_in_product",
+        "consumer.has_grant_in_product)"
+      ]
+    },
+    {
+      "rule_id": "AC-72",
+      "principal_role": "consumer_holder",
+      "action": "consumer.change",
+      "resource": "ConsumerApplication",
+      "when_all": [
+        "consumer.holder",
+        "input.carries_no_secret",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-73",
+      "principal_role": "consumer_holder",
+      "action": "access.request",
+      "resource": "AccessGrant",
+      "when_all": [
+        "consumer.holder",
+        "product.has_current_role_or_membership",
+        "product.active",
+        "asset.accepts_grants",
+        "grant.none_open"
+      ]
+    },
+    {
+      "rule_id": "AC-74",
+      "principal_role": "workspace_maintainer_or_product_owner",
+      "action": "access.decide",
+      "resource": "AccessGrant",
+      "when_all": [
+        "(role.product_owner OR workspace.maintainer)",
+        "product.same",
+        "cas.match; approve_and_record.require_product_active_and_asset_accepts_grants"
+      ]
+    },
+    {
+      "rule_id": "AC-75",
+      "principal_role": "consumer_holder",
+      "action": "access.withdraw",
+      "resource": "AccessGrant",
+      "when_all": [
+        "consumer.holder",
+        "grant.requested",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-76",
+      "principal_role": "consumer_holder_or_decider",
+      "action": "access.read",
+      "resource": "AccessGrant",
+      "when_all": [
+        "consumer.holder OR role.product_owner OR workspace.maintainer; filter_before_paging"
+      ]
+    },
+    {
+      "rule_id": "AC-77",
+      "principal_role": "workspace_maintainer_publisher_or_product_owner",
+      "action": "announcement.publish",
+      "resource": "Announcement",
+      "when_all": [
+        "(role.product_owner OR workspace.maintainer OR workspace.publisher)",
+        "product.same"
+      ]
+    },
+    {
+      "rule_id": "AC-78",
+      "principal_role": "workspace_maintainer_publisher_or_product_owner",
+      "action": "announcement.withdraw",
+      "resource": "Announcement",
+      "when_all": [
+        "(role.product_owner OR workspace.maintainer OR workspace.publisher)",
+        "product.same",
+        "announcement.not_withdrawn"
+      ]
+    },
+    {
+      "rule_id": "AC-79",
+      "principal_role": "asset_reader",
+      "action": "announcement.read",
+      "resource": "Announcement",
+      "when_all": [
+        "(workspace.member OR role.product_owner OR role.security)",
+        "product.same"
+      ]
+    },
+    {
+      "rule_id": "AC-80",
+      "principal_role": "consumer_holder",
+      "action": "announcement.acknowledge",
+      "resource": "Announcement",
+      "when_all": [
+        "consumer.holder",
+        "consumer.uses_asset",
+        "announcement.not_withdrawn"
+      ]
+    },
+    {
+      "rule_id": "AC-81",
+      "principal_role": "workspace_maintainer_publisher_or_product_owner",
+      "action": "announcement.recipients.read",
+      "resource": "Announcement",
+      "when_all": [
+        "role.product_owner OR workspace.maintainer OR workspace.publisher"
+      ]
     }
   ],
   "negative_rules": [

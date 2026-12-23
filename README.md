@@ -101,6 +101,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.47.0 按 [ADR-0013](decisions/ADR-0013.md)：`GET /v1/products/{product_id}/activity` 可按时间区间和操作人筛选；新增 `GET /v1/products/{product_id}/access-blocks`，一次列出产品全部发布目标上的访问阻断，可按状态、目标、资产、Release 和建立时间筛选。没有数据库迁移。接口和权限见 F04 §11.21 和 F05 §6.24。
 
+管理 API 0.48.0 按 [ADR-0014](decisions/ADR-0014.md)：内部读者在门户里读和试调已发布的文档；动态写明谁导入、谁做的检查；`GET /v1/products/{product_id}/contract-search` 按接口和字段搜索；API 可以改名、写负责人和联系方式、弃用、下线、恢复，登记错的可以删除；新增使用方、接入关系、公告和更新记录。只增不改：`listAssets`、`getReleaseBoard`、`listProductActivity` 默认不列已下线的资产，要看带 `include_retired=true`。三个数据库迁移（`apicatalog/003`、`contractregistry/008`、`developeraccess/001`），升级先执行 `fabric-migrate -apply -grant-to`，再换进程。接口见 F04 §11.22–11.25，权限见 F05 §6.25–6.28，数据见 F03 §5.19–5.22。
+
 内部门户按这些接口重新设计（2026-12-22），左侧五个视图：「发布板」列出每个 API 的草稿、版本和在各去向的状态，把草稿或版本拖到去向上就能发布、升级或退回，每个拖放都有菜单和键盘的做法；「关系图」画出团队、API、版本和去向的连线；「契约」按接口和字段比较任意两个版本；「动态」按时间列出发生过的事；「权限」按人和角色授权。原来逐步操作的「准备 Release」「发布」「网关路由」收在契约页的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 
 ## 阅读入口
@@ -192,6 +194,7 @@ idp-api-fabric/
 │   ├── ADR-0011.md
 │   ├── ADR-0012.md
 │   ├── ADR-0013.md
+│   ├── ADR-0014.md
 │   ├── CR-0001.md
 │   ├── CR-0002.md
 │   ├── CR-0003.md
@@ -262,7 +265,7 @@ python scripts/verify_manifest.py
 
 ## F05 安全设计的可审查资产与界限
 
-- [F05 授权矩阵](governance/policies/F05_Access_Matrix.csv) 收录 54 条候选操作级规则。负责人管理、列表、受众配置和品牌的实现见 F05 §6.1、§6.3，契约评审的实现见 F05 §6.6，评审队列的条目 AC-54 见 F05 §6.13。AC-03、AC-35、AC-50、AC-51 已按 CR-0001 退役（`RETIRED`，编号保留），取消评审后的权限见 F05 §6.14。AC-29 按 CR-0002 去掉 `fields.minimized`，见 F05 §6.15。
+- [F05 授权矩阵](governance/policies/F05_Access_Matrix.csv) 收录 69 条候选操作级规则。API 资产的维护、弃用、下线和删除（AC-65–AC-67）见 F05 §6.28，使用方、接入申请和公告（AC-70–AC-81）见 F05 §6.26。负责人管理、列表、受众配置和品牌的实现见 F05 §6.1、§6.3，契约评审的实现见 F05 §6.6，评审队列的条目 AC-54 见 F05 §6.13。AC-03、AC-35、AC-50、AC-51 已按 CR-0001 退役（`RETIRED`，编号保留），取消评审后的权限见 F05 §6.14。AC-29 按 CR-0002 去掉 `fields.minimized`，见 F05 §6.15。
 - [F05 STRIDE 风险登记册](governance/policies/F05_Threat_Register.csv)：29 项威胁及待具名 Owner/残余风险。
 - [F05 授权策略设计 JSON](governance/policies/F05_Authorization_Policy_DRAFT.json)：仅为可读/可检查样例，不是可投入生产的 PDP。
 - [F05 安全测试计划](tests/acceptance/F05_security_scenarios.csv)：36 个场景均为 `NOT_RUN`。
@@ -277,6 +280,7 @@ python scripts/verify_manifest.py
 - [ADR-0011](decisions/ADR-0011.md)：一次请求完成检查、准备 Release 和发布；网关槽位可以把同一个 Release 重新下发（`REDELIVER`）；重提改看最近一次提交。Accepted（2026-12-22）。
 - [ADR-0012](decisions/ADR-0012.md)：发布看板、把已有的 Release 发布到一到两个去向、产品动态。Accepted（2026-12-22）。
 - [ADR-0013](decisions/ADR-0013.md)：产品动态按时间区间和操作人筛选；产品级访问阻断列表。Accepted（2026-12-22）。
+- [ADR-0014](decisions/ADR-0014.md)：读者读已发布的文档，按接口和字段搜索，API 的维护、弃用和下线，使用方、接入申请和公告。Accepted（2026-12-23）。
 - [CR-0004](decisions/CR-0004.md)：单人项目的采用与上线追认，已决定（决定 1–5 老板、决定 6–14 项目开发负责人，2026-12-09）。在内部使用范围内采用，ADR-0001–0007 接受，追认 2026-12-03 起的内部上线；备份、告警和第一次恢复演练 2026-12-10 补齐；建立阻断的人也可以解除，管理 API 0.43.0 实现。门禁仍是 `NOT_RUN`。
 
 **注意**：本阶段所谓通过仅指文档、矩阵、脚本与压缩包的静态一致性；不存在真实渗透、安全审计、IAM/Gateway/CDN 联调或生产恢复测试 PASS。F06 双门户设计已完成；下一阶段应依据 `docs/README.md` 的 F07 交接约束开展工程实现与质量设计。

@@ -5,13 +5,16 @@
 //   #contract/<product>/<asset>    one API; then from=, to=, op= and tab=
 //   .../docs                       the same view, as old links name it
 import { readsProduct } from "./access.js";
+import { contactLine } from "./asset-info.js";
+import { endedWords, endNotice, goneReplacement, permittedOn } from "./asset-model.js";
 import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
 import { fieldsView, placeNodes } from "./contract-fields.js";
 import {
-  addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
-  readRoute, standingOf, writeRoute,
+  addedAndRemoved, atWords, barredFrom, defaultPair, diffOperation, documentationFaults, entriesOf, fieldsIn, listOperations,
+  operationKey, placeWords, placesOf, publishedEntries, readRoute, standingOf, wholeTabs, writeRoute,
 } from "./contract-model.js";
+import { consoleLinks } from "./console-link.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
 import { shortTime } from "./date-model.js";
 import { readsEvidence, saveFile, sourceFiles } from "./evidence.js";
@@ -20,12 +23,14 @@ import { person } from "./person.js";
 import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
-import { api, assetPath, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
+import { roleHint } from "./role-hint.js";
+import { onUsage } from "./usage.js";
+import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText, workspacePath } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
-const tabNames = { fields: "字段和改动", changes: "全部改动", try: "试调", source: "原文" };
-const checkWords = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查结论不全" };
+const tabNames = { fields: "字段和改动", changes: "全部改动", try: "试调", source: "原文", history: "更新记录", users: "使用方" };
+const checkWords = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有全部得出结论" };
 // How many of a slot's newest operations are read to learn what became of a
 // version that is no longer on it.
 const recalled = 500;
@@ -72,10 +77,58 @@ function create(context) {
     if (location.hash !== written) window.history.replaceState(null, "", written);
   }
 
+  // --- the whole API: its history and who uses it ---------------------------
+
+  // Not part of the first screen either: each is made when first shown, and
+  // stays while the API is on show.
+  const wholeModules = { history: () => import("./api-history.js"), users: () => import("./api-users.js") };
+  const assetRef = () => ({ ...current().item.asset, product_id: page.productID });
+
+  function whole(name, make) {
+    if (!page.whole.has(name)) {
+      const target = page;
+      const box = node("div", "", "whole-" + name);
+      const made = { box, view: null };
+      page.whole.set(name, made);
+      made.first = wholeModules[name === "users" ? "users" : "history"]().then(module => {
+        if (page !== target) return;
+        made.view = make(module);
+        box.append(made.view.element);
+        return made.view.first;
+      }, () => {
+        target.whole.delete(name);
+        box.append(node("p", "这一页没有加载出来，刷新页面再试。", "notice error"));
+      });
+    }
+    return page.whole.get(name);
+  }
+
+  const inForce = () => whole("banner", module => module.banner(context, assetRef(), openHistory));
+
+  const chooseItem = key => {
+    route.list = { ...route.list, item: key };
+    write();
+  };
+
+  function openHistory(key) {
+    show({ tab: "history", list: { ...route.list, item: key } });
+    page.whole.get("history")?.view?.select(key);
+  }
+
+  // The fields of a released version, where this page can read them.
+  function openVersion(releaseID) {
+    const found = page.entries.find(item => item.releaseID === releaseID);
+    if (!found) return false;
+    page.byUser = true;
+    show({ to: found.key, tab: "fields" });
+    return true;
+  }
+
   // --- what is read ---------------------------------------------------------
 
-  const signature = item => JSON.stringify([item.asset.overview?.latest_revision?.revision_id,
-    item.asset.overview?.latest_check?.check_run_id, item.release_count, (item.releases || []).map(release => release.release_id)]);
+  const signature = item => JSON.stringify([item.asset.version, item.asset.overview?.latest_revision?.revision_id,
+    item.asset.overview?.latest_check?.check_run_id, item.release_count, (item.releases || []).map(release => release.release_id),
+    (item.placements || []).map(slot => [slot.target_id, slot.generation, slot.visibility, slot.blocked]), item.blocks]);
 
   // The board's item where the API is on it, else the asset as read alone.
   function current() {
@@ -90,7 +143,7 @@ function create(context) {
     page = {
       productID, assetID, controller, signal: controller.signal, direct: null, ready: false, revisions: [], releases: [], entries: [],
       activity: [], errors: [], references: new Map(), comparisons: new Map(), sources: new Map(), consoles: new Map(), gone: new Map(),
-      parts: null, keys: {}, byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
+      parts: null, keys: {}, whole: new Map(), byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
     };
     element.replaceChildren(loading("正在读取…"));
   }
@@ -106,14 +159,20 @@ function create(context) {
     const base = assetPath(target.productID, target.assetID);
     // The board reads releases only for those who may; asking anyway is a 403.
     target.listed = !context.board.asset(target.productID, target.assetID) || Boolean(found.item.releases);
-    const [read, releases, revisions, activity] = await Promise.all([
+    const names = permissions.owner && !(permissions.publisher && permissions.author);
+    const [read, releases, revisions, activity, members] = await Promise.all([
       settle(readLists()),
       target.listed ? settle(list(base + "/releases", target.signal)) : { value: [] },
       target.evidence ? settle(list(base + "/revisions", target.signal)) : { value: [] },
       settle(api(productPath(target.productID) + "/activity?page_size=100&api_asset_id=" + segment(target.assetID), { signal: target.signal })),
+      names ? settle(list(workspacePath(target.productID, asset.workspace_id) + "/memberships", target.signal)) : {},
+      // They stand above the rest, which would move down if they came later;
+      // it is not held up long for them.
+      Promise.race([inForce().first, new Promise(resolve => setTimeout(resolve, 800))]),
     ]);
     if (page !== target || target.signal.aborted) return;
     if (read.error) return message("这一页没有加载出来，刷新页面再试。");
+    target.members = members.value;
     target.releases = releases.value || [];
     target.revisions = revisions.value || [];
     target.activity = activity.value?.items || [];
@@ -122,6 +181,13 @@ function create(context) {
     const before = target.entries;
     target.entries = entriesOf(target.revisions, target.releases, target.activity, asset.overview?.latest_check,
       asset.overview?.latest_revision?.revision_id);
+    // Who reads no revision reads the published documentation instead.
+    target.reading = !target.evidence && target.listed && !releases.error;
+    if (target.reading) {
+      const now = current();
+      target.faults = documentationFaults(target.entries, now.item, now.destinations);
+      target.entries = publishedEntries(target.entries, now.item, now.destinations);
+    }
     target.ready = true;
     choose(before);
     takeRecall();
@@ -142,6 +208,15 @@ function create(context) {
   // choose settles the two sides: what was chosen stays, the rest is by rule.
   function choose(before) {
     const found = current();
+    if (page.reading) {
+      // There is nothing to compare: the version asked for, else what is in
+      // effect in production.
+      const production = page.entries.find(item => found.destinations.some(dest =>
+        dest.target_id === item.slot && dest.environment === "production"));
+      route.to = (page.byUser && resolve(route.to, before) || production || page.entries[0])?.key || "";
+      route.from = "";
+      return;
+    }
     const pair = defaultPair(page.entries, found.item, found.destinations);
     const to = page.byUser ? resolve(route.to, before)?.key : "";
     const from = page.byUser ? resolve(route.from, before)?.key : "";
@@ -181,12 +256,32 @@ function create(context) {
     return map.get(key);
   }
 
-  const referenceOf = revisionID => cached(page.references, revisionID,
-    signal => api(revisionPath(page.productID, page.assetID, revisionID) + "/reference", { signal }));
+  const readable = () => page.evidence || page.reading;
+  // Where the contract of an entry is read: its revision, or, of published
+  // documentation, the slot that serves it.
+  const contractPath = item => page.reading
+    ? productPath(page.productID) + "/publication-targets/" + segment(item.slot) + "/assets/" + segment(page.assetID)
+    : revisionPath(page.productID, page.assetID, item.revisionID);
+  const readKey = item => page.reading ? item.slot + "|" + item.revisionID : item.revisionID;
+  const moved = () => new Error("这个去向刚换了版本，请刷新页面再看。");
+
+  const referenceOf = item => cached(page.references, readKey(item), async signal => {
+    const read = contractPath(item) + "/reference";
+    const release = item.release;
+    const reading = page.reading;
+    const contract = await api(read, { signal });
+    if (reading && contract.artifact_digest !== release.artifact_digest) throw moved();
+    return contract;
+  });
   const comparisonOf = (from, to) => cached(page.comparisons, from + ">" + to,
     signal => compareRevisions(page.productID, page.assetID, from, to, signal));
-  const sourceOf = revisionID => cached(page.sources, revisionID,
-    signal => api(revisionPath(page.productID, page.assetID, revisionID) + "/source", { signal }));
+  const sourceOf = item => cached(page.sources, readKey(item), async signal => {
+    if (!page.reading) return api(contractPath(item) + "/source", { signal });
+    const release = item.release;
+    const artifact = JSON.parse(await (await api(contractPath(item) + "/artifact", { signal, artifact: true })).text());
+    if (artifact.ref_closure_digest !== release.ref_closure_digest) throw moved();
+    return artifact;
+  });
 
   // goneOf reads what last took a version off each place it is not on: the
   // newest operation that changed the place from it to another or to none.
@@ -219,9 +314,47 @@ function create(context) {
     });
   }
 
+  // --- the field a search or the list opened the view at ------------------
+
+  const soughtFor = 4000;
+
+  // forget lets the field of the address be pointed out again.
+  function forget() {
+    if (page) [page.pointed, page.until] = [null, 0];
+  }
+
+  const focusOf = operation => route.at ? fieldsIn(operation).find(field => field.at + "/" + field.path === route.at) : undefined;
+
+  // pointOut scrolls to the row of the field and marks it for a moment. What
+  // is read later draws the row anew, and it is pointed out again.
+  function pointOut() {
+    const row = page.parts.panel.querySelector("tr[data-found]");
+    if (!row || row === page.pointed) return;
+    if (page.until && Date.now() >= page.until) return row.removeAttribute("data-found");
+    if (!page.until) {
+      const [at, ...path] = route.at.split("/");
+      context.announce("已定位到" + atWords(at) + " " + path.join("/"));
+      page.until = Date.now() + soughtFor;
+    }
+    page.pointed = row;
+    const name = row.querySelector("th");
+    name.tabIndex = -1;
+    name.dataset.f = "found";
+    // After the dialog that led here has given the focus back.
+    setTimeout(() => {
+      if (!row.isConnected) return;
+      name.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    });
+    setTimeout(() => row.removeAttribute("data-found"), page.until - Date.now());
+  }
+
   // --- choosing -------------------------------------------------------------
 
   function show(change) {
+    // The field stays with its operation, version and tab.
+    if (change.at) forget();
+    else if ("op" in change || "to" in change || "tab" in change) route.at = "";
     Object.assign(route, change);
     if (change.to !== undefined || change.from !== undefined) page.byUser = true;
     page.restore = null;
@@ -259,14 +392,14 @@ function create(context) {
 
   function skeleton() {
     const panes = {
-      ops: lists.opsPane({ choose: key => show({ op: key }), change: narrowList }),
+      ops: lists.opsPane({ choose: (key, at) => show(at ? { op: key, at, tab: "fields" } : { op: key }), change: narrowList }),
       line: lists.linePane({
         row: lineRow, change: narrowList,
         clear: () => narrowList({ kind: "", find: "", range: "", since: "", until: "", page: "" }),
       }),
     };
     const parts = {
-      head: node("div", "", "top"), note: node("div"), compare: node("div", "", "cmp"),
+      head: node("div", "", "top"), note: node("div"), current: node("div"), compare: node("div", "", "cmp"),
       standing: node("div", "", "standing"), tabs: node("div"), panel: node("div", "", "work-panel"), foot: node("div"),
     };
     parts.standing.setAttribute("aria-live", "polite");
@@ -276,11 +409,25 @@ function create(context) {
     middle.append(parts.compare, parts.standing, parts.tabs, parts.panel);
     const work = node("div", "", "work");
     work.append(panes.ops.element, middle, panes.line.element);
-    element.replaceChildren(parts.head, parts.note, work, parts.foot);
+    element.replaceChildren(parts.head, parts.note, parts.current, work, parts.foot);
     page.parts = parts;
     page.panes = panes;
     page.work = work;
     page.keys = {};
+  }
+
+  // What every reader is told of an API that is deprecated or retired.
+  function drawEnd(asset, successor) {
+    const notice = endNotice(asset);
+    if (!notice) return null;
+    const line = node("p", notice.text, "notice asset-end");
+    if (notice.replacement) {
+      const link = node("a", successor?.display_name || "查看替代 API");
+      link.href = "#contract/" + page.productID + "/" + notice.replacement;
+      const gone = goneReplacement(successor);
+      line.append(...gone ? [gone[0], link, gone[1]] : [" 请改用 ", link, "。"]);
+    }
+    return line;
   }
 
   function narrowList(patch) {
@@ -303,7 +450,8 @@ function create(context) {
         label: ps.product.display_name,
         items: ps.items.map(item => {
           const key = ps.product.product_id + "/" + item.asset.api_asset_id;
-          return { value: key, label: item.asset.display_name, hint: item.asset.asset_key, current: key === value };
+          const hint = [endedWords(item.asset), item.asset.asset_key].filter(Boolean).join(" · ");
+          return { value: key, label: item.asset.display_name, hint, current: key === value };
         }),
       })),
       choose: key => {
@@ -311,9 +459,14 @@ function create(context) {
         context.navigate("contract/" + key);
       },
     });
+    const info = button("API 信息", "", "asset");
+    info.dataset.f = "c-info";
+    info.onclick = () => context.assetInfo(page.productID, page.assetID);
     const items = [back, node("h1", asset.display_name)];
+    if (endedWords(asset)) items.push(badge(asset.lifecycle, endedWords(asset)));
+    items.push(info);
     if (asset.origin === "EXTERNAL_PROVIDER") items.push(node("span", "外部提供方 · " + asset.provider_id, "origin"));
-    items.push(switcher, list);
+    items.push(switcher, list, consoleLinks(asset.api_asset_id, current().destinations));
     if (page.permissions.author) {
       const load = button("导入新契约", "", "import");
       load.dataset.f = "c-import";
@@ -326,17 +479,19 @@ function create(context) {
       publish.onclick = () => context.publishHere(page.productID, page.assetID);
       items.push(publish);
     }
+    const contact = contactLine(asset);
+    if (contact) items.push(contact);
     return items;
   }
 
   // The operations of the two sides, marked, and the one on show.
   function operations() {
     const to = entry(route.to);
-    if (!to || !page.evidence || current().item.asset.api_kind !== "HTTP") return { none: true, list: [] };
-    const after = referenceOf(to.revisionID);
+    if (!to || !readable() || current().item.asset.api_kind !== "HTTP") return { none: true, list: [] };
+    const after = referenceOf(to);
     if (after.error) return { error: after.error, list: [] };
     const from = entry(route.from);
-    const before = from && referenceOf(from.revisionID);
+    const before = from && referenceOf(from);
     if (after.pending || before?.pending) return { pending: true, list: [] };
     const comparison = from && from.revisionID !== to.revisionID ? comparisonOf(from.revisionID, to.revisionID) : null;
     const items = listOperations(before?.value ? before.value.operations || [] : null, after.value.operations || [], comparison?.value);
@@ -401,7 +556,8 @@ function create(context) {
 
   function standingNow() {
     const item = entry(route.to);
-    if (!item || !page.evidence) return null;
+    if (page.reading && !item) return { nothing: true };
+    if (!item || !readable()) return null;
     const found = current();
     const places = placesOf(item, found.item, found.destinations);
     const gone = item.kind === "version" && places && !places.length ? goneOf(item).value || [] : [];
@@ -410,6 +566,7 @@ function create(context) {
 
   function drawStanding(standing) {
     if (!standing) return [];
+    if (standing.nothing) return [node("p", "现在没有可以读的文档：没有版本在文档去向上生效。", "notice")];
     const badge = node("span", standing.badge, "badge");
     badge.dataset.state = standing.state === "EFFECTIVE" ? "ACTIVE" : standing.state;
     const line = node("p");
@@ -418,8 +575,11 @@ function create(context) {
   }
 
   const offeredTabs = () => {
-    if (!page.evidence || !entry(route.to)) return [];
-    return current().item.asset.api_kind === "HTTP" ? ["fields", "changes", "try", "source"] : ["changes", "source"];
+    if (!readable()) return [];
+    if (!entry(route.to)) return wholeTabs;
+    const http = current().item.asset.api_kind === "HTTP";
+    if (page.reading) return [...http ? ["fields", "try", "source"] : ["source"], ...wholeTabs];
+    return [...http ? ["fields", "changes", "try", "source"] : ["changes", "source"], ...wholeTabs];
   };
 
   function drawTabs(offered, tab, count) {
@@ -428,13 +588,16 @@ function create(context) {
     box.setAttribute("role", "tablist");
     box.setAttribute("aria-label", "内容");
     for (const name of offered) {
-      const control = button(tabNames[name] + (name === "changes" && count !== null ? " " + count : ""));
+      // Published documentation has nothing to mark as changed.
+      const words = page.reading && name === "fields" ? "字段" : tabNames[name];
+      const control = button(words + (name === "changes" && count !== null ? " " + count : ""));
       control.setAttribute("role", "tab");
       control.id = "contract-tab-" + name;
       control.setAttribute("aria-controls", "contract-panel");
       control.setAttribute("aria-selected", String(name === tab));
       control.tabIndex = name === tab ? 0 : -1;
       control.dataset.f = "tab-" + name;
+      if (name === wholeTabs[0]) control.classList.add("whole-api");
       control.onclick = () => show({ tab: name });
       box.append(control);
     }
@@ -513,13 +676,14 @@ function create(context) {
 
   function drawFields(state) {
     if (state.pending) return [loading("正在读取契约…")];
-    if (state.error) return failure("读不到这份契约。" + state.error.message, page.references, entry(route.to).revisionID);
+    if (state.error) return failure("读不到这份契约。" + state.error.message, page.references, readKey(entry(route.to)));
     if (!state.chosen) return [node("p", "这份契约没有定义接口。", "mut")];
     const item = state.chosen;
     return [
       state.beforeError ? node("p", "读不到“从这个版本”的契约，下面没有标出改动。" + state.beforeError.message, "notice error") : null,
       state.comparison?.error ? node("p", "读不到兼容性比较，不兼容的接口没有标出。" + state.comparison.error.message, "notice error") : null,
       fieldsView({
+        focus: focusOf(item.operation),
         entry: item, difference: diffOperation(state.before ? item.before : null, item.operation), contract: state.contract,
         gateway: current().item.asset.origin === "EXTERNAL_PROVIDER", against: state.before ? entry(route.from)?.label : "",
       }),
@@ -529,17 +693,17 @@ function create(context) {
   function drawTry(state) {
     const to = entry(route.to);
     if (state.pending) return [loading("正在读取契约…")];
-    if (state.error) return failure("读不到这份契约。" + state.error.message, page.references, to.revisionID);
+    if (state.error) return failure("读不到这份契约。" + state.error.message, page.references, readKey(to));
     const item = state.chosen;
     if (!item?.operation) return [node("p", "“换到这个版本”里没有这个接口，不能试调。请选另一个接口。", "mut")];
     const { asset } = current().item;
     const { operation } = item;
-    const key = to.revisionID + "|" + item.key;
+    const key = readKey(to) + "|" + item.key;
     let view = page.consoles.get(key);
     if (!view) {
       const target = page;
       view = debugConsole({
-        operation, targets: state.contract.debug_targets || [], path: revisionPath(page.productID, page.assetID, to.revisionID),
+        operation, targets: state.contract.debug_targets || [], path: contractPath(to),
         session: history.session(page.productID, asset.workspace_id), signal: page.signal,
         gateway: asset.origin === "EXTERNAL_PROVIDER", restore: page.restore || undefined,
         onSent: sent => history.add({
@@ -582,9 +746,9 @@ function create(context) {
       }
       parts.push(box);
     }
-    const source = sourceOf(side.revisionID);
+    const source = sourceOf(side);
     if (source.pending) parts.push(loading("正在读取原文…"));
-    else if (source.error) parts.push(...failure("读不到原文。" + source.error.message, page.sources, side.revisionID));
+    else if (source.error) parts.push(...failure("读不到原文。" + source.error.message, page.sources, readKey(side)));
     else parts.push(sourceFiles(source.value, "contract-source-file"));
     return parts;
   }
@@ -594,8 +758,10 @@ function create(context) {
   async function download(item) {
     const { asset } = current().item;
     try {
-      const content = await api(assetPath(page.productID, page.assetID) + "/releases/" + segment(item.releaseID) + "/artifact",
-        { signal: page.signal, artifact: true });
+      // By its identifier a release is downloaded with the grant for its
+      // evidence; a reader downloads what the slot serves.
+      const from = page.reading ? contractPath(item) : assetPath(page.productID, page.assetID) + "/releases/" + segment(item.releaseID);
+      const content = await api(from + "/artifact", { signal: page.signal, artifact: true });
       saveFile(content, asset.asset_key + "-" + item.label + ".json");
       context.toast("开始下载 " + item.label + " 的制品");
     } catch (error) {
@@ -621,7 +787,7 @@ function create(context) {
   }
 
   function actions(item, anchor, at = {}) {
-    const items = page.evidence ? [{ label: "查看这个版本", icon: "open", run: () => look(item.key) }] : [];
+    const items = readable() ? [{ label: "查看这个版本", icon: "open", run: () => look(item.key) }] : [];
     if (page.permissions.publisher) {
       items.push({
         label: "发布到…", icon: "publish",
@@ -632,7 +798,7 @@ function create(context) {
     if (page.evidence) items.push({ label: "设为对比起点", icon: "compare", run: () => show({ from: item.key }) },
       { label: "设为对比终点", icon: "right", run: () => show({ to: item.key }) });
     if (page.evidence) items.push({ label: "查看检查", icon: "check", run: () => openChecks(sidePage(), item.revisionID, item.label) });
-    if (item.releaseID && page.evidence) items.push({ label: "下载制品", icon: "import", run: () => download(item) });
+    if (item.releaseID && readable()) items.push({ label: "下载制品", icon: "import", run: () => download(item) });
     items.push({ label: "出处", icon: "history", run: () => openOrigin(sidePage(), item) });
     context.menu(items, { anchor, ...at, title: item.label });
   }
@@ -642,13 +808,13 @@ function create(context) {
     const found = current();
     const row = node("li");
     const top = node("div", "", "tl-top");
-    const shown = page.evidence && item.key === route.to;
+    const shown = readable() && item.key === route.to;
     const control = chip(item, item.kind === "draft" ? "new" : shown ? "" : "old", "tl-" + item.key);
     if (shown) control.setAttribute("aria-current", "true");
     // Without the contract there is nothing to show but where it came from.
     if (!page.evidence) delete control.dataset.drag;
-    control.setAttribute("aria-label", page.evidence ? "查看 " + item.label : item.label + " 的出处");
-    control.onclick = page.evidence ? () => look(item.key) : () => openOrigin(sidePage(), item);
+    control.setAttribute("aria-label", readable() ? "查看 " + item.label : item.label + " 的出处");
+    control.onclick = readable() ? () => look(item.key) : () => openOrigin(sidePage(), item);
     const more = button("", "ib", "more");
     more.setAttribute("aria-label", item.label + " 能做的事");
     more.setAttribute("aria-haspopup", "menu");
@@ -682,7 +848,7 @@ function create(context) {
     if (!found) return;
     const { item, destinations } = found;
     const { asset } = item;
-    page.permissions = context.roles(page.productID, asset.workspace_id);
+    page.permissions = permittedOn(context.roles(page.productID, asset.workspace_id), asset);
     if (!page.parts || !element.contains(page.parts.head)) skeleton();
     const to = entry(route.to);
     const from = entry(route.from);
@@ -690,28 +856,46 @@ function create(context) {
     if (state.chosen) route.op = state.chosen.key;
     const offered = offeredTabs();
     const tab = offered.includes(route.tab) ? route.tab : offered[0] || "";
-    const placed = JSON.stringify([item.placements, destinations.length]);
+    const placed = JSON.stringify([item.placements, destinations.length, asset.lifecycle]);
     const side = [route.from, route.to].join(">");
     const comparison = tab && from && from.revisionID !== to.revisionID ? comparisonOf(from.revisionID, to.revisionID) : null;
     const compared = comparison && Object.keys(comparison)[0];
     const read = [state.pending, Boolean(state.error), Boolean(state.beforeError), compared].join();
     const names = JSON.stringify(context.board.state().map(ps => ps.items.map(one => one.asset.display_name)));
 
-    part("head", JSON.stringify([asset.display_name, names, page.permissions.author, page.permissions.publisher]), () => header(asset));
+    part("head", JSON.stringify([asset.display_name, asset.lifecycle, asset.responsible, asset.contact, names, page.permissions.author, page.permissions.publisher, destinations.length]),
+      () => header(asset));
     if (refocus) {
       refocus = false;
       page.parts.head.querySelector("#contract-api")?.focus({ preventScroll: true });
     }
-    part("note", JSON.stringify([page.errors, page.evidence, page.listed]), () => [
+    const { author, publisher, owner } = page.permissions;
+    const replaced = endNotice(asset)?.replacement;
+    const successor = replaced ? context.board.asset(page.productID, replaced)?.asset : undefined;
+    part("note", JSON.stringify([page.errors, page.evidence, page.listed, page.faults, author, publisher, owner, endNotice(asset), successor?.display_name, successor?.lifecycle]), () => [
+      drawEnd(asset, successor),
       ...page.errors.map(text => node("p", text, "notice error")),
-      page.evidence ? null : node("p",
+      ...(page.reading ? page.faults : []).map(text => node("p", text, "notice")),
+      page.evidence || page.reading ? null : node("p",
         page.listed
           ? "当前身份不能读取这个 API 的契约内容（需要产品负责人，或这个工作区的作者、发布人、维护人或评审人）。下面只列出版本和生效位置。"
           : "当前身份不能读取这个 API 的版本和契约内容（需要产品负责人，或这个工作区里的角色）。", "notice"),
+      // Who came to read the documentation is not told who publishes it.
+      page.evidence ? roleHint(page.productID, asset.workspace_id, page.permissions, { signal: page.signal, members: page.members }) : null,
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
-    page.work.classList.toggle("only-list", !page.evidence);
-    page.panes.ops.element.hidden = Boolean(state.none);
+    page.work.classList.toggle("only-list", !readable());
+    const ofAPI = wholeTabs.includes(tab);
+    page.work.classList.toggle("whole", ofAPI);
+    element.classList.toggle("of-api", ofAPI);
+    page.panes.ops.element.hidden = Boolean(state.none) || ofAPI;
+    page.panes.line.element.hidden = ofAPI;
+    page.parts.foot.hidden = ofAPI;
+    page.parts.standing.hidden = ofAPI;
+    // The announcements in force, above whatever of the API is on show.
+    const ref = assetRef();
+    const { box } = inForce();
+    if (page.parts.current.firstChild !== box) page.parts.current.replaceChildren(box);
     const query = route.list || {};
     redraw("ops", [side, read, state.chosen?.key, state.list.map(one => one.tag).join(), query.ops, query.seek], () => {
       if (!state.none) {
@@ -720,7 +904,7 @@ function create(context) {
         });
       }
     });
-    page.parts.compare.hidden = !page.evidence;
+    page.parts.compare.hidden = !page.evidence || ofAPI;
     part("compare", JSON.stringify([side, page.entries.map(one => one.key)]), () => page.evidence ? drawCompare() : []);
     const standing = standingNow();
     part("standing", JSON.stringify(standing), () => drawStanding(standing));
@@ -729,20 +913,25 @@ function create(context) {
     part("tabs", JSON.stringify([offered, tab, count]), () => drawTabs(offered, tab, count));
     page.parts.panel.hidden = !tab;
     if (tab) page.parts.panel.setAttribute("aria-labelledby", "contract-tab-" + tab);
-    const source = tab === "source" ? sourceOf(sourceSide().revisionID) : null;
+    const source = tab === "source" ? sourceOf(sourceSide()) : null;
     // What is typed in the console stays until another operation is chosen.
-    const content = tab === "try" ? [tab, to.revisionID, state.chosen?.key, state.pending, Boolean(state.error)]
-      : [tab, side, state.chosen?.key, read, page.sourceSide, source && Object.keys(source)[0]];
-    part("panel", content.join("|"), () => {
+    const content = tab === "try" ? [tab, readKey(to), state.chosen?.key, state.pending, Boolean(state.error)]
+      : [tab, side, state.chosen?.key, route.at, read, page.sourceSide, source && Object.keys(source)[0]];
+    part("panel", ofAPI ? tab : content.join("|"), () => {
+      if (ofAPI) {
+        return whole(tab, module => tab === "users" ? module.usersTab(context, ref)
+          : module.historyTab(context, ref, { selected: route.list?.item, onSelect: chooseItem, openVersion })).box;
+      }
       if (tab === "fields") return drawFields(state);
       if (tab === "changes") return drawChanges(state);
       if (tab === "try") return drawTry(state);
       if (tab === "source") return drawSource();
       return [];
     });
+    pointOut();
     redraw("line", [side, query, placed, page.entries.map(one => [one.key, one.check, one.by?.subject]),
-      page.permissions.publisher, page.evidence], () => page.panes.line.draw({
-      entries: page.entries, to: route.to, from: route.from, evidence: page.evidence, query,
+      page.permissions.publisher, page.evidence, page.reading], () => page.panes.line.draw({
+      entries: page.entries, to: route.to, from: route.from, evidence: page.evidence, reading: page.reading, query,
     }));
     if (!page.parts.foot.firstChild?.open) {
       part("foot", [route.to, page.releases.length, page.revisions.length].join(), () => technical(sidePage(), to, page.signal));
@@ -846,16 +1035,21 @@ function create(context) {
       else if (location.hash !== written) {
         // Another address of the same API: a link, or back and forward.
         const named = Boolean(next.from || next.to);
-        route = { ...next, from: next.from || route.from, to: next.to || route.to, op: next.op || route.op };
+        // A field is opened at with the sides its version takes by itself.
+        route = { ...next, from: next.from || (next.at ? "" : route.from), to: next.to || route.to, op: next.op || route.op };
         page.byUser ||= named;
       }
       if (!running) {
         running = true;
-        leave = [context.board.subscribe(sync), context.drag.register(dragKind), context.drag.onEnd(render)];
+        leave = [context.board.subscribe(sync), context.drag.register(dragKind), context.drag.onEnd(render),
+          onUsage(() => page?.whole.forEach(made => made.view?.reload()))];
       }
       context.board.ensure();
+      forget();
       if (same && page.ready) takeRecall();
       sync();
+      // Coming back to the view, what others may have done is read again.
+      if (same) page.whole.get("history")?.view?.select(route.list?.item);
     },
     stop() {
       running = false;

@@ -33,6 +33,14 @@ export function placeNodes(words) {
   return [...method ? [methodTag(method), " "] : [], pathNode(path), rest];
 }
 
+// described is a text of the contract, with what it sets in backticks as code.
+// Nothing else of Markdown is read.
+export function described(text, className = "") {
+  const box = node("p", "", className);
+  text.split(/`([^`\n]+)`/).forEach((part, i) => part && box.append(i % 2 ? node("code", part, "said") : part));
+  return box;
+}
+
 // A limit as small labels: one for each value of an enumeration, after its name.
 function limitTags(limit, type) {
   const { label, values, after } = limitParts(limit);
@@ -51,8 +59,9 @@ function limitTags(limit, type) {
 }
 
 // tree shows the rows of one section, the fields of an object folded away
-// below the first level unless one of them differs.
-function tree(rows, caption) {
+// below the first level unless one of them differs. The row of the key sought,
+// where there is one, is opened to and marked.
+function tree(rows, caption, sought) {
   let list = rows;
   // The schema itself has no name; where it says nothing of its own, its fields
   // stand at the top.
@@ -83,6 +92,7 @@ function tree(rows, caption) {
     const row = byKey.get(key);
     if (row && (row.depth === 0 && list.filter(item => !item.parent).length === 1 || changedBelow.has(key))) open.add(key);
   }
+  for (let at = byKey.get(sought)?.parent; at && byKey.has(at); at = byKey.get(at).parent) open.add(at);
   const elements = new Map();
   const toggles = new Map();
   function sync() {
@@ -98,6 +108,7 @@ function tree(rows, caption) {
   for (const row of list) {
     const line = node("tr");
     if (row.change) line.dataset.change = row.change;
+    if (row.key === sought) line.dataset.found = "";
     const name = node("th", "", "field-name depth-" + Math.min(row.depth, 7));
     name.scope = "row";
     const inner = node("span", "", "field-line");
@@ -123,7 +134,7 @@ function tree(rows, caption) {
     required.dataset.label = "必填";
     const about = node("td");
     about.dataset.label = "说明";
-    if (row.description) about.append(node("p", row.description));
+    if (row.description) about.append(described(row.description));
     if (row.limits.length) {
       const limits = node("p", "", "field-limits");
       limits.append(...row.limits.flatMap(limit => limitTags(limit, row.type)));
@@ -152,7 +163,7 @@ function tree(rows, caption) {
   return box;
 }
 
-function sectionView(section) {
+function sectionView(section, focus) {
   const box = node("section", "", "fields-section");
   if (section.change === "removed") box.dataset.change = "removed";
   const title = node("h4");
@@ -161,9 +172,11 @@ function sectionView(section) {
   if (section.required !== undefined) title.append(node("span", section.required ? "必填" : "选填", "mut"));
   if (section.change === "added" || section.change === "removed") title.append(mark(section.change));
   box.append(title);
-  if (section.description) box.append(node("p", section.description, "mut"));
+  if (section.description) box.append(described(section.description, "mut"));
   for (const note of section.notes || []) box.append(node("p", note, "field-was"));
-  if (section.rows.length) box.append(tree(section.rows, section.title + " " + (section.media || "") + " 的字段"));
+  if (section.rows.length) {
+    box.append(tree(section.rows, section.title + " " + (section.media || "") + " 的字段", focus?.section === section.id ? focus.key : undefined));
+  }
   else if (section.side !== "request" || section.id.startsWith("body:")) {
     box.append(node("p", section.media ? "契约没有描述这部分内容的结构。" : "没有内容。", "mut"));
   }
@@ -341,7 +354,7 @@ function about(contract) {
   const details = node("details", "", "technical about");
   details.append(node("summary", "契约说明"), node("h3", contract.title),
     node("p", "OpenAPI " + contract.openapi + "，契约版本 " + contract.version, "mut"));
-  if (contract.description) details.append(node("p", contract.description));
+  if (contract.description) details.append(described(contract.description));
   if (contract.servers?.length) {
     details.append(node("p", "契约声明的服务地址", "mut"));
     for (const server of contract.servers) {
@@ -354,8 +367,9 @@ function about(contract) {
 }
 
 // fieldsView shows one operation of the list. difference is what
-// diffOperation made of it; against names the other side.
-export function fieldsView({ entry, difference, contract, gateway, against }) {
+// diffOperation made of it; against names the other side; focus is the field
+// of fieldsIn to show.
+export function fieldsView({ entry, difference, contract, gateway, against, focus }) {
   const operation = entry.operation || entry.before;
   const box = node("div", "", "operation");
   const head = node("div", "", "operation-head");
@@ -370,7 +384,7 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
   } else if (entry.tag && against) {
     box.append(node("p", "对比 " + against + "：这个接口" + operationWords[entry.tag] + "。", "mut"));
   }
-  if (operation.description) box.append(node("p", operation.description));
+  if (operation.description) box.append(described(operation.description));
   for (const note of difference.notes) box.append(node("p", note, "field-was"));
 
   const fields = [];
@@ -389,7 +403,7 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
   }
 
   const request = difference.sections.filter(section => section.side === "request");
-  fields.push(...request.map(sectionView));
+  fields.push(...request.map(section => sectionView(section, focus)));
   if (!request.length && !credentials.length) fields.push(node("p", "这个接口不需要请求参数。", "mut"));
   box.append(exchange("请求", fields,
     requestCard(entry.operation?.samples || [], request.filter(section => section.id.startsWith("body:")))));
@@ -411,10 +425,12 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
     const card = responses.some(item => item.media) ? responseCard(responseChoices(responses, generated),
       code => chooser?.select(options.find(option => option.code === code))) : null;
     const draw = ({ code }) => {
-      content.replaceChildren(...responses.filter(item => item.code === code).map(item => sectionView({ ...item, title: "状态 " + code })));
+      content.replaceChildren(...responses.filter(item => item.code === code)
+        .map(item => sectionView({ ...item, title: "状态 " + code }, focus)));
       card?.follow(code);
     };
-    const first = options.find(option => /^2/.test(option.code)) || options[0];
+    const first = options.find(option => focus?.section.startsWith("response:" + option.code + ":")) ||
+      options.find(option => /^2/.test(option.code)) || options[0];
     // With one status there is nothing to choose between.
     if (options.length === 1) {
       draw(first);

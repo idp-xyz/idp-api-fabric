@@ -67,6 +67,7 @@ const icons = {
   stop: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "m5.7 5.7 12.6 12.6"],
   close: ["m6 6 12 12", "M18 6 6 18"],
   columns: ["M4 5h16v14H4z", "M10 5v14", "M15 5v14"],
+  link: ["M9.5 14.5 14.5 9.5", "M10.5 6.5 12 5a4.2 4.2 0 0 1 6 6l-1.5 1.5", "M13.5 17.5 12 19a4.2 4.2 0 0 1-6-6l1.5-1.5"],
   calendar: ["M5 5.5h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z", "M4 10h16", "M8 3.5v4", "M16 3.5v4"],
   up: ["M12 19V5", "m6 11 6-6 6 6"],
   down: ["M12 5v14", "m6 13 6 6 6-6"],
@@ -228,6 +229,15 @@ export function describeError(status, code, trace) {
     GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复、重试或重新下发。",
     GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
     ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个版本的操作。",
+    ASSET_IN_EFFECT: "还有地方在用它，全部撤下以后才能下线。",
+    ASSET_RETIRED: "这个 API 已下线，不再接受导入、检查、发布和接入。要用先恢复它。",
+    ASSET_HAS_REVISIONS: "这个 API 导入过契约，不能删除登记；可以下线。",
+    ASSET_REFERENCED: "接入关系、公告、网关路由目标、访问阻断或别的 API 的“替代 API”指着它，不能删除登记。",
+    ASSET_DELIVERY_PENDING: "网关还有路由正在下发，等下发结束再下线。",
+    ASSET_LIFECYCLE_TRANSITION: "生命周期已经变了，不能这样改。请重新读取。",
+    ASSET_RESPONSIBLE_NOT_MEMBER: "负责人须是这个工作区的成员。",
+    ASSET_REPLACEMENT_INVALID: "替代 API 须是同一产品里另一个没下线、你能看到的 API。",
+    ASSET_SUNSET_PAST: "计划下线日期不能早于今天。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
     CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1.2，引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
@@ -261,6 +271,17 @@ export function describeError(status, code, trace) {
     PUBLISHED_ARTIFACT_NOT_FOUND: "这里没有已发布的内容。",
     ACCESS_BLOCK_NOT_FOUND: "没有这条访问阻断，请刷新记录。",
     NO_ACTIVE_RELEASE: "这里现在没有生效的版本。",
+    CONSUMER_NOT_FOUND: "这个使用方不存在，或不在当前可见范围内。",
+    ACCESS_GRANT_NOT_FOUND: "这条接入不存在，或不在当前可见范围内。",
+    ANNOUNCEMENT_NOT_FOUND: "这条公告不存在，或不在当前可见范围内。",
+    ACCESS_GRANT_EXISTS: "这个使用方在这个环境已经有一条申请或接入，先处理完它。",
+    ACCESS_GRANT_STATE: "这条接入的状态已经变了，刷新后再看。",
+    ASSET_RETIRED: "这个 API 已下线，不接受新的接入。",
+    ANNOUNCEMENT_WITHDRAWN: "这条公告已经撤回。",
+    ACKNOWLEDGEMENT_NOT_EXPECTED: "这个使用方没有接入这个 API，不用确认。",
+    CONSUMER_SECRET_REJECTED: "填的内容像密钥。这里只填客户端号一类的编号，密钥不要写进来。",
+    REASON_REQUIRED: "请写明理由。",
+    OWNER_ISSUER_NOT_TRUSTED: "负责人的账号不是本系统认得的登录来源。",
     ROUTE_NOT_FOUND: "服务不支持这项操作。",
     METHOD_NOT_ALLOWED: "服务不支持这项操作。",
     REQUEST_INVALID: "提交的内容不符合要求，核对各项的格式后重试。",
@@ -330,6 +351,7 @@ export async function api(path, {
     error.code = body?.error_code;
     error.trace = body?.trace_id;
     error.checkRunID = body?.check_run_id;
+    error.activeDestinations = body?.active_destinations;
     throw error;
   }
   if (!body) throw new Error("Fabric API 返回了无法读取的结果。");

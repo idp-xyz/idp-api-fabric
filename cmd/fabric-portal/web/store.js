@@ -3,6 +3,7 @@
 // read again. One store serves every view.
 import { readsProduct } from "./access.js";
 import { pooled } from "./pool.js";
+import { retired } from "./asset-model.js";
 import { offered } from "./board-model.js";
 import { productPath, segment } from "./workbench.js";
 
@@ -13,7 +14,7 @@ async function readBoard(api, productID, signal) {
   const seen = new Set();
   let token = "";
   do {
-    const page = await api(productPath(productID) + "/release-board?page_size=100" + (token ? "&page_token=" + segment(token) : ""), { signal });
+    const page = await api(productPath(productID) + "/release-board?include_retired=true&page_size=100" + (token ? "&page_token=" + segment(token) : ""), { signal });
     items.push(...page.items);
     for (const item of page.destinations) destinations.set(item.kind + " " + item.target_id + " " + (item.api_asset_id || ""), item);
     token = page.next_page_token || "";
@@ -21,7 +22,9 @@ async function readBoard(api, productID, signal) {
     seen.add(token);
   } while (token);
   const all = [...destinations.values()];
-  return { items, destinations: offered(items, all), removed: all.filter(item => item.disabled).map(item => item.target_id) };
+  // Retired APIs are kept apart: only who asks for them lists them.
+  const live = items.filter(item => !retired(item.asset));
+  return { items: live, retired: items.filter(item => retired(item.asset)), destinations: offered(items, all), removed: all.filter(item => item.disabled).map(item => item.target_id) };
 }
 
 export function boardStore({ api, context }) {
@@ -35,7 +38,7 @@ export function boardStore({ api, context }) {
     const id = product.product_id;
     const before = products.get(id);
     const ticket = Symbol(id);
-    products.set(id, { items: [], destinations: [], ...before, product, loading: true, ticket });
+    products.set(id, { items: [], retired: [], destinations: [], ...before, product, loading: true, ticket });
     notify();
     let next;
     try {
@@ -45,7 +48,7 @@ export function boardStore({ api, context }) {
       const denied = error.status === 403 || error.status === 404;
       next = { status: denied ? "denied" : "error", error: error.message };
       // What could be read before stays, marked as old.
-      if (denied) Object.assign(next, { items: [], destinations: [] });
+      if (denied) Object.assign(next, { items: [], retired: [], destinations: [] });
     }
     if (products.get(id)?.ticket !== ticket) return;
     products.set(id, { ...products.get(id), ...next, loading: false, read: true });
@@ -78,8 +81,11 @@ export function boardStore({ api, context }) {
     // The products on the board, in the order the caller's list has them.
     state: () => context.products().map(item => products.get(item.product_id)).filter(Boolean),
     product: id => products.get(id),
+    // One API by its identifier, retired or not.
     asset(productID, assetID) {
-      return products.get(productID)?.items.find(item => item.asset.api_asset_id === assetID);
+      const found = products.get(productID);
+      const named = item => item.asset.api_asset_id === assetID;
+      return found?.items.find(named) || found?.retired.find(named);
     },
   };
 }

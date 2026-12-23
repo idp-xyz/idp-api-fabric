@@ -79,15 +79,41 @@ matrix_rows_raw=[
  # workspace, with no revision named. Refusals reuse DENY-03.
  ('product_owner_or_governance_reader','Review','review.read','internal','product.same & workspace.same & (role.product_owner OR workspace.reader_role) & review.history_read_only','control-plane','DENY_OR_404'),
 ]
+# Consumers, access and announcements in F05 section 6.26 (ADR-0014). They
+# have their own block of numbers, from AC-70; refusals reuse DENY-03.
+access_rows_raw=[
+ ('authenticated','ConsumerApplication','consumer.register','internal','actor.authenticated & input.carries_no_secret','control-plane','DENY'),
+ ('consumer_holder_or_product_maintainer','ConsumerApplication','consumer.read','internal','consumer.holder OR (role.decides_in_product & consumer.has_grant_in_product)','control-plane','DENY_OR_404'),
+ ('consumer_holder','ConsumerApplication','consumer.change','internal','consumer.holder & input.carries_no_secret & cas.match','control-plane','DENY_OR_404'),
+ ('consumer_holder','AccessGrant','access.request','internal','consumer.holder & product.has_current_role_or_membership & product.active & asset.accepts_grants & grant.none_open','control-plane','DENY_OR_404'),
+ ('workspace_maintainer_or_product_owner','AccessGrant','access.decide','internal','(role.product_owner OR workspace.maintainer) & product.same & cas.match; approve_and_record.require_product_active_and_asset_accepts_grants','control-plane','DENY_OR_404'),
+ ('consumer_holder','AccessGrant','access.withdraw','internal','consumer.holder & grant.requested & cas.match','control-plane','DENY_OR_404'),
+ ('consumer_holder_or_decider','AccessGrant','access.read','internal','consumer.holder OR role.product_owner OR workspace.maintainer; filter_before_paging','control-plane','DENY_OR_404'),
+ ('workspace_maintainer_publisher_or_product_owner','Announcement','announcement.publish','internal','(role.product_owner OR workspace.maintainer OR workspace.publisher) & product.same','control-plane','DENY_OR_404'),
+ ('workspace_maintainer_publisher_or_product_owner','Announcement','announcement.withdraw','internal','(role.product_owner OR workspace.maintainer OR workspace.publisher) & product.same & announcement.not_withdrawn','control-plane','DENY_OR_404'),
+ ('asset_reader','Announcement','announcement.read','internal','(workspace.member OR role.product_owner OR role.security) & product.same','control-plane','DENY_OR_404'),
+ ('consumer_holder','Announcement','announcement.acknowledge','internal','consumer.holder & consumer.uses_asset & announcement.not_withdrawn','control-plane','DENY_OR_404'),
+ ('workspace_maintainer_publisher_or_product_owner','Announcement','announcement.recipients.read','internal','role.product_owner OR workspace.maintainer OR workspace.publisher','control-plane','DENY_OR_404'),
+]
 # CR-0001 (decisions/CR-0001.md) retires the review and approval rules. They
 # keep their numbers, which audit records cite, and permit nothing any more.
 retired={'AC-03':'CR-0001','AC-35':'CR-0001','AC-50':'CR-0001','AC-51':'CR-0001'}
 # Rules a change request changed but kept.
 changed={'AC-04':'CR-0001','AC-29':'CR-0002','AC-52':'CR-0001','AC-53':'CR-0001','AC-54':'CR-0001'}
 m=[]
-for i,(principal,res,action,channel,conditions,pep,fail) in enumerate(matrix_rows_raw,1):
+for i,(principal,res,action,channel,conditions,pep,fail) in [*enumerate(matrix_rows_raw,1),*enumerate(access_rows_raw,70)]:
  rid=f'AC-{i:02d}'
  m.append(dict(rule_id=rid,principal_role=principal,resource=res,action=action,channel=channel,allow_if=conditions,pep=pep,default_fail=fail,status='RETIRED' if rid in retired else 'PROPOSED',runtime_verification='NOT_RUN',change_ref=retired.get(rid) or changed.get(rid,'')))
+# Rules of later changes take their number from the range each was given
+# (ADR-0014), so they are numbered here and not by their place in the list.
+# Maintaining an API asset; the maintainer's update is AC-12. F05 §6.28.
+for rid,principal,action,conditions in (
+ ('AC-65','product_owner','asset.update','role.product_owner & product.same & product.active & cas.match'),
+ ('AC-66','product_owner_or_workspace_maintainer','asset.lifecycle','product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match'),
+ ('AC-67','product_owner_or_workspace_maintainer','asset.delete','product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match & revision.none'),
+):
+ m.append(dict(rule_id=rid,principal_role=principal,resource='APIAsset',action=action,channel='internal',allow_if=conditions,pep='control-plane',default_fail='DENY_OR_404',status='PROPOSED',runtime_verification='NOT_RUN',change_ref=''))
+m.sort(key=lambda r:int(r['rule_id'][3:]))
 write_csv(POL/'F05_Access_Matrix.csv',list(m[0]),m)
 
 # Threat registry: STRIDE, boundaries, attack, control IDs, assigned scenarios

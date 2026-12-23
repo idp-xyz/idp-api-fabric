@@ -18,8 +18,18 @@ type VisibleAsset struct {
 // Visible is every asset of the product the caller reads, at once, for a use
 // case that says what happened to them. Who is refused is who ListAssets
 // refuses. A Workspace narrows it as it narrows the list, and an asset named
-// is read as GetAsset reads it.
+// is read as GetAsset reads it, retired or not; without one, retired assets
+// are left out.
 func (c *Catalog) Visible(ctx context.Context, request Request, workspace domain.WorkspaceID, id domain.AssetID) ([]VisibleAsset, error) {
+	return c.visible(ctx, request, workspace, id, false)
+}
+
+// VisibleWithRetired is Visible with the retired assets.
+func (c *Catalog) VisibleWithRetired(ctx context.Context, request Request, workspace domain.WorkspaceID, id domain.AssetID) ([]VisibleAsset, error) {
+	return c.visible(ctx, request, workspace, id, true)
+}
+
+func (c *Catalog) visible(ctx context.Context, request Request, workspace domain.WorkspaceID, id domain.AssetID, includeRetired bool) ([]VisibleAsset, error) {
 	if workspace != "" && !domain.ValidIdentifier(workspace) {
 		return nil, domain.ErrInvalid
 	}
@@ -42,6 +52,7 @@ func (c *Catalog) Visible(ctx context.Context, request Request, workspace domain
 		}
 	} else if assets, err = c.deps.Assets.List(ctx, request.ProductID, ports.Selection{
 		All: all, Workspaces: scope.Workspaces, Workspace: workspace, Limit: math.MaxInt32,
+		IncludeRetired: includeRetired,
 	}); err != nil {
 		return nil, err
 	}

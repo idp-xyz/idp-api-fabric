@@ -4,6 +4,7 @@
 // there is no room for the lines it is shown as that list. A draft or version
 // is dragged, picked up or chosen from a menu onto a destination by the same
 // rules as on the board.
+import { endedWords } from "./asset-model.js";
 import { readsProduct } from "./access.js";
 import { destinationName } from "./board-model.js";
 import { pagedList } from "./board-panels.js";
@@ -11,7 +12,7 @@ import { replaceRoute } from "./filters.js";
 import { mapGraph, mapLimit, refusal, related, takers } from "./map-model.js";
 import { pager } from "./pager.js";
 import { readQuery } from "./route-model.js";
-import { button, node } from "./workbench.js";
+import { badge, button, node } from "./workbench.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
 // What the map was left at, kept while other views are on show.
@@ -206,7 +207,7 @@ function create(context) {
     if (movable) control.dataset.drag = "";
     control.dataset.f = "map-" + version.node;
     control.setAttribute("aria-haspopup", "menu");
-    const names = version.places.map(place => destinationName(place.dest, destinations) + (place.bad ? "（有问题）" : ""));
+    const names = version.places.map(place => destinationName(place.dest, destinations) + (place.bad ? "（" + place.state.text + "）" : ""));
     control.setAttribute("aria-label", api.asset.display_name + " " + version.label + "，" +
       (names.length ? "在" + names.join("、") + "生效" : version.draft ? "还没有发布" : "现在没有去向在用") +
       "。回车看能做的事" + (movable ? "，空格拿起后可发到去向" : ""));
@@ -220,8 +221,9 @@ function create(context) {
       menu();
     };
     wrap.append(control);
-    const trouble = version.draft ? version.bad && "检查没通过" : version.bad && "有问题";
-    wrap.append(node("small", trouble || api.asset.display_name, trouble ? "bad" : "map-of"));
+    const trouble = version.draft ? version.bad && "检查没通过"
+      : [...new Set(version.places.filter(place => place.bad).map(place => place.state.text))].join("、");
+    if (trouble) wrap.append(node("small", trouble, "bad"));
     item.append(wrap);
     // Where the version is in effect, in words and, without lines, to press.
     if (names.length) {
@@ -247,6 +249,7 @@ function create(context) {
     const kind = api.asset.origin === "EXTERNAL_PROVIDER" ? "外部提供方" : "自有";
     const control = box("button", api.node, api.asset.display_name,
       troubles.length ? troubles.join("；") : api.bad ? "草稿检查没通过" : kind, api.bad);
+    if (endedWords(api.asset)) control.append(badge(api.asset.lifecycle, endedWords(api.asset)));
     control.onclick = () => openApi(productID, api, team);
     own.append(control);
     if (api.expandable) {
@@ -270,10 +273,20 @@ function create(context) {
     return item;
   }
 
+  // What is wrong at a destination, and at how many APIs.
+  function troubleWords(column) {
+    const kinds = new Map();
+    for (const { item, state } of column.there.filter(entry => entry.state.state === "failed")) {
+      if (!kinds.has(state.text)) kinds.set(state.text, new Set());
+      kinds.get(state.text).add(item.asset.api_asset_id);
+    }
+    return [...kinds].map(([text, apis]) => apis.size + " 个" + text).join("、");
+  }
+
   function destinationItem(productID, column) {
     const item = node("li");
     const sub = column.disabled ? "受众已停用，没人能打开"
-      : column.apis + " 个 API" + (column.bad ? "，" + column.bad + " 个有问题" : column.apis ? "，全部正常" : "");
+      : column.apis + " 个 API" + (column.bad ? "，" + troubleWords(column) : column.apis ? "，全部正常" : "");
     const control = box("button", column.node, column.name, sub, column.bad > 0);
     control.classList.add("map-dest");
     control.dataset.drop = "";

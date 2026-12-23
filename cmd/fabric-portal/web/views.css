@@ -28,7 +28,6 @@
 .map-versions { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .map-leaf { position: relative; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; padding-right: 4px; background: var(--pane); }
 .map-leaf small { min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.25; }
-.map-leaf small.map-of { color: var(--mut); }
 .map-leaf small.bad { font-weight: 600; }
 .map-leaf .chip { flex: none; }
 .map button.map-node { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
@@ -67,7 +66,6 @@
   .map { display: block; padding: 12px; }
   .map-lines, .map-heads, .map .map-dests, .map-said { display: none; }
   .map-body, .map-team, .map-api { display: block; }
-  .map-leaf small.map-of { display: none; }
   .map-teams, .map-apis { display: flex; flex-direction: column; gap: 14px; }
   .map-team > .map-node { position: static; margin-bottom: 10px; }
   .map .map-apis { padding-left: 10px; border-left: 2px solid var(--line); }
@@ -82,7 +80,7 @@
 .activity-view .dt-table tbody .dt-group th { height: 28px; }
 .activity-view .dt-table .act-at { width: 1%; }
 .activity-view .dt-table :is(.act-who, .act-where, .act-product) { width: 1%; white-space: nowrap; }
-.activity-view .dt-table .act-acts { width: 1%; text-align: right; white-space: nowrap; }
+.activity-view .dt-table .act-acts { width: 1%; white-space: nowrap; }
 .act-event-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .act-event-line p { display: -webkit-box; min-width: 0; margin: 0; overflow: hidden; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .act-event-line .row-link { display: inline; min-height: 24px; padding-block: 2px; font-size: inherit; line-height: inherit; vertical-align: baseline; }
@@ -96,6 +94,7 @@
 /* Who, where and whose on one line: each says what it is by its words. */
 .activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product) { display: block; flex: 0 1 auto; color: var(--mut); }
 .activity-view .dt.cards .dt-table tbody :is(.act-who, .act-where, .act-product)::before { content: none; }
+.activity-view .dt.cards .dt-table tbody :is(.act-where, .act-product) { order: 1; }
 .activity-view .dt.cards .dt-table tbody td.act-acts:empty, .activity-view .dt.cards .dt-table tbody td.act-acts:not(:has(button)) { display: none; }
 .activity-view .dt.cards .act-event-line { align-items: flex-start; }
 .activity-view .dt.cards .event-mark { padding-top: 1px; }
@@ -104,6 +103,22 @@
   .activity-view .act-api input { width: auto; }
   .act-buttons .ib { width: 44px; height: 44px; }
   .activity-view .act-who .row-link { min-height: 32px; }
+}
+
+/* Lists of records fill the width, and a row is still read across: every
+   column is as wide as what is in it, and what is left over comes after the
+   text of the last one. */
+:is(.audit, .access-blocks, .request-history) .dt:not(.cards) .dt-table :is(thead th, tbody td) { width: 1%; white-space: nowrap; }
+:is(.audit, .access-blocks, .request-history) .dt:not(.cards) .dt-table tr:not(.dt-empty) > :last-child { width: auto; white-space: normal; text-align: left; }
+:is(.access-blocks, .activity-view) .dt:not(.cards) .act-buttons { justify-content: flex-start; }
+.access-blocks .dt:not(.cards) .block-reason { min-width: 12rem; }
+@container view (min-width: 60rem) {
+  .activity-view .dt:not(.cards) .dt-table :is(thead th, tbody td) { width: 1%; white-space: nowrap; }
+  .activity-view .dt:not(.cards) .dt-table tr:not(.dt-empty) > :last-child { width: auto; white-space: normal; text-align: left; }
+  .activity-view .dt:not(.cards) .act-event .act-event-line p { width: max-content; max-width: 36rem; white-space: normal; }
+}
+@container dt (min-width: 80rem) {
+  .audit .id-text code { max-width: none; }
 }
 
 /* The settings that are forms: side by side where there is room for both. */
@@ -184,3 +199,6 @@ body.dragging .people-table.dt.cards .dt-table thead th.people-role[data-drop] {
 @container dt (max-width: 62rem) {
   .people-table .dt-table thead th.people-role { padding-inline: 2px; }
 }
+
+.audit-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.audit-links a { padding-block: 3px; }

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
-  placesOf, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
-  filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
+  placesOf, publishedEntries, documentationFaults, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
+  fieldPaths, fieldsIn, filterEntries, filterOperations, findOperation, markRuns, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
 const field = (depth, name, type, extra = {}) => ({ depth, name, type, ...extra });
@@ -260,4 +261,69 @@ test("a limit is taken apart into its name and its values", () => {
   assert.equal(valueFamily("默认值", "false", "boolean"), "word");
   assert.equal(valueFamily("最短", "3", "string"), "number");
   assert.equal(valueFamily("正则", "1", ""), "string");
+});
+
+test("a reader is shown what is in effect at a documentation destination, and why one hands out nothing", () => {
+  const destinations = [
+    { kind: "PORTAL", target_id: "s", environment: "sandbox", audience: "internal" },
+    { kind: "PORTAL", target_id: "p", environment: "production", audience: "internal" },
+    { kind: "PORTAL", target_id: "x", environment: "production", audience: "partner" },
+    { kind: "GATEWAY_ROUTE", target_id: "g", environment: "production", api_asset_id: "a" },
+  ];
+  const slot = (target_id, release, extra = {}) => ({ kind: target_id === "g" ? "GATEWAY_ROUTE" : "PORTAL", target_id,
+    active_release_id: release, visibility: "ACTIVE", generation: 1, blocked: false, ...extra });
+  const entries = [1, 2, 3].map(n => ({ key: "release:r" + n, releaseID: "r" + n, label: "1." + n }));
+  const item = placements => ({ asset: { api_asset_id: "a" }, placements });
+  // One version in two environments is one entry, read from production; what
+  // only a gateway or a partner portal serves is no documentation to read.
+  assert.deepEqual(publishedEntries(entries, item([slot("s", "r2"), slot("p", "r2"), slot("x", "r1"), slot("g", "r3")]), destinations)
+    .map(entry => [entry.label, entry.slot]), [["1.2", "p"]]);
+  const stopped = item([slot("s", "r1", { visibility: "WITHDRAWN" }), slot("p", "r2", { blocked: true })]);
+  assert.deepEqual(publishedEntries(entries, stopped, destinations), []);
+  assert.deepEqual(documentationFaults(entries, stopped, destinations),
+    ["沙箱文档：已撤下。", "生产文档：版本 1.2 的访问已阻断。"]);
+  const removed = destinations.map(dest => dest.target_id === "s" ? { ...dest, disabled: true } : dest);
+  assert.deepEqual(documentationFaults(entries, item([slot("s", "r1")]), removed), ["沙箱文档：受众已停用，没人能打开。"]);
+  assert.deepEqual(publishedEntries(entries, { asset: { api_asset_id: "a" } }, destinations), []);
+});
+
+test("a field stands where the search index says it does", async () => {
+  const cases = JSON.parse(await readFile(new URL("field_paths.json", import.meta.url), "utf8"));
+  for (const { name, fields, paths } of cases) assert.deepEqual(fieldPaths(fields), paths, name);
+});
+
+test("an operation is found by its fields too, and says which", () => {
+  const operation = {
+    method: "POST", path: "/v1/shipments", summary: "创建运单", operation_id: "createShipment",
+    parameters: [{ name: "X-Tenant", in: "header", type: "string", description: "租户" }],
+    request_body: { contents: [{ media_type: "application/json", fields: [
+      { depth: 0, type: "object" }, { depth: 1, name: "receiver", type: "object", description: "收件人" },
+      { depth: 2, name: "name", type: "string", description: "收件人姓名" },
+    ] }] },
+    responses: [{ code: "201", contents: [{ media_type: "application/json", fields: [
+      { depth: 0, type: "array of object" }, { depth: 1, name: "sku", type: "string", description: "货号 100%_" },
+    ] }] }],
+  };
+  const why = text => findOperation(operation, text)?.map(field => field.at + "/" + field.path) ?? null;
+  assert.deepEqual(why(""), []);
+  assert.deepEqual(why("post 运单"), []);
+  assert.deepEqual(why("createshipment"), []);
+  assert.deepEqual(why("receiver.NAME"), ["body/receiver.name"]);
+  assert.deepEqual(why("x-tenant"), ["header/X-Tenant"]);
+  assert.deepEqual(why("运单 货号 %_"), ["201/[].sku"]);
+  assert.deepEqual(why("姓名 sku"), ["201/[].sku", "body/receiver.name"]);
+  assert.equal(why("运单 不存在"), null);
+  assert.equal(why("rece_ver"), null);
+  assert.equal(fieldsIn(operation).find(field => field.path === "receiver.name").section, "body:application/json");
+});
+
+test("the words sought are marked where they stand", () => {
+  assert.deepEqual(markRuns("Receiver.name", ["receiver", "am"]), [[true, "Receiver"], [false, ".n"], [true, "am"], [false, "e"]]);
+  assert.deepEqual(markRuns("abc", []), [[false, "abc"]]);
+});
+
+test("the address keeps the field a search led to", () => {
+  const state = { productID: "p", assetID: "a", from: "", to: "release:1", op: "POST /v1/x", at: "body/receiver.name", tab: "" };
+  const hash = writeRoute(state);
+  assert.deepEqual(readRoute(hash.slice(1).split("/").map(decodeURIComponent).slice(1)), state);
 });

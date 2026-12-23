@@ -147,7 +147,7 @@ func showCheckOverview(run domain.Overview) CheckRunOverview {
 			Pass: summary.Pass, Warn: summary.Warn, Fail: summary.Fail, Unknown: summary.Unknown,
 			NotRun: summary.NotRun, FindingCount: summary.Findings,
 		},
-		StartedAt: run.StartedAt, CompletedAt: run.CompletedAt,
+		StartedAt: run.StartedAt, CompletedAt: run.CompletedAt, RequestedBy: Principal(run.RequestedBy),
 	}
 	if evidence := run.Compatibility; evidence != nil {
 		item.Compatibility = &CheckRunComparison{

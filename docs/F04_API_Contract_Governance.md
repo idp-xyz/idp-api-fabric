@@ -902,10 +902,86 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `GET /v1/products/{product_id}/access-blocks`（`listProductAccessBlocks`） | 可选 `status`（`BLOCK_ACTIVE`、`CLEARED`）、`target_id`、`api_asset_id`、`release_id`、`created_since`、`created_before`、`page_size`（1–100，默认 50）、`page_token` | 200：`items`（`AccessBlock`，新的在前）、可选 `next_page_token` |
 
 - **时间范围。** `…_since` 含、`…_before` 不含，截到微秒；起不早于止答 422 `REQUEST_UNPROCESSABLE`。与 `listAuditRecords` 相同。
-- **操作人。** 两个参数可单独或一起给，按原值比较。只列 `performed_by` 匹配的事实：`REVISION_IMPORTED`、`CHECK_COMPLETED`、`ROUTE_FAILED` 没有 `performed_by`，这时不出现。
+- **操作人。** 两个参数可单独或一起给，按原值比较。只列 `performed_by` 匹配的事实；`ROUTE_FAILED` 没有 `performed_by`，这时不出现（各类事实的 `performed_by` 见 §11.22）。
 - **翻页。** 筛选在分页之前；跟随 `page_token` 时保持筛选不变。不返回总数。
 - **阻断列表。** 含文档目标和网关路由目标上的阻断，同一时刻按 `access_block_id` 倒序。`api_asset_id`、`release_id` 只匹配阻断自己写明的值：整个目标或整个资产的阻断虽然盖住某个 Release，并不写它。不属于这个产品的 `target_id` 得到空列表。`listAccessBlocks` 不变，仍按代数翻页。
 - **升级。** 没有数据库迁移，更换 API 进程；门户代理放行新路径后页面才能调用。
+
+### 11.22 导入人、检查请求人和动态的操作人
+
+权限见 F05 §6.25。没有数据库迁移。
+
+| 接口 | 应答里说明“谁做的”的成员 |
+|---|---|
+| `GET …/revisions`、`GET …/revisions/{revision_id}`、导入修订的应答 | `ContractRevision.imported_by`（`Principal`，必有）：导入它的人 |
+| 资产概览的 `latest_check`（`listAssets`、`getAsset`、`getReleaseBoard`） | `CheckRunOverview.requested_by`（`Principal`，必有）：请求这次检查的人 |
+| `GET …/activity` | `performed_by`：`REVISION_IMPORTED` 是导入人，`CHECK_COMPLETED` 是检查请求人，`RELEASE_PREPARED` 是准备 Release 的人，`PUBLICATION_CHANGED` 是操作槽位的人；`ROUTE_FAILED` 没有这个成员 |
+
+- **操作人筛选。** `performed_by_issuer`、`performed_by_subject` 按上表匹配，导入和检查也能按人筛出。
+- **错误码和分页。** 与 §11.20、§11.21 相同。
+- **门户读已发布文档。** 门户另有两个只在门户上的路径，不属于管理 API：`GET /api/v1/products/{product_id}/publication-targets/{target_id}/assets/{api_asset_id}/reference` 读这个槽位正在提供的制品，返回解析后的接口文档、`artifact_digest` 和可试调的目标；`POST` 同一资产下的 `debug-requests` 按这份制品发送试调请求。上游是 `GET …/artifact`，它的拒绝原样返回（例如 404 `PUBLISHED_ARTIFACT_NOT_FOUND`），制品读不出接口文档时 502 `CONTRACT_REFERENCE_UNAVAILABLE`。
+
+### 11.23 使用方、接入申请、公告和更新记录（ADR-0014）
+
+请求和应答的字段以 `api/openapi.yaml` 为准，权限见 F05 §6.26。产品内路径以 `/v1/products/{product_id}/assets/{api_asset_id}` 开头。
+
+| 接口 | 作用 |
+|---|---|
+| `GET/POST /v1/consumers`、`GET/PUT /v1/consumers/{consumer_id}` | 登记、读取和修改使用方；带 `product_id` 的列表给维护者看本产品涉及的使用方 |
+| `GET/POST …/access-grants`、`GET …/access-grants/{grant_id}` | 申请接入、登记已经在用的、读取接入关系 |
+| `POST …/access-grants/{grant_id}/transitions` | `APPROVE`、`REJECT`、`WITHDRAW`、`END` |
+| `GET /v1/products/{product_id}/access-requests` | 等着处理的申请 |
+| `GET /v1/caller/access-grants`、`GET /v1/caller/announcements` | 我的接入、我还没确认的公告 |
+| `GET/POST …/announcements`、`POST …/{announcement_id}/withdrawal`、`GET/POST …/{announcement_id}/acknowledgements` | 发布、撤回、确认公告，查看谁确认了 |
+| `GET …/changelog` | 发布过文档的版本，以及和前一个版本相比的变更 |
+
+- **幂等与版本条件。** 登记使用方和发布公告要求 `Idempotency-Key`；修改使用方和处理接入关系要求 `If-Match`，两人同时处理同一条申请时后到者得到 412。重复确认公告返回第一次的记录。
+- **更新记录。** 只列激活过文档目标的 Release，按版本号从新到旧，每页 1–50（默认 20）。比较对象是版本号顺序上前一个发布过的版本，用契约检查的同一套兼容性比较，分为破坏性、新增和其他三类计数，最多给 50 条明细，超出时 `truncated`。新增指比较器认出的新路径、新操作、新通道，以及变为可选的参数和请求体。只能读已发布内容的调用方，遇到任一侧被阻断时得到 `WITHHELD`，不给比较结果。草稿不进入更新记录。
+
+### 11.24 按接口和字段搜索（ADR-0014 §3）
+
+权限见 F05 §6.27，索引见 F03 §5.21。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `GET /v1/products/{product_id}/contract-search`（`searchContracts`） | `q`（必填，1–120 个字符）、`limit`（1–50，默认 20） | 200：`items`、`indexing`；`Cache-Control: no-store` |
+
+- **匹配。** `q` 按空白分词，每个词都要在同一个接口里出现：方法、路径、`operationId`、摘要、标签、字段路径或字段说明。不分大小写，`%`、`_`、反斜杠是普通字符。
+- **排序。** 路径、`operationId` 或摘要完全匹配，前缀，包含（含标签），字段名，字段说明；相同时按资产名和路径。
+- **结果。** 一项是一个接口：资产、方法、路径、`operationId`、摘要；来自版本时给 `release`（`release_id`、`revision_id`、版本号、正在生效的文档目标及环境），来自草稿时给 `revision`（`revision_id`、序号）；`matched` 至多 3 条，写明匹配在接口自身还是哪个位置的哪个字段。同一资产的同一方法和路径只给一项，依次取生产、沙箱、最新修订。不返回总数。
+- **索引未建完。** `indexing` 为 `true` 时结果可能不全，稍后重试。
+- **错误。** 400 参数缺失或超长；401；403 `OBJECT_FORBIDDEN` 和 404 与 `listAssets` 相同；422 `REQUEST_UNPROCESSABLE`：`q` 只有空白或含控制字符。
+- **升级。** 先执行迁移 `contractregistry/008`，旧进程可以继续在新库上运行；旧进程导入的修订在第一次搜到时补建索引。
+
+### 11.25 API 资产的维护、弃用和下线（ADR-0014 第 4 节）
+
+本节记录现状，决定见 ADR-0014，权限见 F05 §6.28。管理 API 0.48.0 的一部分。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `PATCH /v1/products/{product_id}/assets/{api_asset_id}`（`updateAsset`） | `If-Match`；`display_name`、`domain_key` 必填，`responsible`、`contact` 可选。四项整体替换，省略即清空 | 200 `APIAsset`，`ETag` |
+| `POST …/assets/{api_asset_id}/lifecycle`（`changeAssetLifecycle`） | `If-Match`；`lifecycle` 必填；`reason`、`sunset_date`、`replacement_api_asset_id` 只随 `DEPRECATED`、`RETIRED`，其中 `reason` 必填；`gateway_routes_removed` 只随 `RETIRED`。`DEPRECATED` 到 `DEPRECATED` 是修改弃用说明 | 200 `APIAsset`，`ETag` |
+| `DELETE …/assets/{api_asset_id}`（`removeAsset`） | `If-Match` | 204 |
+
+`APIAsset` 增加 `version`、`created_by`、`responsible`、`contact`、`lifecycle_detail`；`AssetRegistration` 增加可选的 `responsible`、`contact`。`getAsset` 返回 `ETag`。`listAssets`、`getReleaseBoard`、`listProductActivity` 增加 `include_retired`，默认不含已下线的资产。
+
+| 拒绝 | 错误码 |
+|---|---|
+| 版本不符；缺 `If-Match` | 412 `PRECONDITION_FAILED`；428 `PRECONDITION_REQUIRED` |
+| 不允许的转移 | 409 `ASSET_LIFECYCLE_TRANSITION` |
+| 下线时还有目标在生效 | 409 `ASSET_IN_EFFECT`，`active_destinations` 列出目标、类型、环境和 Release |
+| 凭确认下线时还有送往网关、没有结束的路由 | 409 `ASSET_DELIVERY_PENDING` |
+| 对已下线资产申请、登记或同意接入 | 409 `ASSET_RETIRED`；拒绝、撤回、结束和公告仍可用 |
+| 对已下线资产导入、检查、准备 Release、发布、恢复、重新下发、登记网关目标 | 409 `ASSET_RETIRED`；撤下仍可用 |
+| 删除时已有修订；被接入关系、公告、网关目标、访问阻断或别的资产的替代 API 点名 | 409 `ASSET_HAS_REVISIONS`；409 `ASSET_REFERENCED` |
+| 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查，沿用原日期除外） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
+
+- **负责人。** 只在换人时要求是工作区成员；原来的负责人离开后仍可保留。
+- **网关路由目标。** 网关不能撤下路由，Fabric 里槽位一直记着生效。只剩网关去向时，下线请求要带 `gateway_routes_removed: true`，由操作人确认网关那边已经撤掉；`lifecycle_detail` 记下它，人和时间即 `changed_by`、`changed_at`。没有网关去向时忽略、不记录。Fabric 不核实网关的实际状态。
+- **恢复之后。** 确认随下一次生命周期改动清掉，网关路由不会自己回来。用 `REDELIVER` 重新下发全部路由；`RESUBMIT` 只送没有生效过的路由，全部读到过生效时答 409 `RELEASE_ALREADY_ACTIVE`。
+- **接入。** 下线不结束已同意的接入。
+- **重复提交。** 版本随每次改动增加，重发同一请求得到 412；内容没变的 `updateAsset` 不增加版本。
+- **升级。** 先迁移和授权（`003_asset_care.sql`），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

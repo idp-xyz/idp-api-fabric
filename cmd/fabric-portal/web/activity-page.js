@@ -4,7 +4,7 @@
 // server's.
 import { readsProduct } from "./access.js";
 import {
-  activityFeed, activityKinds, activityWords, canGoBack, fallbackPlace, filterCount, peopleOf, personKey,
+  activityFeed, activityKinds, activityParts, activityWords, canGoBack, fallbackPlace, filterCount, peopleOf, personKey,
   readFilters, requestParams, writeFilters,
 } from "./activity-model.js";
 import { blockedBy, destinationName, placementOf, publishable, servedRelease } from "./board-model.js";
@@ -166,22 +166,42 @@ export function activityPage(context, element) {
     return box;
   }
 
-  function eventCell(item) {
-    const words = activityWords(item);
-    const box = node("div", "", "act-event-line");
-    const mark = node("span", "", "event-mark" + (words.bad ? " bad" : ""));
-    mark.append(icon(words.icon));
+  function nameButton(item) {
     const name = button(item.asset_name, "row-link");
     name.title = "看 " + item.asset_name + " 的契约";
     name.dataset.f = "activity-name-" + item.activity_id;
     name.onclick = () => context.navigate("contract/" + item.product.product_id + "/" + item.api_asset_id);
-    const text = node("p");
-    const sentence = node("span", words.text);
-    text.title = item.asset_name + " " + words.text;
-    text.append(name, " ", sentence);
-    box.append(mark, text);
+    return name;
+  }
+
+  function marked(words, content) {
+    const box = node("div", "", "act-event-line");
+    const mark = node("span", "", "event-mark" + (words.bad ? " bad" : ""));
+    mark.append(icon(words.icon));
+    box.append(mark, content);
     return box;
   }
+
+  function eventCell(item) {
+    const words = activityWords(item);
+    const text = node("p");
+    text.title = item.asset_name + " " + words.text;
+    text.append(nameButton(item), " ", node("span", words.text));
+    return marked(words, text);
+  }
+
+  // The counts of a check are on the board, for the latest check of an API.
+  function partsOf(item) {
+    const latest = boardItem(item)?.entry.asset.overview?.latest_check;
+    return activityParts(item, latest && latest.check_run_id === item.check_run_id ? latest.summary : null);
+  }
+
+  // Wide, the sentence is taken apart into columns.
+  let wide = false;
+  let oneProduct = false;
+  const showColumns = () => table.setState({
+    hidden: [...wide ? ["event"] : ["name", "did", "ref", "note"], ...oneProduct ? ["product"] : []],
+  });
 
   const table = dataTable({
     id: "activity", caption: "动态", mode: "server", noun: "条", page: { size, sizes }, rowId: item => item.activity_id,
@@ -204,9 +224,13 @@ export function activityPage(context, element) {
       { id: "at", header: "时间", className: "dt-nowrap act-at", card: "head", cell: item =>
         timeText(item.occurred_at, clockText(item.occurred_at)) },
       { id: "event", header: "事件", card: "lead", className: "act-event", cell: eventCell },
+      { id: "name", header: "API", cell: nameButton },
+      { id: "did", header: "做了什么", cell: item => marked(activityWords(item), node("span", partsOf(item).did)) },
+      { id: "ref", header: "版本或草稿", cell: item => partsOf(item).ref || nothing() },
+      { id: "where", header: "去向", className: "act-where", cell: item => whereWords(item, boardItem(item)) || nothing() },
       { id: "who", header: "操作人", className: "act-who", cell: item => {
         const who = item.performed_by;
-        if (!who) return nothing("导入、检查和路由出错没有记录操作人");
+        if (!who) return nothing("路由出错没有操作人");
         const control = button(personName(who, undefined, everyone()), "row-link");
         control.title = "只看此人的记录（" + fullName(who) + "）";
         control.dataset.f = "activity-who-" + item.activity_id;
@@ -216,11 +240,18 @@ export function activityPage(context, element) {
         };
         return control;
       } },
-      { id: "where", header: "去向", className: "act-where", cell: item => whereWords(item, boardItem(item)) || nothing() },
       { id: "product", header: "产品", className: "act-product", cell: item => item.product.display_name },
       { id: "acts", header: "操作", className: "act-acts", card: "head", cell: actions },
+      { id: "note", header: "说明", className: "act-note", cell: item => partsOf(item).note },
     ],
   });
+
+  new ResizeObserver(([entry]) => {
+    const next = entry.contentRect.width >= 100 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if (next === wide) return;
+    wide = next;
+    showColumns();
+  }).observe(table.element);
 
   const bar = filterBar({
     label: "筛选动态",
@@ -228,7 +259,7 @@ export function activityPage(context, element) {
     tools: [refresh],
     clear,
   });
-  const note = node("p", "按操作人筛选时，导入、检查和路由出错没有记录操作人，不会出现。", "hint");
+  const note = node("p", "路由出错没有操作人，按操作人筛选时不会出现。", "hint");
   element.replaceChildren(top, bar.element, apiBox.options, notices, note, table.element);
 
   // --- what the controls show -------------------------------------------------
@@ -272,7 +303,8 @@ export function activityPage(context, element) {
     fillSelect(productSelect, [["", "全部产品"], ...products.map(item => [item.product_id, item.display_name])], product);
     productSelect.hidden = products.length < 2;
     // One product says nothing on every row.
-    table.setState({ hidden: product || products.length < 2 ? ["product"] : [] });
+    oneProduct = Boolean(product) || products.length < 2;
+    showColumns();
     range.set(filters.range);
     kind.value = filters.kind;
     fillApis();
@@ -323,7 +355,7 @@ export function activityPage(context, element) {
     if (denied.length) said.push(node("p", denied.join("、") + "：当前身份看不到这里的动态。", "notice"));
     const audited = context.products().filter(item => context.roles(item.product_id).auditor);
     if (audited.length) {
-      const line = node("p", "", "notice");
+      const line = node("p", "", "notice audit-links");
       line.append(node("span", "你是审计员，完整的操作记录在设置里："), ...audited.map(item => {
         const link = node("a", item.display_name + " 的审计记录");
         link.href = "#settings/audit/" + segment(item.product_id);

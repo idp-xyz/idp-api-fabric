@@ -13,6 +13,7 @@ type RevisionSummary struct {
 	AssetID   string
 	Sequence  int64
 	CreatedAt time.Time
+	CreatedBy domain.Principal
 }
 
 // ReleaseSummary is what a list of many assets says of a release.
@@ -45,9 +46,10 @@ type Facts interface {
 	// Prepared and Imported are the releases and revisions of the assets
 	// behind the position, newest first, by instant and then identifier:
 	// those of since or after and earlier than until, either of them nil for
-	// no bound. An empty member of by keeps the releases of any preparer.
+	// no bound. An empty member of by keeps those of anyone who prepared or
+	// imported them.
 	Prepared(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time, by domain.Principal,
 		before *Position, limit int) ([]ReleaseSummary, error)
-	Imported(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time,
+	Imported(ctx context.Context, product string, assets []domain.AssetRef, since, until *time.Time, by domain.Principal,
 		before *Position, limit int) ([]RevisionSummary, error)
 }

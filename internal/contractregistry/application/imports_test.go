@@ -109,6 +109,7 @@ func newRegistry(t *testing.T, double *registryDouble) *application.Registry {
 	registry, err := application.New(application.Dependencies{
 		Transactions: double, Scopes: double, Capture: double.capture, Revisions: double,
 		Audit: double.audit, Events: double, Clock: double, Identifiers: double,
+		Indexed: func(context.Context, domain.Revision, []domain.SourceFile) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

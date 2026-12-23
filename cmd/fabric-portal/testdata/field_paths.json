@@ -1,0 +1,35 @@
+[
+  {
+    "name": "object with a nested object and an array of objects",
+    "fields": [
+      {"depth": 0, "type": "object"},
+      {"depth": 1, "name": "receiver", "type": "object"},
+      {"depth": 2, "name": "city", "type": "string"},
+      {"depth": 1, "name": "items", "type": "array of object"},
+      {"depth": 2, "name": "sku", "type": "string"},
+      {"depth": 1, "name": "note", "type": "string"}
+    ],
+    "paths": ["", "receiver", "receiver.city", "items", "items[].sku", "note"]
+  },
+  {
+    "name": "an array at the root and arrays of arrays",
+    "fields": [
+      {"depth": 0, "type": "array of object"},
+      {"depth": 1, "name": "grid", "type": "array of array"},
+      {"depth": 1, "name": "tags", "type": "array of string | null"}
+    ],
+    "paths": ["", "[].grid", "[].tags"]
+  },
+  {
+    "name": "the choices of a schema name no field",
+    "fields": [
+      {"depth": 0, "type": "object"},
+      {"depth": 1, "name": "payment", "type": "one of"},
+      {"depth": 2, "name": "one of #1", "type": "object"},
+      {"depth": 3, "name": "card", "type": "string"},
+      {"depth": 2, "name": "one of #2", "type": "array of object"},
+      {"depth": 3, "name": "cash", "type": "string"}
+    ],
+    "paths": ["", "payment", "payment", "payment.card", "payment", "payment[].cash"]
+  }
+]

@@ -159,6 +159,7 @@ export function importer(context, find, { onChange }) {
       const place = options[Number(select.value)];
       holder.replaceChildren(assetForm({
         product: place.product.product_id, workspace: place.workspaceID, signal: handle.signal, suggested,
+        self: context.identity.principal, owner: context.roles(place.product.product_id, place.workspaceID).owner,
         onRegistered: async asset => {
           const productID = place.product.product_id;
           await context.board.refresh(productID);

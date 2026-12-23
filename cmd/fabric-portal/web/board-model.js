@@ -90,7 +90,15 @@ export function targetName(target) {
 // access block of the whole asset there, and a removed audience.
 export function placementOf(item, dest) {
   if (!item.placements) return null;
-  const placement = slotOf(item, dest) ||
+  // Fabric still has the release of a gateway whose routes were confirmed gone
+  // when the API was retired; nothing is served there.
+  const found = slotOf(item, dest);
+  if (dest.kind === "GATEWAY_ROUTE" && found?.active_release_id && item.asset.lifecycle === "RETIRED" &&
+    item.asset.lifecycle_detail?.gateway_routes_removed) {
+    const { active_release_id: _, ...rest } = found;
+    return { ...rest, visibility: "WITHDRAWN", blocked: false, confirmed: true };
+  }
+  const placement = found ||
     { kind: dest.kind, target_id: dest.target_id, generation: 0, visibility: "EMPTY", blocked: false };
   const whole = item.blocks?.some(block => block.target_id === dest.target_id && !block.release_id);
   return whole || dest.disabled ? { ...placement, blocked: placement.blocked || Boolean(whole), disabled: Boolean(dest.disabled) } : placement;
@@ -165,6 +173,7 @@ export function slotState(placement) {
   if (placement.blocked && !holds(placement)) {
     return { state: "failed", text: blockWords(placement.kind).empty, bars: [], blocked: true };
   }
+  if (placement.confirmed) return { state: "withdrawn", text: "已确认撤掉", bars: [] };
   if (placement.visibility === "WITHDRAWN") {
     return { state: "withdrawn", text: placement.blocked ? "已撤下，并且" + blockWords(placement.kind).state : "已撤下", bars: [], blocked: placement.blocked };
   }
@@ -224,8 +233,8 @@ export function draftCheckWords(check) {
   if (check.status === "PASS") return "检查通过";
   if (check.status === "WARN") return "检查有警告";
   if (!check.summary) return "检查没有全部得出结论";
-  const reading = checkReading(check).label;
-  return (reading.startsWith("无") ? "检查" : "检查有 ") + reading;
+  const { state, label } = checkReading(check);
+  return state === "UNKNOWN" ? "检查有 " + label : label;
 }
 
 // Where a release stands among those of its asset: higher is newer.
@@ -272,6 +281,8 @@ export const filters = [
   { id: "todo", label: "要处理", test: needsAttention },
   { id: "draft", label: "有新草稿", test: item => Boolean(draftOf(item)) },
   { id: "behind", label: "生产落后于沙箱", test: behind },
+  // Lists the retired APIs, which no other filter does.
+  { id: "retired", label: "已下线", test: () => true, retired: true },
 ];
 
 export function matches(item, text) {
@@ -286,7 +297,7 @@ export function matches(item, text) {
 export function changedAt(item) {
   const overview = item.asset.overview;
   const times = [
-    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at,
+    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at, item.asset.lifecycle_detail?.changed_at,
     ...(item.releases || []).map(release => release.prepared_at),
     ...(item.placements || []).map(placement => placement.changed_at),
   ].map(value => Date.parse(value)).filter(value => !Number.isNaN(value));

@@ -25,7 +25,8 @@ function revisionFacts(revision, id = code) {
     ["草稿", "草稿 " + revision.revision_sequence], ["状态", badge(revision.status)],
     ["来源", origin ? "Git " + origin.repository + " @ " + origin.commit + (origin.ref ? " (" + origin.ref + ")" : "")
       : sources[revision.source_kind] || revision.source_kind],
-    ["规范版本", specification(revision)], ["导入时间", timestamp(revision.created_at)], ["草稿 ID", id(revision.revision_id)],
+    ["规范版本", specification(revision)], ["导入人", person(revision.imported_by)], ["导入时间", timestamp(revision.created_at)],
+    ["草稿 ID", id(revision.revision_id)],
     ["入口文件", code(revision.entrypoint)], ["源文件摘要", id(revision.source_digest)], ["引用闭包摘要", id(revision.ref_closure_digest)],
   ], "facts compact");
 }
@@ -106,7 +107,7 @@ export function openChecks(page, revisionID, title) {
       const line = node("li");
       const text = node("div");
       const completed = node("p", "", "mut");
-      completed.append(timeText(item.completed_at));
+      completed.append(person(item.requested_by, checks.map(one => one.requested_by)), " 运行，", timeText(item.completed_at));
       text.append(checkBadge(item), completed, node("p",
         (item.compatibility ? "对比草稿 " + (sequenceOf(item.compatibility.baseline.revision_id) ?? "?") : "未对比") +
         "，策略 " + short(item.policy_digest), "mut"));

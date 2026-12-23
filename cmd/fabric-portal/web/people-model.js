@@ -8,7 +8,7 @@ export const workspaceRoles = [
   { id: "workspace_maintainer", name: "工作区维护者", about: "登记和维护这里的 API" },
   { id: "internal_author", name: "契约作者", about: "导入契约，运行检查" },
   { id: "internal_publisher", name: "发布人", about: "生成版本，发到各个去向" },
-  { id: "internal_reader", name: "内部读者", about: "只能看目录、版本和接口文档" },
+  { id: "internal_reader", name: "内部读者", about: "看目录和版本，读和试调已发布的文档" },
 ];
 // Nobody is made a reviewer any more; who still is one is shown.
 export const reviewerRole = { id: "internal_reviewer", name: "历史评审人", about: "以前评审用，现在只能看，不再授予" };

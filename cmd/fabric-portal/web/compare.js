@@ -4,9 +4,9 @@ const changeTexts = {
   OPERATION_DIRECTION_CHANGED: "消息的收发方向变了",
   PATH_ADDED: "新增路径", PATH_REMOVED: "删掉路径", PATH_MAY_OVERLAP: "新增的路径可能和原有路径重叠",
   PATH_REFERENCE_CHANGED: "路径的引用有变化", PATH_SETTINGS_CHANGED: "路径的公共设置有变化", PATHS_EXTENSION_CHANGED: "路径列表的扩展字段有变化",
-  PARAMETER_REQUIRED: "参数变成了必填", OPTIONAL_PARAMETER: "新增可选参数", PARAMETER_CHANGED: "参数有变化",
+  PARAMETER_REQUIRED: "参数变成了必填", OPTIONAL_PARAMETER: "参数放宽（新增了可选参数，或必填改成可选）", PARAMETER_CHANGED: "参数有变化",
   PARAMETER_REFERENCE_OR_DUPLICATE: "参数用了引用或有重复，无法比较",
-  REQUEST_BODY_REQUIRED: "请求体变成了必填", OPTIONAL_REQUEST_BODY: "新增可选的请求体", REQUEST_BODY_CHANGED: "请求体有变化",
+  REQUEST_BODY_REQUIRED: "请求体变成了必填", OPTIONAL_REQUEST_BODY: "请求体放宽（新增了可选的请求体，或必填改成可选）", REQUEST_BODY_CHANGED: "请求体有变化",
   REQUEST_CONTENT_CHANGED: "请求的内容格式有变化", REQUEST_SCHEMA_TIGHTENED: "请求字段的要求变严了",
   RESPONSE_CHANGED: "返回内容有变化", RESPONSE_ENUM_EXPANDED: "返回值多了新的枚举值", ERROR_RESPONSE_CHANGED: "错误返回有变化",
   SECURITY_CHANGED: "认证方式有变化", PROVIDER_AUTH_CHANGED: "调用提供方的认证方式有变化", COMPONENTS_CHANGED: "共用的结构定义有变化",
@@ -21,9 +21,9 @@ const unescaped = part => part.replaceAll("~1", "/").replaceAll("~0", "~");
 // changeWords says one change in words: what kind it is, what changed and on
 // which interface.
 export function changeWords(change) {
-  const added = /ADDED|OPTIONAL/.test(change.code);
+  const compatible = /OPTIONAL/.test(change.code) ? ["放宽", "add"] : /ADDED/.test(change.code) ? ["新增", "add"] : ["修改", "edit"];
   const [tag, tone] = change.classification === "BREAKING" ? ["不兼容", "break"] :
-    change.classification === "COMPATIBLE" ? (added ? ["新增", "add"] : ["修改", "edit"]) : ["需确认", "edit"];
+    change.classification === "COMPATIBLE" ? compatible : ["需确认", "edit"];
   const [, section, name, method, ...rest] = (change.pointer || "").split("/");
   let where = "";
   if ((section === "paths" || section === "channels" || section === "operations") && name) {

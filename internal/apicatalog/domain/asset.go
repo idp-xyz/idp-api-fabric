@@ -4,10 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 type AssetID string
@@ -77,6 +74,11 @@ type Asset struct {
 	Version    int64
 	CreatedAt  time.Time
 	CreatedBy  Principal
+	// Responsible is zero when nobody is named.
+	Responsible Principal
+	Contact     string
+	// Note is zero until the lifecycle has changed.
+	Note LifecycleNote
 }
 
 func Register(id AssetID, product ProductID, workspace WorkspaceID, assetKey, name, domainKey string, kind Kind,
@@ -86,8 +88,7 @@ func Register(id AssetID, product ProductID, workspace WorkspaceID, assetKey, na
 		return Asset{}, fmt.Errorf("%w: asset, product and workspace require stable identifiers", ErrInvalid)
 	case !ValidKey(assetKey) || !ValidKey(domainKey):
 		return Asset{}, fmt.Errorf("%w: asset and domain keys are lower-case keys", ErrInvalid)
-	case !utf8.ValidString(name) || name == "" || utf8.RuneCountInString(name) > 120 ||
-		strings.TrimSpace(name) != name || strings.ContainsFunc(name, unicode.IsControl):
+	case !validName(name):
 		return Asset{}, fmt.Errorf("%w: the display name must be 1 to 120 characters without surrounding whitespace or control characters", ErrInvalid)
 	case !kind.Valid():
 		return Asset{}, fmt.Errorf("%w: the API kind must be HTTP or EVENT", ErrInvalid)

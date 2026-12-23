@@ -1,9 +1,11 @@
 // What the map, the activity and the permission views decide without a page.
 // Run by TestPortalViewLogic, or: node --test cmd/fabric-portal/testdata/views_test.mjs
+import { linksFor } from "../web/console-link.js";
+import { whoDoes } from "../web/role-hint.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  activityFeed, activityWords, canGoBack, filterCount, peopleOf, readFilters, requestParams, writeFilters,
+  activityFeed, activityParts, activityWords, canGoBack, filterCount, peopleOf, readFilters, requestParams, writeFilters,
 } from "../web/activity-model.js";
 import * as blocks from "../web/access-block-model.js";
 import { pickerLabels } from "../web/filters.js";
@@ -152,6 +154,17 @@ test("the server is asked for a half-open range and the performer", () => {
   assert.equal(params.get("occurred_before"), new Date(2026, 11, 2).toISOString());
   assert.deepEqual([params.get("performed_by_subject"), params.get("performed_by_issuer")], ["bo", "i"]);
   assert.equal(requestParams(readFilters({ range: "all" }), "").toString(), "");
+});
+
+test("a wide table gives each piece of an entry its own column", () => {
+  const change = { kind: "PUBLICATION_CHANGED", action: "ACTIVATE", version: "1.4.0", previous_version: "1.3.0", reason: "新接口" };
+  assert.deepEqual(activityParts(change), { did: "发布", ref: "1.4.0", note: "替换 1.3.0，原因：新接口" });
+  assert.deepEqual(activityParts({ kind: "PUBLICATION_CHANGED", action: "WITHDRAW", previous_version: "1.3.0" }),
+    { did: "撤下", ref: "1.3.0", note: "" });
+  assert.deepEqual(activityParts({ kind: "REVISION_IMPORTED", revision_sequence: 3 }), { did: "导入", ref: "草稿 3", note: "" });
+  const check = { kind: "CHECK_COMPLETED", revision_sequence: 3, check_status: "UNKNOWN" };
+  assert.equal(activityParts(check).note, "有规则没有执行");
+  assert.equal(activityParts(check, { unknown: 2 }).note, "2 条没有结论");
 });
 
 test("entries read plain sentences", () => {
@@ -376,4 +389,30 @@ test("「我」 and a short identifier find one of the known", () => {
   assert.equal(matches(long, "service-acco…", self), true);
   assert.equal(matches(self, "我", self), true);
   assert.equal(matches(one, "我", self), false);
+});
+
+test("who does what the caller may not is named where the members are read, and only that", () => {
+  const who = subject => ({ issuer: "i", subject });
+  const members = [{ member: who("pat"), role: "internal_publisher" }, { member: who("lin"), role: "internal_author" },
+    { member: who("bo"), role: "internal_author" }];
+  assert.deepEqual(whoDoes({ publisher: true, author: true }, members), []);
+  assert.deepEqual(whoDoes({ publisher: false, author: true }, members), ["发布要由发布人来做", "：", who("pat"), "。"]);
+  assert.deepEqual(whoDoes({}, members).filter(piece => typeof piece === "string").join(""),
+    "发布要由发布人来做：；导入和运行检查要由契约作者来做：、。");
+  assert.deepEqual(whoDoes({}, []), ["发布要由发布人来做", "（这个工作区还没有发布人）", "；导入和运行检查要由契约作者来做", "（这个工作区还没有契约作者）", "。"]);
+  assert.deepEqual(whoDoes({ publisher: true }, null, { draft: true }),
+    ["导入、运行检查和发布草稿要由契约作者来做。请找这个 API 所属工作区的负责人。"]);
+});
+
+test("the console is linked for the API itself, else for the pools of its gateway destinations", () => {
+  const destinations = [
+    { kind: "GATEWAY_ROUTE", api_asset_id: "a", gateway_pool: "sand", environment: "sandbox" },
+    { kind: "GATEWAY_ROUTE", api_asset_id: "a", gateway_pool: "prod", environment: "production" },
+    { kind: "GATEWAY_ROUTE", api_asset_id: "b", gateway_pool: "other", environment: "sandbox" },
+  ];
+  const links = [{ gateway_pool: "sand", url: "https://s" }, { gateway_pool: "prod", url: "https://p" },
+    { gateway_pool: "other", url: "https://o" }, { api_asset_id: "c", url: "https://c" }];
+  assert.deepEqual(linksFor(links, "a", destinations).map(link => link.url), ["https://s", "https://p"]);
+  assert.deepEqual(linksFor(links, "c", destinations), [{ url: "https://c", environment: "" }]);
+  assert.deepEqual(linksFor(links, "d", destinations), []);
 });

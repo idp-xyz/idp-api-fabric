@@ -42,7 +42,11 @@ func ApplicationPrivileges() []TablePrivileges {
 		// remove what it recorded (FR-062). No UPDATE, no DELETE: those are
 		// the privileges that would make it a record that can be rewritten.
 		{"platformoperations", "audit_record", []string{"SELECT", "INSERT"}},
-		{"apicatalog", "api_asset", []string{"SELECT", "INSERT"}},
+		// An asset is registered, read, changed and, when it was registered by
+		// mistake, removed. A trigger of the table refuses a change of what it
+		// was registered as. UPDATE is also what locks an asset while work on
+		// it commits.
+		{"apicatalog", "api_asset", []string{"SELECT", "INSERT", "UPDATE", "DELETE"}},
 		// A product is registered and read, and its brand is changed.
 		// Changing the brand is an UPDATE, and a trigger of the table
 		// refuses the role every other one. The privilege is also what locks
@@ -101,6 +105,22 @@ func ApplicationPrivileges() []TablePrivileges {
 		{"publication", "gateway_state", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_submission", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_readback", []string{"SELECT", "INSERT"}},
+		// Developer Access (ADR-0014 §5). A consumer application is registered,
+		// read and changed. The privilege to change is also what locks one
+		// while access is asked for it. No statement removes one.
+		{"developeraccess", "consumer_application", []string{"SELECT", "INSERT", "UPDATE"}},
+		// An access grant is asked for, read, decided and ended, and an
+		// announcement is published, read and withdrawn; a trigger of each
+		// table refuses every other change. No statement removes either.
+		{"developeraccess", "access_grant", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"developeraccess", "announcement", []string{"SELECT", "INSERT", "UPDATE"}},
+		// An acknowledgement is recorded and read back.
+		{"developeraccess", "acknowledgement", []string{"SELECT", "INSERT"}},
+		// The search index of a revision is written once, with the revision or
+		// by the first search that reads it, and read by searches. Dropping it
+		// for a rebuild is an operator's act, not this process's.
+		{"contractregistry", "search_revision", []string{"SELECT", "INSERT"}},
+		{"contractregistry", "search_operation", []string{"SELECT", "INSERT"}},
 	}
 }
 

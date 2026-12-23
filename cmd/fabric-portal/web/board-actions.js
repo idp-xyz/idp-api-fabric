@@ -1,6 +1,7 @@
 // What can be done from the board, by drag, keyboard, menu, button or
 // palette: every way ends in the same few panels. It also says, by toast,
 // what became of a publication whose panel is closed.
+import { permittedOn, retired } from "./asset-model.js";
 import {
   behind, blockedBy, blockWords, canTake, itemDestinations, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
 } from "./board-model.js";
@@ -17,7 +18,7 @@ export function boardActions(context) {
     const ps = context.board.product(productID);
     const item = context.board.asset(productID, assetID);
     if (!item) return null;
-    return { ps, item, destinations: ps.destinations, permissions: context.roles(productID, item.asset.workspace_id) };
+    return { ps, item, destinations: ps.destinations, permissions: permittedOn(context.roles(productID, item.asset.workspace_id), item.asset) };
   }
 
   const plans = planPanels(context, find);
@@ -141,6 +142,7 @@ export function boardActions(context) {
     }
     if (permissions.author) items.push({ label: "导入契约", icon: "import", run: () => importing.importTo(productID, assetID) });
     items.push(contractItem(productID, assetID),
+      { label: retired(item.asset) ? "API 信息和恢复" : "API 信息", icon: "asset", run: () => context.assetInfo(productID, assetID) },
       { label: "看它的动态", icon: "activity", run: () => context.navigate("activity/" + productID + "/" + assetID) });
     context.menu(items, { ...at, title: item.asset.display_name });
   }

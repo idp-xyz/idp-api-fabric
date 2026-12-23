@@ -2,7 +2,7 @@
 // and the list to choose an API or a side of the comparison from. Loaded when
 // the view is first shown.
 import {
-  entryKinds, filterEntries, filterOperations, operationWords, pageOf, pathsOf,
+  atWords, entryKinds, filterEntries, filterOperations, findOperation, markRuns, operationWords, pageOf, pathsOf, searchWords,
 } from "./contract-model.js";
 import { readRange, resolveRange, writeRange } from "./date-model.js";
 import { dateRange } from "./date-range.js";
@@ -118,7 +118,11 @@ export function picker(anchor, { title, placeholder, groups, choose }) {
   return pop.element;
 }
 
-// opsPane lists the operations of the two sides. choose(key) shows one;
+// marked is a text with the words sought marked in it.
+const marked = (text, words) => markRuns(text, words).map(([mark, part]) => mark ? node("mark", part) : part);
+
+// opsPane lists the operations of the two sides. choose(key, at) shows one, at
+// the field that made it match where one did;
 // change(filters) keeps what the list is narrowed to. On a narrow screen the
 // list opens under a button that names the operation on show.
 export function opsPane({ choose, change }) {
@@ -137,7 +141,7 @@ export function opsPane({ choose, change }) {
   body.id = id;
   const seek = node("input");
   seek.type = "search";
-  seek.placeholder = "路径、名称或方法";
+  seek.placeholder = "路径、名称、字段或说明";
   seek.setAttribute("aria-label", "筛选接口");
   seek.dataset.f = "c-seek";
   const show = node("select");
@@ -186,6 +190,14 @@ export function opsPane({ choose, change }) {
     method.dataset.method = operation.method;
     const words = node("span", "", "op-words");
     words.append(node("span", operation.summary || path, "op-name"), ...operation.summary ? [node("code", path, "op-path")] : []);
+    // Why a field made it match; the first of them is where choosing it leads.
+    const why = findOperation(operation, filters.seek) || [];
+    const sought = searchWords(filters.seek);
+    for (const field of why.slice(0, 2)) {
+      const line = node("span", atWords(field.at) + " ", "op-why");
+      line.append(...marked(field.path, sought), " ", ...marked(field.description, sought));
+      words.append(line);
+    }
     control.append(method, words);
     if (item.tag) control.append(node("span", operationWords[item.tag], "tag " + (item.tag === "remove" ? "break" : item.tag)));
     control.title = operation.method + " " + operation.path;
@@ -195,7 +207,7 @@ export function opsPane({ choose, change }) {
       const folded = toggle.offsetParent;
       open(false);
       if (folded) toggle.focus({ preventScroll: true });
-      choose(item.key);
+      choose(item.key, why.length ? why[0].at + "/" + why[0].path : "");
     };
     const line = node("li");
     line.append(control);
@@ -324,7 +336,9 @@ export function linePane({ row, change, clear }) {
   element.append(heading, kinds, filters, note, pinned, rows, none, hint, pages.element);
   let paged = "";
 
-  function draw({ entries, to, from, evidence, query }) {
+  function draw({ entries, to, from, evidence, reading, query }) {
+    heading.textContent = reading ? "生效的版本" : "草稿和版本";
+    element.setAttribute("aria-label", heading.textContent);
     const { kind = "", find = "" } = query;
     const picked = readRange(query);
     const resolved = resolveRange(picked);
@@ -333,7 +347,7 @@ export function linePane({ row, change, clear }) {
     const of = name => entries.filter(entry => !name || entry.kind === name).length;
     keepFocus(element, () => {
       note.hidden = entries.length > 0;
-      note.textContent = evidence ? "还没有导入契约。" : "没有可以看到的版本。";
+      note.textContent = evidence ? "还没有导入契约。" : reading ? "没有可以读的版本。" : "没有可以看到的版本。";
       kinds.hidden = !kind && !(of("version") && of("draft"));
       for (const [name, control] of kindButtons) {
         control.replaceChildren(node("span", kindWords[name] + " " + of(name)));
@@ -348,7 +362,7 @@ export function linePane({ row, change, clear }) {
       pinned.replaceChildren(...held.map(one => row(one.entry, one.role)));
       pinned.hidden = !held.length;
       rows.replaceChildren(...page.items.map(entry =>
-        row(entry, !evidence ? "" : entry.key === to ? "正在查看" : entry.key === from ? "对比起点" : "")));
+        row(entry, !evidence && !reading ? "" : entry.key === to ? "正在查看" : entry.key === from ? "对比起点" : "")));
       rows.hidden = !page.items.length;
       none.hidden = !entries.length || found.length > 0;
       pages.draw({ index: page.index, size: linePage, sizes: [linePage], noun: "个", total: found.length });
