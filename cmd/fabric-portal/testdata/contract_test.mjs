@@ -3,7 +3,7 @@ import test from "node:test";
 
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
-  placesOf, readRoute, standingOf, writeRoute,
+  placesOf, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
   filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
@@ -226,4 +226,38 @@ test("a page of the publication history is found from the generation, and a sear
   assert.equal(historyReached(read, 500, new Date("2026-11-01T00:00:00Z"), 500, 600), false);
   assert.equal(historyReached(read, 100, null, 500, 600), true);
   assert.equal(historyReached(read, 0, null, 500, 34), true);
+});
+
+test("a type is cut into runs of its families that join to the same words", () => {
+  const cases = {
+    string: [["string", "string"]],
+    integer: [["number", "integer"]],
+    "string (uuid)": [["string", "string"], ["mut", " (uuid)"]],
+    "array of object": [["word", "array of object"]],
+    "string | null": [["string", "string"], ["mut", " | "], ["word", "null"]],
+    "one of": [["", "one of"]],
+    any: [["", "any"]],
+    constructor: [["", "constructor"]],
+  };
+  for (const [words, runs] of Object.entries(cases)) {
+    assert.deepEqual(typeRuns(words), runs);
+    assert.equal(typeRuns(words).map(run => run[1]).join(""), words);
+  }
+  assert.deepEqual(typeRuns(""), []);
+});
+
+test("a limit is taken apart into its name and its values", () => {
+  assert.deepEqual(limitParts("枚举值 a | b"), { label: "枚举值", values: ["a", "b"], after: "" });
+  assert.deepEqual(limitParts("元素：默认值 x y"), { label: "元素：默认值", values: ["x y"], after: "" });
+  assert.deepEqual(limitParts("≥ 0"), { label: "≥", values: ["0"], after: "" });
+  assert.deepEqual(limitParts("至少 1 项"), { label: "至少", values: ["1"], after: "项" });
+  assert.deepEqual(limitParts("元素：5 的倍数"), { label: "元素", values: ["5"], after: "的倍数" });
+  assert.deepEqual(limitParts("5 的倍数"), { label: "", values: ["5"], after: "的倍数" });
+  assert.deepEqual(limitParts("只读"), { label: "只读", values: [], after: "" });
+  assert.equal(valueFamily("枚举值", "200", "string"), "string");
+  assert.equal(valueFamily("元素：枚举值", "1", "array of string"), "string");
+  assert.equal(valueFamily("默认值", "20", "integer"), "number");
+  assert.equal(valueFamily("默认值", "false", "boolean"), "word");
+  assert.equal(valueFamily("最短", "3", "string"), "number");
+  assert.equal(valueFamily("正则", "1", ""), "string");
 });

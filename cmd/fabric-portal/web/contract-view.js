@@ -7,7 +7,7 @@
 import { readsProduct } from "./access.js";
 import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
-import { fieldsView } from "./contract-fields.js";
+import { fieldsView, placeNodes } from "./contract-fields.js";
 import {
   addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
   readRoute, standingOf, writeRoute,
@@ -480,7 +480,11 @@ function create(context) {
       const item = node("li");
       const words = node("div");
       words.append(node("p", text));
-      if (where) words.append(node("p", where, "mut where"));
+      if (where) {
+        const place = node("p", "", "mut where");
+        place.append(...placeNodes(where));
+        words.append(place);
+      }
       item.append(node("span", tag, "tag " + tone), words);
       if (operation) {
         const see = button("看字段", "small");

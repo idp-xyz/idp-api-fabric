@@ -231,6 +231,44 @@ export function diffOperation(before, after) {
   return { sections, notes, changed: Boolean(notes.length) || sections.some(section => section.change) };
 }
 
+// --- colours -------------------------------------------------------------
+
+const families = new Map([["string", "string"], ["number", "number"], ["integer", "number"],
+  ["boolean", "word"], ["object", "word"], ["array", "word"], ["null", "word"]]);
+
+// typeRuns cuts the words for a type into [family, text] runs whose texts joined are the words, exactly.
+// family is "string", "number", "word", "mut" or "".
+export function typeRuns(words) {
+  if (!words) return [];
+  const format = words.match(/ \([^()]*\)$/)?.[0] || "";
+  const runs = words.slice(0, words.length - format.length).split(" | ").flatMap((part, index) => [
+    ...index ? [["mut", " | "]] : [],
+    [families.get(part.startsWith("array of ") ? "array" : part) || "", part],
+  ]);
+  return format ? [...runs, ["mut", format]] : runs;
+}
+
+// limitParts takes one of a row's limits apart into what it limits and the
+// values it says, each of an enumeration on its own. after closes the words.
+export function limitParts(words) {
+  const [, of, limit] = words.match(/^((?:元素：)*)(.*)$/s);
+  let found = limit.match(/^(固定值|枚举值|默认值|最短|最长|正则|格式|≥|>|≤|<) (.*)$/s);
+  if (found) return { label: of + found[1], values: found[1] === "枚举值" ? found[2].split(" | ") : [found[2]], after: "" };
+  found = limit.match(/^(至少|至多) (\S+) 项$/);
+  if (found) return { label: of + found[1], values: [found[2]], after: "项" };
+  found = limit.match(/^(\S+) 的倍数$/);
+  if (found) return { label: of.slice(0, -1), values: [found[1]], after: "的倍数" };
+  return { label: words, values: [], after: "" };
+}
+
+// valueFamily is the colour of a value a limit says: what the field's type
+// makes of it, else what it looks like.
+export function valueFamily(label, value, type = "") {
+  if (/(正则|格式)$/.test(label) || /(固定值|枚举值|默认值)$/.test(label) && /(^|of )string\b/.test(type)) return "string";
+  if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value)) return "number";
+  return /^(true|false|null)$/.test(value) ? "word" : "string";
+}
+
 // --- operations ----------------------------------------------------------
 
 export const operationKey = operation => operation.method + " " + operation.path;

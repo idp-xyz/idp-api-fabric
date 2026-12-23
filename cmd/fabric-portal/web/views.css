@@ -106,6 +106,16 @@
   .activity-view .act-who .row-link { min-height: 32px; }
 }
 
+/* The settings that are forms: side by side where there is room for both. */
+@container settings (min-width: 70rem) {
+  .settings-view .set-page.set-narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+  .settings-view .set-narrow > :not(.set-card) { grid-column: 1 / -1; }
+  /* Registering is one form: its own fields, and beside them the owners. */
+  .settings-view .set-page.set-narrow:has(.set-owners) { grid-template-columns: minmax(0, 72rem); }
+  .set-narrow .set-fields:has(> .set-owners) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, max-content) 1fr; column-gap: 32px; }
+  .set-narrow .set-fields > .set-owners { grid-column: 2; grid-row: 1 / -1; }
+}
+
 /* Permissions */
 .people-content[aria-busy="true"] { cursor: progress; }
 .people-view .top h1 { white-space: nowrap; }

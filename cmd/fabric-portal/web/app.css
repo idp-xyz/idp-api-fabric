@@ -122,8 +122,8 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 #rail .spring { flex: 1; }
 #rail .count { margin-left: auto; min-width: 20px; border-radius: 10px; background: #c81a10; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
 #main { --main-top: 22px; min-width: 0; overflow: auto; outline: 0; padding: var(--main-top) 26px 110px; }
-/* Every page is as wide as the next. */
-#main > * { max-width: 1680px; }
+/* A page takes the width there is; running text keeps to a line that reads. */
+#main :is(.hint, .people-note, .set-card > .mut) { max-width: 90ch; }
 .top { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .top h1 { margin-right: auto; }
 .top select, .top input { width: auto; }
