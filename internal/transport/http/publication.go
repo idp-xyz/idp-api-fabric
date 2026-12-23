@@ -26,6 +26,7 @@ type Publications interface {
 	ListBlocks(context.Context, domain.Request, int64, int) (publication.BlockPage, error)
 	ListProductBlocks(context.Context, domain.Request, ports.BlockFilter, *ports.BlockPosition, int) (publication.ProductBlockPage, error)
 	GatewayPublications
+	IngressPublications
 }
 
 func publicationRequest(ctx context.Context, product, target, asset string) (domain.Request, error) {

@@ -126,7 +126,7 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 	if err != nil {
 		return none, err
 	}
-	page := httptransport.ReleaseBoardPage{Targets: board.Targets, Gateways: board.Gateways, Disabled: disabled, Next: listed.Next}
+	page := httptransport.ReleaseBoardPage{Targets: board.Targets, Gateways: board.Gateways, Ingresses: board.Ingresses, Disabled: disabled, Next: listed.Next}
 	for _, view := range listed.Items {
 		id := string(view.Asset.ID)
 		row := httptransport.BoardRow{View: view, WorkspaceName: workspaces[governancedomain.WorkspaceID(view.Asset.WorkspaceID)]}
@@ -323,7 +323,7 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 		for _, f := range failed {
 			got.facts = append(got.facts, httptransport.Activity{
 				ID: f.SubmissionID, Kind: httptransport.ProductActivityKindROUTEFAILED, At: f.At, AssetID: f.AssetID,
-				ReleaseID: f.ReleaseID, TargetID: f.TargetID, TargetKind: publicationdomain.KindGatewayRoute,
+				ReleaseID: f.ReleaseID, TargetID: f.TargetID, TargetKind: f.Kind,
 				Environment: f.Environment, Reason: f.Reason, RouteOperationID: f.RouteOperationID,
 			})
 		}

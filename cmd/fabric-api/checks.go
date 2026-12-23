@@ -14,11 +14,13 @@ import (
 	checkports "go.idp.xyz/idp-api-fabric/internal/policyreview/ports"
 	governancedomain "go.idp.xyz/idp-api-fabric/internal/productgovernance/domain"
 	governanceports "go.idp.xyz/idp-api-fabric/internal/productgovernance/ports"
+	publication "go.idp.xyz/idp-api-fabric/internal/publication/application"
 )
 
 type checkRevisions struct {
 	registry *registry.Registry
 	scopes   revisionScopes
+	bindings *publication.AssetUse
 }
 
 func checkScope(target checkports.Target) registryports.ScopeQuery {
@@ -56,6 +58,9 @@ func (r checkRevisions) Source(ctx context.Context, target checkports.Target) (c
 		return checkdomain.RevisionRef{}, checkdomain.Source{}, err
 	}
 	source.ProviderID = asset.ProviderID
+	if source.OnIngress, err = r.bindings.OnIngress(ctx, target.AssetID); err != nil {
+		return checkdomain.RevisionRef{}, checkdomain.Source{}, err
+	}
 	return checkRevision(recorded.Revision), source, nil
 }
 

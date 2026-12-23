@@ -87,6 +87,7 @@ func releaseChange(command httptransport.PublishRelease, destination httptranspo
 	return publicationdomain.Change{
 		Action: action, ExpectedGeneration: destination.ExpectedGeneration, ReleaseID: command.ReleaseID,
 		Reason: command.Reason, IdempotencyKey: command.IdempotencyKey,
+		AcknowledgedClosures: destination.AcknowledgedClosures,
 		// The check of a release is fixed, and was made against what one
 		// destination served. Elsewhere it is compared again (ADR-0012 §2).
 		CompareAtAdmission: true,

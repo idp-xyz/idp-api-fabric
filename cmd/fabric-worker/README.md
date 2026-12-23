@@ -10,11 +10,11 @@ Worker 将 Fabric 各模块的集成事件以 `application/json` POST 到同一�
 
 # 网关路由提交
 
-设置 `IDP_FABRIC_GATEWAYS` 后，Worker 把网关路由目标排队的路由交给出站网关的 `gateway-fabric`，并读回状态（ADR-0009 第 6、7 条）。与 Outbox 投递可以同时开，也可以只开一个，两个都不设时待命。
+设置 `IDP_FABRIC_GATEWAYS` 后，Worker 把网关路由目标排队的路由交给出站网关的 `gateway-fabric`，并读回状态（ADR-0009 第 6、7 条）；入站网关目标排队的整组路由交给入站网关的 `gateway-fabric`（ADR-0010）。与 Outbox 投递可以同时开，也可以只开一个，两个都不设时待命。
 
 | 变量 | 内容 |
 |---|---|
-| `IDP_FABRIC_GATEWAYS` | JSON 对象，键是网关路由目标登记的 `gateway_key`，值是 `{"url": "https://…", "server_name": "…", "ca_file": "/…/ca.pem"}`：端点地址、端点证书上的名字、签发它的 CA。只信这个 CA，不信系统根证书 |
+| `IDP_FABRIC_GATEWAYS` | JSON 对象，键是网关路由目标或入站网关目标登记的 `gateway_key`（两种目标合起来唯一），值是 `{"url": "https://…", "server_name": "…", "ca_file": "/…/ca.pem"}`：端点地址、端点证书上的名字、签发它的 CA。只信这个 CA，不信系统根证书 |
 | `IDP_FABRIC_GATEWAY_CLIENT_CERT`、`IDP_FABRIC_GATEWAY_CLIENT_KEY` | Worker 出示的工作负载证书和私钥的文件。证书的 subjectAltName 里唯一的 URI 就是网关 `--fabric-identity` 认的那个。私钥只给 Worker 读（0600），不进数据库、日志和 API 进程 |
 
 - **连接。** 只用 TLS 1.3，不走代理，不跟随重定向。每次新建连接都重读证书文件，换证书不必重启。提交最多等 60 秒，读状态最多等 10 秒。
@@ -33,6 +33,7 @@ Worker 将 Fabric 各模块的集成事件以 `application/json` POST 到同一�
 
 - **读状态。** 间隔从 1 秒起、每次为距上次的两倍、最多 30 秒，每次读到的都追加一条回读记录。读到的 `release_ref` 不是这条的，说明这个意图之后又被提交，这条到此结束。读到 `ACTIVE`、`REJECTED`、`CANCELED`、`FAILED`、`SUPERSEDED`、`REVOKED` 就结束；其中只有 `ACTIVE` 让已知代次加一。读到 `UNKNOWN` 或 `PARTIAL` 时目标暂停（`GENERATION_UNCERTAIN`），每分钟读一次，等网关对账有了结局再自动解除。
 - **告警。** 目标暂停、条目停住、网关拒收和重试达到 12 次都写日志，带目标、条目、行号、幂等键、HTTP 状态和原因词，供运维告警规则取用。
+- **入站目标。** 一条提交是一个后端的整组路由，发给 `POST /v1/route-sets/{backend_key}`，读 `GET /v1/route-sets/{backend_key}/status`，按 `latest.idempotency_key` 对上。重发、暂停和结束的规则同上；读到终态后按回答记下后端正在服务什么和池的代次，`generation_conflict` 暂停后另读一次状态记下网关手里的代次。
 - **网关不可达时。** 已生效的路由照常服务，队列积着，槽位显示最后读到的状态和读取时间。要紧急停止流量，找网关的撤销和封禁，不靠 Fabric。
 
 ## P0 本地联调记录

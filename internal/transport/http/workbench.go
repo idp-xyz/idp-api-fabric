@@ -34,10 +34,11 @@ type BoardQuery struct {
 }
 
 type ReleaseBoardPage struct {
-	Targets  []publicationdomain.Target
-	Gateways []publicationdomain.GatewayTarget
-	Items    []BoardRow
-	Next     *ports.Position
+	Targets   []publicationdomain.Target
+	Gateways  []publicationdomain.GatewayTarget
+	Ingresses []publicationdomain.IngressTarget
+	Items     []BoardRow
+	Next      *ports.Position
 	// Disabled are the portal targets whose audience configuration is
 	// removed.
 	Disabled map[string]bool
@@ -144,7 +145,7 @@ func (o operations) GetReleaseBoard(ctx context.Context, request GetReleaseBoard
 
 func showBoard(page ReleaseBoardPage) (ReleaseBoard, error) {
 	board := ReleaseBoard{
-		Destinations: make([]BoardDestination, 0, len(page.Targets)+len(page.Gateways)),
+		Destinations: make([]BoardDestination, 0, len(page.Targets)+len(page.Gateways)+len(page.Ingresses)),
 		Items:        make([]BoardAsset, 0, len(page.Items)),
 	}
 	for _, target := range page.Targets {
@@ -163,6 +164,20 @@ func showBoard(page ReleaseBoardPage) (ReleaseBoard, error) {
 			Kind: PublicationTargetKind(publicationdomain.KindGatewayRoute), TargetID: gateway.ID, Environment: Environment(gateway.Environment),
 			GatewayPool: optionalString(gateway.Pool), GatewayKey: optionalString(gateway.GatewayKey),
 			APIAssetID: optionalString(gateway.AssetID), Paused: showPause(gateway.State.Pause),
+		})
+	}
+	for _, ingress := range page.Ingresses {
+		backends := make([]BoardBackend, 0, len(ingress.Backends))
+		for _, b := range ingress.Backends {
+			backends = append(backends, BoardBackend{
+				BackendKey: b.Key, PublicHostname: b.PublicHostname, APIAssetID: optionalString(b.AssetID),
+			})
+		}
+		board.Destinations = append(board.Destinations, BoardDestination{
+			Kind: PublicationTargetKind(publicationdomain.KindGatewayIngress), TargetID: ingress.ID,
+			Environment: Environment(ingress.Environment), GatewayPool: optionalString(ingress.Pool),
+			GatewayKey: optionalString(ingress.GatewayKey), PublicBaseURL: optionalString(ingress.PublicBaseURL),
+			Backends: &backends, Paused: showPause(ingress.State.Pause),
 		})
 	}
 	for _, row := range page.Items {
@@ -225,6 +240,19 @@ func showPlacement(slot BoardSlot) BoardPlacement {
 		})
 		summary := BoardPlacementRouteSummary(gateway.RouteSummary)
 		placement.RouteSummary, placement.Paused, placement.Routes = &summary, gateway.Paused, &gateway.Routes
+	}
+	if on := slot.Ingress; on != nil {
+		summary := BoardPlacementRouteSummary(slot.Summary)
+		placement.RouteSummary, placement.Paused = &summary, showPause(slot.Paused)
+		shown := BoardIngress{
+			BackendKey: on.BackendKey, LatestSubmission: showIngressSubmission(on.Latest, on.Action),
+			InEffectReleaseID: optionalString(on.InEffectReleaseID), Serving: showServing(on.Serving),
+		}
+		if on.Latest != nil {
+			count := len(on.Latest.Routes)
+			shown.RouteCount = &count
+		}
+		placement.Ingress = &shown
 	}
 	return placement
 }

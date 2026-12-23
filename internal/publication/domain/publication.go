@@ -100,6 +100,9 @@ type Change struct {
 	// release is admitted, and a change that is not compatible takes a reason
 	// (ADR-0012 §2). Only the publication of an existing release asks it.
 	CompareAtAdmission bool
+	// AcknowledgedClosures are the routes written by hand that a first
+	// publication on an ingress may close, each "METHOD /path".
+	AcknowledgedClosures []string
 }
 
 // Compatible is the classification of a change that takes no reason.
@@ -180,6 +183,9 @@ func (c Change) Validate() error {
 		}
 	default:
 		return ErrInvalid
+	}
+	if err := validateClosures(c.AcknowledgedClosures); err != nil {
+		return err
 	}
 	if c.Reason != "" {
 		return ValidateReason(c.Reason)

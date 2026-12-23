@@ -16,9 +16,20 @@ const publishReasonRequired = "PUBLISH_REASON_REQUIRED"
 
 func publicationProblem(err error) (Problem, bool) {
 	var unexplained *domain.ReasonRequired
+	var routes *publication.RoutesRefused
 	switch {
-	case errors.Is(err, errIngressNotBuilt):
-		return problem(http.StatusServiceUnavailable, "INGRESS_NOT_AVAILABLE", "Publishing to an ingress is not available yet."), true
+	case errors.As(err, &routes):
+		return routesProblem(routes), true
+	case errors.Is(err, publication.ErrAssetNotBound):
+		return problem(http.StatusNotFound, "INGRESS_ASSET_NOT_BOUND", "No backend of the target is bound to the asset."), true
+	case errors.Is(err, domain.ErrBackendNotFound):
+		return problem(http.StatusNotFound, "INGRESS_BACKEND_NOT_FOUND", ""), true
+	case errors.Is(err, domain.ErrBackendBound):
+		return problem(http.StatusConflict, "INGRESS_BACKEND_BOUND", "A backend that is bound to an asset cannot leave the excerpt."), true
+	case errors.Is(err, publication.ErrBindingInUse):
+		return problem(http.StatusConflict, "INGRESS_BINDING_IN_USE", "Withdraw the routes of the bound asset and wait for the gateway to revoke them first."), true
+	case errors.Is(err, ports.ErrAssetBound):
+		return problem(http.StatusConflict, "INGRESS_ASSET_BOUND", "The asset is bound to an ingress backend of the environment already."), true
 	case errors.Is(err, ErrRollbackReason):
 		return problem(http.StatusConflict, publishReasonRequired,
 			"A reason is required: a destination served this release before and is being returned to it."), true
@@ -38,7 +49,7 @@ func publicationProblem(err error) (Problem, bool) {
 	case errors.Is(err, publication.ErrUnavailableTarget):
 		return problem(http.StatusConflict, "PUBLICATION_TARGET_UNAVAILABLE", "The target has no configured authorized origin."), true
 	case errors.Is(err, ports.ErrGatewayKeyTaken):
-		return problem(http.StatusConflict, "GATEWAY_KEY_TAKEN", "Another gateway route target sends to this gateway endpoint."), true
+		return problem(http.StatusConflict, "GATEWAY_KEY_TAKEN", "Another target of the gateway sends to this gateway endpoint."), true
 	case errors.Is(err, publication.ErrTargetPaused):
 		return problem(http.StatusConflict, "GATEWAY_TARGET_PAUSED", "The target sends nothing until the generation of its pool is settled."), true
 	case errors.Is(err, publication.ErrAssetNotFound):
@@ -82,4 +93,15 @@ func publicationProblem(err error) (Problem, bool) {
 	default:
 		return Problem{}, false
 	}
+}
+
+func routesProblem(refused *publication.RoutesRefused) Problem {
+	code, detail := "INGRESS_ROUTES_REFUSED", "The routes of the release cannot be published to this backend."
+	if refused.Closes {
+		code, detail = "INGRESS_CLOSES_HANDWRITTEN_ROUTES", "The first publication closes routes written by hand; acknowledge each of them."
+	}
+	found := problem(http.StatusConflict, code, detail)
+	problems := showProblems(refused.Problems)
+	found.Problems, found.ProblemCount = &problems, &refused.ProblemCount
+	return found
 }

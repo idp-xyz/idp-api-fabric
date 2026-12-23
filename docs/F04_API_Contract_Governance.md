@@ -834,7 +834,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 
 | 接口 | 请求 | 成功应答 |
 |---|---|---|
-| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL` 或 `GATEWAY_ROUTE`、`target_id`、`expected_generation`） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL`、`GATEWAY_ROUTE` 或 `GATEWAY_INGRESS`、`target_id`、`expected_generation`，`GATEWAY_INGRESS` 另有可选的 `acknowledged_closures`，见 §11.26） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
 
 - **事务。** 检查单独提交，不论结论都留下记录。准备 Release 和各去向的 `ACTIVATE` 在同一事务里，全部成功或全部不变。网关路由仍由 Worker 送出。
 - **基线。** 服务端对每个去向取最近提供过的 Release 的修订，与要发布的修订不同时才需要基线。需要的基线多于一个时答 409 `COMPATIBILITY_BASELINE_AMBIGUOUS`，什么都不写。
@@ -977,11 +977,46 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查，沿用原日期除外） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
 
 - **负责人。** 只在换人时要求是工作区成员；原来的负责人离开后仍可保留。
+- **入站目标。** 不接受人工确认：要先撤下并读到 `REVOKED`（§11.26）。
 - **网关路由目标。** 网关不能撤下路由，Fabric 里槽位一直记着生效。只剩网关去向时，下线请求要带 `gateway_routes_removed: true`，由操作人确认网关那边已经撤掉；`lifecycle_detail` 记下它，人和时间即 `changed_by`、`changed_at`。没有网关去向时忽略、不记录。Fabric 不核实网关的实际状态。
 - **恢复之后。** 确认随下一次生命周期改动清掉，网关路由不会自己回来。用 `REDELIVER` 重新下发全部路由；`RESUBMIT` 只送没有生效过的路由，全部读到过生效时答 409 `RELEASE_ALREADY_ACTIVE`。
 - **接入。** 下线不结束已同意的接入。
 - **重复提交。** 版本随每次改动增加，重发同一请求得到 412；内容没变的 `updateAsset` 不增加版本。
 - **升级。** 先迁移和授权（`003_asset_care.sql`），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。
+
+### 11.26 入站网关目标（ADR-0010，0.49.0）
+
+本节记录现状，决定见 [ADR-0010](../decisions/ADR-0010.md)。请求和应答的字段以 `api/openapi.yaml` 为准。新增 11 个操作，路径以 `/v1/products/{product_id}/ingress-targets` 开头：
+
+| 操作 | 路径 | 说明 |
+|---|---|---|
+| `registerIngressTarget`、`listIngressTargets`、`getIngressTarget` | `POST`、`GET`、`GET /{t}` | 产品负责人按网关的摘录登记一个入站池；重复登记同一端点、池和环境答 200 |
+| `configureIngressTarget` | `PUT /{t}/configuration` | 按 `configuration_version` 整体替换摘录和对外基地址 |
+| `resumeIngressTarget` | `POST /{t}/resumption` | 写入核实过的代次，解除暂停 |
+| `bindIngressBackend`、`unbindIngressBackend` | `PUT`、`DELETE /{t}/backends/{k}/binding` | 把一个自有 HTTP API 绑定到后端 |
+| `getIngressSlot` | `GET /{t}/assets/{a}` | 槽位、最近一次提交、网关正在服务什么 |
+| `listIngressOperations`、`changeIngressSlot` | `GET`、`POST /{t}/assets/{a}/operations` | 激活、恢复、重提、重新下发、撤下 |
+| `previewIngressPublication` | `POST /{t}/assets/{a}/preview` | 只读：打开和关闭哪些接口，以及不能发布的原因 |
+
+- **发布条件。** 绑定了的资产在规则集 `fabric-ingress-contract-governance` 下检查：全局基线加下面三条（范围 `INGRESS_API`，编号待 F04 负责人确认）。检查、预览和准入用同一个函数。绑定之前做过的检查不用重做，准入时判断。超出摘录开放范围不是契约规则，准入时拒绝，预览里列出。
+
+| 规则 | 要求 | 豁免 |
+|---|---|---|
+| F04-GOV-033 | 每条路径网关表达得了；契约至少有一条路径，至多 1000 条 | 不可豁免 |
+| F04-GOV-034 | 形状相同的两条路径不共用方法 | 不可豁免 |
+| F04-GOV-035 | 没有操作声明名字以 `x-idp-` 开头的请求头 | 不可豁免 |
+
+| 拒绝 | 错误码 |
+|---|---|
+| 资产没有绑定到这个目标；没有这个后端 | 404 `INGRESS_ASSET_NOT_BOUND`、`INGRESS_BACKEND_NOT_FOUND` |
+| 摘录去掉了绑定着的后端；资产已发布过、还没读到撤下就改绑；资产在这个环境已经绑定 | 409 `INGRESS_BACKEND_BOUND`、`INGRESS_BINDING_IN_USE`、`INGRESS_ASSET_BOUND` |
+| 契约或开放范围不允许 | 409 `INGRESS_ROUTES_REFUSED`，带 `problems`、`problem_count` |
+| 第一次发布会关掉没有确认的手写路由 | 409 `INGRESS_CLOSES_HANDWRITTEN_ROUTES`，带 `problems`、`problem_count` |
+
+- **撤下。** `WITHDRAW` 必须带 `reason`，向网关送空集；访问阻断期间可用，阻断也不取消排队中的撤下。空集没有读到 `REVOKED` 且没有提交在路上时可以再撤一次。下线资产之前必须撤下并读到 `REVOKED`，`gateway_routes_removed` 对这种目标无效。
+- **动态和看板。** 网关拒收或没有生效的一组路由记为 `ROUTE_FAILED`，没有 `route_operation_id`。绑定了的资产在看板上从一开始就有这个目标的位置。
+- **请求体上限。** 登记和配置入站目标 1 MiB；`publishContract`、`publishRelease`、`changeIngressSlot` 256 KiB；只对令牌已验证的调用人放宽。
+- **升级。** 先迁移和授权（`publication/005_gateway_ingress_targets`），再更换全部 API 和 Worker 进程；旧进程不认得这种目标，全部换完以后再登记。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

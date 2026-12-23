@@ -63,6 +63,10 @@ var evaluators = evaluatorTable{
 	"provider_path_prefix":      {(*bundle).providerPathPrefix, true},
 	"provider_auth_extension":   {(*bundle).providerAuth, true},
 	"provider_sensitive_values": {(*bundle).providerSensitiveValues, true},
+	// The rules of an API of IDP bound on an ingress (ingress.go).
+	"ingress_paths":   {(*bundle).ingressPaths, true},
+	"ingress_shapes":  {(*bundle).ingressShapes, true},
+	"ingress_headers": {(*bundle).ingressHeaders, true},
 }
 
 // Evaluate judges the source by the rules whose evaluator is one of

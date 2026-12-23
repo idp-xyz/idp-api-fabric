@@ -4500,7 +4500,9 @@ paths:
         names no release, needs a reason and is taken while an access block
         covers the asset. RESUBMIT and REDELIVER hand over the release the slot
         points at again and need a reason. A paused target takes nothing (409
-        GATEWAY_TARGET_PAUSED).
+        GATEWAY_TARGET_PAUSED). WITHDRAW may be repeated on a
+        withdrawn slot for as long as the empty set was not read REVOKED and
+        nothing of the slot is on its way (409 NO_ACTIVE_RELEASE otherwise).
 
 
         A release is refused with 409 INGRESS_ROUTES_REFUSED, with problems and
@@ -7108,8 +7110,10 @@ components:
         reason:
           description: >-
             Fabric's path_not_expressible, duplicate_route, reserved_header,
-            path_not_opened, method_not_opened and
-            handwritten_route_would_close, or the word the gateway gave
+            no_routes (the contract has no path, or no operation the gateway
+            takes), too_many_routes (more than 1000 paths), path_not_opened,
+            method_not_opened and handwritten_route_would_close, or the word
+            the gateway gave
           type: string
         path:
           type: string
@@ -7118,11 +7122,11 @@ components:
     IngressSubmission:
       description: >-
         The latest submission of the set of routes of a slot, as
-        GatewaySubmission is of one route. A withdrawal has no release and no
-        route.
+        GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds
+        no route and names the release it takes away.
       type: object
       additionalProperties: false
-      required: [submission_id, operation_id, action, idempotency_key, status, attempts, route_count,
+      required: [submission_id, operation_id, action, release_id, idempotency_key, status, attempts, route_count,
         problems, problem_count, queued_at]
       properties:
         submission_id:
@@ -7209,7 +7213,10 @@ components:
         latest_submission:
           $ref: '#/components/schemas/IngressSubmission'
         in_effect_release_id:
-          description: The release of the latest submission, where the gateway was read to hold it ACTIVE with equal digests
+          description: >-
+            The release of the last submission the gateway was read to hold
+            ACTIVE, also where a later one failed; absent after a withdrawal
+            took effect
           $ref: '#/components/schemas/Identifier'
         serving:
           $ref: '#/components/schemas/IngressServing'

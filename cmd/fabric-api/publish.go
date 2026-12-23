@@ -154,6 +154,9 @@ func validateDestinations(destinations []httptransport.ContractDestination,
 			return publicationdomain.ErrInvalid
 		}
 		targets[destination.TargetID], kinds[destination.Kind] = true, true
+		if destination.AcknowledgedClosures != nil && destination.Kind != publicationdomain.KindGatewayIngress {
+			return publicationdomain.ErrInvalid
+		}
 		if err := change(destination).Validate(); err != nil {
 			return err
 		}
@@ -165,6 +168,7 @@ func activation(command httptransport.PublishContract, destination httptransport
 	return publicationdomain.Change{
 		Action: publicationdomain.Activate, ExpectedGeneration: destination.ExpectedGeneration, ReleaseID: releaseID,
 		Reason: command.Reason, IdempotencyKey: command.IdempotencyKey,
+		AcknowledgedClosures: destination.AcknowledgedClosures,
 	}
 }
 
@@ -269,7 +273,8 @@ func replayed(destinations []httptransport.ContractDestination, records []public
 	result := make([]httptransport.PublishedDestination, 0, len(destinations))
 	for i, destination := range destinations {
 		record := records[i]
-		if !record.Found || !record.Keyed.Matches(change(destination, record.Keyed), caller) {
+		if !record.Found || !record.Keyed.Matches(change(destination, record.Keyed), caller) ||
+			!sameClosures(record.KeyedClosures, destination.AcknowledgedClosures) {
 			return nil, publicationdomain.ErrIdempotency
 		}
 		for _, keyed := range record.KeyedTargets {
@@ -282,6 +287,14 @@ func replayed(destinations []httptransport.ContractDestination, records []public
 		})
 	}
 	return result, nil
+}
+
+// sameClosures says that two requests acknowledge the same routes.
+func sameClosures(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // baseline is the revision the check compares with: the one of the release a
@@ -364,8 +377,11 @@ func (p contractPublisher) change(ctx context.Context, destinations []httptransp
 		for _, i := range order {
 			destination := destinations[i]
 			change := p.publications.ChangeSlot
-			if destination.Kind == publicationdomain.KindGatewayRoute {
+			switch destination.Kind {
+			case publicationdomain.KindGatewayRoute:
 				change = p.publications.ChangeGatewaySlot
+			case publicationdomain.KindGatewayIngress:
+				change = p.publications.ChangeIngressSlot
 			}
 			request, of := changeOf(destination)
 			operation, err := change(tx, request, of)

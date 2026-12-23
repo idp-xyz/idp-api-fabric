@@ -56,7 +56,7 @@ func (s *Publication) BlockAccess(ctx context.Context, request domain.Request, r
 		}
 		// What a gateway route target has not handed over yet is not handed
 		// over; what it has stays with the gateway (ADR-0009 §8).
-		if target.Kind == domain.KindGatewayRoute {
+		if target.Kind.OfGateway() {
 			if err := s.gatewayReady(); err != nil {
 				return err
 			}
@@ -104,9 +104,11 @@ func (s *Publication) ClearBlock(ctx context.Context, request domain.Request, id
 		// and the audit record say who did both.
 		// Clearing a deny cannot make a hidden release visible as a side
 		// effect. Restore is a separate CAS command with checks of its own.
-		// A block of a gateway route target hid nothing: the gateway kept
-		// serving what it had, and a route cannot be withdrawn there.
-		if target.Kind != domain.KindGatewayRoute {
+		// A block of a target of the gateway hid nothing: the gateway kept
+		// serving what it had. A route of egress cannot be withdrawn there,
+		// and the routes of an ingress are withdrawn as a decision of their
+		// own.
+		if !target.Kind.OfGateway() {
 			active, err := s.deps.Store.HasActiveRelease(tx, block)
 			if err != nil {
 				return err

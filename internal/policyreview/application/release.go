@@ -32,6 +32,9 @@ type ReleaseCheck struct {
 	// ProviderID names the external provider of the asset, as a check
 	// source does: it decides the policy of today a release is gated on.
 	ProviderID string
+	// OnIngress says a backend of an ingress is bound to the asset, as a
+	// check is told.
+	OnIngress bool
 }
 
 // VerifiedCheck is the check a release rests on, as the release records it,
@@ -76,7 +79,7 @@ func (c *Checks) VerifyReleaseCheck(ctx context.Context, input ReleaseCheck) (Ve
 	}
 	verified := VerifiedCheck{CheckRunID: run.ID, PolicySnapshotID: run.PolicySnapshotID, PolicyDigest: run.PolicyDigest}
 	if input.Preparing {
-		if verified.Waivers, err = domain.GateRelease(run, domain.PolicyFor(input.ProviderID), c.tools(), input.Waivers); err != nil {
+		if verified.Waivers, err = domain.GateRelease(run, domain.PolicyFor(input.ProviderID, input.OnIngress), c.tools(), input.Waivers); err != nil {
 			return VerifiedCheck{}, err
 		}
 	}

@@ -2127,7 +2127,7 @@ type BoardIngress struct {
 	// InEffectReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
 
-	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal has no release and no route.
+	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
 	LatestSubmission *IngressSubmission `json:"latest_submission,omitempty"`
 
 	// RouteCount How many routes the latest submission holds
@@ -3165,7 +3165,7 @@ type IngressProblem struct {
 	Method string `json:"method"`
 	Path   string `json:"path"`
 
-	// Reason Fabric's path_not_expressible, duplicate_route, reserved_header, path_not_opened, method_not_opened and handwritten_route_would_close, or the word the gateway gave
+	// Reason Fabric's path_not_expressible, duplicate_route, reserved_header, no_routes (the contract has no path, or no operation the gateway takes), too_many_routes (more than 1000 paths), path_not_opened, method_not_opened and handwritten_route_would_close, or the word the gateway gave
 	Reason string `json:"reason"`
 }
 
@@ -3217,13 +3217,13 @@ type IngressSlot struct {
 	Blocked    bool  `json:"blocked"`
 	Generation int64 `json:"generation"`
 
-	// InEffectReleaseID The release of the latest submission, where the gateway was read to hold it ACTIVE with equal digests
+	// InEffectReleaseID The release of the last submission the gateway was read to hold ACTIVE, also where a later one failed; absent after a withdrawal took effect
 	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
 
 	// IngressTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	IngressTargetID Identifier `json:"ingress_target_id"`
 
-	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal has no release and no route.
+	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
 	LatestSubmission *IngressSubmission `json:"latest_submission,omitempty"`
 	Paused           *GatewayPause      `json:"paused,omitempty"`
 
@@ -3244,7 +3244,7 @@ type IngressSlotRouteSummary string
 // IngressSlotVisibility defines model for IngressSlot.Visibility.
 type IngressSlotVisibility string
 
-// IngressSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal has no release and no route.
+// IngressSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
 type IngressSubmission struct {
 	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
 	Action        PublicationAction `json:"action"`
@@ -3270,7 +3270,7 @@ type IngressSubmission struct {
 	ReadAt   *time.Time       `json:"read_at,omitempty"`
 
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
-	ReleaseID  *Identifier             `json:"release_id,omitempty"`
+	ReleaseID  Identifier              `json:"release_id"`
 	RouteCount int                     `json:"route_count"`
 	Status     IngressSubmissionStatus `json:"status"`
 

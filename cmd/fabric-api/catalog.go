@@ -61,6 +61,7 @@ func (u assetUse) InEffect(ctx context.Context, product catalogdomain.ProductID,
 	for _, s := range serving {
 		destinations = append(destinations, catalogports.Destination{
 			TargetID: s.TargetID, Gateway: s.Kind == publicationdomain.KindGatewayRoute,
+			Ingress:     s.Kind == publicationdomain.KindGatewayIngress,
 			Environment: s.Environment, PortalKey: s.PortalKey, ReleaseID: s.ReleaseID,
 		})
 	}

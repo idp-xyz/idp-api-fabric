@@ -117,6 +117,9 @@ type Source struct {
 	// describes, as the gateway names it, and is empty for an API of IDP.
 	// It decides the policy the revision is checked under (PolicyFor).
 	ProviderID string
+	// OnIngress says a backend of an ingress is bound to the asset, which
+	// decides the policy as well.
+	OnIngress bool
 }
 
 // ReferenceClosure records revalidation of the submitted file closure

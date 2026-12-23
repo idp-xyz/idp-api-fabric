@@ -92,7 +92,28 @@ var externalProvider = []Rule{
 	},
 }
 
+// The rules of an API of IDP whose routes the ingress of the gateway
+// publishes (ADR-0010 §6): a contract the gateway cannot put in place in one
+// piece is not released for it.
+var ingress = []Rule{
+	ingressRule("F04-GOV-033", "Every path of an ingress API can be published by the gateway, and there is one", "ingress_paths"),
+	ingressRule("F04-GOV-034", "No two paths of one shape of an ingress API share a method", "ingress_shapes"),
+	ingressRule("F04-GOV-035", "No operation of an ingress API declares a request header beginning with x-idp-", "ingress_headers"),
+}
+
+func ingressRule(id, description, evaluator string) Rule {
+	return Rule{
+		ID: id, Description: description, Category: CategoryIntegrityMandatory, Severity: SeverityBlock,
+		OwnerRole: architectureOwner, Scope: ingressScope, Stage: stageV1, Evaluator: evaluator, VerificationMode: automatedSubset,
+	}
+}
+
+// IngressSetID names the rule set of an API of IDP bound on an ingress: the
+// global baseline and the rules of its scope.
+const IngressSetID = "fabric-ingress-contract-governance"
+
 const (
+	ingressScope          = "INGRESS_API"
 	globalBaseline        = "GLOBAL_BASELINE"
 	externalProviderScope = "EXTERNAL_PROVIDER_API"
 	stageMVP              = "MVP"
@@ -139,12 +160,20 @@ func ExternalProviderBaseline() Policy {
 	return mustPolicy(ExternalProviderSetID, append(slices.Clone(baseline), externalProvider...))
 }
 
+// IngressBaseline is the policy of an API of IDP bound on an ingress.
+func IngressBaseline() Policy {
+	return mustPolicy(IngressSetID, append(slices.Clone(baseline), ingress...))
+}
+
 // PolicyFor is the policy a revision of an asset is checked under: that of an
-// external provider API when the asset names a provider, the baseline
-// otherwise.
-func PolicyFor(providerID string) Policy {
-	if providerID != "" {
+// external provider API when the asset names a provider, that of an ingress
+// API when a backend of an ingress is bound to it, and the baseline otherwise.
+func PolicyFor(providerID string, onIngress bool) Policy {
+	switch {
+	case providerID != "":
 		return ExternalProviderBaseline()
+	case onIngress:
+		return IngressBaseline()
 	}
 	return Baseline()
 }

@@ -317,9 +317,11 @@ type Submission struct {
 	ReadAt         time.Time
 	ConcludedAt    time.Time
 	// The rest is of a submission to an ingress target, which is the whole
-	// set of routes of an operation and has no line. A withdrawal has no
-	// release, no check and no route.
-	BackendKey           string
+	// set of routes of an operation and has no line.
+	BackendKey string
+	// Withdrawal is the empty set. It names the release it takes away, and
+	// that release's check.
+	Withdrawal           bool
 	Routes               []IngressRoute
 	AcknowledgedClosures []string
 	Problems             []RouteProblem
@@ -496,6 +498,9 @@ type SubmitAnswer struct {
 	Status int
 	Reason string
 	State  string
+	// Problems and ProblemCount are of a refused set of routes.
+	Problems     []RouteProblem
+	ProblemCount int
 }
 
 // SubmitOutcome is what Fabric does with an answer (ADR-0009 §6).

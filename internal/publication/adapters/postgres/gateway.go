@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -79,6 +80,9 @@ func (s *GatewayStore) PutGatewayTarget(ctx context.Context, t domain.GatewayTar
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('publication.gateway_key:' || $1, 0))`, t.GatewayKey); err != nil {
 		return domain.GatewayTarget{}, false, fmt.Errorf("hold the gateway key: %w", err)
 	}
+	if _, _, _, err := keyHolder(ctx, tx, t.GatewayKey, domain.KindGatewayRoute); err != nil {
+		return domain.GatewayTarget{}, false, err
+	}
 	existing, err := scanGatewayTarget(tx.QueryRow(ctx, `SELECT `+gatewayFields+` WHERE g.gateway_key = $1`, t.GatewayKey))
 	if err == nil {
 		found := []domain.GatewayTarget{existing}
@@ -104,6 +108,23 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 		return domain.GatewayTarget{}, false, fmt.Errorf("record gateway route target: %w", err)
 	}
 	return t, true, nil
+}
+
+// keyHolder finds the target that sends to the endpoint. One of another kind
+// than the one asked for has the key taken.
+func keyHolder(ctx context.Context, tx bentopostgres.Querier, key string, kind domain.TargetKind) (productID, targetID string, found bool, err error) {
+	var held domain.TargetKind
+	err = tx.QueryRow(ctx, `SELECT product_id::text, target_id::text, kind FROM publication.gateway_target WHERE gateway_key = $1`,
+		key).Scan(&productID, &targetID, &held)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return "", "", false, nil
+	case err != nil:
+		return "", "", false, err
+	case held != kind:
+		return "", "", false, ports.ErrGatewayKeyTaken
+	}
+	return productID, targetID, true, nil
 }
 
 // statement is one SQL statement and its arguments, for a sequence of them
@@ -218,8 +239,9 @@ func (s *GatewayStore) HoldGatewayState(ctx context.Context, targetID string) (d
 		return domain.GatewayState{}, err
 	}
 	var state domain.GatewayState
-	err = tx.QueryRow(ctx, `SELECT known_generation, coalesce(pause, ''), updated_at FROM publication.gateway_state
-WHERE target_id = $1 FOR UPDATE`, targetID).Scan(&state.KnownGeneration, &state.Pause, &state.UpdatedAt)
+	err = tx.QueryRow(ctx, `SELECT known_generation, reported_generation, coalesce(pause, ''), updated_at
+FROM publication.gateway_state WHERE target_id = $1 FOR UPDATE`, targetID).
+		Scan(&state.KnownGeneration, &state.ReportedGeneration, &state.Pause, &state.UpdatedAt)
 	return state, err
 }
 
@@ -228,8 +250,9 @@ func (s *GatewayStore) SetGatewayState(ctx context.Context, targetID string, sta
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET known_generation = $2, pause = NULLIF($3, ''), updated_at = $4
-WHERE target_id = $1`, targetID, state.KnownGeneration, string(state.Pause), state.UpdatedAt)
+	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET known_generation = $2, reported_generation = $3,
+    pause = NULLIF($4, ''), updated_at = $5 WHERE target_id = $1`,
+		targetID, state.KnownGeneration, state.ReportedGeneration, string(state.Pause), state.UpdatedAt)
 	return err
 }
 
@@ -254,6 +277,7 @@ func (s *GatewayStore) CancelBlocked(ctx context.Context, block domain.AccessBlo
 	_, err = tx.Exec(ctx, `UPDATE publication.gateway_submission sub SET status = 'UNSENT_SUPERSEDED', concluded_at = $4
 FROM publication.slot slot
 WHERE slot.slot_id = sub.slot_id AND sub.target_id = $1 AND sub.status = 'PENDING' AND sub.attempts = 0
+  AND NOT coalesce(sub.withdrawal, false)
   AND ($2 = '' OR slot.api_asset_id = NULLIF($2, '')::uuid)
   AND ($3 = '' OR sub.release_id = NULLIF($3, '')::uuid)`, block.TargetID, block.AssetID, block.ReleaseID, at)
 	return err
@@ -266,6 +290,12 @@ func (s *GatewayStore) Queue(ctx context.Context, submissions []domain.Submissio
 	}
 	batch := &statements{}
 	for _, q := range submissions {
+		if q.Line == 0 {
+			if err := queueSet(batch, q); err != nil {
+				return err
+			}
+			continue
+		}
 		batch.Queue(`INSERT INTO publication.gateway_submission (submission_id, target_id, slot_id, operation_id, line,
     release_id, check_run_id, idempotency_key, queued_at, status, next_attempt_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', $9)`,
@@ -279,9 +309,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'PENDING', $9)`,
 
 // submissionColumns and submissionFrom read a submission with the digests of
 // its latest read.
-const submissionColumns = `s.submission_id, s.target_id, s.slot_id, s.operation_id, s.line, s.release_id, s.check_run_id,
+const submissionColumns = `s.submission_id, s.target_id, s.slot_id, s.operation_id, coalesce(s.line, 0), s.release_id, s.check_run_id,
        s.idempotency_key, s.queued_at, s.status, s.attempts, coalesce(s.last_error, ''), coalesce(s.gateway_state, ''),
-       coalesce(rb.desired_digest, ''), coalesce(rb.observed_digest, ''), s.read_at, s.concluded_at`
+       coalesce(rb.desired_digest, ''), coalesce(rb.observed_digest, ''), s.read_at, s.concluded_at,
+       coalesce(s.backend_key, ''), coalesce(s.withdrawal, false), s.routes, s.acknowledged_closures, s.problems,
+       coalesce(s.problem_count, 0)`
 
 const submissionFrom = `
 FROM publication.gateway_submission s
@@ -290,12 +322,19 @@ LEFT JOIN LATERAL (SELECT desired_digest, observed_digest FROM publication.gatew
 
 const submissionFields = submissionColumns + submissionFrom
 
-func scanSubmission(row pgx.Row) (domain.Submission, error) {
+// scanSubmission reads the submissionColumns of a row, and after them what
+// else the caller selects.
+func scanSubmission(row pgx.Row, more ...any) (domain.Submission, error) {
 	var q domain.Submission
 	var readAt, concludedAt *time.Time
-	err := row.Scan(&q.ID, &q.TargetID, &q.SlotID, &q.OperationID, &q.Line, &q.ReleaseID, &q.CheckRunID,
+	var routes, closures, problems []byte
+	dest := []any{&q.ID, &q.TargetID, &q.SlotID, &q.OperationID, &q.Line, &q.ReleaseID, &q.CheckRunID,
 		&q.IdempotencyKey, &q.QueuedAt, &q.Status, &q.Attempts, &q.LastError, &q.GatewayState,
-		&q.DesiredDigest, &q.ObservedDigest, &readAt, &concludedAt)
+		&q.DesiredDigest, &q.ObservedDigest, &readAt, &concludedAt,
+		&q.BackendKey, &q.Withdrawal, &routes, &closures, &problems, &q.ProblemCount}
+	if err := row.Scan(append(dest, more...)...); err != nil {
+		return q, err
+	}
 	q.QueuedAt = q.QueuedAt.UTC()
 	if readAt != nil {
 		q.ReadAt = readAt.UTC()
@@ -303,7 +342,18 @@ func scanSubmission(row pgx.Row) (domain.Submission, error) {
 	if concludedAt != nil {
 		q.ConcludedAt = concludedAt.UTC()
 	}
-	return q, err
+	for _, each := range []struct {
+		stored []byte
+		into   any
+	}{{routes, &q.Routes}, {closures, &q.AcknowledgedClosures}, {problems, &q.Problems}} {
+		if each.stored == nil {
+			continue
+		}
+		if err := json.Unmarshal(each.stored, each.into); err != nil {
+			return q, fmt.Errorf("read what a submission holds: %w", err)
+		}
+	}
+	return q, nil
 }
 
 func (s *GatewayStore) RouteViews(ctx context.Context, target domain.GatewayTarget, slotID string) ([]domain.RouteView, error) {
@@ -392,7 +442,7 @@ func (s *GatewayStore) FailedRoutes(ctx context.Context, productID string, asset
 	}
 	at, id := factAfter(before)
 	rows, err := read.Query(ctx, `
-SELECT f.submission_id, f.api_asset_id, f.target_id, t.environment, f.release_id, r.operation_id,
+SELECT f.submission_id, f.api_asset_id, f.target_id, t.environment, f.release_id, t.kind, coalesce(r.operation_id, ''),
        coalesce(f.last_error, ''), f.at
 FROM (SELECT DISTINCT ON (s.slot_id, s.line) s.submission_id, slot.api_asset_id, s.target_id, s.line, s.release_id,
              s.status, s.gateway_state, s.last_error, coalesce(s.concluded_at, s.read_at, s.queued_at) AS at
@@ -401,7 +451,7 @@ FROM (SELECT DISTINCT ON (s.slot_id, s.line) s.submission_id, slot.api_asset_id,
       WHERE slot.product_id = $1 AND slot.api_asset_id = ANY($2::text[]::uuid[])
       ORDER BY s.slot_id, s.line, s.queued_at DESC, s.submission_id DESC) f
 JOIN publication.target t ON t.target_id = f.target_id
-JOIN publication.gateway_route r ON r.target_id = f.target_id AND r.line = f.line
+LEFT JOIN publication.gateway_route r ON r.target_id = f.target_id AND r.line = f.line
 WHERE (f.status IN ('REJECTED', 'STOPPED') OR f.gateway_state IN ('FAILED', 'REJECTED', 'CANCELED'))
   AND ($3::timestamptz IS NULL OR (f.at, f.submission_id) < ($3, $4::uuid))
   AND ($6::timestamptz IS NULL OR f.at >= $6)
@@ -412,7 +462,7 @@ ORDER BY f.at DESC, f.submission_id DESC LIMIT $5`, productID, assets, at, id, l
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (ports.FailedRoute, error) {
 		var f ports.FailedRoute
-		err := row.Scan(&f.SubmissionID, &f.AssetID, &f.TargetID, &f.Environment, &f.ReleaseID, &f.RouteOperationID, &f.Reason, &f.At)
+		err := row.Scan(&f.SubmissionID, &f.AssetID, &f.TargetID, &f.Environment, &f.ReleaseID, &f.Kind, &f.RouteOperationID, &f.Reason, &f.At)
 		f.At = f.At.UTC()
 		return f, err
 	})

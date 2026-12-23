@@ -824,6 +824,18 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **列表。** `listAssets`、发布看板和产品动态默认不含 `RETIRED` 的资产，带 `include_retired=true` 时包含；按标识单读不受影响。
 
+### 5.23 入站网关目标（ADR-0010，0.49.0）
+
+本节记录现状，权威 DDL 为 `migrations/publication/005_gateway_ingress_targets.sql`。决定见 [ADR-0010](../decisions/ADR-0010.md)，接口见 F04 §11.26。
+
+**第三种目标。** `publication.target.kind` 增加 `GATEWAY_INGRESS`。它与网关路由目标共用 `publication.gateway_target`（增加 `kind` 和 `public_base_url`，提供方、资产、凭证和上游各列只属于网关路由目标）、槽位、操作历史、访问阻断、已知代次与暂停（增加 `reported_generation`）和提交队列。`gateway_key` 在两种网关目标之间唯一。
+
+**后端。** `publication.ingress_backend` 每行是摘录里的一个后端：主机名、服务引用、开放的路径前缀和方法、手写路由、绑定的资产，以及网关最后一次读到它在服务什么（`HANDWRITTEN`、`FABRIC`、`NONE`，Release、路由数、读取时间）。一个资产在每个环境至多绑定一次；绑定着的后端不能删除。
+
+**提交。** 入站目标上一次操作一个提交，没有行号：`backend_key`、`routes`（生成时即固定）、`acknowledged_closures`、`withdrawal`（空集，仍记被撤下的 Release 和它的检查）、网关拒收时的 `problems`（至多 100 条）和 `problem_count`。提交状态的词与 §5.17 相同。
+
+**槽位汇总。** 与 §5.17 用同样的词：从没发布或空集读到 `REVOKED` 是 `NOT_PUBLISHED`；最新提交属于指针上的 Release、读到 `ACTIVE` 且摘要相等是 `ALL_ACTIVE`；排队或网关处理中是 `IN_PROGRESS`；目标暂停、拒收、停住或没有生效是 `NEEDS_ATTENTION`。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

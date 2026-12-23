@@ -212,8 +212,12 @@ func (v validation) refuse(_ context.Context, err error, w http.ResponseWriter, 
 }
 
 func (validation) tooLarge(w http.ResponseWriter, r *http.Request) {
+	limit := int64(requestBodyMaxBytes)
+	if state := stateOf(r.Context()); state != nil && state.bodyLimit > 0 {
+		limit = state.bodyLimit
+	}
 	answer(w, r, problem(http.StatusRequestEntityTooLarge, CodeRequestTooLarge,
-		fmt.Sprintf("The request body is larger than %d bytes.", requestBodyMaxBytes)))
+		fmt.Sprintf("The request body is larger than %d bytes.", limit)))
 }
 
 // unauthenticated answers a request that failed its security requirement.

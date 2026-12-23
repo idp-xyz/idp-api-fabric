@@ -21,6 +21,8 @@ type SlotRecord struct {
 	// put the release of Keyed under the same key: the destinations of the
 	// publish that recorded it.
 	KeyedTargets []string
+	// KeyedClosures are what Keyed acknowledged, on an ingress target.
+	KeyedClosures []string
 	// Active is the release the slot points at, and Served says the slot
 	// served the release asked about before.
 	Active string
@@ -35,7 +37,7 @@ type SlotRecord struct {
 // slot, empty where it is not prepared yet.
 func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, kind domain.TargetKind,
 	idempotencyKey, releaseID string) (SlotRecord, error) {
-	if kind == domain.KindGatewayRoute {
+	if kind.OfGateway() {
 		if err := s.gatewayReady(); err != nil {
 			return SlotRecord{}, err
 		}
@@ -56,6 +58,13 @@ func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, ki
 			if target.AssetID != request.AssetID || access.ProviderID != target.ProviderID {
 				return ErrOriginMismatch
 			}
+		} else if kind == domain.KindGatewayIngress {
+			if _, _, err := s.boundBackend(tx, request, ports.Unlocked); err != nil {
+				return err
+			}
+			if access.ProviderID != "" {
+				return ErrOriginMismatch
+			}
 		} else if _, err := s.target(tx, request, ports.Unlocked); err != nil {
 			return err
 		}
@@ -71,6 +80,13 @@ func (s *Publication) SlotRecord(ctx context.Context, request domain.Request, ki
 			result.KeyedTargets, err = s.deps.Store.KeyedTargets(tx, request, digest, result.Keyed.ReleaseID)
 			if err != nil {
 				return err
+			}
+			if kind == domain.KindGatewayIngress {
+				queued, _, err := s.deps.Gateway.SubmissionOf(tx, result.Keyed.ID)
+				if err != nil {
+					return err
+				}
+				result.KeyedClosures = queued.AcknowledgedClosures
 			}
 		}
 		result.Active = slot.ActiveReleaseID

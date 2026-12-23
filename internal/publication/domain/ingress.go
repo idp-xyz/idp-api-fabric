@@ -6,6 +6,9 @@ import "time"
 // IDP to one ingress pool of the gateway, a set per application (ADR-0010).
 const KindGatewayIngress TargetKind = "GATEWAY_INGRESS"
 
+// OfGateway says that a target of the kind hands routes to the gateway.
+func (k TargetKind) OfGateway() bool { return k == KindGatewayRoute || k == KindGatewayIngress }
+
 // The forms of what the gateway says of an ingress pool, and the bounds it
 // holds a set of routes to.
 const (
@@ -83,6 +86,16 @@ type RouteProblem struct {
 	Reason string `json:"reason"`
 	Path   string `json:"path"`
 	Method string `json:"method"`
+}
+
+// Contract is what the ingress would take of a release or a revision: the
+// operations of its contract in the order of its paths, and what stands
+// against publishing them.
+type Contract struct {
+	Operations []PreviewRoute
+	Problems   []RouteProblem
+	// Version is that of the release, empty of a revision.
+	Version string
 }
 
 // IngressSlotView is a slot of an ingress target. It has one submission per

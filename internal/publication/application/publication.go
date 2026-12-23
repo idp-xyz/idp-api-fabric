@@ -384,7 +384,7 @@ func (s *Publication) asset(ctx context.Context, request domain.Request, publish
 // know no gateway route target.
 func (s *Publication) target(ctx context.Context, request domain.Request, lock ports.TargetLock) (domain.Target, error) {
 	target, err := s.anyTarget(ctx, request, lock)
-	if err == nil && target.Kind == domain.KindGatewayRoute {
+	if err == nil && target.Kind.OfGateway() {
 		err = ErrTargetNotFound
 	}
 	return target, err

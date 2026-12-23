@@ -430,6 +430,45 @@
       "evaluator": "provider_sensitive_values",
       "verification_mode": "AUTOMATED_SUBSET",
       "normative_source": "ADR-0009 §2 and CR-0003; forms of IDP Gateway commit 2d86c43"
+    },
+    {
+      "rule_id": "F04-GOV-033",
+      "description": "Every path of an ingress API can be published by the gateway, and there is one",
+      "category": "INTEGRITY_MANDATORY",
+      "severity": "BLOCK",
+      "waivable": false,
+      "owner_role": "PlatformArchitectureOwner",
+      "scope": "INGRESS_API",
+      "stage": "V1",
+      "evaluator": "ingress_paths",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0010 §6; forms of the gateway routename.go and mkroutes.py"
+    },
+    {
+      "rule_id": "F04-GOV-034",
+      "description": "No two paths of one shape of an ingress API share a method",
+      "category": "INTEGRITY_MANDATORY",
+      "severity": "BLOCK",
+      "waivable": false,
+      "owner_role": "PlatformArchitectureOwner",
+      "scope": "INGRESS_API",
+      "stage": "V1",
+      "evaluator": "ingress_shapes",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0010 §6; forms of the gateway routename.go and mkroutes.py"
+    },
+    {
+      "rule_id": "F04-GOV-035",
+      "description": "No operation of an ingress API declares a request header beginning with x-idp-",
+      "category": "INTEGRITY_MANDATORY",
+      "severity": "BLOCK",
+      "waivable": false,
+      "owner_role": "PlatformArchitectureOwner",
+      "scope": "INGRESS_API",
+      "stage": "V1",
+      "evaluator": "ingress_headers",
+      "verification_mode": "AUTOMATED_SUBSET",
+      "normative_source": "ADR-0010 §6; forms of the gateway routename.go and mkroutes.py"
     }
   ]
 }

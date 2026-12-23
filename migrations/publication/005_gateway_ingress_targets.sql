@@ -89,25 +89,24 @@ ALTER TABLE publication.gateway_state
     ADD COLUMN reported_generation bigint CHECK (reported_generation >= 0);
 
 -- A submission to an ingress target is the whole set of routes of an
--- operation: it has no line, and it keeps the routes it was made with. The
--- empty set of a withdrawal is of no release. The backend is named, not
--- referred to: it may leave the excerpt once nothing is bound to it, and the
--- history stays.
+-- operation: it has no line, and it keeps the routes it was made with. A
+-- withdrawal is the empty set, said in a column of its own; it names the
+-- release it takes away, whose release and check the gateway asks for as for
+-- any set. The backend is named, not referred to: it may leave the excerpt
+-- once nothing is bound to it, and the history stays.
 ALTER TABLE publication.gateway_submission
     ALTER COLUMN line DROP NOT NULL,
-    ALTER COLUMN release_id DROP NOT NULL,
-    ALTER COLUMN check_run_id DROP NOT NULL,
     ADD COLUMN backend_key text CHECK (backend_key ~ '^[a-z][a-z0-9-]{1,31}$'),
+    ADD COLUMN withdrawal boolean,
     ADD COLUMN routes jsonb,
     ADD COLUMN acknowledged_closures jsonb,
     ADD COLUMN problems jsonb,
     ADD COLUMN problem_count integer,
     ADD CONSTRAINT gateway_submission_of_kind CHECK (CASE WHEN line IS NOT NULL
-        THEN num_nulls(release_id, check_run_id) = 0
-            AND num_nonnulls(backend_key, routes, acknowledged_closures, problems, problem_count) = 0
-        ELSE num_nulls(backend_key, routes, acknowledged_closures) = 0 AND num_nulls(release_id, check_run_id) IN (0, 2) END),
+        THEN num_nonnulls(backend_key, withdrawal, routes, acknowledged_closures, problems, problem_count) = 0
+        ELSE num_nulls(backend_key, withdrawal, routes, acknowledged_closures) = 0 END),
     ADD CONSTRAINT gateway_submission_routes CHECK (CASE WHEN jsonb_typeof(routes) = 'array'
-        THEN jsonb_array_length(routes) <= 1000 AND (release_id IS NULL) = (jsonb_array_length(routes) = 0)
+        THEN jsonb_array_length(routes) <= 1000 AND withdrawal = (jsonb_array_length(routes) = 0)
         ELSE routes IS NULL END),
     ADD CONSTRAINT gateway_submission_closures CHECK (jsonb_typeof(acknowledged_closures) = 'array'),
     ADD CONSTRAINT gateway_submission_problems CHECK (CASE WHEN jsonb_typeof(problems) = 'array'
@@ -144,9 +143,9 @@ BEGIN
             RAISE EXCEPTION 'a route keeps its line, operation, method and intent';
         END IF;
     ELSIF (NEW.submission_id, NEW.target_id, NEW.slot_id, NEW.operation_id, NEW.line, NEW.release_id, NEW.check_run_id,
-           NEW.idempotency_key, NEW.queued_at, NEW.backend_key, NEW.routes, NEW.acknowledged_closures)
+           NEW.idempotency_key, NEW.queued_at, NEW.backend_key, NEW.withdrawal, NEW.routes, NEW.acknowledged_closures)
           IS DISTINCT FROM (OLD.submission_id, OLD.target_id, OLD.slot_id, OLD.operation_id, OLD.line, OLD.release_id,
-           OLD.check_run_id, OLD.idempotency_key, OLD.queued_at, OLD.backend_key, OLD.routes, OLD.acknowledged_closures)
+           OLD.check_run_id, OLD.idempotency_key, OLD.queued_at, OLD.backend_key, OLD.withdrawal, OLD.routes, OLD.acknowledged_closures)
           OR OLD.concluded_at IS NOT NULL THEN
         RAISE EXCEPTION 'a submission keeps what it submits and ends once';
     END IF;

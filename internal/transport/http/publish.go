@@ -52,6 +52,8 @@ type ContractDestination struct {
 	Kind               domain.TargetKind
 	TargetID           string
 	ExpectedGeneration int64
+	// AcknowledgedClosures are of an ingress destination only.
+	AcknowledgedClosures []string
 }
 
 type PublishedContract struct {
@@ -128,10 +130,15 @@ func (o operations) PublishRelease(ctx context.Context, request PublishReleaseRe
 func destinationsOf(listed []PublishDestination) []ContractDestination {
 	destinations := make([]ContractDestination, 0, len(listed))
 	for _, destination := range listed {
-		destinations = append(destinations, ContractDestination{
+		listedAs := ContractDestination{
 			Kind: domain.TargetKind(destination.Kind), TargetID: destination.TargetID,
 			ExpectedGeneration: destination.ExpectedGeneration,
-		})
+		}
+		if destination.AcknowledgedClosures != nil {
+			// Given at all is what a destination of another kind refuses.
+			listedAs.AcknowledgedClosures = append([]string{}, *destination.AcknowledgedClosures...)
+		}
+		destinations = append(destinations, listedAs)
 	}
 	return destinations
 }
