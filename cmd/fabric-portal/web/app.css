@@ -20,7 +20,7 @@
   --ok: light-dark(#0d6b4a, #6fd3a8);
   --oks: light-dark(#e2f4ec, #15382b);
   --shade: light-dark(#0c0f1233, #00000066);
-  --faint: light-dark(#66707a, #8c97a1);
+  --faint: light-dark(#58626c, #98a3ad);
   /* A box of code is dark in either scheme. */
   --code-bg: #0f1626;
   --code-line: #2c3852;
@@ -544,7 +544,7 @@ mark { background: var(--warns); color: inherit; border-radius: 2px; }
 .dt-table tbody tr[data-outcome="DENIED"] > :first-child { box-shadow: inset 3px 0 var(--bad); }
 .dt-stacked { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; }
 .dt-stacked > small { color: var(--mut); font-size: 12px; overflow-wrap: anywhere; }
-.dt-stacked > .row-link { min-height: 18px; line-height: 1.35; }
+.dt-stacked > .row-link { min-height: 24px; margin-block: -3px; line-height: 1.35; }
 .dt-stacked > small.dt-clip { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dt-table .dt-empty td { padding: 40px 16px; color: var(--mut); text-align: center; }
 .dt-empty button { margin-top: 8px; }
