@@ -145,6 +145,8 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 /* The field a search led to, for a moment. */
 .fields tr[data-found] { outline: 2px solid var(--act); outline-offset: -2px; }
 .fields tr[data-found] > * { background-color: var(--acts); }
+/* While the row is marked, its outline is the focus as well. */
+.fields tr[data-found] > :focus-visible { outline: none; }
 @media (prefers-reduced-motion: no-preference) {
   .fields tr[data-found] > * { animation: field-found 1s ease-in-out 2 alternate; }
 }
