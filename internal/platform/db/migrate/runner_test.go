@@ -178,12 +178,15 @@ func TestRunUpgradesTheReviewBuildForPublication(t *testing.T) {
 	ownClearance := []string{"publication/003_clear_own_block"}
 	// And redelivering the routes of a release (0.44.0, ADR-0011).
 	redelivery := []string{"publication/004_redeliver"}
+	// The bound of the artifacts of releases was raised with the source
+	// (0.49.0), on the table publication brought.
+	largerArtifact := []string{"contractregistry/009_larger_release_artifact"}
 	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool {
 		return slices.Contains(publicationSteps, step.ID) || slices.Contains(checkRelease, step.ID) ||
 			slices.Contains(gatewayRoutes, step.ID) || slices.Contains(ownClearance, step.ID) ||
-			slices.Contains(redelivery, step.ID)
+			slices.Contains(redelivery, step.ID) || slices.Contains(largerArtifact, step.ID)
 	})
-	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes)+len(ownClearance)+len(redelivery) {
+	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes)+len(ownClearance)+len(redelivery)+len(largerArtifact) {
 		t.Fatal("the plan is missing a publication migration")
 	}
 	if err := migrate.Apply(t.Context(), conn, quiet, before); err != nil {

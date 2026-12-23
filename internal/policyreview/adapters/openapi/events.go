@@ -17,7 +17,7 @@ import (
 // declarations and document schema. RFC 9457 checks apply to HTTP only.
 
 // EventVersion identifies the behavior used to record AsyncAPI check runs.
-const EventVersion = "1"
+const EventVersion = "2"
 
 const (
 	supportedEventVersion = "3.1.0"
@@ -178,6 +178,7 @@ func compileEventSchema() (*jsonschema.Schema, error) {
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(embeddedOnly{})
+	compiler.UseRegexpEngine(ecmaRegexp)
 	compiler.AssertFormat()
 	if err := compiler.AddResource(eventSchemaURL, document); err != nil {
 		return nil, err

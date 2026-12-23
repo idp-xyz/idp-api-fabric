@@ -13,9 +13,17 @@ import (
 // requestBodyMaxBytes bounds the body of a request. The validator reads a
 // body whole, and reads it before it has asked who sends the request, so the
 // bound comes first: it is what an unauthenticated caller can make the
-// process hold. A contract upload shares this HTTP limit and also bounds
-// the decoded source bundle.
+// process hold.
 const requestBodyMaxBytes = 64 << 10
+
+// The one operation that takes a larger body is the import of a revision: its
+// source, of at most 1 MiB, comes in base64. The larger bound is given only
+// to a request whose token verifies, so that the bound above stays what an
+// unauthenticated caller can make the process hold.
+const (
+	importRoute        = "POST /v1/products/{product_id}/assets/{api_asset_id}/revisions"
+	importBodyMaxBytes = 1536 << 10
+)
 
 // requestState is what the transport learns about one request on its way to
 // an operation. It is created before anything else looks at the request and
@@ -32,6 +40,9 @@ type requestState struct {
 	// refusal is why authentication failed, for the answer to say the right
 	// thing: the validator reports only that it did.
 	refusal authenticationRefusal
+
+	// bodyLimit is the bound the body of this request was given.
+	bodyLimit int64
 
 	// query is the query of the request as it was sent. The validator
 	// rewrites the one of the request when it fills in a default, and what
@@ -131,25 +142,50 @@ func serverWriter(w http.ResponseWriter) http.ResponseWriter {
 // drops the body of the answer by itself, since it still knows the request
 // was a HEAD. Serving it apart from GET would mean serving it unvalidated.
 //
-// A body is bounded before anyone reads it. The bound is given the writer of
+// A body is bounded before anyone reads it, by what bodyLimit says of the
+// request. The bound is given the writer of
 // the server itself: it tells that writer to close the connection once a
 // body has run over, so that the rest of it is not read either, and a
 // wrapper it does not know would swallow that.
 //
 // The query is kept as it was sent, for the check that it says nothing the
 // operation does not declare: the validator rewrites the query it is given.
-func prepare(next http.Handler) http.Handler {
+func prepare(bodies bodyLimits, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodHead {
 			r = r.Clone(r.Context())
 			r.Method = http.MethodGet
 		}
+		limit := bodies.of(r)
 		if r.Body != nil && r.Body != http.NoBody {
-			r.Body = http.MaxBytesReader(serverWriter(w), r.Body, requestBodyMaxBytes)
+			r.Body = http.MaxBytesReader(serverWriter(w), r.Body, limit)
 		}
 		if state := stateOf(r.Context()); state != nil {
-			state.query = r.URL.RawQuery
+			state.query, state.bodyLimit = r.URL.RawQuery, limit
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// bodyLimits says how large the body of a request may be.
+type bodyLimits struct {
+	mux      *http.ServeMux
+	verifier TokenVerifier
+}
+
+// of answers the bound of a request. A larger import of a caller it does not
+// know is not read at all: the validator then answers for who sends it.
+func (b bodyLimits) of(r *http.Request) int64 {
+	if _, pattern := b.mux.Handler(r); pattern != importRoute {
+		return requestBodyMaxBytes
+	}
+	if token, present, wellFormed := bearerToken(r); present && wellFormed {
+		if _, err := b.verifier.Verify(r.Context(), token); err == nil {
+			return importBodyMaxBytes
+		}
+	}
+	if r.ContentLength > requestBodyMaxBytes {
+		r.Body = http.NoBody
+	}
+	return requestBodyMaxBytes
 }

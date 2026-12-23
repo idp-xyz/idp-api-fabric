@@ -48,7 +48,7 @@
 @media(max-width:780px){.doc .table-scroll table{min-width:720px;width:max-content;display:table}.architecture-figure{overflow-wrap:anywhere}.fig-grid.cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.fig-grid.cols-3{grid-template-columns:1fr}.doc .architecture-figure{padding:12px 9px}}
 @media print{.doc .architecture-figure{break-inside:avoid}.doc .table-scroll table{min-width:0;width:100%}}
-</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="active">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><div class="pending">F06 · Dual Portal Experience <span class="mini">待编写</span></div><div class="pending">F07 · Engineering & Quality <span class="mini">待编写</span></div><a href="F08_Delivery_and_Acceptance.html" class="">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F04 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与设计裁决</a><a href="#section-1" style="">1. 规范效力、适用范围和依赖</a><a href="#section-1-1" style="padding-left:24px">1.1 项目约束继承</a><a href="#section-1-2" style="padding-left:24px">1.2 规范与成熟度矩阵（截至 2026-11-09）</a><a href="#section-2" style="">2. 契约治理对象、身份与 Schema 边界</a><a href="#section-2-1" style="padding-left:24px">2.1 Canonical digest 与源文件保真</a><a href="#section-2-2" style="padding-left:24px">2.2 引用安全与供应链信任</a><a href="#section-3" style="">3. OpenAPI HTTP 契约设计基线</a><a href="#section-3-1" style="padding-left:24px">3.1 每个 Operation 必需的业务语义</a><a href="#section-3-1-1" style="padding-left:24px">3.1.1 已实现的列表与查询参数约定（PR #7，2026-11-17 同步）</a><a href="#section-3-2" style="padding-left:24px">3.2 Schema 表达规范</a><a href="#section-3-3" style="padding-left:24px">3.3 Fabric 自身的管理 HTTP 示例</a><a href="#section-4" style="">4. AsyncAPI / 事件契约（V1 详细设计，MVP 守住边界）</a><a href="#section-5" style="">5. 变更兼容性：四类判断而非单一 Pass/Fail</a><a href="#section-5-1" style="padding-left:24px">5.1 HTTP 变更决策矩阵</a><a href="#section-5-2" style="padding-left:24px">5.2 事件兼容矩阵</a><a href="#section-6" style="">6. 版本、废弃、迁移及政策发布</a><a href="#section-7" style="">7. 分层治理规则与策略评估顺序</a><a href="#section-7-1" style="padding-left:24px">7.1 Rule Registry 模型</a><a href="#section-7-2" style="padding-left:24px">7.2 优先级和冲突裁决</a><a href="#section-8" style="">8. 检查流水线及可核验输出</a><a href="#section-9" style="">9. ReviewDecision、批准、Waiver 与失效</a><a href="#section-10" style="">10. 多产品多受众的发布与恢复语义</a><a href="#section-10-1" style="padding-left:24px">10.1 典型失败模式</a><a href="#section-11" style="">11. Fabric 自身 API 的 HTTP/幂等/错误边界</a><a href="#section-11-1" style="padding-left:24px">11.1 已实现的受众配置与品牌接口（PR #10 / #11）</a><a href="#section-11-2" style="padding-left:24px">11.2 通用治理约定</a><a href="#section-11-3" style="padding-left:24px">11.3 已实现的 API 资产与契约修订接口</a><a href="#section-11-4" style="padding-left:24px">11.4 已实现的契约检查接口</a><a href="#section-11-5" style="padding-left:24px">11.5 已实现的契约评审接口</a><a href="#section-11-6" style="padding-left:24px">11.6 已实现的 Release 与发布接口</a><a href="#section-11-7" style="padding-left:24px">11.7 已实现的复审接口与批准状态</a><a href="#section-11-8" style="padding-left:24px">11.8 已实现的查询接口</a><a href="#section-11-9" style="padding-left:24px">11.9 已实现的工作台查询接口</a><a href="#section-11-10" style="padding-left:24px">11.10 内部发布与读取权限的契约更新</a><a href="#section-11-11" style="padding-left:24px">11.11 AsyncAPI 事件契约（0.39.0）</a><a href="#section-11-12" style="padding-left:24px">11.12 外部提供方 API（ADR-0009，0.40.0）</a><a href="#section-11-13" style="padding-left:24px">11.13 网关路由目标（ADR-0009，0.41.0）</a><a href="#section-11-14" style="padding-left:24px">11.14 向网关提交的发布意图（ADR-0009 第 4、6 条，0.41.0 之后的构建）</a><a href="#section-11-15" style="padding-left:24px">11.15 外部提供方 API 的检查规则（ADR-0009 第 2 条，0.41.0 之后的构建）</a><a href="#section-11-16" style="padding-left:24px">11.16 检查之外执行的规则（ADR-0008，0.42.0）</a><a href="#section-11-17" style="padding-left:24px">11.17 建立人可以解除阻断（CR-0004，0.43.0）</a><a href="#section-11-18" style="padding-left:24px">11.18 重新下发（ADR-0011 第 5、6 条，0.44.0）</a><a href="#section-11-19" style="padding-left:24px">11.19 一次请求完成检查、准备 Release 和发布（ADR-0011，0.45.0）</a><a href="#section-11-20" style="padding-left:24px">11.20 发布看板、发布已有 Release 和产品动态（ADR-0012，0.46.0）</a><a href="#section-11-21" style="padding-left:24px">11.21 动态的时间和操作人筛选、产品级访问阻断列表（ADR-0013，0.47.0）</a><a href="#section-11-22" style="padding-left:24px">11.22 导入人、检查请求人和动态的操作人</a><a href="#section-11-23" style="padding-left:24px">11.23 使用方、接入申请、公告和更新记录（ADR-0014）</a><a href="#section-11-24" style="padding-left:24px">11.24 按接口和字段搜索（ADR-0014 §3）</a><a href="#section-11-25" style="padding-left:24px">11.25 API 资产的维护、弃用和下线（ADR-0014 第 4 节）</a><a href="#section-12" style="">12. API Catalog 元数据、文档产物和发布加工</a><a href="#section-13" style="">13. CI/CD、Go 工程集成与制品清单</a><a href="#section-14" style="">14. 最小机器可执行资产与负向样例</a><a href="#section-15" style="">15. 契约治理场景与拒绝证明</a><a href="#section-16" style="">16. 上位规范符合性与风险分工</a><a href="#section-17" style="">17. 与 F01/F02/F03 的追溯关系</a><a href="#section-18" style="">18. 双门户必需的治理可解释性输入</a><a href="#section-19" style="">19. 决策未决清单及明确责任移交</a><a href="#section-20" style="">20. 交付完成定义与证据状态</a><a href="#section-21" style="">21. 规范参考与来源</a></nav><div class="side-foot">V1.0 · 设计候选 / 待具名批准<br>示范 lint PASS 不是官方规范与生产安全验证通过。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　设计基线　/　F04</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F04_API_Contract_Governance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F04 · API Contract Governance</div><h1>IDP API Fabric<br>API 契约与治理规范</h1><p>OpenAPI / AsyncAPI · 兼容性策略 · 不可变制品 · 安全发布 · 可执行规则 · 真实证据</p><div class="hero-meta"><span>V1.0 · 设计待评审</span><span>2026.11.09</span><span>正式工程目录</span><span>完整工具与业务验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>8</b><span>专业规则及流程图</span></div><div class="metric"><b>28</b><span>可机读候选治理规则</span></div><div class="metric"><b>24</b><span>待执行集成验证场景</span></div><div class="metric"><b>89</b><span>F01 FR / NFR 追溯项</span></div></div><article class="doc">
+</style></head><body><a class="skip-link" href="#main-content">跳到文档正文</a><button id="sideBackdrop" class="side-backdrop" aria-label="关闭章节目录" aria-hidden="true" tabindex="-1"></button><div class="layout"><aside class="side" id="sidebar"><a href="../index.html" style="text-decoration:none"><div class="logo">IDP API Fabric<small>ENGINEERING BASELINE</small></div></a><div class="side-kicker">文档体系</div><div class="navlist"><a href="F01_Product_Requirements.html" class="">F01 · Product Requirements</a><a href="F02_System_Architecture.html" class="">F02 · System Architecture</a><a href="F03_Domain_and_Data_Model.html" class="">F03 · Domain & Data Model</a><a href="F04_API_Contract_Governance.html" class="active">F04 · Contract Governance</a><a href="F05_Security_and_Multitenancy.html" class="">F05 · Security & Multitenancy</a><div class="pending">F06 · Dual Portal Experience <span class="mini">待编写</span></div><div class="pending">F07 · Engineering & Quality <span class="mini">待编写</span></div><a href="F08_Delivery_and_Acceptance.html" class="">F08 · Delivery & Acceptance</a></div><hr><div class="side-kicker">F04 · 目录</div><input id="navsearch" type="search" placeholder="筛选本文章节…" aria-label="筛选目录章节"><nav class="navlist" id="toc"><a href="#section-0" style="">0. 执行摘要与设计裁决</a><a href="#section-1" style="">1. 规范效力、适用范围和依赖</a><a href="#section-1-1" style="padding-left:24px">1.1 项目约束继承</a><a href="#section-1-2" style="padding-left:24px">1.2 规范与成熟度矩阵（截至 2026-11-09）</a><a href="#section-2" style="">2. 契约治理对象、身份与 Schema 边界</a><a href="#section-2-1" style="padding-left:24px">2.1 Canonical digest 与源文件保真</a><a href="#section-2-2" style="padding-left:24px">2.2 引用安全与供应链信任</a><a href="#section-3" style="">3. OpenAPI HTTP 契约设计基线</a><a href="#section-3-1" style="padding-left:24px">3.1 每个 Operation 必需的业务语义</a><a href="#section-3-1-1" style="padding-left:24px">3.1.1 已实现的列表与查询参数约定（PR #7，2026-11-17 同步）</a><a href="#section-3-2" style="padding-left:24px">3.2 Schema 表达规范</a><a href="#section-3-3" style="padding-left:24px">3.3 Fabric 自身的管理 HTTP 示例</a><a href="#section-4" style="">4. AsyncAPI / 事件契约（V1 详细设计，MVP 守住边界）</a><a href="#section-5" style="">5. 变更兼容性：四类判断而非单一 Pass/Fail</a><a href="#section-5-1" style="padding-left:24px">5.1 HTTP 变更决策矩阵</a><a href="#section-5-2" style="padding-left:24px">5.2 事件兼容矩阵</a><a href="#section-6" style="">6. 版本、废弃、迁移及政策发布</a><a href="#section-7" style="">7. 分层治理规则与策略评估顺序</a><a href="#section-7-1" style="padding-left:24px">7.1 Rule Registry 模型</a><a href="#section-7-2" style="padding-left:24px">7.2 优先级和冲突裁决</a><a href="#section-8" style="">8. 检查流水线及可核验输出</a><a href="#section-9" style="">9. ReviewDecision、批准、Waiver 与失效</a><a href="#section-10" style="">10. 多产品多受众的发布与恢复语义</a><a href="#section-10-1" style="padding-left:24px">10.1 典型失败模式</a><a href="#section-11" style="">11. Fabric 自身 API 的 HTTP/幂等/错误边界</a><a href="#section-11-1" style="padding-left:24px">11.1 已实现的受众配置与品牌接口（PR #10 / #11）</a><a href="#section-11-2" style="padding-left:24px">11.2 通用治理约定</a><a href="#section-11-3" style="padding-left:24px">11.3 已实现的 API 资产与契约修订接口</a><a href="#section-11-4" style="padding-left:24px">11.4 已实现的契约检查接口</a><a href="#section-11-5" style="padding-left:24px">11.5 已实现的契约评审接口</a><a href="#section-11-6" style="padding-left:24px">11.6 已实现的 Release 与发布接口</a><a href="#section-11-7" style="padding-left:24px">11.7 已实现的复审接口与批准状态</a><a href="#section-11-8" style="padding-left:24px">11.8 已实现的查询接口</a><a href="#section-11-9" style="padding-left:24px">11.9 已实现的工作台查询接口</a><a href="#section-11-10" style="padding-left:24px">11.10 内部发布与读取权限的契约更新</a><a href="#section-11-11" style="padding-left:24px">11.11 AsyncAPI 事件契约（0.39.0）</a><a href="#section-11-12" style="padding-left:24px">11.12 外部提供方 API（ADR-0009，0.40.0）</a><a href="#section-11-13" style="padding-left:24px">11.13 网关路由目标（ADR-0009，0.41.0）</a><a href="#section-11-14" style="padding-left:24px">11.14 向网关提交的发布意图（ADR-0009 第 4、6 条，0.41.0 之后的构建）</a><a href="#section-11-15" style="padding-left:24px">11.15 外部提供方 API 的检查规则（ADR-0009 第 2 条，0.41.0 之后的构建）</a><a href="#section-11-16" style="padding-left:24px">11.16 检查之外执行的规则（ADR-0008，0.42.0）</a><a href="#section-11-17" style="padding-left:24px">11.17 建立人可以解除阻断（CR-0004，0.43.0）</a><a href="#section-11-18" style="padding-left:24px">11.18 重新下发（ADR-0011 第 5、6 条，0.44.0）</a><a href="#section-11-19" style="padding-left:24px">11.19 一次请求完成检查、准备 Release 和发布（ADR-0011，0.45.0）</a><a href="#section-11-20" style="padding-left:24px">11.20 发布看板、发布已有 Release 和产品动态（ADR-0012，0.46.0）</a><a href="#section-11-21" style="padding-left:24px">11.21 动态的时间和操作人筛选、产品级访问阻断列表（ADR-0013，0.47.0）</a><a href="#section-11-22" style="padding-left:24px">11.22 导入人、检查请求人和动态的操作人</a><a href="#section-11-23" style="padding-left:24px">11.23 使用方、接入申请、公告和更新记录（ADR-0014）</a><a href="#section-11-24" style="padding-left:24px">11.24 按接口和字段搜索（ADR-0014 §3）</a><a href="#section-11-25" style="padding-left:24px">11.25 API 资产的维护、弃用和下线（ADR-0014 第 4 节）</a><a href="#section-11-26" style="padding-left:24px">11.26 接收真实应用的契约（管理 API 0.49.0）</a><a href="#section-12" style="">12. API Catalog 元数据、文档产物和发布加工</a><a href="#section-13" style="">13. CI/CD、Go 工程集成与制品清单</a><a href="#section-14" style="">14. 最小机器可执行资产与负向样例</a><a href="#section-15" style="">15. 契约治理场景与拒绝证明</a><a href="#section-16" style="">16. 上位规范符合性与风险分工</a><a href="#section-17" style="">17. 与 F01/F02/F03 的追溯关系</a><a href="#section-18" style="">18. 双门户必需的治理可解释性输入</a><a href="#section-19" style="">19. 决策未决清单及明确责任移交</a><a href="#section-20" style="">20. 交付完成定义与证据状态</a><a href="#section-21" style="">21. 规范参考与来源</a></nav><div class="side-foot">V1.0 · 设计候选 / 待具名批准<br>示范 lint PASS 不是官方规范与生产安全验证通过。</div></aside><div class="main"><header class="topbar"><div><button class="menu" id="menu" aria-label="展开目录" aria-controls="sidebar" aria-expanded="false">☰ 目录</button><span class="crumb"><strong>IDP API Fabric</strong>　/　设计基线　/　F04</span></div><div class="top-actions"><a class="desktop-only" href="../index.html">总目录</a><a href="F04_API_Contract_Governance.md">Markdown 源文件</a><button onclick="window.print()">打印 / PDF</button></div></header><main id="main-content" class="sheet" tabindex="-1"><header class="hero"><div class="eyebrow">F04 · API Contract Governance</div><h1>IDP API Fabric<br>API 契约与治理规范</h1><p>OpenAPI / AsyncAPI · 兼容性策略 · 不可变制品 · 安全发布 · 可执行规则 · 真实证据</p><div class="hero-meta"><span>V1.0 · 设计待评审</span><span>2026.11.09</span><span>正式工程目录</span><span>完整工具与业务验证 NOT_RUN</span></div></header><div class="metrics"><div class="metric"><b>8</b><span>专业规则及流程图</span></div><div class="metric"><b>28</b><span>可机读候选治理规则</span></div><div class="metric"><b>24</b><span>待执行集成验证场景</span></div><div class="metric"><b>89</b><span>F01 FR / NFR 追溯项</span></div></div><article class="doc">
 <p><strong>正式路径</strong>：<code>docs/F04_API_Contract_Governance.md</code> 　<strong>文档版本</strong>：V1.0（沿用工程基线）　<strong>日期</strong>：2026-11-09<br/>
 <strong>状态</strong>：完整设计候选，<strong>待具名领域/安全/架构批准</strong>；本稿中规则与示例是候选实施约束，不是已运行生产系统。<br/>
 <strong>变更</strong>：<a href="../decisions/CR-0001.md">CR-0001</a>（2026-11-26 已决定）取消评审和批准，准备 Release 以检查为准。管理 API 0.37.0 的实现见 §11.5、§11.6、§11.10；F04-GOV-016、025 的含义变化见 §11.4。<a href="../decisions/CR-0002.md">CR-0002</a>（2026-11-26 已决定）按编号下载看这个 Release 的阻断，管理 API 0.38.0 的实现见 §11.8、§11.10，F04-GOV-015 见 §11.4。<br/>
@@ -68,7 +68,7 @@
 <tbody>
 <tr>
 <td>HTTP 规范</td>
-<td>OpenAPI <strong>3.1.2</strong> 为初期验证目标；最新 <strong>3.2.1</strong> 作为兼容候选，不在工具未验证时宣称可正式发布</td>
+<td>OpenAPI <strong>3.1</strong>（3.1.0、3.1.1、3.1.2，§11.26）为初期验证目标；最新 <strong>3.2.1</strong> 作为兼容候选，不在工具未验证时宣称可正式发布</td>
 <td>Proposed / Tool PoC <code>NOT_RUN</code></td>
 </tr>
 <tr>
@@ -949,7 +949,7 @@
 </tbody>
 </table></div>
 <p>这些资源登记后不变，所以没有 <code>ETag</code> 和 <code>If-Match</code>。全部响应带 <code>Cache-Control: no-store</code>。</p>
-<p><strong>导入。</strong> 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 40960 字节，HTTP 请求体不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 <code>CONTRACT_SOURCE_INVALID</code>。Base64 不合法返回 400 <code>REQUEST_INVALID</code>。产品已暂停时返回 409 <code>PRODUCT_NOT_ACTIVE</code>。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。</p>
+<p><strong>导入。</strong> 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节，其他操作仍不超过 65536 字节（§11.26）。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 <code>CONTRACT_SOURCE_INVALID</code>。Base64 不合法返回 400 <code>REQUEST_INVALID</code>。产品已暂停时返回 409 <code>PRODUCT_NOT_ACTIVE</code>。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。</p>
 <p><strong>Git 来源。</strong> <code>git_origin</code> 的三个字段的形式都写在契约里：仓库是不含凭证、查询串和片段的 https 网址，主机名小写，至多 300 个字符；提交是 40 或 64 位小写十六进制的完整提交名，缩写、分支名和标签名都不接受；引用是 <code>refs/</code> 开头的完整引用名，至多 200 个字符。形式不符的请求在进入用例之前返回 400 <code>REQUEST_INVALID</code>，带凭证的网址不会被写入数据库或日志。带来源时，入口和文件路径就是文件在仓库里的路径。Fabric 记录声明，不读取仓库。同一仓库、提交和入口带着另一份闭包再次提交，返回 409 <code>GIT_ORIGIN_CONFLICT</code>，不留下任何记录。</p>
 <p><strong>读取原文。</strong> 响应包含 <code>revision_id</code>、<code>source_snapshot_id</code>、<code>entrypoint</code>、<code>source_digest</code>、<code>ref_closure_digest</code> 和 <code>files</code>。入口文件的摘要就是 <code>source_digest</code>。提交时没有被引用到的文件不在其中。Fabric 在返回前按存储内容重新计算摘要；与修订记录不符时不返回文件，响应为 500 <code>INTERNAL_ERROR</code>；修订编号和原因写入日志，日志的 <code>correlation_id</code> 就是响应里的 <code>trace_id</code>。此时修订的元数据仍可读取。</p>
 <p><strong>兼容性。</strong> 0.11.0 给 <code>ContractRevision.source_kind</code> 增加了 <code>GIT</code>，并给 <code>ContractRevision</code> 增加了可选的 <code>git_origin</code>。按 §5.1，响应枚举增加成员属于 RISKY：把枚举当作封闭集合、或拒绝未知字段的客户端，需要先升级才能读取从 Git 导入的修订。没有带来源导入之前，响应与 0.10.0 相同。</p>
@@ -995,7 +995,7 @@
 <tbody>
 <tr>
 <td>F04-GOV-001</td>
-<td>入口文件声明的 <code>openapi</code> 是 3.1.2</td>
+<td>入口文件声明的 <code>openapi</code> 是 3.1.0、3.1.1 或 3.1.2</td>
 </tr>
 <tr>
 <td>F04-GOV-002</td>
@@ -1089,7 +1089,7 @@
 </tr>
 <tr>
 <td>F04-GOV-020 不支持的规范不能发布</td>
-<td>导入只接受 OpenAPI 3.1.2；F04-GOV-001、009、011 判断不了时为 <code>UNKNOWN</code>，三条都不可豁免，准备 Release 返回 409 <code>RELEASE_BLOCKED</code>（0.36.0 之前提交评审返回 409 <code>REVIEW_BLOCKED</code>）</td>
+<td>导入只接受 OpenAPI 3.1.0、3.1.1 和 3.1.2；F04-GOV-001、009、011 判断不了时为 <code>UNKNOWN</code>，三条都不可豁免，准备 Release 返回 409 <code>RELEASE_BLOCKED</code>（0.36.0 之前提交评审返回 409 <code>REVIEW_BLOCKED</code>）</td>
 <td>§11.3、§11.6</td>
 </tr>
 <tr>
@@ -1113,7 +1113,7 @@
 <p>F04-GOV-001、005、009、012 复核的是导入时已经执行过的限制。读文档内容的规则（001–003、005–008、011）在文件不是良构文档或超出读取上限时为 <code>UNKNOWN</code>；004 和 010 按行读原始字节，注释里的内容也在内。F04-GOV-004 和 010 按已知的形式匹配，<code>PASS</code> 只说明没有匹配到这些形式，不是“没有凭证”的证明。发现的说明不复述命中的内容。</p>
 <p>0.42.0 起登记表里 F04-GOV-011、012、013 的 <code>verification_mode</code> 是 <code>AUTOMATED_SUBSET</code>，与实现一致：内置工具评估这三条，评估通过时给出 <code>PASS</code>。此前它们记为 <code>F07_TOOL_ADAPTER</code>，与 §7.1“这一类规则不应在输出中标记 <code>PASS</code>”不一致。</p>
 <p><strong>0.42.0 的策略变化。</strong> 登记表的这些修改改变了内置策略的 <code>policy_digest</code>，外部提供方 API 的策略（§11.15）也一样。此前的检查不再是现行的：准备新的 Release 前要在现行策略下重新检查，否则返回 409 <code>POLICY_STALE</code>（§11.6）；已有的 Release 照常发布和恢复，槽位和网关路由不受影响。此前的检查照旧可读，记录不变：规则结论的 <code>outside_check</code> 都是假，<code>status</code> 是按当时的策略算出的。</p>
-<p><strong>修订比较。</strong> 比较器 <code>fabric-openapi-compatibility</code> 只比较两个修订的入口文档，并要求两边都是通过官方 Schema 的 3.1.2 文档、闭包都核对通过。它按 §5 的四类给每处差异分类，总分类取最重的一类，从重到轻是 <code>BREAKING</code>、<code>UNKNOWN</code>、<code>RISKY</code>、<code>COMPATIBLE</code>。没有列在下表里的差异一律是 <code>UNKNOWN</code>。</p>
+<p><strong>修订比较。</strong> 比较器 <code>fabric-openapi-compatibility</code> 只比较两个修订的入口文档，并要求两边都是通过官方 Schema 的 3.1 文档、闭包都核对通过。两边声明的 3.1 补丁版本不同，本身不算差异。它按 §5 的四类给每处差异分类，总分类取最重的一类，从重到轻是 <code>BREAKING</code>、<code>UNKNOWN</code>、<code>RISKY</code>、<code>COMPATIBLE</code>。没有列在下表里的差异一律是 <code>UNKNOWN</code>。</p>
 <div aria-label="可左右滚动的 API 治理与测试表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>
 <tr>
@@ -1782,7 +1782,7 @@
 <p>0.33.0–0.36.0 沿用 60 个管理操作，0.37.0 删除 3 个评审写操作，现为 57 个；0.38.0 不增减操作，也没有新的 schema。服务端按请求重新判权，列表在分页之前按授予的产品和 Workspace 范围过滤。写操作按各自角色检查。详细作用域与拒绝语义见 <a href="F05_Security_and_Multitenancy.md#612-%E5%86%85%E9%83%A8%E5%8F%91%E5%B8%83%E5%AE%A1%E8%AE%A1%E4%B8%8E%E8%AF%BB%E5%8F%96%E6%9D%83%E9%99%90033003500360">F05 §6.12</a>。</p>
 <h3 id="section-11-11">11.11 AsyncAPI 事件契约（0.39.0）</h3>
 <ul>
-<li><code>HTTP</code> 资产使用 OpenAPI 3.1.2，<code>EVENT</code> 资产使用 AsyncAPI 3.1.0。规范与资产类型不匹配或版本不受支持时返回 422 <code>UNSUPPORTED_SPEC_VERSION</code>。两类修订沿用 §11.3 的导入、历史和原文接口。响应以 <code>specification</code> 和 <code>spec_version</code> 标明规范类型和版本。</li>
+<li><code>HTTP</code> 资产使用 OpenAPI 3.1.0、3.1.1 或 3.1.2（修订记录文件声明的那一个），<code>EVENT</code> 资产使用 AsyncAPI 3.1.0。规范与资产类型不匹配或版本不受支持时返回 422 <code>UNSUPPORTED_SPEC_VERSION</code>。两类修订沿用 §11.3 的导入、历史和原文接口。响应以 <code>specification</code> 和 <code>spec_version</code> 标明规范类型和版本。</li>
 <li>事件检查使用本地固定的 AsyncAPI 3.1.0 Schema，并复用引用范围、凭证扫描、内网地址检查和 Release 门禁。以旧修订为基线时，删除频道或操作、改变固定频道地址或操作方向返回 <code>BREAKING</code>。比较器无法判定的消息、协议绑定及引用文件变更返回 <code>UNKNOWN</code>。检查结论按 §11.6 的检查和豁免规则处理。</li>
 <li>事件 Release 制品格式为 <code>fabric-asyncapi-source/v1</code>，包含原始文件、路径和摘要。事件制品通过已授权的槽位读出。访问阻断按 §11.6 和 §11.8 检查。实际 Broker 联调仍使用 V1 验收流程。</li>
 <li>升级先应用 <code>contractregistry/007_revision_specification</code>。历史修订的规范记为 <code>OPENAPI</code>，制品字节和摘要沿用原记录。现有的 57 个管理操作继续适用。调用方需要适配新增的 <code>specification</code> 字段、扩展后的规范版本及制品格式枚举。部署完成后再导入事件契约。</li>
@@ -2057,7 +2057,7 @@
 </tr>
 <tr>
 <td><code>bundle_too_large</code></td>
-<td>合计超过 40 KiB</td>
+<td>合计超过 1 MiB</td>
 </tr>
 <tr>
 <td><code>not_utf8</code></td>
@@ -2081,7 +2081,7 @@
 </tr>
 <tr>
 <td><code>too_many_nodes</code></td>
-<td>全部文件合计超过 8192 个节点</td>
+<td>全部文件合计超过 262144 个节点（映射的键也计数）</td>
 </tr>
 <tr>
 <td><code>yaml_alias</code></td>
@@ -2121,7 +2121,7 @@
 </tr>
 <tr>
 <td><code>too_many_references</code></td>
-<td><code>$ref</code> 超过 512 个</td>
+<td><code>$ref</code> 超过 16384 个</td>
 </tr>
 <tr>
 <td><code>external_reference</code></td>
@@ -2356,6 +2356,57 @@
 <li><strong>接入。</strong> 下线不结束已同意的接入。</li>
 <li><strong>重复提交。</strong> 版本随每次改动增加，重发同一请求得到 412；内容没变的 <code>updateAsset</code> 不增加版本。</li>
 <li><strong>升级。</strong> 先迁移和授权（<code>003_asset_care.sql</code>），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。</li>
+</ul>
+<h3 id="section-11-26">11.26 接收真实应用的契约（管理 API 0.49.0）</h3>
+<p>项目开发负责人 2026-12-23 决定：源文件上限从 40 KiB 提到 1 MiB，OpenAPI 3.1.0 和 3.1.1 与 3.1.2 一样接收。</p>
+<div aria-label="可左右滚动的 API 治理与测试表格" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>之前</th>
+<th>现在</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一个修订的源文件（解码后）</td>
+<td>40960 字节</td>
+<td>1048576 字节；文件仍不超过 16 个</td>
+</tr>
+<tr>
+<td><code>importRevision</code> 的请求体</td>
+<td>65536 字节</td>
+<td>1572864 字节；其他操作仍是 65536</td>
+</tr>
+<tr>
+<td>节点数（导入与检查）</td>
+<td>8192</td>
+<td>262144</td>
+</tr>
+<tr>
+<td><code>$ref</code> 处数</td>
+<td>512</td>
+<td>16384</td>
+</tr>
+<tr>
+<td>Release 制品</td>
+<td>65536 字节</td>
+<td>1441792 字节（迁移 <code>contractregistry/009</code>）</td>
+</tr>
+<tr>
+<td>HTTP 契约版本</td>
+<td>3.1.2</td>
+<td>3.1.0、3.1.1、3.1.2</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>更大的请求体只给认得出的调用者。</strong> 令牌验证不通过时不读超过 65536 字节的请求体，应答仍按认证结果给出。</li>
+<li><strong>正则表达式。</strong> <code>format: regex</code>（如 Schema 的 <code>pattern</code>、<code>patternProperties</code> 的键）按 JSON Schema 的要求以 ECMA-262 判断：环视、反向引用、命名分组、<code>\uXXXX</code>、<code>\/</code>、<code>\cX</code>、<code>[^]</code> 和大于 1000 的次数都可以。写坏的表达式（如 <code>(</code>、<code>[a</code>、<code>*a</code>）仍是发现。只在 RE2 里有效、ECMA-262 里无效的写法（如 <code>(?i)abc</code>、<code>(?P&lt;name&gt;…)</code>）现在是发现。</li>
+<li><strong>参考页的上限。</strong> 一份参考至多列 50000 个字段，示例正文和代码至多 4 MiB；超出部分标明已省略，原文下载是完整的。</li>
+<li><strong>已有记录。</strong> 检查工具和比较器升了版本。按 CR-0001 决定 5 的做法，已有 Release 仍可发布、恢复和读取；为修订准备新的 Release 要先用现在的工具重新检查。策略没有变化。</li>
+<li><strong>兼容性。</strong> <code>ContractRevision.spec_version</code> 增加成员 <code>3.1.1</code>，且 HTTP 修订现在可能是 <code>3.1.0</code>。按 §5.1，响应枚举增加成员属于 RISKY。</li>
+<li><strong>升级。</strong> 先执行迁移 <code>contractregistry/009</code>，再更换 API 进程和门户。前置代理要允许 2 MiB 的请求体。</li>
 </ul>
 <h2 id="section-12">12. API Catalog 元数据、文档产物和发布加工</h2>
 <ul>

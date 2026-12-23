@@ -186,23 +186,23 @@ const sourceFaultWords = {
   invalid_file_path: ["有文件名或路径不能用", "文件名以 .yaml、.yml 或 .json 结尾，只用常见字符，路径不超过 200 个字符"],
   invalid_file_count: ["文件个数不对", "一次导入 1 到 16 个文件"],
   duplicate_file_path: ["有两个文件的路径相同", "给其中一个改名，或只导入一份"],
-  bundle_too_large: ["这些文件合起来超过 40 KB", "删掉用不到的内容，或拆成几个 API"],
+  bundle_too_large: ["这些文件合起来超过 1 MB", "删掉用不到的内容，或拆成几个 API"],
   not_utf8: ["文件不是 UTF-8 文本", "用 UTF-8 编码重新保存"],
   invalid_json: ["文件不是有效的 JSON", "按 JSON 语法改正后重新导入"],
   invalid_yaml: ["读不出这个 YAML 或 JSON 文件，也可能它是空的", "检查缩进、引号和冒号"],
   multiple_documents: ["一个文件里有多份 YAML 文档", "只保留一份，去掉分隔线 ---"],
   nesting_too_deep: ["内容嵌套超过 64 层", "把深层结构拆成组件，用 $ref 引用"],
-  too_many_nodes: ["所有文件里的元素超过 8192 个", "删掉用不到的内容，或拆成几个 API"],
+  too_many_nodes: ["所有文件里的元素超过 262144 个", "删掉用不到的内容，或拆成几个 API"],
   yaml_alias: ["用了 YAML 别名（*名称）", "把被引用的内容直接写在这里，或改用 $ref"],
   unsupported_yaml_tag: ["用了 JSON 没有的 YAML 类型标记（如 !!binary 或合并键 <<）", "改成普通的文字、数字、列表或对象"],
   non_string_key: ["有的键不是文字（例如没加引号的 200:）", "给键加上引号，如 '200':"],
   duplicate_key: ["同一个对象里有重复的键", "删掉或合并其中一个"],
   reference_base_unsupported: ["这个文件里有 $id 或 $anchor（或 $dynamicRef 一类的关键字），导入不支持", "在要上传的那份副本里删掉这一行，引用一律写成 $ref 加路径"],
   both_openapi_and_asyncapi: ["入口文件同时声明了 openapi 和 asyncapi", "只保留和这个 API 类型相符的一个"],
-  spec_version_missing: ["入口文件没有声明 openapi 或 asyncapi 版本", "在文件开头写上版本，例如 openapi: 3.1.2"],
+  spec_version_missing: ["入口文件没有声明 openapi 或 asyncapi 版本", "在文件开头写上版本，例如 openapi: 3.1.0"],
   info_incomplete: ["缺少 info.title 或 info.version，或它们不是非空文字", "在 info 里补上标题和版本"],
   invalid_reference: ["$ref 不是非空文字，或超过 1024 字节", "改成指向本次导入内容的引用"],
-  too_many_references: ["$ref 超过 512 处", "减少引用，或拆成几个 API"],
+  too_many_references: ["$ref 超过 16384 处", "减少引用，或拆成几个 API"],
   external_reference: ["$ref 指向了导入内容以外（网址、绝对路径、查询串或上级目录）", "把被引用的文件一起导入，用相对路径引用"],
   reference_file_missing: ["这一行 $ref 引用的文件没有一起上传", "把它引用的那个文件一起上传，或直接选择包含它们的整个文件夹"],
   invalid_reference_pointer: ["$ref 里 # 后面的部分写法不对", "写成 #/components/schemas/名称 这样的路径"],
@@ -215,7 +215,7 @@ const sourceFaultWords = {
 // server knows: never anything from inside the file.
 export function describeSourceFault({ code, file, line, pointer }) {
   const [wrong, todo] = Object.hasOwn(sourceFaultWords, code) ? sourceFaultWords[code]
-    : ["有一处不符合导入要求", "核对入口版本（OpenAPI 3.1.2 或 AsyncAPI 3.1.0）和引用写法后重新导入"];
+    : ["有一处不符合导入要求", "核对入口版本（OpenAPI 3.1 或 AsyncAPI 3.1.0）和引用写法后重新导入"];
   const where = [file, line ? "第 " + line + " 行" : pointer ? "位置 " + pointer : ""].filter(Boolean).join(" ");
   return "没法导入：" + (where ? where + "，" : "") + wrong + "。" + todo + "。";
 }
@@ -240,7 +240,7 @@ export function describeError(status, code, trace) {
     ASSET_SUNSET_PAST: "计划下线日期不能早于今天。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
-    CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1.2，引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
+    CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1（3.1.0–3.1.2），引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
     REQUEST_TOO_LARGE: "导入内容超过大小上限。",
     POLICY_STALE: "该检查不是按现行策略和工具完成的，请重新运行检查。",
     RELEASE_BLOCKED: "检查中有不可豁免的规则失败或未知，不能生成版本。",
@@ -293,7 +293,7 @@ export function describeError(status, code, trace) {
     IDENTITY_PROVIDER_UNAVAILABLE: "身份服务暂时不可用，请稍后重试。",
     CREDENTIALS_MISSING: "登录已失效或尚未登录。请从内部登录入口进入。",
     TOKEN_INVALID: "登录已失效或尚未登录。请从内部登录入口进入。",
-    UNSUPPORTED_SPEC_VERSION: "契约版本不受支持：HTTP API 用 OpenAPI 3.1.2，事件 API 用 AsyncAPI 3.1.0，改好入口文件里的版本后重新导入。",
+    UNSUPPORTED_SPEC_VERSION: "契约版本不受支持：HTTP API 用 OpenAPI 3.1.0、3.1.1 或 3.1.2，事件 API 用 AsyncAPI 3.1.0，改好入口文件里的版本后重新导入。",
     RELEASE_ACCESS_BLOCKED: "这个版本的制品受到访问阻断。",
     RELEASE_ALREADY_ACTIVE: "这个版本已经生效，没有要提交的内容。",
     PRODUCT_NOT_ACTIVE: "产品已暂停，暂不接受新的操作。",

@@ -116,7 +116,7 @@ func newHandler(logger *slog.Logger, verifier TokenVerifier, server StrictServer
 	if err != nil {
 		return nil, err
 	}
-	return begin(ids.NewUUID, logger, problemFallback{mux: mux, routed: prepare(validated)}), nil
+	return begin(ids.NewUUID, logger, problemFallback{mux: mux, routed: prepare(bodyLimits{mux: mux, verifier: verifier}, validated)}), nil
 }
 
 // requireResponse fails an operation that returns neither a response nor an

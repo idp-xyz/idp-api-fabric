@@ -205,7 +205,7 @@ func TestTheSamplesOfF04AreJudgedAsF04SaysTheyAre(t *testing.T) {
 // finds something else in the same files than it did: raise
 // openapi.Version, and record the new behaviour here with it.
 func TestTheBehaviourOfTheToolIsTheBehaviourOfItsVersion(t *testing.T) {
-	const recorded = "3 sha256:5c178b5a03644cc9d76ad08d8d40ebd69e4e23a015607358736d2ecbbe8c5f36"
+	const recorded = "4 sha256:6bd7962da691adc8a504fb6caf46c7a2d655b49d77fb84e02bef193e14af1cc2"
 
 	sources := [][]domain.SourceFile{
 		{file("openapi.yaml", minimal)},
@@ -216,6 +216,10 @@ func TestTheBehaviourOfTheToolIsTheBehaviourOfItsVersion(t *testing.T) {
 	}
 	for _, name := range []string{"unsupported_version", "embedded_secret", "external_ref", "missing_security", "duplicate_operation_id", "duplicate_yaml_key"} {
 		sources = append(sources, []domain.SourceFile{file("openapi.yaml", sample(t, "tests", "acceptance", "fixtures", "F04_negative_"+name+".yaml"))})
+	}
+	for _, pattern := range []string{`^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$`, `[a`} {
+		sources = append(sources, []domain.SourceFile{file("openapi.yaml",
+			minimal+"components: {schemas: {A: {type: string, pattern: '"+pattern+"'}}}\n")})
 	}
 	var said []string
 	for index, files := range sources {
@@ -237,7 +241,7 @@ func TestTheBehaviourOfTheToolIsTheBehaviourOfItsVersion(t *testing.T) {
 
 // everyRule is a contract in three files that every rule of the tool has
 // something to say of, except the two that would keep it from being read.
-const everyRule = `openapi: 3.1.1
+const everyRule = `openapi: 3.0.3
 info: {title: ' ', version: 1.0}
 servers:
   - url: http://localhost:8080

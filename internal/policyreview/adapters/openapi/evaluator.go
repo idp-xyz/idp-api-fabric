@@ -24,7 +24,7 @@ import (
 // another version starts, every revision is checked again before a release
 // of it is prepared. What was released before is activated, restored and
 // served on the check it was prepared on.
-const Version = "3"
+const Version = "4"
 
 // Evaluator is the built-in tool of a check.
 type Evaluator struct{}
