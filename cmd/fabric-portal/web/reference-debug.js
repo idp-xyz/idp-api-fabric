@@ -1,3 +1,4 @@
+import { codeView, jsonMedia } from "./code-view.js";
 import { api, badge, button, field, loading, methodTag, node, switcher } from "./workbench.js";
 import { gatewayResponse, reasonOf } from "./gateway-responses.js";
 
@@ -240,7 +241,6 @@ function pairRows({ kind, parameters, addLabel, changed }) {
 
 // The body formats a contract may declare, as Postman names them.
 const mediaNames = { "application/json": "JSON", "text/plain": "Text", "application/xml": "XML", "text/xml": "XML", "text/html": "HTML" };
-const jsonish = media => media === "application/json" || media.endsWith("+json");
 const formMedia = "application/x-www-form-urlencoded";
 
 function decoded(base64) {
@@ -304,14 +304,15 @@ function answerView(answer, operation, target, gateway, unsigned) {
       } catch {
         return node("p", "响应是 " + (type || "未注明类型的") + " 二进制内容，这里不显示。", "muted");
       }
-      if (type === "application/json" || type.endsWith("+json")) {
+      const json = jsonMedia(type);
+      if (json) {
         try {
           text = JSON.stringify(JSON.parse(text), null, 2);
         } catch { /* shown as it was received */ }
       }
-      const body = node("pre", text, "reference-code");
-      body.tabIndex = 0;
-      return body;
+      const body = codeView({ title: "响应正文", key: "answer" });
+      body.show(text, json ? "json" : "");
+      return body.box;
     } },
     { label: "Headers " + headers.length, show() {
       const list = node("dl", "", "debug-headers");
@@ -332,7 +333,7 @@ function answerView(answer, operation, target, gateway, unsigned) {
 export function debugConsole({ operation, targets, path, session, signal, onSent, restore, gateway = false }) {
   const view = node("div", "", "debug");
   if (!targets.length) {
-    view.append(node("p", "此产品还没有登记调试环境，门户暂不发送请求。门户运维在 IDP_FABRIC_PORTAL_DEBUG_TARGETS 中登记可调试的服务地址后，这里即可发送；在此之前可复制「文档」里的请求示例代码在本地调用。", "notice"));
+    view.append(node("p", "此产品还没有登记调试环境，门户暂不发送请求。门户运维在 IDP_FABRIC_PORTAL_DEBUG_TARGETS 中登记可调试的服务地址后，这里即可发送；在此之前可复制「字段和改动」里的请求示例在本地调用。", "notice"));
     return view;
   }
 
@@ -475,7 +476,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     // check says whether a JSON body parses, as Postman marks it; a body
     // that does not is still sent, as it was typed.
     function check() {
-      if (!jsonish(media.value) || !text.value.trim()) {
+      if (!jsonMedia(media.value) || !text.value.trim()) {
         note.textContent = "";
         return;
       }
@@ -491,7 +492,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     function choose(value) {
       modes[value].checked = true;
       shownMode.replaceChildren(value === "raw" ? raw : value === "form" ? form.box : none);
-      format.hidden = !jsonish(media.value);
+      format.hidden = !jsonMedia(media.value);
       check();
       relabel();
     }

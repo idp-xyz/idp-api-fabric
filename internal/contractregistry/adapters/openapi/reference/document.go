@@ -99,6 +99,9 @@ type content struct {
 	Problem   bool      `json:"problem,omitempty"`
 	Fields    []field   `json:"fields,omitempty"`
 	Examples  []example `json:"examples,omitempty"`
+	// Sample is JSON text built from the schema of a JSON response the contract
+	// gives no example of. Only ReadWithLimits sets it.
+	Sample string `json:"sample,omitempty"`
 }
 
 type example struct {
@@ -112,7 +115,8 @@ func Read(source Source, query string) (Document, error) {
 }
 
 // ReadWithLimits is Read with the limits of every parameter and field as data,
-// for a reader that shows and compares them.
+// for a reader that shows and compares them, and with a sample of each JSON
+// response the contract gives no example of.
 func ReadWithLimits(source Source) (Document, error) {
 	return read(source, "", true)
 }
@@ -186,7 +190,7 @@ func read(source Source, query string, limited bool) (Document, error) {
 			if op.RequestBody != nil && op.RequestBody.Value != nil {
 				body := op.RequestBody.Value
 				entry.RequestBody = &requestBody{Description: body.Description, Required: body.Required,
-					Contents: contents(body.Content, limited)}
+					Contents: contents(body.Content, limited, false)}
 			}
 			if op.Responses != nil {
 				responses := op.Responses.Map()
@@ -196,7 +200,7 @@ func read(source Source, query string, limited bool) (Document, error) {
 						if ref.Value.Description != nil {
 							next.Description = *ref.Value.Description
 						}
-						next.Contents = contents(ref.Value.Content, limited)
+						next.Contents = contents(ref.Value.Content, limited, limited)
 					}
 					entry.Responses = append(entry.Responses, next)
 				}
@@ -248,7 +252,7 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 	return nil
 }
 
-func contents(mediaTypes openapi3.Content, limited bool) []content {
+func contents(mediaTypes openapi3.Content, limited, sampled bool) []content {
 	var listed []content
 	for _, name := range slices.Sorted(maps.Keys(mediaTypes)) {
 		media := mediaTypes[name]
@@ -257,10 +261,15 @@ func contents(mediaTypes openapi3.Content, limited bool) []content {
 		}
 		base, _, _ := strings.Cut(name, ";")
 		base = strings.ToLower(strings.TrimSpace(base))
-		listed = append(listed, content{MediaType: name,
+		next := content{MediaType: name,
 			Problem:  base == "application/problem+json" || base == "application/problem+xml",
 			Fields:   schemaFieldsOf(media.Schema, limited),
-			Examples: examplesOf(media)})
+			Examples: examplesOf(media)}
+		// An example kept outside the contract is still one it gives.
+		if sampled && isJSON(name) && len(next.Examples) == 0 && len(media.Examples) == 0 {
+			next.Sample = schemaSample(media.Schema, true)
+		}
+		listed = append(listed, next)
 	}
 	return listed
 }

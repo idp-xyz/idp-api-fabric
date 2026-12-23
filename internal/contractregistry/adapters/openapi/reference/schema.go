@@ -188,10 +188,10 @@ func enumOf(s *openapi3.Schema) []string {
 	return values
 }
 
-// sampleValue is the value a request sample sends when the contract gives no
-// example: the schema's own example, else the simplest value of its type.
-// Read-only properties are left out because a client does not send them.
-func sampleValue(s *openapi3.Schema, depth int, open map[*openapi3.Schema]bool, budget *int) any {
+// sampleValue is the value of a sample when the contract gives no example: the
+// schema's own example, else the simplest value of its type. A request leaves
+// out read-only properties and a response write-only ones.
+func sampleValue(s *openapi3.Schema, response bool, depth int, open map[*openapi3.Schema]bool, budget *int) any {
 	switch {
 	case s.Example != nil:
 		return s.Example
@@ -212,7 +212,7 @@ func sampleValue(s *openapi3.Schema, depth int, open map[*openapi3.Schema]bool, 
 	defer delete(open, s)
 	for _, members := range []openapi3.SchemaRefs{s.OneOf, s.AnyOf} {
 		if len(members) > 0 && members[0] != nil && members[0].Value != nil {
-			return sampleValue(members[0].Value, depth+1, open, budget)
+			return sampleValue(members[0].Value, response, depth+1, open, budget)
 		}
 	}
 	kinds := schemaKinds(s)
@@ -223,7 +223,7 @@ func sampleValue(s *openapi3.Schema, depth int, open map[*openapi3.Schema]bool, 
 			if member == nil || member.Value == nil {
 				continue
 			}
-			value := sampleValue(member.Value, depth+1, open, budget)
+			value := sampleValue(member.Value, response, depth+1, open, budget)
 			if part, ok := value.(map[string]any); ok {
 				maps.Copy(object, part)
 			} else if len(s.AllOf) == 1 && len(s.Properties) == 0 {
@@ -232,17 +232,17 @@ func sampleValue(s *openapi3.Schema, depth int, open map[*openapi3.Schema]bool, 
 		}
 		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
 			property := s.Properties[name]
-			if property == nil || property.Value == nil || property.Value.ReadOnly {
+			if property == nil || property.Value == nil || omitted(property.Value, response) {
 				continue
 			}
-			object[name] = sampleValue(property.Value, depth+1, open, budget)
+			object[name] = sampleValue(property.Value, response, depth+1, open, budget)
 		}
 		return object
 	case slices.Contains(kinds, "array"):
 		if s.Items == nil || s.Items.Value == nil {
 			return []any{}
 		}
-		item := sampleValue(s.Items.Value, depth+1, open, budget)
+		item := sampleValue(s.Items.Value, response, depth+1, open, budget)
 		if item == nil {
 			return []any{}
 		}
@@ -255,4 +255,14 @@ func sampleValue(s *openapi3.Schema, depth int, open map[*openapi3.Schema]bool, 
 		return false
 	}
 	return nil
+}
+
+func omitted(s *openapi3.Schema, response bool) bool {
+	if !response {
+		return s.ReadOnly
+	}
+	// allOf around a single reference is how OpenAPI 3.0 adds to a shared schema.
+	return s.WriteOnly || slices.ContainsFunc(s.AllOf, func(member *openapi3.SchemaRef) bool {
+		return member != nil && member.Value != nil && member.Value.WriteOnly
+	})
 }

@@ -37,7 +37,7 @@ func TestSchemaListingIsBounded(t *testing.T) {
 		t.Fatalf("a cyclic schema listed %+v", rows)
 	}
 	budget := schemaFields
-	if value := sampleValue(cyclic, 0, map[*openapi3.Schema]bool{}, &budget); !reflect.DeepEqual(value, map[string]any{"self": nil}) {
+	if value := sampleValue(cyclic, false, 0, map[*openapi3.Schema]bool{}, &budget); !reflect.DeepEqual(value, map[string]any{"self": nil}) {
 		t.Fatalf("a cyclic schema sampled as %v", value)
 	}
 }

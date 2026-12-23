@@ -1,7 +1,7 @@
 // The fields of one operation: what it takes and what it answers as readable
 // tables, each field that differs from the other revision marked in words and
-// colour, and beside them the examples, the request samples and what the
-// gateway may answer.
+// colour, each half beside its examples, and then what the gateway may answer.
+import { codeView, jsonMedia } from "./code-view.js";
 import { operationWords } from "./contract-model.js";
 import { gatewayResponses } from "./gateway-responses.js";
 import { button, copyButton, node, switcher } from "./workbench.js";
@@ -13,18 +13,6 @@ function mark(change) {
   const tag = node("span", changeWords[change], "tag " + tones[change]);
   tag.dataset.change = change;
   return tag;
-}
-
-function exampleView(example) {
-  const box = node("div", "", "reference-example");
-  const code = node("code", JSON.stringify(example.value, null, 2));
-  const pre = node("pre", "", "reference-code");
-  pre.tabIndex = 0;
-  pre.append(code);
-  const head = node("div", "", "reference-example-head");
-  head.append(node("span", example.name || "示例"), copyButton("复制", () => code.textContent, code));
-  box.append(head, pre);
-  return box;
 }
 
 // tree shows the rows of one section, the fields of an object folded away
@@ -126,17 +114,15 @@ function tree(rows, caption) {
   return box;
 }
 
-function sectionView(section, { heading = true } = {}) {
+function sectionView(section) {
   const box = node("section", "", "fields-section");
   if (section.change === "removed") box.dataset.change = "removed";
-  if (heading) {
-    const title = node("h3");
-    title.append(node("span", section.title));
-    if (section.media) title.append(node("code", section.media, "mut"));
-    if (section.required !== undefined) title.append(node("span", section.required ? "必填" : "选填", "mut"));
-    if (section.change === "added" || section.change === "removed") title.append(mark(section.change));
-    box.append(title);
-  }
+  const title = node("h4");
+  title.append(node("span", section.title));
+  if (section.media) title.append(node("code", section.media, "mut"));
+  if (section.required !== undefined) title.append(node("span", section.required ? "必填" : "选填", "mut"));
+  if (section.change === "added" || section.change === "removed") title.append(mark(section.change));
+  box.append(title);
   if (section.description) box.append(node("p", section.description, "mut"));
   for (const note of section.notes || []) box.append(node("p", note, "field-was"));
   if (section.rows.length) box.append(tree(section.rows, section.title + " " + (section.media || "") + " 的字段"));
@@ -144,27 +130,137 @@ function sectionView(section, { heading = true } = {}) {
     box.append(node("p", section.media ? "契约没有描述这部分内容的结构。" : "没有内容。", "mut"));
   }
   if (section.closing) box.append(node("p", section.closing, "mut"));
-  if (section.examples?.length) {
-    const examples = node("details", "", "examples");
-    examples.append(node("summary", "示例 " + section.examples.length + " 个"), ...section.examples.map(exampleView));
-    box.append(examples);
-  }
   return box;
 }
 
-function samplesView(samples) {
-  const section = node("section", "", "fields-section samples");
-  const code = node("code");
-  const pre = node("pre", "", "reference-code");
-  pre.tabIndex = 0;
-  pre.append(code);
+const languages = { cURL: "shell", Go: "go", TypeScript: "typescript" };
+const bodyTab = "请求体";
+// The language last chosen, kept from one operation and API to the next.
+let chosenLanguage = "cURL";
+
+// exampleText is an example as it is shown: a text of a media type other than
+// JSON as it stands, anything else as JSON.
+function exampleText(value, media) {
+  if (typeof value === "string" && !jsonMedia(media)) return [value, /yaml/i.test(media) ? "yaml" : ""];
+  return [JSON.stringify(value, null, 2), "json"];
+}
+
+const removed = section => section.change === "removed" ? "（已删除）" : "";
+const short = text => [...text].length > 24 ? [...text].slice(0, 23).join("") + "…" : text;
+
+// requestCard shows the call in each language, and the examples of the body
+// where the contract gives some. It is null where there is neither.
+function requestCard(samples, bodies) {
+  const many = bodies.length > 1;
+  const examples = bodies.flatMap(section => (section.examples || []).map((example, index) => ({
+    label: (example.name || "示例 " + (index + 1)) + (many ? " · " + section.media : "") + removed(section),
+    text: exampleText(example.value, section.media),
+  })));
   const options = samples.map(sample => ({ label: sample.language, sample }));
-  const languages = switcher("示例语言", options, option => { code.textContent = option.sample.code; }, "seg");
-  const head = node("div", "", "fields-head");
-  head.append(node("h3", "请求示例代码"), languages.group, copyButton("复制代码", () => code.textContent, code));
-  section.append(head, pre);
-  languages.select(options[0]);
-  return section;
+  if (examples.length) options.push({ label: bodyTab });
+  if (!options.length) return null;
+  let chosen = examples[0];
+  let tab;
+  const draw = () => {
+    const body = !tab.sample;
+    view.sub.hidden = !body || examples.length < 2;
+    const [source, language] = body ? chosen.text : [tab.sample.code, languages[tab.label] || ""];
+    view.show(source, language, { name: "请求示例，" + (body ? bodyTab + " " + chosen.label : tab.label) });
+  };
+  const tabs = switcher("示例语言", options, option => {
+    tab = option;
+    draw();
+  }, "code-tabs");
+  const view = codeView({ title: "请求示例", tag: "h4", controls: [tabs.group], key: "request" });
+  [...tabs.group.children].forEach((control, index) => {
+    control.dataset.f = "lang-" + options[index].label;
+    control.addEventListener("click", () => { chosenLanguage = options[index].label; });
+  });
+  if (examples.length > 1) {
+    const chips = switcher("请求体示例", examples, example => { chosen = example; }, "code-chips");
+    [...chips.group.children].forEach((control, index) => {
+      control.dataset.f = "body-" + index;
+      control.addEventListener("click", draw);
+    });
+    view.sub.append(chips.group);
+    chips.select(chosen);
+  }
+  tabs.select(options.find(option => option.label === chosenLanguage) || options[0]);
+  return view.box;
+}
+
+// responseChoices is what the response card can show: each example of each
+// status, else the sample the server built from the schema, else why nothing.
+function responseChoices(responses, generated) {
+  return responses.flatMap(section => {
+    const several = responses.filter(item => item.code === section.code).length > 1;
+    const choice = (name, more) => {
+      const tail = (several ? " · " + section.media : "") + removed(section);
+      const words = name || section.description;
+      return {
+        code: section.code, label: section.code + (words ? " – " + short(words) : "") + tail,
+        full: section.code + (words ? " – " + words : "") + tail, ...more,
+      };
+    };
+    if (section.examples?.length) {
+      return section.examples.map(example => choice(example.name, { text: exampleText(example.value, section.media) }));
+    }
+    const sample = generated.get(section.id);
+    if (sample) return [choice("", { text: [sample, "json"], remark: "契约没有给示例，这是按字段结构生成的，不是真实返回。" })];
+    return [choice("", { none: section.media ? "契约没有给这个返回示例。" : "这个状态没有返回内容。" })];
+  });
+}
+
+// responseCard shows one choice; picked hears of the one the reader takes.
+function responseCard(choices, picked) {
+  let control;
+  if (choices.length > 1) {
+    control = node("select", "", "code-select");
+    control.setAttribute("aria-label", "响应示例");
+    control.dataset.f = "response-example";
+    for (const [index, choice] of choices.entries()) {
+      const option = new Option(choice.label, index);
+      option.title = choice.full;
+      control.add(option);
+    }
+    control.onchange = () => {
+      show(choices[control.value]);
+      picked(choices[control.value].code);
+    };
+  } else {
+    control = node("span", choices[0].label, "code-only");
+    control.title = choices[0].full;
+  }
+  const view = codeView({ title: "响应示例", tag: "h4", controls: [control], key: "response" });
+  let shown;
+  function show(choice) {
+    shown = choice;
+    if (control.options) {
+      control.value = choices.indexOf(choice);
+      control.title = choice.full;
+    }
+    if (choice.none) view.none(choice.none);
+    else view.show(...choice.text, { name: "响应示例 " + choice.full, remark: choice.remark });
+  }
+  return {
+    box: view.box,
+    // follow keeps what is shown where it is already of this status.
+    follow(code) {
+      if (shown?.code !== code) show(choices.find(choice => choice.code === code));
+    },
+  };
+}
+
+// exchange is one half of an operation: its fields and, beside or below them,
+// its card of examples.
+function exchange(title, fields, card) {
+  const box = node("section", "", "exchange");
+  const body = node("div", "", "exchange-body" + (card ? "" : " alone"));
+  const list = node("div", "", "exchange-fields");
+  list.append(...fields);
+  body.append(list, ...card ? [card] : []);
+  box.append(node("h3", title), body);
+  return box;
 }
 
 // gatewayView lists what the egress gateway itself may answer a call to an
@@ -237,48 +333,58 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
   if (operation.description) box.append(node("p", operation.description));
   for (const note of difference.notes) box.append(node("p", note, "field-was"));
 
+  const fields = [];
   const credentials = operation.credentials || [];
   if (credentials.length || operation.other_credentials) {
     const section = node("section", "", "fields-section");
-    section.append(node("h3", "认证"));
+    section.append(node("h4", "认证"));
     for (const credential of credentials) {
       const line = node("p");
       line.append(node("code", credential.header), " 请求头，" + (credential.prefix ? credential.prefix.trim() + " 令牌" : "密钥") + "，必填。");
       section.append(line);
     }
     if (operation.other_credentials) section.append(node("p", "契约还要求其他凭据，见契约原文的安全方案。", "mut"));
-    box.append(section);
+    fields.push(section);
   }
 
   const request = difference.sections.filter(section => section.side === "request");
-  box.append(...request.map(section => sectionView(section)));
-  if (!request.length && !credentials.length) box.append(node("p", "这个接口不需要请求参数。", "mut"));
+  fields.push(...request.map(sectionView));
+  if (!request.length && !credentials.length) fields.push(node("p", "这个接口不需要请求参数。", "mut"));
+  box.append(exchange("请求", fields,
+    requestCard(entry.operation?.samples || [], request.filter(section => section.id.startsWith("body:")))));
 
   const responses = difference.sections.filter(section => section.side === "response");
   if (responses.length) {
-    const section = node("section", "", "fields-section responses");
-    section.append(node("h3", "返回"));
-    const content = node("div");
+    // The samples the server built, under the ids of the sections they stand
+    // for; a removed response has only the older revision to come from.
+    const generated = new Map([entry.before, entry.operation].flatMap(side => side?.responses || [])
+      .flatMap(response => (response.contents || []).map(content => ["response:" + response.code + ":" + content.media_type, content.sample])));
+    const content = node("div", "", "exchange-statuses");
     const codes = [...new Set(responses.map(item => item.code))];
     const options = codes.map(code => {
       const change = responses.find(item => item.code === code && item.change)?.change;
       return { label: code + (change ? " · " + changeWords[change] : ""), name: "HTTP " + code + (change ? "，" + changeWords[change] : ""), code };
     });
+    let chooser;
+    // Where no status returns anything, the fields say so already.
+    const card = responses.some(item => item.media) ? responseCard(responseChoices(responses, generated),
+      code => chooser?.select(options.find(option => option.code === code))) : null;
     const draw = ({ code }) => {
       content.replaceChildren(...responses.filter(item => item.code === code).map(item => sectionView({ ...item, title: "状态 " + code })));
+      card?.follow(code);
     };
+    const first = options.find(option => /^2/.test(option.code)) || options[0];
     // With one status there is nothing to choose between.
     if (options.length === 1) {
-      section.append(content);
-      draw(options[0]);
+      draw(first);
+      box.append(exchange("返回", [content], card?.box));
     } else {
-      const chooser = switcher("响应状态", options, draw, "seg");
-      section.append(chooser.group, content);
-      chooser.select(options.find(option => /^2/.test(option.code)) || options[0]);
+      chooser = switcher("响应状态", options, draw, "seg");
+      [...chooser.group.children].forEach(control => { control.dataset.f = "status-" + control.dataset.code; });
+      box.append(exchange("返回", [chooser.group, content], card?.box));
+      chooser.select(first);
     }
-    box.append(section);
   }
-  if (entry.operation && operation.samples?.length) box.append(samplesView(operation.samples));
   if (gateway) box.append(gatewayView(operation.responses || []));
   if (contract) box.append(about(contract));
   return box;

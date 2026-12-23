@@ -21,6 +21,16 @@
   --oks: light-dark(#e2f4ec, #15382b);
   --shade: light-dark(#0c0f1233, #00000066);
   --faint: light-dark(#66707a, #8c97a1);
+  /* A box of code is dark in either scheme. */
+  --code-bg: #0f1626;
+  --code-line: #2c3852;
+  --code-text: #dfe5ee;
+  --code-mut: #a3afc2;
+  --code-key: #6cb0f5;
+  --code-string: #a9d3ff;
+  --code-number: #e0a07a;
+  --code-word: #b79bff;
+  --code-note: #8b98ab;
   --ui: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   /* The names the panels of before use. */
@@ -117,6 +127,9 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .seg button { flex: none; min-height: 34px; padding: 0 12px; border: 0; background: none; color: light-dark(#2d343b, #c6ced6); white-space: nowrap; }
 .seg button:is([aria-pressed="true"], [aria-selected="true"]) { background: light-dark(#fff, #434c55); color: var(--ink); }
 .seg b { font-weight: 700; }
+@media (forced-colors: active) {
+  .seg button:is([aria-pressed="true"], [aria-selected="true"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 .seg button:focus-visible { outline-offset: -3px; }
 .hint-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 6px 8px 6px 15px; border-radius: 9px; background: var(--acts); }
 .hint-bar p { flex: 1; }
