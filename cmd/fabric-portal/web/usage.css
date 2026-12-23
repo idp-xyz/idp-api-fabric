@@ -1,0 +1,87 @@
+/* Who uses an API, and how they are told of changes. */
+
+/* Tables take the whole width. The short columns and what can be done come
+   first and keep to what they hold; words follow, and the last takes the rest. */
+.dt:not(.cards) .dt-table :is(th, td).fit { width: 1%; white-space: nowrap; }
+/* A long name or way of contact wraps all the same. */
+.dt:not(.cards) .dt-table :is(th, td).fit .dt-stacked > * { width: max-content; max-width: 16rem; white-space: normal; overflow-wrap: anywhere; }
+.dt:not(.cards) .dt-table :is(th, td).words { width: 14%; min-width: 11rem; }
+.dt:not(.cards) .dt-table th.words { white-space: nowrap; }
+.dt:not(.cards) .dt-table :is(th, td).words.rest { width: auto; }
+.dt.cards .dt-table tbody td.actions { order: 1; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dt:not(.cards) .dt-table .actions .row-actions { flex-wrap: nowrap; }
+.row-actions:empty { display: none; }
+.usage-view .dt-stacked > .row-link { min-height: 24px; }
+
+.usage-body { display: flex; flex-direction: column; gap: 28px; }
+.usage-section h2 { margin-bottom: 8px; }
+.tally { display: inline-block; min-width: 22px; padding: 0 7px; border-radius: 11px; background: var(--acts); color: var(--act); font-size: 12px; line-height: 22px; text-align: center; vertical-align: 2px; }
+.first-step { margin-bottom: 24px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
+.first-step ol { margin: 8px 0 0; padding-left: 20px; }
+.first-step li { margin-block: 4px; }
+
+.kind { display: inline-block; flex: none; padding: 0 8px; border-radius: 5px; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.kind-deprecation, .kind-maintenance { background: var(--warns); color: var(--warn); }
+.kind-retirement { background: var(--bads); color: var(--bad); }
+.kind-version { background: var(--acts); color: var(--act); }
+.prose { white-space: pre-line; overflow-wrap: anywhere; }
+.prose-fold > summary { min-height: 24px; cursor: pointer; }
+.paste { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); font: inherit; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.sec.inline { flex-direction: row; flex-wrap: wrap; column-gap: 18px; }
+.preview { padding: 10px 12px; border: 1px dashed var(--field-line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview-title { margin: 0 0 -8px; font-weight: 600; }
+.recipients { margin: 0; padding: 0; list-style: none; }
+.recipients li { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.recipients p { margin: 0; }
+
+/* On the page of one API. */
+.current-announcement { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; padding: 4px 8px 4px 14px; border-radius: 9px; background: var(--acts); }
+.current-announcement > p { margin: 0; overflow-wrap: anywhere; }
+.current-announcement .kind { background: var(--pane); }
+.current-announcement.deprecation, .current-announcement.maintenance { background: var(--warns); }
+.current-announcement.retirement { background: var(--bads); }
+.current-more { margin: -4px 0 6px; }
+/* The history and the users are of the whole API: the operations and the
+   versions beside them step aside. */
+.work.whole, #app.open .work.whole { grid-template-columns: minmax(0, 1fr); }
+.work.whole .work-middle { border: 0; }
+.seg button.whole-api { position: relative; margin-left: 13px; }
+.seg button.whole-api::before { content: ""; position: absolute; left: -8px; top: 7px; bottom: 7px; border-left: 1.5px solid var(--field-line); }
+.tab-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 10px; }
+.tab-head > p { flex: 1 1 16rem; margin: 0; }
+.api-history { container: history / inline-size; }
+.history { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
+.history-line { display: flex; flex-direction: column; align-items: stretch; gap: 8px; order: 2; min-width: 0; }
+.history-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.history-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 12px; border-color: var(--line); text-align: left; font-weight: 400; }
+.history-item[aria-current] { border-color: var(--act); background: var(--acts); }
+.history-item small { color: var(--mut); font-size: 12px; }
+.history-item[aria-current] small { color: var(--ink); }
+.history-item.withdrawn strong { text-decoration: line-through; }
+.history-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+.history-words { color: var(--mut); font-size: 13px; }
+.history-item[aria-current] .history-words { color: var(--ink); }
+.history-detail { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; order: 1; min-width: 0; scroll-margin-top: 8px; outline-offset: 4px; }
+.history-detail > * { margin: 0; max-width: 100%; }
+.history-detail h2 { font-size: 18px; overflow-wrap: anywhere; }
+.history-detail > :is(.prose, .notice) { max-width: 90ch; }
+.history-detail :is(.changes-list, .publications, .recipients-box) { align-self: stretch; }
+.history-detail .changes-list { max-width: none; }
+.publications { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 0; list-style: none; }
+.publications p { margin: 0; }
+.history-count { font-weight: 600; }
+@container history (min-width: 52rem) {
+  .history { grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr); gap: 24px; }
+  .history-line { order: 1; }
+  .history-detail { order: 2; padding-left: 24px; border-left: 1px solid var(--line); align-self: stretch; }
+}
+@media (max-width: 40rem) {
+  .seg button.whole-api { margin-left: 0; }
+  .seg button.whole-api::before { content: none; }
+}
+/* With one place more, the bar at the foot of a phone still shows all. */
+@media (max-width: 30rem) {
+  #rail button, #app.open #rail button { flex: 1 0 40px; font-size: 11px; }
+  #rail button.who, #app.open #rail button.who { flex: 0 0 36px; }
+}

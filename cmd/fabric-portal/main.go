@@ -107,6 +107,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"people.js", "person-model.js", "person.js", "plan-panel.js", "pool.js", "popover.js", "publication.js", "publish-run.js", "publish.js", "reads.js",
 		"reference-debug.js", "releases.js", "role-hint.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
+		"api-history.js", "api-users.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
 	}
@@ -176,6 +177,24 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	} {
 		mux.Handle("GET "+path, proxy)
 	}
+	// Who uses an API, and how they are told of its changes (ADR-0014 §5).
+	const consumer = "/api/v1/consumers/{consumer}"
+	const grants = asset + "/access-grants"
+	const announcements = asset + "/announcements"
+	const acknowledgements = announcements + "/{announcement}/acknowledgements"
+	for _, path := range []string{
+		"/api/v1/consumers", consumer, "/api/v1/caller/access-grants", "/api/v1/caller/announcements",
+		product + "/access-requests", grants, grants + "/{grant}", announcements, acknowledgements, asset + "/changelog",
+	} {
+		mux.Handle("GET "+path, proxy)
+	}
+	for _, path := range []string{
+		"/api/v1/consumers", grants, grants + "/{grant}/transitions", announcements, announcements + "/{announcement}/withdrawal",
+		acknowledgements,
+	} {
+		mux.Handle("POST "+path, proxy)
+	}
+	mux.Handle("PUT "+consumer, proxy)
 	mux.Handle("GET "+revision+"/reference", fabricProxy(upstream, portalReference, targets))
 	if len(targets) > 0 {
 		mux.Handle("POST "+revision+"/debug-requests", newDebugger(upstream, targets, debugTimeout))

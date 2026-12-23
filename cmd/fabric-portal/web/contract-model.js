@@ -623,10 +623,13 @@ export function historyReached(read, start, since, most, generation) {
 
 // --- the route -------------------------------------------------------------
 
-export const tabs = ["fields", "changes", "try", "source"];
+// "history" and "users" are of the whole API, not of the operation on show.
+export const wholeTabs = ["history", "users"];
+export const tabs = ["fields", "changes", "try", "source", ...wholeTabs];
 // What filters the lists of the view: kind, find, range, since, until and page
-// of the drafts and versions, ops and seek of the operations.
-const listNames = ["kind", "find", "range", "since", "until", "page", "ops", "seek"];
+// of the drafts and versions, ops and seek of the operations, item the entry
+// chosen in the history of the API.
+const listNames = ["kind", "find", "range", "since", "until", "page", "ops", "seek", "item"];
 const short = key => key.replace(/^release:/, "v.").replace(/^revision:/, "r.");
 const long = text => text.replace(/^v\./, "release:").replace(/^r\./, "revision:");
 

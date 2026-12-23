@@ -11,7 +11,7 @@ import { changeWords } from "./compare.js";
 import { fieldsView, placeNodes } from "./contract-fields.js";
 import {
   addedAndRemoved, atWords, barredFrom, defaultPair, diffOperation, documentationFaults, entriesOf, fieldsIn, listOperations,
-  operationKey, placeWords, placesOf, publishedEntries, readRoute, standingOf, writeRoute,
+  operationKey, placeWords, placesOf, publishedEntries, readRoute, standingOf, wholeTabs, writeRoute,
 } from "./contract-model.js";
 import { consoleLinks } from "./console-link.js";
 import { openChecks, openOrigin, technical } from "./contract-side.js";
@@ -23,11 +23,12 @@ import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
 import { roleHint } from "./role-hint.js";
+import { onUsage } from "./usage.js";
 import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
-const tabNames = { fields: "字段和改动", changes: "全部改动", try: "试调", source: "原文" };
+const tabNames = { fields: "字段和改动", changes: "全部改动", try: "试调", source: "原文", history: "更新记录", users: "使用方" };
 const checkWords = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有全部得出结论" };
 // How many of a slot's newest operations are read to learn what became of a
 // version that is no longer on it.
@@ -75,6 +76,50 @@ function create(context) {
     if (location.hash !== written) window.history.replaceState(null, "", written);
   }
 
+  // --- the whole API: its history and who uses it ---------------------------
+
+  // Not part of the first screen either: each is made when first shown, and
+  // stays while the API is on show.
+  const wholeModules = { history: () => import("./api-history.js"), users: () => import("./api-users.js") };
+  const assetRef = () => ({ ...current().item.asset, product_id: page.productID });
+
+  function whole(name, make) {
+    if (!page.whole.has(name)) {
+      const target = page;
+      const box = node("div", "", "whole-" + name);
+      const made = { box, view: null };
+      page.whole.set(name, made);
+      wholeModules[name === "users" ? "users" : "history"]().then(module => {
+        if (page !== target) return;
+        made.view = make(module);
+        box.append(made.view.element);
+      }, () => {
+        target.whole.delete(name);
+        box.append(node("p", "这一页没有加载出来，刷新页面再试。", "notice error"));
+      });
+    }
+    return page.whole.get(name);
+  }
+
+  const chooseItem = key => {
+    route.list = { ...route.list, item: key };
+    write();
+  };
+
+  function openHistory(key) {
+    show({ tab: "history", list: { ...route.list, item: key } });
+    page.whole.get("history")?.view?.select(key);
+  }
+
+  // The fields of a released version, where this page can read them.
+  function openVersion(releaseID) {
+    const found = page.entries.find(item => item.releaseID === releaseID);
+    if (!found) return false;
+    page.byUser = true;
+    show({ to: found.key, tab: "fields" });
+    return true;
+  }
+
   // --- what is read ---------------------------------------------------------
 
   const signature = item => JSON.stringify([item.asset.version, item.asset.overview?.latest_revision?.revision_id,
@@ -94,7 +139,7 @@ function create(context) {
     page = {
       productID, assetID, controller, signal: controller.signal, direct: null, ready: false, revisions: [], releases: [], entries: [],
       activity: [], errors: [], references: new Map(), comparisons: new Map(), sources: new Map(), consoles: new Map(), gone: new Map(),
-      parts: null, keys: {}, byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
+      parts: null, keys: {}, whole: new Map(), byUser: Boolean(route.from || route.to), restore: null, sourceSide: "to",
     };
     element.replaceChildren(loading("正在读取…"));
   }
@@ -344,7 +389,7 @@ function create(context) {
       }),
     };
     const parts = {
-      head: node("div", "", "top"), note: node("div"), compare: node("div", "", "cmp"),
+      head: node("div", "", "top"), note: node("div"), current: node("div"), compare: node("div", "", "cmp"),
       standing: node("div", "", "standing"), tabs: node("div"), panel: node("div", "", "work-panel"), foot: node("div"),
     };
     parts.standing.setAttribute("aria-live", "polite");
@@ -354,7 +399,7 @@ function create(context) {
     middle.append(parts.compare, parts.standing, parts.tabs, parts.panel);
     const work = node("div", "", "work");
     work.append(panes.ops.element, middle, panes.line.element);
-    element.replaceChildren(parts.head, parts.note, work, parts.foot);
+    element.replaceChildren(parts.head, parts.note, parts.current, work, parts.foot);
     page.parts = parts;
     page.panes = panes;
     page.work = work;
@@ -517,10 +562,11 @@ function create(context) {
   }
 
   const offeredTabs = () => {
-    if (!readable() || !entry(route.to)) return [];
+    if (!readable()) return [];
+    if (!entry(route.to)) return wholeTabs;
     const http = current().item.asset.api_kind === "HTTP";
-    if (page.reading) return http ? ["fields", "try", "source"] : ["source"];
-    return http ? ["fields", "changes", "try", "source"] : ["changes", "source"];
+    if (page.reading) return [...http ? ["fields", "try", "source"] : ["source"], ...wholeTabs];
+    return [...http ? ["fields", "changes", "try", "source"] : ["changes", "source"], ...wholeTabs];
   };
 
   function drawTabs(offered, tab, count) {
@@ -538,6 +584,7 @@ function create(context) {
       control.setAttribute("aria-selected", String(name === tab));
       control.tabIndex = name === tab ? 0 : -1;
       control.dataset.f = "tab-" + name;
+      if (name === wholeTabs[0]) control.classList.add("whole-api");
       control.onclick = () => show({ tab: name });
       box.append(control);
     }
@@ -825,7 +872,16 @@ function create(context) {
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
     page.work.classList.toggle("only-list", !readable());
-    page.panes.ops.element.hidden = Boolean(state.none);
+    const ofAPI = wholeTabs.includes(tab);
+    page.work.classList.toggle("whole", ofAPI);
+    page.panes.ops.element.hidden = Boolean(state.none) || ofAPI;
+    page.panes.line.element.hidden = ofAPI;
+    page.parts.foot.hidden = ofAPI;
+    page.parts.standing.hidden = ofAPI;
+    // The announcements in force, above whatever of the API is on show.
+    const ref = assetRef();
+    const inForce = whole("banner", module => module.banner(context, ref, openHistory));
+    if (page.parts.current.firstChild !== inForce.box) page.parts.current.replaceChildren(inForce.box);
     const query = route.list || {};
     redraw("ops", [side, read, state.chosen?.key, state.list.map(one => one.tag).join(), query.ops, query.seek], () => {
       if (!state.none) {
@@ -834,7 +890,7 @@ function create(context) {
         });
       }
     });
-    page.parts.compare.hidden = !page.evidence;
+    page.parts.compare.hidden = !page.evidence || ofAPI;
     part("compare", JSON.stringify([side, page.entries.map(one => one.key)]), () => page.evidence ? drawCompare() : []);
     const standing = standingNow();
     part("standing", JSON.stringify(standing), () => drawStanding(standing));
@@ -847,7 +903,11 @@ function create(context) {
     // What is typed in the console stays until another operation is chosen.
     const content = tab === "try" ? [tab, readKey(to), state.chosen?.key, state.pending, Boolean(state.error)]
       : [tab, side, state.chosen?.key, route.at, read, page.sourceSide, source && Object.keys(source)[0]];
-    part("panel", content.join("|"), () => {
+    part("panel", ofAPI ? tab : content.join("|"), () => {
+      if (ofAPI) {
+        return whole(tab, module => tab === "users" ? module.usersTab(context, ref)
+          : module.historyTab(context, ref, { selected: route.list?.item, onSelect: chooseItem, openVersion })).box;
+      }
       if (tab === "fields") return drawFields(state);
       if (tab === "changes") return drawChanges(state);
       if (tab === "try") return drawTry(state);
@@ -967,12 +1027,15 @@ function create(context) {
       }
       if (!running) {
         running = true;
-        leave = [context.board.subscribe(sync), context.drag.register(dragKind), context.drag.onEnd(render)];
+        leave = [context.board.subscribe(sync), context.drag.register(dragKind), context.drag.onEnd(render),
+          onUsage(() => page?.whole.forEach(made => made.view?.reload()))];
       }
       context.board.ensure();
       forget();
       if (same && page.ready) takeRecall();
       sync();
+      // Coming back to the view, what others may have done is read again.
+      if (same) page.whole.get("history")?.view?.select(route.list?.item);
     },
     stop() {
       running = false;
