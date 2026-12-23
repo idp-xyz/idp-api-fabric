@@ -143,7 +143,7 @@ const shell = [
   },
   // An escaped quote sits between two quoted halves of one string; an escaped
   // newline continues the command.
-  match(/\\(?:\r\n|[\s\S])?/y, (text) => text[1] === "'" || text[1] === '"' ? "string" : ""),
+  match(/\\(?:\r\n|[\s\S])?/uy, (text) => text[1] === "'" || text[1] === '"' ? "string" : ""),
   argument(quoted("'", { escapes: false, multiline: true })),
   doubleQuoted,
   argument(match(variable, "name")),

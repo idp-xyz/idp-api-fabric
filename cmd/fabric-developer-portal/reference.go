@@ -29,12 +29,18 @@ func readReference(artifact artifact, query string) (portalReference, error) {
 	return portalReference{Document: document, Digest: artifact.digest}, err
 }
 
+// grammars names the rules that colour a sample of each language.
+var grammars = map[string]string{"cURL": "shell", "Go": "go", "TypeScript": "typescript"}
+
 func newPortal(address, assetID string) (http.Handler, error) {
 	upstream, err := newOrigin(address, assetID)
 	if err != nil {
 		return nil, err
 	}
-	page, err := template.ParseFS(web, "web/reference.html")
+	page, err := template.New("reference.html").Funcs(template.FuncMap{
+		"grammar": func(language string) string { return grammars[language] },
+		"tokens":  tokens,
+	}).ParseFS(web, "web/reference.html")
 	if err != nil {
 		return nil, err
 	}

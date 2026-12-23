@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { tokens } from "../web/code-model.js";
 
@@ -20,6 +21,13 @@ const of = (source, language, kind) => cut(source, language).filter(([k]) => k =
 const curl = "# Add the credentials this operation requires; see the security schemes in the source bundle.\ncurl --globoff --request POST \"$API_BASE_URL\"'/v1/orders/{orderId}?lang={lang}' \\\n  --header 'Authorization: Bearer '\"$API_ACCESS_TOKEN\" \\\n  --header 'Idempotency-Key: {Idempotency-Key}' \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n  \"note\": \"it'\\''s <ok> 中文\",\n  \"count\": 2,\n  \"paid\": false\n}'";
 const goCode = "package main\n\nimport (\n\t\"fmt\"\n\t\"io\"\n\t\"net/http\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\t// Add the credentials this operation requires; see the security schemes in the source bundle.\n\tbody := strings.NewReader(`{\n  \"note\": \"it's <ok> 中文\",\n  \"count\": 2,\n  \"paid\": false\n}`)\n\trequest, err := http.NewRequest(\"POST\", os.Getenv(\"API_BASE_URL\")+\"/v1/orders/{orderId}?lang={lang}\", body)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\trequest.Header.Set(\"Authorization\", \"Bearer \"+os.Getenv(\"API_ACCESS_TOKEN\"))\n\trequest.Header.Set(\"Idempotency-Key\", \"{Idempotency-Key}\")\n\trequest.Header.Set(\"Content-Type\", \"application/json\")\n\tresponse, err := http.DefaultClient.Do(request)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tdefer response.Body.Close()\n\tdata, err := io.ReadAll(response.Body)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tfmt.Println(response.Status)\n\tfmt.Println(string(data))\n}\n";
 const script = "// Add the credentials this operation requires; see the security schemes in the source bundle.\nconst response = await fetch(process.env.API_BASE_URL + \"/v1/orders/{orderId}?lang={lang}\", {\n  method: \"POST\",\n  headers: {\n    \"Authorization\": \"Bearer \" + process.env.API_ACCESS_TOKEN,\n    \"Idempotency-Key\": \"{Idempotency-Key}\",\n    \"Content-Type\": \"application/json\",\n  },\n  body: JSON.stringify({\n    \"note\": \"it's <ok> 中文\",\n    \"count\": 2,\n    \"paid\": false\n  }),\n});\nconsole.log(response.status, await response.text());\n";
+
+// The developer portal colours the same languages in Go, and reads these too.
+test("the cases shared with the developer portal", () => {
+  for (const { name, language, source, runs } of JSON.parse(readFileSync(new URL("code_cases.json", import.meta.url)))) {
+    assert.deepEqual(cut(source, language), runs, name);
+  }
+});
 
 test("a curl sample", () => {
   assert.deepEqual(of(curl, "shell", "note"), [curl.split("\n")[0]]);

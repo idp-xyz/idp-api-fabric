@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,7 +19,7 @@ import (
 
 // The note example carries shell, Go and JavaScript syntax, which every code
 // sample has to keep inside a string literal.
-const hostileNote = "It's $(id) `fragile` \"${process.exit()}\""
+const hostileNote = "It's $(id) `fragile` <script> \"${process.exit()}\""
 
 var shipmentContract = map[string]string{
 	"openapi.yaml": `openapi: 3.1.2
@@ -125,7 +126,8 @@ func TestReferenceShowsSchemasAndCodeSamples(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("reference returned %d: %s", recorder.Code, recorder.Body)
 	}
-	page := html.UnescapeString(recorder.Body.String())
+	// Colouring cuts a sample into elements, so the text is read without them.
+	page := text(recorder.Body.String())
 	for _, expected := range []string{
 		"https://sandbox.cargopai.example", "Sandbox",
 		"shipment_id", "string (uuid)", "dry_run", "boolean", "X-Request-Id",
@@ -146,6 +148,40 @@ func TestReferenceShowsSchemasAndCodeSamples(t *testing.T) {
 	if strings.Contains(page, "Accept: {Accept}") {
 		t.Error("a sample sent a header parameter that OpenAPI ignores")
 	}
+
+	view, err := readReference(artifact{payload: payload}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := preformatted.FindAllStringSubmatch(recorder.Body.String(), -1)
+	samples := view.Operations[0].Samples
+	if len(blocks) != len(samples) {
+		t.Fatalf("page has %d code blocks for %d samples", len(blocks), len(samples))
+	}
+	for i, sample := range samples {
+		if got := text(blocks[i][1]); got != sample.Code {
+			t.Errorf("%s block reads %q, want %q", sample.Language, got, sample.Code)
+		}
+		if !strings.Contains(blocks[i][1], `<span class="tok-`) {
+			t.Errorf("%s block has no colour", sample.Language)
+		}
+	}
+	if strings.Contains(recorder.Body.String(), "<script") {
+		t.Error("the page has a script element")
+	}
+	if got, want := recorder.Header().Get("Content-Security-Policy"), "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"; got != want {
+		t.Errorf("Content-Security-Policy = %q, want %q", got, want)
+	}
+}
+
+var (
+	preformatted = regexp.MustCompile(`(?s)<pre[^>]*>(.*?)</pre>`)
+	element      = regexp.MustCompile(`<[^>]*>`)
+)
+
+// text is what a fragment of the page reads as.
+func text(fragment string) string {
+	return html.UnescapeString(element.ReplaceAllString(fragment, ""))
 }
 
 func TestCodeSamplesKeepContractTextInsideLiterals(t *testing.T) {
