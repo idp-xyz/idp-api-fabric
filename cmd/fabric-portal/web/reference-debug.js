@@ -1,4 +1,7 @@
+import { codeEditor } from "./code-editor.js";
+import { addressRuns, faultWords, jsonFault, valueKind } from "./code-model.js";
 import { codeView, jsonMedia } from "./code-view.js";
+import { typeRuns } from "./contract-model.js";
 import { api, badge, button, field, loading, methodTag, node, switcher } from "./workbench.js";
 import { gatewayResponse, reasonOf } from "./gateway-responses.js";
 
@@ -30,10 +33,29 @@ let made = 0;
 const identifier = prefix => prefix + "-" + ++made;
 const shown = value => typeof value === "string" ? value : JSON.stringify(value);
 
+// spans are [kind, text] runs as they read on the page, outside a box of code.
+const spans = runs => runs.map(([kind, text]) => kind ? node("span", text, "syn-" + kind) : text);
+
 function describe(parameter) {
-  const parts = [parameter.type, parameter.description];
+  const parts = [parameter.description];
   if (parameter.type?.startsWith("array")) parts.push("传多个值时，逐个添加同名参数");
-  return parts.filter(Boolean).map(text => text.replace(/。$/, "")).join(" · ");
+  const words = parts.filter(Boolean).map(text => text.replace(/。$/, "")).join(" · ");
+  const hint = node("p", "", "hint");
+  hint.append(...spans(typeRuns(parameter.type)));
+  if (words) hint.append((parameter.type ? " · " : "") + words);
+  return hint;
+}
+
+// tint colours a value by what it reads as.
+const tint = input => input.dataset.kind = valueKind(input.value);
+
+// named holds the name of a row, and says after it that its value is still
+// missing where the contract requires one.
+function named(input, required) {
+  const cell = node("span", "", "debug-name");
+  cell.append(input);
+  if (required) cell.append(node("span", "必填", "debug-need"));
+  return cell;
 }
 
 // suggest offers the values the contract allows, without holding to them.
@@ -75,8 +97,9 @@ function pairRows({ kind, parameters, addLabel, changed }) {
       input.autocomplete = "off";
       input.spellcheck = false;
     }
+    value.className = "debug-value";
     const entry = { enabled, name, value, own: !parameter, element: row };
-    row.append(enabled, name, value);
+    row.append(enabled, named(name, parameter?.required), value);
     if (parameter) {
       name.value = parameter.name;
       name.readOnly = true;
@@ -84,8 +107,9 @@ function pairRows({ kind, parameters, addLabel, changed }) {
       enabled.setAttribute("aria-label", "发送 " + parameter.name);
       name.setAttribute("aria-label", kind + "名称");
       value.setAttribute("aria-label", parameter.name + " 的值");
-      value.placeholder = parameter.default != null ? "默认 " + shown(parameter.default) : parameter.required ? "必需" : "可选";
-      row.append(node("span"), ...suggest(value, parameter), node("p", describe(parameter), "hint"));
+      value.placeholder = parameter.default != null ? "默认 " + shown(parameter.default) : parameter.required ? "填写值" : "可选";
+      if (parameter.required) value.setAttribute("aria-required", "true");
+      row.append(node("span"), ...suggest(value, parameter), describe(parameter));
     } else {
       enabled.checked = true;
       enabled.setAttribute("aria-label", "发送此" + kind);
@@ -103,6 +127,7 @@ function pairRows({ kind, parameters, addLabel, changed }) {
       row.append(remove);
     }
     value.oninput = () => {
+      tint(value);
       if (value.value) enabled.checked = true;
       changed();
     };
@@ -118,14 +143,16 @@ function pairRows({ kind, parameters, addLabel, changed }) {
   const bulk = button("批量编辑", "small ghost debug-bulk");
   const tools = node("div", "", "debug-row-tools");
   tools.append(more, bulk);
-  const text = node("textarea", "", "debug-bulk-text");
-  text.spellcheck = false;
-  text.hidden = true;
-  text.setAttribute("aria-label", kind + "（批量编辑）");
-  text.placeholder = "每行一个，如 name: value；以 // 开头的行不发送。\n也可以粘贴一个 JSON 对象，如 {\"name\": \"value\"}。";
+  const text = codeEditor({
+    label: kind + "（批量编辑）",
+    language: source => source.trimStart().startsWith("{") ? "json" : "http",
+    placeholder: "每行一个，如 name: value；以 // 开头的行不发送。\n也可以粘贴一个 JSON 对象，如 {\"name\": \"value\"}。",
+  });
+  text.box.classList.add("debug-bulk-text");
+  text.box.hidden = true;
   const note = node("p", "", "debug-bulk-note");
   note.setAttribute("role", "status");
-  box.append(head, list, text, note, tools);
+  box.append(head, list, text.box, note, tools);
   let bulky = false;
 
   const listed = () => rows.filter(row => row.name.value.trim())
@@ -138,8 +165,8 @@ function pairRows({ kind, parameters, addLabel, changed }) {
       let object;
       try {
         object = JSON.parse(trimmed);
-      } catch (error) {
-        throw new Error("不是有效的 JSON：" + error.message);
+      } catch {
+        throw new Error("不是有效的 JSON：" + faultWords(jsonFault(trimmed)));
       }
       if (!object || typeof object !== "object" || Array.isArray(object)) throw new Error("JSON 要是一个对象，每个成员是一个" + kind + "。");
       return Object.entries(object).flatMap(([name, value]) => (Array.isArray(value) ? value : [value]).map(item => ({
@@ -170,11 +197,13 @@ function pairRows({ kind, parameters, addLabel, changed }) {
       const pair = found < 0 ? null : left.splice(found, 1)[0];
       row.enabled.checked = Boolean(pair) && pair.enabled !== false && !pair.withheld;
       row.value.value = pair ? pair.value : "";
+      tint(row.value);
     }
     for (const pair of left) {
       const row = add();
       row.name.value = pair.name;
       row.value.value = pair.value;
+      tint(row.value);
       row.enabled.checked = pair.enabled !== false && !pair.withheld;
     }
   }
@@ -183,7 +212,7 @@ function pairRows({ kind, parameters, addLabel, changed }) {
     bulky = edit;
     note.textContent = "";
     head.hidden = list.hidden = more.hidden = bulky;
-    text.hidden = !bulky;
+    text.box.hidden = !bulky;
     bulk.querySelector("span").textContent = bulky ? "键值编辑" : "批量编辑";
     changed();
   }
@@ -204,7 +233,7 @@ function pairRows({ kind, parameters, addLabel, changed }) {
     }
     mode(false);
   };
-  text.oninput = () => {
+  text.input.oninput = () => {
     note.textContent = "";
     changed();
   };
@@ -275,7 +304,9 @@ function answerView(answer, operation, target, gateway, unsigned) {
     node("span", "大小 " + size(bytes.length) + (answer.truncated ? "（超过上限，只取了前一部分）" : "")),
     badge("LIVE", "真实调用 · " + target.label));
   const sent = node("p", "", "debug-sent");
-  sent.append(methodTag(answer.method), node("code", answer.url));
+  const address = node("code");
+  address.append(...spans(addressRuns(answer.url, operation.path)));
+  sent.append(methodTag(answer.method), address);
   const declared = declaredResponse(operation, answer.status);
   const fromGateway = gateway ? gatewayResponse(answer.status) : undefined;
   let reason = "";
@@ -315,9 +346,11 @@ function answerView(answer, operation, target, gateway, unsigned) {
       return body.box;
     } },
     { label: "Headers " + headers.length, show() {
-      const list = node("dl", "", "debug-headers");
-      for (const header of headers) list.append(node("dt", header.name), node("dd", header.value));
-      return headers.length ? list : node("p", "响应没有头部。", "muted");
+      if (!headers.length) return node("p", "响应没有头部。", "muted");
+      const list = codeView({ title: "响应头", key: "answer-headers" });
+      list.box.classList.add("code-wrap");
+      list.show(headers.map(header => header.name + ": " + header.value).join("\n"), "http");
+      return list.box;
     } },
   ];
   const tabs = switcher("响应内容", parts, shownPart => content.replaceChildren(shownPart.show()), "reference-tabs");
@@ -372,12 +405,16 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
       value.autocomplete = "off";
       value.spellcheck = false;
       value.setAttribute("aria-required", "true");
-      value.placeholder = "必需";
+      value.placeholder = "填写值";
+      value.className = "debug-value";
       value.setAttribute("aria-label", name + " 的值");
-      value.oninput = preview;
+      value.oninput = () => {
+        tint(value);
+        preview();
+      };
       segments.set(name, value);
-      row.append(node("span"), label, value, node("span"),
-        ...suggest(value, parameter), node("p", describe(parameter), "hint"));
+      row.append(node("span"), named(label, true), value, node("span"),
+        ...suggest(value, parameter), describe(parameter));
       list.append(row);
     }
     params.append(part("Path 参数", list));
@@ -449,9 +486,8 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     const media = node("select");
     media.setAttribute("aria-label", "raw 的格式");
     for (const value of raws) media.add(new Option(mediaNames[value] ? mediaNames[value] + " · " + value : value, value));
-    const text = node("textarea", "", "debug-body");
-    text.spellcheck = false;
-    text.setAttribute("aria-label", "请求体");
+    const text = codeEditor({ label: "请求体", language: () => jsonMedia(media.value) ? "json" : /yaml/i.test(media.value) ? "yaml" : "" });
+    text.box.classList.add("debug-body");
     const note = node("span", "", "debug-body-note");
     note.setAttribute("role", "status");
     const format = button("格式化", "small ghost");
@@ -459,45 +495,53 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
       try {
         text.value = JSON.stringify(JSON.parse(text.value), null, 2);
         check();
-      } catch (error) {
-        note.textContent = "不是有效的 JSON，未改动：" + error.message;
+      } catch {
+        mark("不是有效的 JSON，未改动：");
       }
     };
     const tools = node("div", "", "debug-body-tools");
     tools.append(media, format, note);
     const raw = node("div", "", "debug-pane");
-    raw.append(tools, text);
+    raw.append(tools, text.box);
     const form = medias.includes(formMedia) ? pairRows({ kind: "字段", parameters: [], addLabel: "添加字段", changed: relabel }) : null;
     const none = node("p", "这次不发送请求体。", "muted");
     const shownMode = node("div", "", "debug-pane");
     bodyPane.append(choices, shownMode);
     if (declared.description) bodyPane.append(node("p", declared.description, "hint"));
 
+    function mark(words) {
+      const fault = jsonFault(text.value);
+      text.fault(fault.line);
+      note.textContent = words + faultWords(fault);
+      note.dataset.state = "error";
+    }
     // check says whether a JSON body parses, as Postman marks it; a body
     // that does not is still sent, as it was typed.
     function check() {
       if (!jsonMedia(media.value) || !text.value.trim()) {
+        text.fault(0);
         note.textContent = "";
         return;
       }
       try {
         JSON.parse(text.value);
+        text.fault(0);
         note.textContent = "JSON 有效";
         note.dataset.state = "ok";
-      } catch (error) {
-        note.textContent = "JSON 有误：" + error.message;
-        note.dataset.state = "error";
+      } catch {
+        mark("JSON 有误：");
       }
     }
     function choose(value) {
       modes[value].checked = true;
       shownMode.replaceChildren(value === "raw" ? raw : value === "form" ? form.box : none);
       format.hidden = !jsonMedia(media.value);
+      text.draw();
       check();
       relabel();
     }
     media.onchange = () => choose("raw");
-    text.oninput = check;
+    text.input.oninput = check;
     body = {
       mode: () => Object.keys(modes).find(value => modes[value].checked) || "none",
       choose, media, text, form,
@@ -542,17 +586,21 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
       controls[index].querySelector("span").textContent = view.label + (count ? " · " + count : "");
     });
   }
-  view.append(tabs.group, pane);
-  const named = key => views.find(item => item.key === key);
+  const asked = node("div", "", "debug-request");
+  asked.append(tabs.group, pane);
+  const tabOf = key => views.find(item => item.key === key);
   // The tab opened first is the one last used for this operation, or else
   // the one to fill: the path, then a body, then a missing token.
   relabel();
-  tabs.select(named(session.debugTabs[operation.method + " " + operation.path]) || (segments.size ? named("params") :
-    body ? named("body") : credentials.length && !credentials.some(item => item.input.value) ? named("authorization") : named("params")));
+  tabs.select(tabOf(session.debugTabs[operation.method + " " + operation.path]) || (segments.size ? tabOf("params") :
+    body ? tabOf("body") : credentials.length && !credentials.some(item => item.input.value) ? tabOf("authorization") : tabOf("params")));
 
   const result = node("div", "", "debug-result");
   result.setAttribute("aria-live", "polite");
-  view.append(result);
+  result.append(node("p", "发送后在这里看返回：状态码、耗时、响应头和响应体。", "debug-waiting"));
+  const split = node("div", "", "debug-split");
+  split.append(asked, result);
+  view.append(split);
 
   function preview() {
     const target = targets.find(item => item.id === environment.value);
@@ -561,7 +609,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
       return value ? encodeURIComponent(value) : match;
     });
     const pairs = query.pairs().map(pair => encodeURIComponent(pair.name) + "=" + encodeURIComponent(pair.value));
-    address.textContent = target.url + filled + (pairs.length ? "?" + pairs.join("&") : "");
+    address.replaceChildren(...spans(addressRuns(target.url + filled + (pairs.length ? "?" + pairs.join("&") : ""), operation.path)));
     relabel();
   }
 
@@ -603,7 +651,10 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
   if (restore) {
     const { form } = restore;
     if (targets.some(target => target.id === form.target)) environment.value = session.target = form.target;
-    for (const [name, input] of segments) input.value = form.segments[name] || "";
+    for (const [name, input] of segments) {
+      input.value = form.segments[name] || "";
+      tint(input);
+    }
     query.put(form.query);
     headers.put(form.headers);
     cookies?.put(form.cookies);
@@ -628,7 +679,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
   send.onclick = async () => {
     for (const [name, input] of segments) {
       if (!input.value) {
-        tabs.select(named("params"));
+        tabs.select(tabOf("params"));
         result.replaceChildren(node("p", "请先填写路径参数 " + name + "。", "notice error"));
         input.focus();
         return;
@@ -637,7 +688,7 @@ export function debugConsole({ operation, targets, path, session, signal, onSent
     for (const [key, rows] of [["params", query], ["headers", headers], ["cookies", cookies], ["body", body?.form]]) {
       const problem = rows?.problem();
       if (problem) {
-        tabs.select(named(key));
+        tabs.select(tabOf(key));
         result.replaceChildren(node("p", problem, "notice error"));
         rows.focus();
         return;

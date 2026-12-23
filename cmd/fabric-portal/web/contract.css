@@ -95,6 +95,7 @@
 .syn-number { color: var(--syn-number); }
 .syn-word { color: var(--syn-word); }
 .syn-need { color: var(--syn-need); font-weight: 600; }
+.syn-mut { color: var(--mut); }
 .status-code, .status-seg button { font-weight: 600; }
 .status-code[data-class="2"], .status-seg button[data-class="2"] { color: var(--ok); }
 .status-code[data-class="3"], .status-seg button[data-class="3"] { color: var(--act); }

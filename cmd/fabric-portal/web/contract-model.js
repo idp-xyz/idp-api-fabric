@@ -4,6 +4,7 @@
 // of a comparison start at, and the route that reopens a view. Tested by
 // testdata/contract_test.mjs.
 import { assetDestinations, blockWords, destinationName, placementOf } from "./board-model.js";
+import { valueKind } from "./code-model.js";
 
 const shown = value => typeof value === "string" ? value : JSON.stringify(value);
 
@@ -265,8 +266,7 @@ export function limitParts(words) {
 // makes of it, else what it looks like.
 export function valueFamily(label, value, type = "") {
   if (/(正则|格式)$/.test(label) || /(固定值|枚举值|默认值)$/.test(label) && /(^|of )string\b/.test(type)) return "string";
-  if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(value)) return "number";
-  return /^(true|false|null)$/.test(value) ? "word" : "string";
+  return valueKind(value);
 }
 
 // --- operations ----------------------------------------------------------
