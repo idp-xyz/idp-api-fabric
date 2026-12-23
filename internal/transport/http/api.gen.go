@@ -16,31 +16,8 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-// Defines values for APIAssetLifecycle.
-const (
-	APIAssetLifecycleDEPRECATED   APIAssetLifecycle = "DEPRECATED"
-	APIAssetLifecycleEXPERIMENTAL APIAssetLifecycle = "EXPERIMENTAL"
-	APIAssetLifecycleRETIRED      APIAssetLifecycle = "RETIRED"
-	APIAssetLifecycleSTABLE       APIAssetLifecycle = "STABLE"
-)
-
-// Valid indicates whether the value is a known member of the APIAssetLifecycle enum.
-func (e APIAssetLifecycle) Valid() bool {
-	switch e {
-	case APIAssetLifecycleDEPRECATED:
-		return true
-	case APIAssetLifecycleEXPERIMENTAL:
-		return true
-	case APIAssetLifecycleRETIRED:
-		return true
-	case APIAssetLifecycleSTABLE:
-		return true
-	default:
-		return false
-	}
-}
 
 // Defines values for AccessBlockEdgeStatus.
 const (
@@ -180,6 +157,30 @@ func (e AssetKind) Valid() bool {
 	case AssetKindEVENT:
 		return true
 	case AssetKindHTTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetLifecycle.
+const (
+	AssetLifecycleDEPRECATED   AssetLifecycle = "DEPRECATED"
+	AssetLifecycleEXPERIMENTAL AssetLifecycle = "EXPERIMENTAL"
+	AssetLifecycleRETIRED      AssetLifecycle = "RETIRED"
+	AssetLifecycleSTABLE       AssetLifecycle = "STABLE"
+)
+
+// Valid indicates whether the value is a known member of the AssetLifecycle enum.
+func (e AssetLifecycle) Valid() bool {
+	switch e {
+	case AssetLifecycleDEPRECATED:
+		return true
+	case AssetLifecycleEXPERIMENTAL:
+		return true
+	case AssetLifecycleRETIRED:
+		return true
+	case AssetLifecycleSTABLE:
 		return true
 	default:
 		return false
@@ -1399,15 +1400,24 @@ type APIAsset struct {
 	APIKind    AssetKind  `json:"api_kind"`
 
 	// AssetKey The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
-	AssetKey  Key       `json:"asset_key"`
-	CreatedAt time.Time `json:"created_at"`
+	AssetKey Key `json:"asset_key"`
+
+	// Contact How to reach who answers for the API, in plain words
+	Contact   *AssetContact `json:"contact,omitempty"`
+	CreatedAt time.Time     `json:"created_at"`
+
+	// CreatedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	CreatedBy Principal `json:"created_by"`
 
 	// DisplayName The name an object is shown under: 1 to 120 characters, without control characters and without surrounding white space. It identifies nothing and is not unique.
 	DisplayName DisplayName `json:"display_name"`
 
 	// DomainKey The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
-	DomainKey Key               `json:"domain_key"`
-	Lifecycle APIAssetLifecycle `json:"lifecycle"`
+	DomainKey Key            `json:"domain_key"`
+	Lifecycle AssetLifecycle `json:"lifecycle"`
+
+	// LifecycleDetail Absent until the lifecycle has changed
+	LifecycleDetail *AssetLifecycleDetail `json:"lifecycle_detail,omitempty"`
 
 	// Origin Whose API the asset describes. IDP_OWNED is an API of IDP. EXTERNAL_PROVIDER is the HTTP API of a carrier or other third party as IDP workloads reach it through the egress gateway: its contract is the one the gateway serves, not the provider's own documentation.
 	Origin AssetOrigin `json:"origin"`
@@ -1421,12 +1431,15 @@ type APIAsset struct {
 	// ProviderID Present exactly when the origin is EXTERNAL_PROVIDER
 	ProviderID *ProviderID `json:"provider_id,omitempty"`
 
+	// Responsible Who answers for the API. Absent when nobody is named.
+	Responsible *Principal `json:"responsible,omitempty"`
+
+	// Version The version of the asset, which its ETag states
+	Version int64 `json:"version"`
+
 	// WorkspaceID The owning workspace
 	WorkspaceID Identifier `json:"workspace_id"`
 }
-
-// APIAssetLifecycle defines model for APIAsset.Lifecycle.
-type APIAssetLifecycle string
 
 // AccessBlock defines model for AccessBlock.
 type AccessBlock struct {
@@ -1591,6 +1604,20 @@ type AcknowledgementRequest struct {
 	ConsumerID Identifier `json:"consumer_id"`
 }
 
+// ActiveDestination A target that serves a release of an asset
+type ActiveDestination struct {
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment           `json:"environment"`
+	Kind        PublicationTargetKind `json:"kind"`
+	PortalKey   *string               `json:"portal_key,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID Identifier `json:"release_id"`
+
+	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	TargetID Identifier `json:"target_id"`
+}
+
 // Announcement defines model for Announcement.
 type Announcement struct {
 	// AnnouncementID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -1673,8 +1700,59 @@ type AssetAccessGrantList struct {
 	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
 }
 
+// AssetChange defines model for AssetChange.
+type AssetChange struct {
+	// Contact How to reach who answers for the API, in plain words
+	Contact *AssetContact `json:"contact,omitempty"`
+
+	// DisplayName The name an object is shown under: 1 to 120 characters, without control characters and without surrounding white space. It identifies nothing and is not unique.
+	DisplayName DisplayName `json:"display_name"`
+
+	// DomainKey The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
+	DomainKey Key `json:"domain_key"`
+
+	// Responsible A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	Responsible *Principal `json:"responsible,omitempty"`
+}
+
+// AssetContact How to reach who answers for the API, in plain words
+type AssetContact = string
+
 // AssetKind defines model for AssetKind.
 type AssetKind string
+
+// AssetLifecycle defines model for AssetLifecycle.
+type AssetLifecycle string
+
+// AssetLifecycleChange defines model for AssetLifecycleChange.
+type AssetLifecycleChange struct {
+	Lifecycle AssetLifecycle `json:"lifecycle"`
+
+	// Reason Required to deprecate or retire
+	Reason *AssetLifecycleReason `json:"reason,omitempty"`
+
+	// ReplacementAPIAssetID Only with DEPRECATED or RETIRED
+	ReplacementAPIAssetID *Identifier `json:"replacement_api_asset_id,omitempty"`
+
+	// SunsetDate Only with DEPRECATED or RETIRED
+	SunsetDate *openapi_types.Date `json:"sunset_date,omitempty"`
+}
+
+// AssetLifecycleDetail What the latest change of the lifecycle said
+type AssetLifecycleDetail struct {
+	ChangedAt time.Time `json:"changed_at"`
+
+	// ChangedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	ChangedBy Principal             `json:"changed_by"`
+	Reason    *AssetLifecycleReason `json:"reason,omitempty"`
+
+	// ReplacementAPIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReplacementAPIAssetID *Identifier         `json:"replacement_api_asset_id,omitempty"`
+	SunsetDate            *openapi_types.Date `json:"sunset_date,omitempty"`
+}
+
+// AssetLifecycleReason defines model for AssetLifecycleReason.
+type AssetLifecycleReason = string
 
 // AssetList One page of the product's visible assets, oldest first
 type AssetList struct {
@@ -1709,6 +1787,9 @@ type AssetRegistration struct {
 	// AssetKey The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
 	AssetKey Key `json:"asset_key"`
 
+	// Contact How to reach who answers for the API, in plain words
+	Contact *AssetContact `json:"contact,omitempty"`
+
 	// DisplayName The name an object is shown under: 1 to 120 characters, without control characters and without surrounding white space. It identifies nothing and is not unique.
 	DisplayName DisplayName `json:"display_name"`
 
@@ -1720,6 +1801,9 @@ type AssetRegistration struct {
 
 	// ProviderID Required with the origin EXTERNAL_PROVIDER, and refused with IDP_OWNED
 	ProviderID *ProviderID `json:"provider_id,omitempty"`
+
+	// Responsible A current member of the workspace
+	Responsible *Principal `json:"responsible,omitempty"`
 
 	// WorkspaceID The owning workspace in the product
 	WorkspaceID Identifier `json:"workspace_id"`
@@ -2886,6 +2970,9 @@ type Principal struct {
 
 // Problem The error body of every operation. Callers branch on error_code, never on title or detail.
 type Problem struct {
+	// ActiveDestinations With ASSET_IN_EFFECT, where the asset is still served
+	ActiveDestinations *[]ActiveDestination `json:"active_destinations,omitempty"`
+
 	// CheckRunID The check that stopped a publish, for the caller to read what failed
 	CheckRunID *string `json:"check_run_id,omitempty"`
 	Detail     *string `json:"detail,omitempty"`
@@ -3639,9 +3726,12 @@ type ListAccessRequestsParams struct {
 
 // ListProductActivityParams defines parameters for ListProductActivity.
 type ListProductActivityParams struct {
-	WorkspaceID *Identifier          `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
-	APIAssetID  *Identifier          `form:"api_asset_id,omitempty" json:"api_asset_id,omitempty"`
-	Kind        *ProductActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+	WorkspaceID *Identifier `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
+	APIAssetID  *Identifier `form:"api_asset_id,omitempty" json:"api_asset_id,omitempty"`
+
+	// IncludeRetired Lists the facts of retired assets too, which are left out unless api_asset_id names the asset
+	IncludeRetired *bool                `form:"include_retired,omitempty" json:"include_retired,omitempty"`
+	Kind           *ProductActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// OccurredSince Only the facts of this instant or after it
 	OccurredSince *time.Time `form:"occurred_since,omitempty" json:"occurred_since,omitempty"`
@@ -3670,8 +3760,11 @@ type ListAssetsParams struct {
 	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
 	PageToken   *PageToken  `form:"page_token,omitempty" json:"page_token,omitempty"`
 	WorkspaceID *Identifier `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
-	APIKind     *AssetKind  `form:"api_kind,omitempty" json:"api_kind,omitempty"`
-	DomainKey   *Key        `form:"domain_key,omitempty" json:"domain_key,omitempty"`
+
+	// IncludeRetired Lists retired assets too, which are left out otherwise
+	IncludeRetired *bool      `form:"include_retired,omitempty" json:"include_retired,omitempty"`
+	APIKind        *AssetKind `form:"api_kind,omitempty" json:"api_kind,omitempty"`
+	DomainKey      *Key       `form:"domain_key,omitempty" json:"domain_key,omitempty"`
 
 	// Q A literal substring of the asset key, display name or domain key, ignoring case
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -3685,6 +3778,18 @@ type ListAssetsParams struct {
 
 // ListAssetsParamsReleasePending defines parameters for ListAssets.
 type ListAssetsParamsReleasePending bool
+
+// RemoveAssetParams defines parameters for RemoveAsset.
+type RemoveAssetParams struct {
+	// IfMatch The ETag the caller was answered with when it read what it changes, as it was given. The change is made only if that is still the version in force. A change needs it, and one without it is refused (428 PRECONDITION_REQUIRED) rather than made unconditionally, so the contract does not mark it required: a request that lacks it would be refused as one that does not match the contract. It names one version: "*", a list and a weak tag are refused (400 REQUEST_INVALID).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// UpdateAssetParams defines parameters for UpdateAsset.
+type UpdateAssetParams struct {
+	// IfMatch The ETag the caller was answered with when it read what it changes, as it was given. The change is made only if that is still the version in force. A change needs it, and one without it is refused (428 PRECONDITION_REQUIRED) rather than made unconditionally, so the contract does not mark it required: a request that lacks it would be refused as one that does not match the contract. It names one version: "*", a list and a weak tag are refused (400 REQUEST_INVALID).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
 
 // ListAccessGrantsParams defines parameters for ListAccessGrants.
 type ListAccessGrantsParams struct {
@@ -3738,6 +3843,12 @@ type ListAssetChangelogParams struct {
 
 	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
 	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ChangeAssetLifecycleParams defines parameters for ChangeAssetLifecycle.
+type ChangeAssetLifecycleParams struct {
+	// IfMatch The ETag the caller was answered with when it read what it changes, as it was given. The change is made only if that is still the version in force. A change needs it, and one without it is refused (428 PRECONDITION_REQUIRED) rather than made unconditionally, so the contract does not mark it required: a request that lacks it would be refused as one that does not match the contract. It names one version: "*", a list and a weak tag are refused (400 REQUEST_INVALID).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
 // ListAssetPublicationsParams defines parameters for ListAssetPublications.
@@ -3933,6 +4044,9 @@ type ChangePublicationSlotParams struct {
 type GetReleaseBoardParams struct {
 	WorkspaceID *Identifier `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
 
+	// IncludeRetired Lists retired assets too, which are left out otherwise
+	IncludeRetired *bool `form:"include_retired,omitempty" json:"include_retired,omitempty"`
+
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
 
@@ -4000,6 +4114,9 @@ type RegisterProductJSONRequestBody = ProductRegistration
 // RegisterAssetJSONRequestBody defines body for RegisterAsset for application/json ContentType.
 type RegisterAssetJSONRequestBody = AssetRegistration
 
+// UpdateAssetJSONRequestBody defines body for UpdateAsset for application/json ContentType.
+type UpdateAssetJSONRequestBody = AssetChange
+
 // RequestAccessJSONRequestBody defines body for RequestAccess for application/json ContentType.
 type RequestAccessJSONRequestBody = AccessRequest
 
@@ -4014,6 +4131,9 @@ type AcknowledgeAnnouncementJSONRequestBody = AcknowledgementRequest
 
 // WithdrawAnnouncementJSONRequestBody defines body for WithdrawAnnouncement for application/json ContentType.
 type WithdrawAnnouncementJSONRequestBody = AnnouncementWithdrawal
+
+// ChangeAssetLifecycleJSONRequestBody defines body for ChangeAssetLifecycle for application/json ContentType.
+type ChangeAssetLifecycleJSONRequestBody = AssetLifecycleChange
 
 // PublishContractJSONRequestBody defines body for PublishContract for application/json ContentType.
 type PublishContractJSONRequestBody = ContractPublication
@@ -4119,9 +4239,15 @@ type ServerInterface interface {
 	// RegisterAsset Register an API asset in a workspace
 	// (POST /v1/products/{product_id}/assets)
 	RegisterAsset(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// RemoveAsset Remove an API asset that was registered by mistake
+	// (DELETE /v1/products/{product_id}/assets/{api_asset_id})
+	RemoveAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params RemoveAssetParams)
 	// GetAsset Read one API asset within the caller's scope
 	// (GET /v1/products/{product_id}/assets/{api_asset_id})
 	GetAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier)
+	// UpdateAsset Change the name, domain, responsible person and contact of an API asset
+	// (PATCH /v1/products/{product_id}/assets/{api_asset_id})
+	UpdateAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params UpdateAssetParams)
 	// ListAccessGrants List who uses an API
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
 	ListAccessGrants(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAccessGrantsParams)
@@ -4152,6 +4278,9 @@ type ServerInterface interface {
 	// ListAssetChangelog List what an API published, version by version
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/changelog)
 	ListAssetChangelog(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAssetChangelogParams)
+	// ChangeAssetLifecycle Move an API asset between experimental, stable, deprecated and retired
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/lifecycle)
+	ChangeAssetLifecycle(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ChangeAssetLifecycleParams)
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params ListAssetPublicationsParams)
@@ -4977,6 +5106,19 @@ func (siw *ServerInterfaceWrapper) ListProductActivity(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "include_retired" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_retired", r.URL.Query(), &params.IncludeRetired, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_retired"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_retired", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "kind" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -5136,6 +5278,19 @@ func (siw *ServerInterfaceWrapper) ListAssets(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "include_retired" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_retired", r.URL.Query(), &params.IncludeRetired, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_retired"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_retired", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "api_kind" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "api_kind", r.URL.Query(), &params.APIKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -5238,6 +5393,65 @@ func (siw *ServerInterfaceWrapper) RegisterAsset(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveAsset operation middleware
+func (siw *ServerInterfaceWrapper) RemoveAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveAssetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveAsset(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAsset operation middleware
 func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Request) {
 
@@ -5264,6 +5478,65 @@ func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAsset(w, r, productID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAsset operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAssetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAsset(w, r, productID, apiAssetID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5853,6 +6126,65 @@ func (siw *ServerInterfaceWrapper) ListAssetChangelog(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssetChangelog(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAssetLifecycle operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAssetLifecycle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeAssetLifecycleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAssetLifecycle(w, r, productID, apiAssetID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8370,6 +8702,19 @@ func (siw *ServerInterfaceWrapper) GetReleaseBoard(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "include_retired" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_retired", r.URL.Query(), &params.IncludeRetired, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_retired"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_retired", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "page_size" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -9130,7 +9475,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/access-blocks", wrapper.ListProductAccessBlocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.ListAssets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.RegisterAsset)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}", wrapper.RemoveAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}", wrapper.GetAsset)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}", wrapper.UpdateAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/lifecycle", wrapper.ChangeAssetLifecycle)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/revisions", wrapper.ListRevisions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/revisions", wrapper.ImportRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/revisions/{revision_id}", wrapper.GetRevision)
@@ -10951,6 +11299,164 @@ func (response RegisterAssetdefaultApplicationProblemPlusJSONResponse) VisitRegi
 	return err
 }
 
+type RemoveAssetRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     RemoveAssetParams
+}
+
+type RemoveAssetResponseObject interface {
+	VisitRemoveAssetResponse(w http.ResponseWriter) error
+}
+
+type RemoveAsset204ResponseHeaders struct {
+	CacheControl string
+}
+
+type RemoveAsset204Response struct {
+	Headers RemoveAsset204ResponseHeaders
+}
+
+func (response RemoveAsset204Response) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveAsset400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAsset400ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAsset401ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset403ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset403ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset404ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset404ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset409ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset409ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset412ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset412ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset428ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset428ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAsset503ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveAsset503ApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAssetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemoveAssetdefaultApplicationProblemPlusJSONResponse) VisitRemoveAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAssetRequestObject struct {
 	ProductID  ProductID  `json:"product_id"`
 	APIAssetID Identifier `json:"api_asset_id"`
@@ -10962,6 +11468,7 @@ type GetAssetResponseObject interface {
 
 type GetAsset200ResponseHeaders struct {
 	CacheControl string
+	ETag         EntityTag
 }
 
 type GetAsset200JSONResponse struct {
@@ -10977,6 +11484,7 @@ func (response GetAsset200JSONResponse) VisitGetAssetResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -11035,6 +11543,189 @@ type GetAssetdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAssetdefaultApplicationProblemPlusJSONResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssetRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     UpdateAssetParams
+	Body       *UpdateAssetJSONRequestBody
+}
+
+type UpdateAssetResponseObject interface {
+	VisitUpdateAssetResponse(w http.ResponseWriter) error
+}
+
+type UpdateAsset200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type UpdateAsset200JSONResponse struct {
+	Body    APIAsset
+	Headers UpdateAsset200ResponseHeaders
+}
+
+func (response UpdateAsset200JSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAsset400ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAsset401ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset403ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset404ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset409ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset412ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset412ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset422ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset422ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset428ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset428ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAsset503ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateAsset503ApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAssetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAssetdefaultApplicationProblemPlusJSONResponse) VisitUpdateAssetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12319,6 +13010,189 @@ type ListAssetChangelogdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAssetChangelogdefaultApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycleRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     ChangeAssetLifecycleParams
+	Body       *ChangeAssetLifecycleJSONRequestBody
+}
+
+type ChangeAssetLifecycleResponseObject interface {
+	VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error
+}
+
+type ChangeAssetLifecycle200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type ChangeAssetLifecycle200JSONResponse struct {
+	Body    APIAsset
+	Headers ChangeAssetLifecycle200ResponseHeaders
+}
+
+func (response ChangeAssetLifecycle200JSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAssetLifecycle400ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAssetLifecycle401ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle403ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle403ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle404ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle409ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle412ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle412ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle422ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle428ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle428ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycle503ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAssetLifecycle503ApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAssetLifecycledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeAssetLifecycledefaultApplicationProblemPlusJSONResponse) VisitChangeAssetLifecycleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -20243,9 +21117,15 @@ type StrictServerInterface interface {
 	// RegisterAsset Register an API asset in a workspace
 	// (POST /v1/products/{product_id}/assets)
 	RegisterAsset(ctx context.Context, request RegisterAssetRequestObject) (RegisterAssetResponseObject, error)
+	// RemoveAsset Remove an API asset that was registered by mistake
+	// (DELETE /v1/products/{product_id}/assets/{api_asset_id})
+	RemoveAsset(ctx context.Context, request RemoveAssetRequestObject) (RemoveAssetResponseObject, error)
 	// GetAsset Read one API asset within the caller's scope
 	// (GET /v1/products/{product_id}/assets/{api_asset_id})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
+	// UpdateAsset Change the name, domain, responsible person and contact of an API asset
+	// (PATCH /v1/products/{product_id}/assets/{api_asset_id})
+	UpdateAsset(ctx context.Context, request UpdateAssetRequestObject) (UpdateAssetResponseObject, error)
 	// ListAccessGrants List who uses an API
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
 	ListAccessGrants(ctx context.Context, request ListAccessGrantsRequestObject) (ListAccessGrantsResponseObject, error)
@@ -20276,6 +21156,9 @@ type StrictServerInterface interface {
 	// ListAssetChangelog List what an API published, version by version
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/changelog)
 	ListAssetChangelog(ctx context.Context, request ListAssetChangelogRequestObject) (ListAssetChangelogResponseObject, error)
+	// ChangeAssetLifecycle Move an API asset between experimental, stable, deprecated and retired
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/lifecycle)
+	ChangeAssetLifecycle(ctx context.Context, request ChangeAssetLifecycleRequestObject) (ChangeAssetLifecycleResponseObject, error)
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(ctx context.Context, request ListAssetPublicationsRequestObject) (ListAssetPublicationsResponseObject, error)
@@ -20943,6 +21826,34 @@ func (sh *strictHandler) RegisterAsset(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// RemoveAsset operation middleware
+func (sh *strictHandler) RemoveAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params RemoveAssetParams) {
+	var request RemoveAssetRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveAsset(ctx, request.(RemoveAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveAsset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveAssetResponseObject); ok {
+		if err := validResponse.VisitRemoveAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAsset operation middleware
 func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier) {
 	var request GetAssetRequestObject
@@ -20963,6 +21874,41 @@ func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, produc
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAssetResponseObject); ok {
 		if err := validResponse.VisitGetAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAsset operation middleware
+func (sh *strictHandler) UpdateAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params UpdateAssetParams) {
+	var request UpdateAssetRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body UpdateAssetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAsset(ctx, request.(UpdateAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAsset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAssetResponseObject); ok {
+		if err := validResponse.VisitUpdateAssetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21279,6 +22225,41 @@ func (sh *strictHandler) ListAssetChangelog(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssetChangelogResponseObject); ok {
 		if err := validResponse.VisitListAssetChangelogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAssetLifecycle operation middleware
+func (sh *strictHandler) ChangeAssetLifecycle(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ChangeAssetLifecycleParams) {
+	var request ChangeAssetLifecycleRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body ChangeAssetLifecycleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeAssetLifecycle(ctx, request.(ChangeAssetLifecycleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAssetLifecycle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAssetLifecycleResponseObject); ok {
+		if err := validResponse.VisitChangeAssetLifecycleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -276,7 +276,8 @@ func assetBody(id string, overview map[string]any) map[string]any {
 	body := map[string]any{
 		"api_asset_id": id, "product_id": productID, "workspace_id": workspaceID, "asset_key": "payments",
 		"display_name": "Payments", "domain_key": "payments", "api_kind": "HTTP", "origin": "IDP_OWNED", "lifecycle": "EXPERIMENTAL",
-		"created_at": stamp(0),
+		"created_at": stamp(0), "version": float64(1),
+		"created_by": map[string]any{"issuer": alice.Issuer, "subject": alice.Subject},
 	}
 	if overview != nil {
 		body["overview"] = overview

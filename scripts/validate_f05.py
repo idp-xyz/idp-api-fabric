@@ -47,7 +47,7 @@ check(policy.get('decision_alg')=='deny_overrides' and policy.get('default_outco
 controls={x['id'] for x in policy.get('controls',[])}
 check(controls=={f'A{i:02d}' for i in range(1,12)},'Missing controls A01..A11')
 m=getcsv(G/'F05_Access_Matrix.csv')
-check(len(m)==66 and {x['rule_id'] for x in m}=={f'AC-{i:02d}' for i in [*range(1,55),*range(70,82)]},'Access Matrix IDs/count invalid')
+check(len(m)==69 and {x['rule_id'] for x in m}=={f'AC-{i:02d}' for i in [*range(1,55),65,66,67,*range(70,82)]},'Access Matrix IDs/count invalid')
 check({x['action'] for x in m if 36<=int(x['rule_id'][3:])<=43}=={'product_role.grant','product_role.read','product_role.revoke','product.list','workspace.list','member.list','product_role.list'},'Owner or list operations missing from matrix')
 check({x['action'] for x in m if 44<=int(x['rule_id'][3:])<=49}=={'audience_config.configure','audience_config.read','audience_config.list','audience_config.change','audience_config.remove','product.change_brand'},'Audience or brand operations missing from matrix')
 # The audit trail names AC-50 and AC-51, so these two keep their numbers.

@@ -23,6 +23,7 @@ type (
 	unusedTransactions struct{ ports.Transactor }
 	unusedScopes       struct{ ports.Scopes }
 	unusedEvents       struct{ ports.Events }
+	unusedUse          struct{ ports.Use }
 	unusedClock        struct{ ports.Clock }
 	unusedIdentifiers  struct{ ports.Identifiers }
 	unusedOverviews    struct{ ports.Overviews }
@@ -58,7 +59,7 @@ func catalogOver(t *testing.T, assets ports.Assets) *Catalog {
 			t.Error("the placing of assets was put on record")
 			return nil
 		},
-		Events: unusedEvents{}, Clock: unusedClock{}, Identifiers: unusedIdentifiers{}, Overviews: unusedOverviews{},
+		Events: unusedEvents{}, Clock: unusedClock{}, Identifiers: unusedIdentifiers{}, Overviews: unusedOverviews{}, Use: unusedUse{},
 	})
 	if err != nil {
 		t.Fatalf("wire the use cases: %v", err)

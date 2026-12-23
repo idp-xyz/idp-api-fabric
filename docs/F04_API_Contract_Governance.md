@@ -953,6 +953,32 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **错误。** 400 参数缺失或超长；401；403 `OBJECT_FORBIDDEN` 和 404 与 `listAssets` 相同；422 `REQUEST_UNPROCESSABLE`：`q` 只有空白或含控制字符。
 - **升级。** 先执行迁移 `contractregistry/008`，旧进程可以继续在新库上运行；旧进程导入的修订在第一次搜到时补建索引。
 
+### 11.25 API 资产的维护、弃用和下线（ADR-0014 第 4 节）
+
+本节记录现状，决定见 ADR-0014，权限见 F05 §6.28。管理 API 0.48.0 的一部分。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `PATCH /v1/products/{product_id}/assets/{api_asset_id}`（`updateAsset`） | `If-Match`；`display_name`、`domain_key` 必填，`responsible`、`contact` 可选。四项整体替换，省略即清空 | 200 `APIAsset`，`ETag` |
+| `POST …/assets/{api_asset_id}/lifecycle`（`changeAssetLifecycle`） | `If-Match`；`lifecycle` 必填；`reason`、`sunset_date`、`replacement_api_asset_id` 只随 `DEPRECATED`、`RETIRED`，其中 `reason` 必填 | 200 `APIAsset`，`ETag` |
+| `DELETE …/assets/{api_asset_id}`（`removeAsset`） | `If-Match` | 204 |
+
+`APIAsset` 增加 `version`、`created_by`、`responsible`、`contact`、`lifecycle_detail`；`AssetRegistration` 增加可选的 `responsible`、`contact`。`getAsset` 返回 `ETag`。`listAssets`、`getReleaseBoard`、`listProductActivity` 增加 `include_retired`，默认不含已下线的资产。
+
+| 拒绝 | 错误码 |
+|---|---|
+| 版本不符；缺 `If-Match` | 412 `PRECONDITION_FAILED`；428 `PRECONDITION_REQUIRED` |
+| 不允许的转移 | 409 `ASSET_LIFECYCLE_TRANSITION` |
+| 下线时还有目标在生效 | 409 `ASSET_IN_EFFECT`，`active_destinations` 列出目标、类型、环境和 Release |
+| 对已下线资产导入、检查、准备 Release、发布、恢复、重新下发、登记网关目标 | 409 `ASSET_RETIRED`；撤下仍可用 |
+| 删除时已有修订；被网关目标、访问阻断或别的资产的替代 API 点名 | 409 `ASSET_HAS_REVISIONS`；409 `ASSET_REFERENCED` |
+| 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
+
+- **负责人。** 只在换人时要求是工作区成员；原来的负责人离开后仍可保留。
+- **网关路由目标。** 网关不能撤下路由，所以经网关提供过的 API 现在无法满足下线条件，只能弃用。
+- **重复提交。** 版本随每次改动增加，重发同一请求得到 412；内容没变的 `updateAsset` 不增加版本。
+- **升级。** 先迁移和授权（`003_asset_care.sql`），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

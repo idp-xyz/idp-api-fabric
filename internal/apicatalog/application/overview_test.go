@@ -235,6 +235,7 @@ func newWorld(t *testing.T, scope ports.ProductScope, assets []domain.Asset, of 
 			return nil
 		},
 		Events: unusedEvents{}, Clock: unusedClock{}, Identifiers: unusedIdentifiers{}, Overviews: w.overviews,
+		Use: unusedUse{},
 	})
 	if err != nil {
 		t.Fatalf("wire the use cases: %v", err)

@@ -49,6 +49,7 @@ type Scopes interface {
 	// Registration checks the Workspace belongs to the product and holds a
 	// lock on the membership that authorizes registration until commit.
 	Registration(context.Context, domain.ProductID, domain.WorkspaceID, domain.Principal) (RegistrationScope, error)
+	Stewards
 }
 
 type Position struct {
@@ -65,8 +66,10 @@ type Selection struct {
 	Kind       domain.Kind
 	DomainKey  string
 	Query      string
-	After      *Position
-	Limit      int
+	// IncludeRetired lists retired assets too; they are left out otherwise.
+	IncludeRetired bool
+	After          *Position
+	Limit          int
 }
 
 // AssetPlace is an asset and the Workspace that owns it.
@@ -76,6 +79,7 @@ type AssetPlace struct {
 }
 
 type Assets interface {
+	CareStore
 	Add(context.Context, domain.Asset) error
 	Find(context.Context, domain.ProductID, domain.AssetID) (domain.Asset, bool, error)
 	List(context.Context, domain.ProductID, Selection) ([]domain.Asset, error)
@@ -99,6 +103,7 @@ type Transactor interface {
 }
 
 type Events interface {
+	CareEvents
 	Registered(context.Context, domain.Asset, string) error
 }
 

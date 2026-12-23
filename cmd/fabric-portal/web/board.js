@@ -3,6 +3,7 @@
 // chosen from a menu onto a destination, and the panel then shows what would
 // change before anything is sent.
 import { readsProduct } from "./access.js";
+import { endedWords, permittedOn, retired } from "./asset-model.js";
 import { boardActions } from "./board-actions.js";
 import {
   batchKinds, behind, blockedBy, canTake, changedAt, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
@@ -16,7 +17,7 @@ import { droppedFiles, hasFiles } from "./import-drop.js";
 import { readQuery } from "./route-model.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable } from "./table.js";
-import { button, node, timeText } from "./workbench.js";
+import { badge, button, node, timeText } from "./workbench.js";
 
 let actions;
 const opens = { size: 25 };
@@ -32,9 +33,11 @@ function setRange(range) {
 
 const key = (productID, assetID) => productID + "/" + assetID;
 
-function rows(context) {
-  return context.board.state().flatMap(ps => ps.items.map(item => ({
-    id: key(ps.product.product_id, item.asset.api_asset_id), ps, item, destinations: ps.destinations, permissions: context.roles(ps.product.product_id, item.asset.workspace_id),
+// The APIs of the board; with kept "retired", those that were retired.
+function rows(context, kept = "items") {
+  return context.board.state().flatMap(ps => (ps[kept] || []).map(item => ({
+    id: key(ps.product.product_id, item.asset.api_asset_id), ps, item, destinations: ps.destinations,
+    permissions: permittedOn(context.roles(ps.product.product_id, item.asset.workspace_id), item.asset),
   })));
 }
 
@@ -387,6 +390,7 @@ function create(context) {
     }
     const name = node("button", asset.display_name, "name");
     name.type = "button";
+    if (endedWords(asset)) name.append(" ", badge(asset.lifecycle, endedWords(asset)));
     name.dataset.g = "";
     name.dataset.f = "open-" + asset.api_asset_id;
     const under = node("span", asset.asset_key);
@@ -399,7 +403,15 @@ function create(context) {
     more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-label", asset.display_name + " 的操作");
     more.onclick = () => actions.rowMenu(ps.product.product_id, asset.api_asset_id, { anchor: more });
-    inner.append(name, more);
+    inner.append(name);
+    if (retired(asset) && (permissions.owner || permissions.maintainer)) {
+      const restore = button("恢复", "small");
+      restore.dataset.f = "restore-" + asset.api_asset_id;
+      restore.setAttribute("aria-label", "恢复 " + asset.display_name);
+      restore.onclick = () => context.assetInfo(ps.product.product_id, asset.api_asset_id);
+      inner.append(restore);
+    }
+    inner.append(more);
     return inner;
   }
 
@@ -483,6 +495,7 @@ function create(context) {
     const focused = element.contains(document.activeElement) ? document.activeElement.dataset.f : "";
     const states = context.board.state();
     const all = rows(context);
+    const gone = rows(context, "retired");
     sorted();
 
     const options = [new Option("全部产品", ""), ...context.products().map(item => new Option(item.display_name, item.product_id))];
@@ -490,7 +503,10 @@ function create(context) {
     if (chosen.product && !context.products().some(item => item.product_id === chosen.product)) chosen.product = "";
     productSelect.value = chosen.product;
     productSelect.hidden = context.products().length < 2;
-    const inProduct = all.filter(row => !chosen.product || row.ps.product.product_id === chosen.product);
+    const ofProduct = row => !chosen.product || row.ps.product.product_id === chosen.product;
+    const inProduct = all.filter(ofProduct);
+    const inRetired = gone.filter(ofProduct);
+    const among = filter => filter.retired ? inRetired : inProduct;
     if (search.value !== chosen.query) search.value = chosen.query;
     range.set(chosen.range);
     filterRow.update([chosen.filter !== "all", chosen.product, chosen.query, chosen.range].filter(Boolean).length);
@@ -501,11 +517,13 @@ function create(context) {
     importer.hidden = !holds("internal_author", "workspace_maintainer");
     hint.hidden = localStorage.getItem("fabric-board-hint") === "off" || !holds("internal_publisher");
 
-    segments.replaceChildren(...filters.map(filter => {
+    // The filter of retired APIs is there once there is one.
+    const shownFilters = filters.filter(filter => !filter.retired || inRetired.length || chosen.filter === filter.id);
+    segments.replaceChildren(...shownFilters.map(filter => {
       const control = button(filter.label);
       control.dataset.f = "filter-" + filter.id;
       control.setAttribute("aria-pressed", String(chosen.filter === filter.id));
-      control.append(node("b", String(inProduct.filter(row => filter.test(row.item, row.destinations)).length)));
+      control.append(node("b", String(among(filter).filter(row => filter.test(row.item, row.destinations)).length)));
       control.onclick = () => {
         chosen.filter = filter.id;
         narrowed();
@@ -513,8 +531,8 @@ function create(context) {
       return control;
     }));
 
-    const test = filters.find(filter => filter.id === chosen.filter).test;
-    const listed = inProduct.filter(row => test(row.item, row.destinations) && matches(row.item, chosen.query) &&
+    const filter = filters.find(one => one.id === chosen.filter);
+    const listed = among(filter).filter(row => filter.test(row.item, row.destinations) && matches(row.item, chosen.query) &&
       inRange(changedAt(row.item), bounds));
     const shownColumns = columns(states.filter(ps => !chosen.product || ps.product.product_id === chosen.product)
       .flatMap(ps => ps.destinations));
@@ -563,9 +581,9 @@ function create(context) {
       show(content, wait);
     } else {
       const none = node("div", "", "nothing");
-      none.append(node("p", all.length ? "没有符合条件的 API。" : readable ? "这里还没有你能看到的 API。"
+      none.append(node("p", all.length || gone.length ? "没有符合条件的 API。" : readable ? "这里还没有你能看到的 API。"
         : context.products().length ? "当前身份看不到发布情况。需要产品负责人、安全角色或工作区里的角色。" : "当前身份没有可见的产品。"));
-      if (all.length) {
+      if (all.length || gone.length) {
         const ways = node("div", "", "nothing-ways");
         const reset = button("清除筛选");
         reset.onclick = clear;

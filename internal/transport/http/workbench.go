@@ -29,6 +29,8 @@ type BoardQuery struct {
 	WorkspaceID domain.WorkspaceID
 	PageSize    int
 	After       *ports.Position
+	// IncludeRetired lists retired assets too.
+	IncludeRetired bool
 }
 
 type ReleaseBoardPage struct {
@@ -77,6 +79,8 @@ type ActivityQuery struct {
 	PerformedBy Principal
 	PageSize    int
 	Before      *governanceports.Position
+	// IncludeRetired lists the facts of retired assets too.
+	IncludeRetired bool
 }
 
 type ActivityPage struct {
@@ -119,7 +123,8 @@ func (o operations) GetReleaseBoard(ctx context.Context, request GetReleaseBoard
 	if err != nil {
 		return nil, err
 	}
-	query := BoardQuery{Request: base, WorkspaceID: domain.WorkspaceID(valueOf(request.Params.WorkspaceID)), PageSize: size}
+	query := BoardQuery{Request: base, WorkspaceID: domain.WorkspaceID(valueOf(request.Params.WorkspaceID)), PageSize: size,
+		IncludeRetired: request.Params.IncludeRetired != nil && *request.Params.IncludeRetired}
 	if position != nil {
 		query.After = &ports.Position{At: position.At, ID: domain.AssetID(position.ID)}
 	}
@@ -254,7 +259,7 @@ func (o operations) ListProductActivity(ctx context.Context, request ListProduct
 		AssetID: domain.AssetID(valueOf(request.Params.APIAssetID)), Kind: valueOf(request.Params.Kind),
 		OccurredSince: request.Params.OccurredSince, OccurredBefore: request.Params.OccurredBefore,
 		PerformedBy: Principal{Issuer: valueOf(request.Params.PerformedByIssuer), Subject: valueOf(request.Params.PerformedBySubject)},
-		PageSize:    size, Before: position,
+		PageSize:    size, Before: position, IncludeRetired: request.Params.IncludeRetired != nil && *request.Params.IncludeRetired,
 	})
 	if err != nil {
 		return nil, err

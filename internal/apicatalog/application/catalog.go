@@ -22,13 +22,14 @@ var (
 )
 
 const (
-	actionCreate    = "asset.create"
-	actionRead      = "asset.read"
-	actionSearch    = "asset.search"
-	maintainerRule  = "AC-11"
-	denialRule      = "DENY-03"
-	defaultPageSize = 50
-	maxPageSize     = 100
+	actionCreate         = "asset.create"
+	actionRead           = "asset.read"
+	actionSearch         = "asset.search"
+	maintainerRule       = "AC-11"
+	maintainerUpdateRule = "AC-12"
+	denialRule           = "DENY-03"
+	defaultPageSize      = 50
+	maxPageSize          = 100
 )
 
 type Dependencies struct {
@@ -40,14 +41,15 @@ type Dependencies struct {
 	Clock        ports.Clock
 	Identifiers  ports.Identifiers
 	Overviews    ports.Overviews
+	Use          ports.Use
 }
 
 type Catalog struct{ deps Dependencies }
 
 func New(deps Dependencies) (*Catalog, error) {
 	if deps.Transactions == nil || deps.Scopes == nil || deps.Assets == nil || deps.Audit == nil ||
-		deps.Events == nil || deps.Clock == nil || deps.Identifiers == nil || deps.Overviews == nil {
-		return nil, errors.New("API Catalog requires transactions, product scope, asset storage, audit, events, a clock, identifiers and overviews")
+		deps.Events == nil || deps.Clock == nil || deps.Identifiers == nil || deps.Overviews == nil || deps.Use == nil {
+		return nil, errors.New("API Catalog requires transactions, product scope, asset storage, audit, events, a clock, identifiers, overviews and the use of assets")
 	}
 	return &Catalog{deps: deps}, nil
 }
@@ -69,6 +71,9 @@ type RegisterAsset struct {
 	// provider API only.
 	Origin     domain.Origin
 	ProviderID domain.ProviderID
+	// Responsible and Contact are optional.
+	Responsible domain.Principal
+	Contact     string
 }
 
 func (c *Catalog) RegisterAsset(ctx context.Context, command RegisterAsset) (domain.Asset, error) {
@@ -106,6 +111,13 @@ func (c *Catalog) RegisterAsset(ctx context.Context, command RegisterAsset) (dom
 			command.Key, command.DisplayName, command.DomainKey, command.Kind, command.origin(), command.ProviderID,
 			command.Caller, c.deps.Clock.Now())
 		if err != nil {
+			return err
+		}
+		registered.Responsible, registered.Contact = command.Responsible, command.Contact
+		if err := registered.Description().Validate(); err != nil {
+			return err
+		}
+		if err := c.requireMember(tx, command.ProductID, command.WorkspaceID, command.Responsible); err != nil {
 			return err
 		}
 		if err := c.deps.Assets.Add(tx, registered); err != nil {
@@ -188,6 +200,8 @@ type ListAssets struct {
 	// among those whose overview the caller reads (see ports.OverviewFilter).
 	CheckStatus    domain.CheckStatus
 	ReleasePending bool
+	// IncludeRetired lists retired assets too.
+	IncludeRetired bool
 }
 
 type Page struct {
@@ -224,6 +238,7 @@ func (c *Catalog) ListAssets(ctx context.Context, query ListAssets) (Page, error
 	items, err := c.deps.Assets.List(ctx, query.ProductID, ports.Selection{
 		All: allAssets, Workspaces: scope.Workspaces, Workspace: query.WorkspaceID,
 		Kind: query.Kind, DomainKey: query.DomainKey, Query: query.Query, After: query.After, Limit: size + 1,
+		IncludeRetired: query.IncludeRetired,
 	})
 	if err != nil {
 		return Page{}, err

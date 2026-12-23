@@ -5,6 +5,7 @@
 //   #contract/<product>/<asset>    one API; then from=, to=, op= and tab=
 //   .../docs                       the same view, as old links name it
 import { readsProduct } from "./access.js";
+import { endedWords, endNotice, permittedOn } from "./asset-model.js";
 import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
 import { fieldsView, placeNodes } from "./contract-fields.js";
@@ -22,7 +23,7 @@ import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
 import { roleHint } from "./role-hint.js";
-import { api, assetPath, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
+import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
@@ -76,7 +77,7 @@ function create(context) {
 
   // --- what is read ---------------------------------------------------------
 
-  const signature = item => JSON.stringify([item.asset.overview?.latest_revision?.revision_id,
+  const signature = item => JSON.stringify([item.asset.version, item.asset.overview?.latest_revision?.revision_id,
     item.asset.overview?.latest_check?.check_run_id, item.release_count, (item.releases || []).map(release => release.release_id),
     (item.placements || []).map(slot => [slot.target_id, slot.generation, slot.visibility, slot.blocked]), item.blocks]);
 
@@ -360,6 +361,19 @@ function create(context) {
     page.keys = {};
   }
 
+  // What every reader is told of an API that is deprecated or retired.
+  function drawEnd(asset, successor) {
+    const notice = endNotice(asset);
+    if (!notice) return null;
+    const line = node("p", notice.text, "notice asset-end");
+    if (notice.replacement) {
+      const link = node("a", successor || "查看替代 API");
+      link.href = "#contract/" + page.productID + "/" + notice.replacement;
+      line.append(" 请改用 ", link, "。");
+    }
+    return line;
+  }
+
   function narrowList(patch) {
     show({ list: { ...route.list, ...patch } });
   }
@@ -380,7 +394,8 @@ function create(context) {
         label: ps.product.display_name,
         items: ps.items.map(item => {
           const key = ps.product.product_id + "/" + item.asset.api_asset_id;
-          return { value: key, label: item.asset.display_name, hint: item.asset.asset_key, current: key === value };
+          const hint = [endedWords(item.asset), item.asset.asset_key].filter(Boolean).join(" · ");
+          return { value: key, label: item.asset.display_name, hint, current: key === value };
         }),
       })),
       choose: key => {
@@ -388,7 +403,12 @@ function create(context) {
         context.navigate("contract/" + key);
       },
     });
+    const info = button("API 信息", "", "asset");
+    info.dataset.f = "c-info";
+    info.onclick = () => context.assetInfo(page.productID, page.assetID);
     const items = [back, node("h1", asset.display_name)];
+    if (endedWords(asset)) items.push(badge(asset.lifecycle, endedWords(asset)));
+    items.push(info);
     if (asset.origin === "EXTERNAL_PROVIDER") items.push(node("span", "外部提供方 · " + asset.provider_id, "origin"));
     items.push(switcher, list, consoleLinks(asset.api_asset_id, current().destinations));
     if (page.permissions.author) {
@@ -768,7 +788,7 @@ function create(context) {
     if (!found) return;
     const { item, destinations } = found;
     const { asset } = item;
-    page.permissions = context.roles(page.productID, asset.workspace_id);
+    page.permissions = permittedOn(context.roles(page.productID, asset.workspace_id), asset);
     if (!page.parts || !element.contains(page.parts.head)) skeleton();
     const to = entry(route.to);
     const from = entry(route.from);
@@ -783,14 +803,17 @@ function create(context) {
     const read = [state.pending, Boolean(state.error), Boolean(state.beforeError), compared].join();
     const names = JSON.stringify(context.board.state().map(ps => ps.items.map(one => one.asset.display_name)));
 
-    part("head", JSON.stringify([asset.display_name, names, page.permissions.author, page.permissions.publisher, destinations.length]),
+    part("head", JSON.stringify([asset.display_name, asset.lifecycle, names, page.permissions.author, page.permissions.publisher, destinations.length]),
       () => header(asset));
     if (refocus) {
       refocus = false;
       page.parts.head.querySelector("#contract-api")?.focus({ preventScroll: true });
     }
     const { author, publisher, owner } = page.permissions;
-    part("note", JSON.stringify([page.errors, page.evidence, page.listed, page.faults, author, publisher, owner]), () => [
+    const replaced = endNotice(asset)?.replacement;
+    const successor = replaced ? context.board.asset(page.productID, replaced)?.asset.display_name || "" : "";
+    part("note", JSON.stringify([page.errors, page.evidence, page.listed, page.faults, author, publisher, owner, endNotice(asset), successor]), () => [
+      drawEnd(asset, successor),
       ...page.errors.map(text => node("p", text, "notice error")),
       ...(page.reading ? page.faults : []).map(text => node("p", text, "notice")),
       page.evidence || page.reading ? null : node("p",

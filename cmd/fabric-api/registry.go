@@ -34,9 +34,20 @@ func (s revisionScopes) Asset(ctx context.Context, query registryports.ScopeQuer
 	}, nil
 }
 
+// Author is asked inside the transaction that records an import or a check,
+// which is where the asset is held against being retired or removed.
 func (s revisionScopes) Author(ctx context.Context, caller registrydomain.Principal, asset registrydomain.AssetRef, importing bool) (bool, bool, error) {
-	return s.governance.RevisionAuthor(ctx, governancedomain.Principal(caller),
+	author, active, err := s.governance.RevisionAuthor(ctx, governancedomain.Principal(caller),
 		governancedomain.ProductID(asset.ProductID), governancedomain.WorkspaceID(asset.WorkspaceID), importing)
+	if err == nil && author {
+		err = s.admitWork(ctx, asset.ProductID, asset.AssetID)
+	}
+	return author, active, err
+}
+
+func (s revisionScopes) admitWork(ctx context.Context, product, asset string) error {
+	_, err := s.catalog.AdmitWork(ctx, catalogdomain.ProductID(product), catalogdomain.AssetID(asset))
+	return err
 }
 
 func (s revisionScopes) Reader(ctx context.Context, caller registrydomain.Principal, asset registrydomain.AssetRef) (bool, error) {

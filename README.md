@@ -262,7 +262,7 @@ python scripts/verify_manifest.py
 
 ## F05 安全设计的可审查资产与界限
 
-- [F05 授权矩阵](governance/policies/F05_Access_Matrix.csv) 收录 54 条候选操作级规则。负责人管理、列表、受众配置和品牌的实现见 F05 §6.1、§6.3，契约评审的实现见 F05 §6.6，评审队列的条目 AC-54 见 F05 §6.13。AC-03、AC-35、AC-50、AC-51 已按 CR-0001 退役（`RETIRED`，编号保留），取消评审后的权限见 F05 §6.14。AC-29 按 CR-0002 去掉 `fields.minimized`，见 F05 §6.15。
+- [F05 授权矩阵](governance/policies/F05_Access_Matrix.csv) 收录 69 条候选操作级规则。API 资产的维护、弃用、下线和删除（AC-65–AC-67）见 F05 §6.28，使用方、接入申请和公告（AC-70–AC-81）见 F05 §6.26。负责人管理、列表、受众配置和品牌的实现见 F05 §6.1、§6.3，契约评审的实现见 F05 §6.6，评审队列的条目 AC-54 见 F05 §6.13。AC-03、AC-35、AC-50、AC-51 已按 CR-0001 退役（`RETIRED`，编号保留），取消评审后的权限见 F05 §6.14。AC-29 按 CR-0002 去掉 `fields.minimized`，见 F05 §6.15。
 - [F05 STRIDE 风险登记册](governance/policies/F05_Threat_Register.csv)：29 项威胁及待具名 Owner/残余风险。
 - [F05 授权策略设计 JSON](governance/policies/F05_Authorization_Policy_DRAFT.json)：仅为可读/可检查样例，不是可投入生产的 PDP。
 - [F05 安全测试计划](tests/acceptance/F05_security_scenarios.csv)：36 个场景均为 `NOT_RUN`。

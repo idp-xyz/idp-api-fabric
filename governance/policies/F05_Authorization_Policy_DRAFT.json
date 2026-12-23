@@ -676,6 +676,45 @@
       ]
     },
     {
+      "rule_id": "AC-65",
+      "principal_role": "product_owner",
+      "action": "asset.update",
+      "resource": "APIAsset",
+      "when_all": [
+        "role.product_owner",
+        "product.same",
+        "product.active",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-66",
+      "principal_role": "product_owner_or_workspace_maintainer",
+      "action": "asset.lifecycle",
+      "resource": "APIAsset",
+      "when_all": [
+        "product.same",
+        "workspace.same",
+        "(role.product_owner OR role.maintainer)",
+        "product.active",
+        "cas.match"
+      ]
+    },
+    {
+      "rule_id": "AC-67",
+      "principal_role": "product_owner_or_workspace_maintainer",
+      "action": "asset.delete",
+      "resource": "APIAsset",
+      "when_all": [
+        "product.same",
+        "workspace.same",
+        "(role.product_owner OR role.maintainer)",
+        "product.active",
+        "cas.match",
+        "revision.none"
+      ]
+    },
+    {
       "rule_id": "AC-70",
       "principal_role": "authenticated",
       "action": "consumer.register",
