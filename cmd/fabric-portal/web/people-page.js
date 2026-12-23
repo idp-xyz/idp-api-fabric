@@ -12,6 +12,8 @@ import {
   columnsOf, failureWords, filterPeople, headcount, matches, poolOf, principalKey, productRoles, productRules,
   reviewerRole, roleName, rowsOf, samePrincipal, workspaceRoles,
 } from "./people-model.js";
+import { fullName, personName } from "./person-model.js";
+import { copySubject, person as personSpan } from "./person.js";
 import { pooled } from "./pool.js";
 import { popover } from "./popover.js";
 import { readQuery } from "./route-model.js";
@@ -53,6 +55,10 @@ export function peoplePage(context, element) {
   const membershipsPath = workspace => workspacePath(data.product, workspace) + "/memberships";
   const rolesPath = () => rootOf() + "/role-assignments";
   const workspaceName = id => data.workspaces.find(item => item.workspace_id === id)?.display_name || "";
+
+  // Everybody the product knows: two of them are never called the same.
+  const everyone = () => [...data.roles.map(item => item.principal), ...[...data.memberships.values()].flat().map(item => item.member)];
+  const nameOf = principal => personName(principal, undefined, everyone());
 
   function say(text = "") {
     notice.textContent = text;
@@ -108,9 +114,10 @@ export function peoplePage(context, element) {
     const nothing = { done: false, changed: false };
     if (busy) return nothing;
     const own = samePrincipal(principal, context.identity.principal);
+    const name = nameOf(principal);
     if (revoke || own) {
       const ok = await context.confirm(revoke ? "撤销授权" : "给自己授权", [
-        ["范围", scope], ["主体", principal.subject], ["签发方", principal.issuer], ["角色", role],
+        ["范围", scope], ["主体", name === principal.subject ? name : name + " · " + principal.subject], ["签发方", principal.issuer], ["角色", role],
       ], revoke ? "确认撤销" : "确认授予", own ? "这是你自己的权限，改完马上生效。" : "");
       if (!ok) return nothing;
     }
@@ -129,7 +136,7 @@ export function peoplePage(context, element) {
     }
     busy = false;
     content.removeAttribute("aria-busy");
-    const words = failed && principal.subject + "：" + failureWords(failed);
+    const words = failed && name + "：" + failureWords(failed);
     if (failed && !quiet) say(words);
     // A request refused as it stands changed nothing: what was typed is kept.
     if (failed?.status === 422 && !sent) return { done: false, changed: false, words, code: failed.code };
@@ -139,7 +146,7 @@ export function peoplePage(context, element) {
       await context.reload().catch(error => say(error.message));
     } else await load();
     if (!failed) {
-      const done = revoke ? "已撤销 " + principal.subject + " 的" + role : "已给 " + principal.subject + " " + role;
+      const done = revoke ? "已撤销 " + name + " 的" + role : "已给 " + name + " " + role;
       context.toast(done);
       context.announce(done);
     }
@@ -242,9 +249,13 @@ export function peoplePage(context, element) {
 
   function who(principal) {
     const box = node("span", "", "person-name");
-    const name = node("span");
-    name.append(node("b", principal.subject));
-    if (samePrincipal(principal, context.identity.principal)) name.append(node("small", "你", "mut"));
+    const name = node("span", "", "id-text");
+    const bold = node("b");
+    bold.append(personSpan(principal, everyone()));
+    name.append(bold);
+    if (!samePrincipal(principal, context.identity.principal) && nameOf(principal) !== principal.subject) {
+      name.append(copySubject(principal, nameOf(principal)));
+    }
     box.append(name);
     if (principal.issuer !== context.identity.principal.issuer) box.append(node("small", principal.issuer, "mut"));
     return box;
@@ -256,7 +267,7 @@ export function peoplePage(context, element) {
     input.checked = row.held.has(role.id);
     input.disabled = !allowed;
     input.dataset.f = "role-" + role.id + "-" + row.id;
-    input.setAttribute("aria-label", row.principal.subject + "：" + role.name);
+    input.setAttribute("aria-label", nameOf(row.principal) + "：" + role.name);
     if (why) input.title = why;
     input.onchange = async () => {
       const on = input.checked;
@@ -282,7 +293,9 @@ export function peoplePage(context, element) {
   }
 
   const personColumn = {
-    id: "who", header: "成员", sort: "text", value: row => row.principal.subject, rowHeader: true, card: "head",
+    // The empty value sorts the caller before everybody.
+    id: "who", header: "成员", sort: "text",
+    value: row => samePrincipal(row.principal, context.identity.principal) ? "" : row.principal.subject, rowHeader: true, card: "head",
     className: "people-who", cell: row => who(row.principal),
   };
   const sinceColumn = {
@@ -304,7 +317,7 @@ export function peoplePage(context, element) {
     const state = view[tab];
     const search = node("input");
     search.type = "search";
-    search.placeholder = "按主体或签发方查找";
+    search.placeholder = "主体、短编号或「我」";
     search.setAttribute("aria-label", "查找成员");
     search.dataset.f = "people-search-" + tab;
     search.autocomplete = "off";
@@ -480,18 +493,18 @@ export function peoplePage(context, element) {
     pool.hidden = !known.length || !found.length;
     pool.replaceChildren(node("span", "产品里认识、还不在这里的人", "pool-title"));
     for (const person of found.slice(0, shownInPool)) {
-      const chip = node("button", person.principal.subject, "chip old");
+      const chip = node("button", nameOf(person.principal), "chip old");
       chip.type = "button";
       chip.dataset.drag = "";
       chip.dataset.person = person.id;
       chip.dataset.f = "pool-" + person.id;
-      chip.title = person.principal.issuer;
+      chip.title = fullName(person.principal);
       chip.setAttribute("aria-haspopup", "menu");
-      chip.setAttribute("aria-label", person.principal.subject + "，回车选一个角色加入，空格拿起后放到角色列上");
+      chip.setAttribute("aria-label", nameOf(person.principal) + "，回车选一个角色加入，空格拿起后放到角色列上");
       const workspace = chosen.workspace;
       chip.onclick = () => context.menu(workspaceRoles.map(role => ({
         label: "加为" + role.name, icon: "plus", run: () => grantMember(workspace, person.principal, role.id),
-      })), { anchor: chip, title: person.principal.subject });
+      })), { anchor: chip, title: nameOf(person.principal) });
       pool.append(chip);
     }
     const more = found.length - shownInPool;
@@ -553,7 +566,7 @@ export function peoplePage(context, element) {
           cell: row => {
             const control = button("", "ib", "close");
             control.dataset.f = "remove-" + row.id;
-            control.setAttribute("aria-label", "把 " + row.principal.subject + " 移出这个工作区");
+            control.setAttribute("aria-label", "把 " + nameOf(row.principal) + " 移出这个工作区");
             control.title = "移出工作区";
             control.onclick = () => revokeMember(chosen.workspace, row.principal, [...row.held.values()],
               [...row.held.keys()].map(roleName).join("、"));

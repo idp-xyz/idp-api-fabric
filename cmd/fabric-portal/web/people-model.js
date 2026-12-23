@@ -2,6 +2,8 @@
 // may grant and revoke which, the matrix of a workspace and whom the product
 // knows. Tested by testdata/views_test.mjs.
 
+import { namesMe } from "./person-model.js";
+
 export const workspaceRoles = [
   { id: "workspace_maintainer", name: "工作区维护者", about: "登记和维护这里的 API" },
   { id: "internal_author", name: "契约作者", about: "导入契约，运行检查" },
@@ -56,11 +58,12 @@ export function rowsOf(assignments, key, idKey) {
   return [...rows.values()].sort(bySubject);
 }
 
-// matches tells whether what was typed names the principal, by its subject or
-// its issuer.
-export function matches(principal, query) {
-  const wanted = query.trim().toLowerCase();
-  return !wanted || principal.subject.toLowerCase().includes(wanted) || principal.issuer.toLowerCase().includes(wanted);
+// matches tells whether what was typed names the principal, by 「我」, its
+// subject (or the start of it that is shown) or its issuer.
+export function matches(principal, query, self) {
+  const wanted = query.trim().toLowerCase().replace(/…$/, "");
+  return !wanted || namesMe(principal, wanted, self) ||
+    principal.subject.toLowerCase().includes(wanted) || principal.issuer.toLowerCase().includes(wanted);
 }
 
 export const filterPeople = (rows, { q = "", role = "" }) =>

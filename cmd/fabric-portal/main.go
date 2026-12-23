@@ -99,7 +99,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"contract-view.js", "contract.css", "date-model.js", "date-range.js", "drag.js", "evidence.js", "favicon.svg", "filters.js",
 		"gateway-responses.js", "gateway.js", "import-drop.js", "imports.js", "management-fields.js", "management-targets.js", "management.js",
 		"map-model.js", "map.js", "menu.js", "pager.js", "palette.js", "panel.js", "panels.css", "people-model.js", "people-page.js",
-		"people.js", "plan-panel.js", "pool.js", "popover.js", "publication.js", "publish-run.js", "publish.js", "reads.js",
+		"people.js", "person-model.js", "person.js", "plan-panel.js", "pool.js", "popover.js", "publication.js", "publish-run.js", "publish.js", "reads.js",
 		"reference-debug.js", "releases.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
 	} {
