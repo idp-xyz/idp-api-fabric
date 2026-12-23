@@ -1,10 +1,10 @@
-// Package domain is the Developer Access model: DeveloperOrganization,
-// ConsumerApplication, OAuthClientRef and AccessGrant (F03 §3.1; INV-10,
-// INV-11). It is V1 scope.
+// Package domain is the Developer Access model (F03 §3.1, ADR-0014 §5):
+// the applications that use APIs, their access to an API in an environment,
+// the announcements of an API and who acknowledged them, and the order of the
+// versions of a changelog.
 //
-// A Grant lets an application read restricted documentation for one Product,
-// audience and environment while it is approved, unexpired and unrevoked. It
-// is not a credential and not permission to call the product API: client
-// secrets stay in the identity provider, and runtime access is decided by the
-// product's own gateway.
+// An approved AccessGrant records that an application uses an API. It is not
+// a credential and not permission to call: runtime access is decided by the
+// identity provider and the product's own gateway. No secret is stored here.
+// Organizations of external developers are not modelled yet.
 package domain

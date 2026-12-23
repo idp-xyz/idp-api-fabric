@@ -3802,6 +3802,773 @@ paths:
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
+  /v1/consumers:
+    get:
+      operationId: listConsumers
+      summary: List consumer applications
+      description: Without product_id, the applications the caller registered or owns. With
+        it, those that have an access grant of any status in the product, for an owner of the
+        product or a maintainer of one of its workspaces (AC-71); anyone else who knows the
+        product is refused (403). Newest first.
+      parameters:
+        - in: query
+          name: product_id
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of consumer applications
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsumerList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: registerConsumer
+      summary: Register a consumer application
+      description: 'Registers a system or application that uses APIs (AC-70). It belongs to
+        no product and gives no access by itself. Without an owner the caller owns it. No secret
+        is stored: a value that reads like one is refused (422 CONSUMER_SECRET_REJECTED).'
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key of the creation. Reusing it with changed input is
+            a conflict.
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9._:-]{1,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsumerDetails'
+      responses:
+        '201':
+          description: The application was registered
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consumer'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/consumers/{consumer_id}:
+    get:
+      operationId: getConsumer
+      summary: Read a consumer application
+      description: Whoever registered or owns it reads it, and so does an owner or maintainer
+        of a product it has a grant in (AC-71). To anyone else there is no such application
+        (404 CONSUMER_NOT_FOUND).
+      parameters:
+        - in: path
+          name: consumer_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+      responses:
+        '200':
+          description: The application
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consumer'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: changeConsumer
+      summary: Change a consumer application
+      description: Replaces the details; without an owner the owner stays. Whoever registered
+        or owns it may (AC-72). The change is made from the version read, in If-Match.
+      parameters:
+        - in: path
+          name: consumer_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsumerDetails'
+      responses:
+        '200':
+          description: The application as it is now
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consumer'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/caller/access-grants:
+    get:
+      operationId: listCallerAccessGrants
+      summary: List the access of the applications the caller holds
+      description: The grants, in every product, of the applications the caller registered or
+        owns, newest first.
+      parameters:
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/AccessGrantStatus'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of grants
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrantList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/caller/announcements:
+    get:
+      operationId: listUnreadAnnouncements
+      summary: List the announcements still to be acknowledged
+      description: 'The announcements not withdrawn that an application the caller holds, with
+        approved access to the API, has not acknowledged: those current today and those published
+        since the access was approved. Each names those applications in awaiting. Newest first;
+        total counts all of them.'
+      parameters:
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of announcements
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadAnnouncementList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/access-requests:
+    get:
+      operationId: listAccessRequests
+      summary: List the access requests that wait for the caller
+      description: 'The grants in status REQUESTED on the APIs the caller decides for: all of
+        the product for an owner, those of the workspaces maintained for a maintainer. Oldest
+        first; total counts all of them. Whoever else knows the product is answered with none
+        and may_decide false.'
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of requests
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessRequestList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/access-grants:
+    get:
+      operationId: listAccessGrants
+      summary: List who uses an API
+      description: An owner of the product and a maintainer of the workspace read every grant
+        of the asset (AC-76). Anyone else who reads the asset reads only those of the applications
+        it registered or owns. Newest first.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/AccessGrantStatus'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of grants
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetAccessGrantList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: requestAccess
+      summary: Ask for access to an API, or record a use of it
+      description: 'Whoever reads the asset asks for access for an application it registered
+        or owns (AC-73). With existing true, an owner or maintainer records a use that is there
+        already, approved as it is entered, for any application it reads (AC-74). One grant
+        of an application, an asset and an environment is open at a time (409 ACCESS_GRANT_EXISTS).
+        An approved grant is a record in Fabric only: it is not permission to call the API.'
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessRequest'
+      responses:
+        '201':
+          description: The grant
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrant'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}:
+    get:
+      operationId: getAccessGrant
+      summary: Read an access grant
+      description: Read by whoever decides for the asset and whoever holds the application (AC-76).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: path
+          name: grant_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+      responses:
+        '200':
+          description: The grant
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrant'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}/transitions:
+    post:
+      operationId: changeAccessGrant
+      summary: Approve, reject, withdraw or end an access grant
+      description: 'APPROVE and REJECT settle a request and END an approved grant, by an owner
+        or maintainer (AC-74); WITHDRAW takes a request back, by whoever holds the application
+        (AC-75). REJECT and END need a note that says why. The change is made from the version
+        read, in If-Match: of two made from one version, one is made.'
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: path
+          name: grant_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessGrantTransition'
+      responses:
+        '200':
+          description: The grant as it is now
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessGrant'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/announcements:
+    get:
+      operationId: listAnnouncements
+      summary: List the announcements of an API
+      description: Whoever reads the asset reads them (AC-79), newest first. With current true,
+        only those that still stand. awaiting names the applications of the caller that are
+        still to acknowledge one.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: current
+          schema:
+            type: boolean
+            const: true
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of announcements
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: publishAnnouncement
+      summary: Publish an announcement of an API
+      description: An owner of the product, or a maintainer or internal publisher of the workspace,
+        may (AC-77). The body is plain text. An announcement does not change; it can be withdrawn.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: A stable retry key of the creation. Reusing it with changed input is
+            a conflict.
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9._:-]{1,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementPublication'
+      responses:
+        '201':
+          description: The announcement
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri-reference
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/withdrawal:
+    post:
+      operationId: withdrawAnnouncement
+      summary: Withdraw an announcement
+      description: Whoever may publish one of the asset may, with a reason (AC-78). The announcement
+        stays in the history.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: path
+          name: announcement_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementWithdrawal'
+      responses:
+        '200':
+          description: The announcement as it is now
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements:
+    get:
+      operationId: listAnnouncementRecipients
+      summary: List whom an announcement concerns and who acknowledged it
+      description: The applications with approved access to the asset and those that acknowledged,
+        for whoever may publish an announcement of it (AC-81).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: path
+          name: announcement_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of applications
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnouncementRecipientList'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: acknowledgeAnnouncement
+      summary: Acknowledge an announcement for an application
+      description: Whoever registered or owns the application records that it has read the announcement
+        (AC-80). Sent again, it answers what was recorded. An application without approved access
+        to the asset is not expected to (409 ACKNOWLEDGEMENT_NOT_EXPECTED).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - in: path
+          name: announcement_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcknowledgementRequest'
+      responses:
+        '200':
+          description: The acknowledgement
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acknowledgement'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/changelog:
+    get:
+      operationId: listAssetChangelog
+      summary: List what an API published, version by version
+      description: The releases of the asset that were active on a documentation target, the
+        highest version first, each with what changed since the version before. Read by whoever
+        reads what the asset publishes (AC-16). Without a grant that reads revisions, only releases
+        published to the internal audience are listed and compared, and no comparison is told
+        of a release an access block covers.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - $ref: '#/components/parameters/PageToken'
+      responses:
+        '200':
+          description: One page of the changelog
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Changelog'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     bearerToken:
@@ -6499,3 +7266,617 @@ components:
           description: A JSON Pointer into the file, absent where it would be longer than 256 bytes
           type: string
           maxLength: 256
+    ConsumerDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        owner:
+          $ref: '#/components/schemas/Principal'
+        contact:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 1000
+        client_id:
+          description: 'The client of the identity provider the application is: a reference, never
+            a secret'
+          type: string
+          maxLength: 128
+    Consumer:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer_id
+        - name
+        - owner
+        - contact
+        - description
+        - client_id
+        - version
+        - created_at
+        - created_by
+        - updated_at
+        - may_edit
+      properties:
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+        name:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        contact:
+          type: string
+        description:
+          type: string
+        client_id:
+          type: string
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: '#/components/schemas/Principal'
+        updated_at:
+          type: string
+          format: date-time
+        may_edit:
+          type: boolean
+    ConsumerList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Consumer'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    ConsumerSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer_id
+        - name
+        - owner
+        - contact
+        - client_id
+      properties:
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+        name:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Principal'
+        contact:
+          type: string
+        client_id:
+          type: string
+    AccessEnvironment:
+      type: string
+      enum:
+        - sandbox
+        - production
+    AccessGrantStatus:
+      type: string
+      enum:
+        - REQUESTED
+        - APPROVED
+        - REJECTED
+        - WITHDRAWN
+        - ENDED
+    AccessGrantAction:
+      type: string
+      enum:
+        - APPROVE
+        - REJECT
+        - WITHDRAW
+        - END
+    AccessRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer_id
+        - environment
+        - purpose
+      properties:
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+        environment:
+          $ref: '#/components/schemas/AccessEnvironment'
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 500
+        existing:
+          description: Records a use that exists already, approved as it is entered
+          type: boolean
+        note:
+          description: A note of the approval, with existing only
+          type: string
+          maxLength: 500
+    AccessGrantTransition:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+      properties:
+        action:
+          $ref: '#/components/schemas/AccessGrantAction'
+        note:
+          type: string
+          maxLength: 500
+    AccessGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - grant_id
+        - product_id
+        - product_name
+        - api_asset_id
+        - asset_name
+        - consumer
+        - environment
+        - status
+        - purpose
+        - recorded
+        - version
+        - requested_at
+        - requested_by
+        - actions
+      properties:
+        grant_id:
+          $ref: '#/components/schemas/Identifier'
+        product_id:
+          $ref: '#/components/schemas/Identifier'
+        product_name:
+          type: string
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        asset_name:
+          type: string
+        consumer:
+          $ref: '#/components/schemas/ConsumerSummary'
+        environment:
+          $ref: '#/components/schemas/AccessEnvironment'
+        status:
+          $ref: '#/components/schemas/AccessGrantStatus'
+        purpose:
+          type: string
+        recorded:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        requested_at:
+          type: string
+          format: date-time
+        requested_by:
+          $ref: '#/components/schemas/Principal'
+        decided_at:
+          type: string
+          format: date-time
+        decided_by:
+          $ref: '#/components/schemas/Principal'
+        decision_note:
+          type: string
+        ended_at:
+          type: string
+          format: date-time
+        ended_by:
+          $ref: '#/components/schemas/Principal'
+        end_reason:
+          type: string
+        actions:
+          description: What the caller can do to the grant now
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGrantAction'
+    AccessGrantList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGrant'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    AssetAccessGrantList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - may_decide
+        - may_request
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGrant'
+        may_decide:
+          type: boolean
+        may_request:
+          type: boolean
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    AccessRequestList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - may_decide
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessGrant'
+        may_decide:
+          type: boolean
+        total:
+          type: integer
+          minimum: 0
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    AnnouncementKind:
+      type: string
+      enum:
+        - CHANGE
+        - DEPRECATION
+        - RETIREMENT
+        - MAINTENANCE
+    AnnouncementPublication:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - title
+        - body
+      properties:
+        kind:
+          $ref: '#/components/schemas/AnnouncementKind'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        effective_on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+    AnnouncementWithdrawal:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ConsumerName:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer_id
+        - name
+      properties:
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+        name:
+          type: string
+    Announcement:
+      type: object
+      additionalProperties: false
+      required:
+        - announcement_id
+        - product_id
+        - api_asset_id
+        - kind
+        - title
+        - body
+        - current
+        - published_at
+        - published_by
+        - awaiting
+      properties:
+        announcement_id:
+          $ref: '#/components/schemas/Identifier'
+        product_id:
+          $ref: '#/components/schemas/Identifier'
+        api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        kind:
+          $ref: '#/components/schemas/AnnouncementKind'
+        title:
+          type: string
+        body:
+          type: string
+        effective_on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        current:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+        published_by:
+          $ref: '#/components/schemas/Principal'
+        withdrawn_at:
+          type: string
+          format: date-time
+        withdrawn_by:
+          $ref: '#/components/schemas/Principal'
+        withdrawal_reason:
+          type: string
+        awaiting:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsumerName'
+    AnnouncementList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - may_publish
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Announcement'
+        may_publish:
+          type: boolean
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    AcknowledgementRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer_id
+      properties:
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+    Acknowledgement:
+      type: object
+      additionalProperties: false
+      required:
+        - announcement_id
+        - consumer_id
+        - acknowledged_at
+        - acknowledged_by
+      properties:
+        announcement_id:
+          $ref: '#/components/schemas/Identifier'
+        consumer_id:
+          $ref: '#/components/schemas/Identifier'
+        acknowledged_at:
+          type: string
+          format: date-time
+        acknowledged_by:
+          $ref: '#/components/schemas/Principal'
+    AnnouncementRecipient:
+      type: object
+      additionalProperties: false
+      required:
+        - consumer
+        - environments
+      properties:
+        consumer:
+          $ref: '#/components/schemas/ConsumerSummary'
+        environments:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccessEnvironment'
+        acknowledged_at:
+          type: string
+          format: date-time
+        acknowledged_by:
+          $ref: '#/components/schemas/Principal'
+    AnnouncementRecipientList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - acknowledged
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnnouncementRecipient'
+        total:
+          type: integer
+          minimum: 0
+        acknowledged:
+          type: integer
+          minimum: 0
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    UnreadAnnouncement:
+      type: object
+      additionalProperties: false
+      required:
+        - announcement
+        - asset_name
+        - product_name
+      properties:
+        announcement:
+          $ref: '#/components/schemas/Announcement'
+        asset_name:
+          type: string
+        product_name:
+          type: string
+    UnreadAnnouncementList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnreadAnnouncement'
+        total:
+          type: integer
+          minimum: 0
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'
+    ChangelogPublication:
+      type: object
+      additionalProperties: false
+      required:
+        - publication_target_id
+        - portal_key
+        - audience
+        - environment
+        - action
+        - reason
+        - at
+        - current
+      properties:
+        publication_target_id:
+          $ref: '#/components/schemas/Identifier'
+        portal_key:
+          type: string
+        audience:
+          type: string
+        environment:
+          $ref: '#/components/schemas/AccessEnvironment'
+        action:
+          type: string
+          enum:
+            - ACTIVATE
+            - RESTORE
+        reason:
+          type: string
+        at:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    ChangelogChange:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+        - classification
+        - code
+      properties:
+        category:
+          type: string
+          enum:
+            - BREAKING
+            - ADDED
+            - OTHER
+        classification:
+          type: string
+          enum:
+            - COMPATIBLE
+            - RISKY
+            - UNKNOWN
+            - BREAKING
+        code:
+          type: string
+        pointer:
+          type: string
+        path:
+          type: string
+        method:
+          type: string
+        channel:
+          type: string
+        operation:
+          type: string
+    ChangelogComparison:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - breaking
+        - added
+        - other
+        - truncated
+        - items
+      properties:
+        status:
+          type: string
+          enum:
+            - COMPARED
+            - FIRST
+            - WITHHELD
+        compared_release_id:
+          $ref: '#/components/schemas/Identifier'
+        compared_version:
+          type: string
+        breaking:
+          type: integer
+          minimum: 0
+        added:
+          type: integer
+          minimum: 0
+        other:
+          type: integer
+          minimum: 0
+        truncated:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangelogChange'
+          maxItems: 50
+    ChangelogEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - release_id
+        - version
+        - blocked
+        - first_published_at
+        - publications
+        - changes
+      properties:
+        release_id:
+          $ref: '#/components/schemas/Identifier'
+        version:
+          type: string
+        blocked:
+          type: boolean
+        first_published_at:
+          type: string
+          format: date-time
+        publications:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangelogPublication'
+        changes:
+          $ref: '#/components/schemas/ChangelogComparison'
+    Changelog:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangelogEntry'
+        next_page_token:
+          $ref: '#/components/schemas/NextPageToken'

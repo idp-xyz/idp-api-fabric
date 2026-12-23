@@ -921,6 +921,23 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **错误码和分页。** 与 §11.20、§11.21 相同。
 - **门户读已发布文档。** 门户另有两个只在门户上的路径，不属于管理 API：`GET /api/v1/products/{product_id}/publication-targets/{target_id}/assets/{api_asset_id}/reference` 读这个槽位正在提供的制品，返回解析后的接口文档、`artifact_digest` 和可试调的目标；`POST` 同一资产下的 `debug-requests` 按这份制品发送试调请求。上游是 `GET …/artifact`，它的拒绝原样返回（例如 404 `PUBLISHED_ARTIFACT_NOT_FOUND`），制品读不出接口文档时 502 `CONTRACT_REFERENCE_UNAVAILABLE`。
 
+### 11.23 使用方、接入申请、公告和更新记录（ADR-0014）
+
+请求和应答的字段以 `api/openapi.yaml` 为准，权限见 F05 §6.26。产品内路径以 `/v1/products/{product_id}/assets/{api_asset_id}` 开头。
+
+| 接口 | 作用 |
+|---|---|
+| `GET/POST /v1/consumers`、`GET/PUT /v1/consumers/{consumer_id}` | 登记、读取和修改使用方；带 `product_id` 的列表给维护者看本产品涉及的使用方 |
+| `GET/POST …/access-grants`、`GET …/access-grants/{grant_id}` | 申请接入、登记已经在用的、读取接入关系 |
+| `POST …/access-grants/{grant_id}/transitions` | `APPROVE`、`REJECT`、`WITHDRAW`、`END` |
+| `GET /v1/products/{product_id}/access-requests` | 等着处理的申请 |
+| `GET /v1/caller/access-grants`、`GET /v1/caller/announcements` | 我的接入、我还没确认的公告 |
+| `GET/POST …/announcements`、`POST …/{announcement_id}/withdrawal`、`GET/POST …/{announcement_id}/acknowledgements` | 发布、撤回、确认公告，查看谁确认了 |
+| `GET …/changelog` | 发布过文档的版本，以及和前一个版本相比的变更 |
+
+- **幂等与版本条件。** 登记使用方和发布公告要求 `Idempotency-Key`；修改使用方和处理接入关系要求 `If-Match`，两人同时处理同一条申请时后到者得到 412。重复确认公告返回第一次的记录。
+- **更新记录。** 只列激活过文档目标的 Release，按版本号从新到旧，每页 1–50（默认 20）。比较对象是版本号顺序上前一个发布过的版本，用契约检查的同一套兼容性比较，分为破坏性、新增和其他三类计数，最多给 50 条明细，超出时 `truncated`。新增指比较器认出的新路径、新操作、新通道，以及变为可选的参数和请求体。只能读已发布内容的调用方，遇到任一侧被阻断时得到 `WITHHELD`，不给比较结果。草稿不进入更新记录。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

@@ -75,6 +75,99 @@ func (e AccessBlockStatus) Valid() bool {
 	}
 }
 
+// Defines values for AccessEnvironment.
+const (
+	AccessEnvironmentProduction AccessEnvironment = "production"
+	AccessEnvironmentSandbox    AccessEnvironment = "sandbox"
+)
+
+// Valid indicates whether the value is a known member of the AccessEnvironment enum.
+func (e AccessEnvironment) Valid() bool {
+	switch e {
+	case AccessEnvironmentProduction:
+		return true
+	case AccessEnvironmentSandbox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessGrantAction.
+const (
+	AccessGrantActionAPPROVE  AccessGrantAction = "APPROVE"
+	AccessGrantActionEND      AccessGrantAction = "END"
+	AccessGrantActionREJECT   AccessGrantAction = "REJECT"
+	AccessGrantActionWITHDRAW AccessGrantAction = "WITHDRAW"
+)
+
+// Valid indicates whether the value is a known member of the AccessGrantAction enum.
+func (e AccessGrantAction) Valid() bool {
+	switch e {
+	case AccessGrantActionAPPROVE:
+		return true
+	case AccessGrantActionEND:
+		return true
+	case AccessGrantActionREJECT:
+		return true
+	case AccessGrantActionWITHDRAW:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessGrantStatus.
+const (
+	AccessGrantStatusAPPROVED  AccessGrantStatus = "APPROVED"
+	AccessGrantStatusENDED     AccessGrantStatus = "ENDED"
+	AccessGrantStatusREJECTED  AccessGrantStatus = "REJECTED"
+	AccessGrantStatusREQUESTED AccessGrantStatus = "REQUESTED"
+	AccessGrantStatusWITHDRAWN AccessGrantStatus = "WITHDRAWN"
+)
+
+// Valid indicates whether the value is a known member of the AccessGrantStatus enum.
+func (e AccessGrantStatus) Valid() bool {
+	switch e {
+	case AccessGrantStatusAPPROVED:
+		return true
+	case AccessGrantStatusENDED:
+		return true
+	case AccessGrantStatusREJECTED:
+		return true
+	case AccessGrantStatusREQUESTED:
+		return true
+	case AccessGrantStatusWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AnnouncementKind.
+const (
+	AnnouncementKindCHANGE      AnnouncementKind = "CHANGE"
+	AnnouncementKindDEPRECATION AnnouncementKind = "DEPRECATION"
+	AnnouncementKindMAINTENANCE AnnouncementKind = "MAINTENANCE"
+	AnnouncementKindRETIREMENT  AnnouncementKind = "RETIREMENT"
+)
+
+// Valid indicates whether the value is a known member of the AnnouncementKind enum.
+func (e AnnouncementKind) Valid() bool {
+	switch e {
+	case AnnouncementKindCHANGE:
+		return true
+	case AnnouncementKindDEPRECATION:
+		return true
+	case AnnouncementKindMAINTENANCE:
+		return true
+	case AnnouncementKindRETIREMENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetKind.
 const (
 	AssetKindEVENT AssetKind = "EVENT"
@@ -189,6 +282,90 @@ func (e BoardPlacementVisibility) Valid() bool {
 	case BoardPlacementVisibilityEMPTY:
 		return true
 	case BoardPlacementVisibilityWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangelogChangeCategory.
+const (
+	ChangelogChangeCategoryADDED    ChangelogChangeCategory = "ADDED"
+	ChangelogChangeCategoryBREAKING ChangelogChangeCategory = "BREAKING"
+	ChangelogChangeCategoryOTHER    ChangelogChangeCategory = "OTHER"
+)
+
+// Valid indicates whether the value is a known member of the ChangelogChangeCategory enum.
+func (e ChangelogChangeCategory) Valid() bool {
+	switch e {
+	case ChangelogChangeCategoryADDED:
+		return true
+	case ChangelogChangeCategoryBREAKING:
+		return true
+	case ChangelogChangeCategoryOTHER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangelogChangeClassification.
+const (
+	ChangelogChangeClassificationBREAKING   ChangelogChangeClassification = "BREAKING"
+	ChangelogChangeClassificationCOMPATIBLE ChangelogChangeClassification = "COMPATIBLE"
+	ChangelogChangeClassificationRISKY      ChangelogChangeClassification = "RISKY"
+	ChangelogChangeClassificationUNKNOWN    ChangelogChangeClassification = "UNKNOWN"
+)
+
+// Valid indicates whether the value is a known member of the ChangelogChangeClassification enum.
+func (e ChangelogChangeClassification) Valid() bool {
+	switch e {
+	case ChangelogChangeClassificationBREAKING:
+		return true
+	case ChangelogChangeClassificationCOMPATIBLE:
+		return true
+	case ChangelogChangeClassificationRISKY:
+		return true
+	case ChangelogChangeClassificationUNKNOWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangelogComparisonStatus.
+const (
+	ChangelogComparisonStatusCOMPARED ChangelogComparisonStatus = "COMPARED"
+	ChangelogComparisonStatusFIRST    ChangelogComparisonStatus = "FIRST"
+	ChangelogComparisonStatusWITHHELD ChangelogComparisonStatus = "WITHHELD"
+)
+
+// Valid indicates whether the value is a known member of the ChangelogComparisonStatus enum.
+func (e ChangelogComparisonStatus) Valid() bool {
+	switch e {
+	case ChangelogComparisonStatusCOMPARED:
+		return true
+	case ChangelogComparisonStatusFIRST:
+		return true
+	case ChangelogComparisonStatusWITHHELD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangelogPublicationAction.
+const (
+	ChangelogPublicationActionACTIVATE ChangelogPublicationAction = "ACTIVATE"
+	ChangelogPublicationActionRESTORE  ChangelogPublicationAction = "RESTORE"
+)
+
+// Valid indicates whether the value is a known member of the ChangelogPublicationAction enum.
+func (e ChangelogPublicationAction) Valid() bool {
+	switch e {
+	case ChangelogPublicationActionACTIVATE:
+		return true
+	case ChangelogPublicationActionRESTORE:
 		return true
 	default:
 		return false
@@ -1119,6 +1296,21 @@ func (e ListAssetsParamsReleasePending) Valid() bool {
 	}
 }
 
+// Defines values for ListAnnouncementsParamsCurrent.
+const (
+	ListAnnouncementsParamsCurrentTrue ListAnnouncementsParamsCurrent = true
+)
+
+// Valid indicates whether the value is a known member of the ListAnnouncementsParamsCurrent enum.
+func (e ListAnnouncementsParamsCurrent) Valid() bool {
+	switch e {
+	case ListAnnouncementsParamsCurrentTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // APIAsset defines model for APIAsset.
 type APIAsset struct {
 	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -1212,6 +1404,192 @@ type AccessBlockRequest struct {
 
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ReleaseID *Identifier `json:"release_id,omitempty"`
+}
+
+// AccessEnvironment defines model for AccessEnvironment.
+type AccessEnvironment string
+
+// AccessGrant defines model for AccessGrant.
+type AccessGrant struct {
+	// Actions What the caller can do to the grant now
+	Actions []AccessGrantAction `json:"actions"`
+
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID Identifier      `json:"api_asset_id"`
+	AssetName  string          `json:"asset_name"`
+	Consumer   ConsumerSummary `json:"consumer"`
+	DecidedAt  *time.Time      `json:"decided_at,omitempty"`
+
+	// DecidedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	DecidedBy    *Principal `json:"decided_by,omitempty"`
+	DecisionNote *string    `json:"decision_note,omitempty"`
+	EndReason    *string    `json:"end_reason,omitempty"`
+	EndedAt      *time.Time `json:"ended_at,omitempty"`
+
+	// EndedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	EndedBy     *Principal        `json:"ended_by,omitempty"`
+	Environment AccessEnvironment `json:"environment"`
+
+	// GrantID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	GrantID Identifier `json:"grant_id"`
+
+	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ProductID   Identifier `json:"product_id"`
+	ProductName string     `json:"product_name"`
+	Purpose     string     `json:"purpose"`
+	Recorded    bool       `json:"recorded"`
+	RequestedAt time.Time  `json:"requested_at"`
+
+	// RequestedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	RequestedBy Principal         `json:"requested_by"`
+	Status      AccessGrantStatus `json:"status"`
+	Version     int64             `json:"version"`
+}
+
+// AccessGrantAction defines model for AccessGrantAction.
+type AccessGrantAction string
+
+// AccessGrantList defines model for AccessGrantList.
+type AccessGrantList struct {
+	Items []AccessGrant `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// AccessGrantStatus defines model for AccessGrantStatus.
+type AccessGrantStatus string
+
+// AccessGrantTransition defines model for AccessGrantTransition.
+type AccessGrantTransition struct {
+	Action AccessGrantAction `json:"action"`
+	Note   *string           `json:"note,omitempty"`
+}
+
+// AccessRequest defines model for AccessRequest.
+type AccessRequest struct {
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID  Identifier        `json:"consumer_id"`
+	Environment AccessEnvironment `json:"environment"`
+
+	// Existing Records a use that exists already, approved as it is entered
+	Existing *bool `json:"existing,omitempty"`
+
+	// Note A note of the approval, with existing only
+	Note    *string `json:"note,omitempty"`
+	Purpose string  `json:"purpose"`
+}
+
+// AccessRequestList defines model for AccessRequestList.
+type AccessRequestList struct {
+	Items     []AccessGrant `json:"items"`
+	MayDecide bool          `json:"may_decide"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+	Total         int            `json:"total"`
+}
+
+// Acknowledgement defines model for Acknowledgement.
+type Acknowledgement struct {
+	AcknowledgedAt time.Time `json:"acknowledged_at"`
+
+	// AcknowledgedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	AcknowledgedBy Principal `json:"acknowledged_by"`
+
+	// AnnouncementID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	AnnouncementID Identifier `json:"announcement_id"`
+
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID Identifier `json:"consumer_id"`
+}
+
+// AcknowledgementRequest defines model for AcknowledgementRequest.
+type AcknowledgementRequest struct {
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID Identifier `json:"consumer_id"`
+}
+
+// Announcement defines model for Announcement.
+type Announcement struct {
+	// AnnouncementID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	AnnouncementID Identifier `json:"announcement_id"`
+
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID  Identifier       `json:"api_asset_id"`
+	Awaiting    []ConsumerName   `json:"awaiting"`
+	Body        string           `json:"body"`
+	Current     bool             `json:"current"`
+	EffectiveOn *string          `json:"effective_on,omitempty"`
+	Kind        AnnouncementKind `json:"kind"`
+
+	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ProductID   Identifier `json:"product_id"`
+	PublishedAt time.Time  `json:"published_at"`
+
+	// PublishedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	PublishedBy      Principal  `json:"published_by"`
+	Title            string     `json:"title"`
+	WithdrawalReason *string    `json:"withdrawal_reason,omitempty"`
+	WithdrawnAt      *time.Time `json:"withdrawn_at,omitempty"`
+
+	// WithdrawnBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	WithdrawnBy *Principal `json:"withdrawn_by,omitempty"`
+}
+
+// AnnouncementKind defines model for AnnouncementKind.
+type AnnouncementKind string
+
+// AnnouncementList defines model for AnnouncementList.
+type AnnouncementList struct {
+	Items      []Announcement `json:"items"`
+	MayPublish bool           `json:"may_publish"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// AnnouncementPublication defines model for AnnouncementPublication.
+type AnnouncementPublication struct {
+	Body        string           `json:"body"`
+	EffectiveOn *string          `json:"effective_on,omitempty"`
+	Kind        AnnouncementKind `json:"kind"`
+	Title       string           `json:"title"`
+}
+
+// AnnouncementRecipient defines model for AnnouncementRecipient.
+type AnnouncementRecipient struct {
+	AcknowledgedAt *time.Time `json:"acknowledged_at,omitempty"`
+
+	// AcknowledgedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	AcknowledgedBy *Principal          `json:"acknowledged_by,omitempty"`
+	Consumer       ConsumerSummary     `json:"consumer"`
+	Environments   []AccessEnvironment `json:"environments"`
+}
+
+// AnnouncementRecipientList defines model for AnnouncementRecipientList.
+type AnnouncementRecipientList struct {
+	Acknowledged int                     `json:"acknowledged"`
+	Items        []AnnouncementRecipient `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+	Total         int            `json:"total"`
+}
+
+// AnnouncementWithdrawal defines model for AnnouncementWithdrawal.
+type AnnouncementWithdrawal struct {
+	Reason string `json:"reason"`
+}
+
+// AssetAccessGrantList defines model for AssetAccessGrantList.
+type AssetAccessGrantList struct {
+	Items      []AccessGrant `json:"items"`
+	MayDecide  bool          `json:"may_decide"`
+	MayRequest bool          `json:"may_request"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
 }
 
 // AssetKind defines model for AssetKind.
@@ -1520,6 +1898,78 @@ type CallerInWorkspace struct {
 	WorkspaceID Identifier `json:"workspace_id"`
 }
 
+// Changelog defines model for Changelog.
+type Changelog struct {
+	Items []ChangelogEntry `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// ChangelogChange defines model for ChangelogChange.
+type ChangelogChange struct {
+	Category       ChangelogChangeCategory       `json:"category"`
+	Channel        *string                       `json:"channel,omitempty"`
+	Classification ChangelogChangeClassification `json:"classification"`
+	Code           string                        `json:"code"`
+	Method         *string                       `json:"method,omitempty"`
+	Operation      *string                       `json:"operation,omitempty"`
+	Path           *string                       `json:"path,omitempty"`
+	Pointer        *string                       `json:"pointer,omitempty"`
+}
+
+// ChangelogChangeCategory defines model for ChangelogChange.Category.
+type ChangelogChangeCategory string
+
+// ChangelogChangeClassification defines model for ChangelogChange.Classification.
+type ChangelogChangeClassification string
+
+// ChangelogComparison defines model for ChangelogComparison.
+type ChangelogComparison struct {
+	Added    int `json:"added"`
+	Breaking int `json:"breaking"`
+
+	// ComparedReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ComparedReleaseID *Identifier               `json:"compared_release_id,omitempty"`
+	ComparedVersion   *string                   `json:"compared_version,omitempty"`
+	Items             []ChangelogChange         `json:"items"`
+	Other             int                       `json:"other"`
+	Status            ChangelogComparisonStatus `json:"status"`
+	Truncated         bool                      `json:"truncated"`
+}
+
+// ChangelogComparisonStatus defines model for ChangelogComparison.Status.
+type ChangelogComparisonStatus string
+
+// ChangelogEntry defines model for ChangelogEntry.
+type ChangelogEntry struct {
+	Blocked          bool                   `json:"blocked"`
+	Changes          ChangelogComparison    `json:"changes"`
+	FirstPublishedAt time.Time              `json:"first_published_at"`
+	Publications     []ChangelogPublication `json:"publications"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID Identifier `json:"release_id"`
+	Version   string     `json:"version"`
+}
+
+// ChangelogPublication defines model for ChangelogPublication.
+type ChangelogPublication struct {
+	Action      ChangelogPublicationAction `json:"action"`
+	At          time.Time                  `json:"at"`
+	Audience    string                     `json:"audience"`
+	Current     bool                       `json:"current"`
+	Environment AccessEnvironment          `json:"environment"`
+	PortalKey   string                     `json:"portal_key"`
+
+	// PublicationTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	PublicationTargetID Identifier `json:"publication_target_id"`
+	Reason              string     `json:"reason"`
+}
+
+// ChangelogPublicationAction defines model for ChangelogPublication.Action.
+type ChangelogPublicationAction string
+
 // CheckRuleOutcome defines model for CheckRuleOutcome.
 type CheckRuleOutcome struct {
 	Category     string `json:"category"`
@@ -1655,6 +2105,67 @@ type CompatibilityChange struct {
 
 // CompatibilityClassification defines model for CompatibilityClassification.
 type CompatibilityClassification string
+
+// Consumer defines model for Consumer.
+type Consumer struct {
+	ClientID string `json:"client_id"`
+
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID Identifier `json:"consumer_id"`
+	Contact    string     `json:"contact"`
+	CreatedAt  time.Time  `json:"created_at"`
+
+	// CreatedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	CreatedBy   Principal `json:"created_by"`
+	Description string    `json:"description"`
+	MayEdit     bool      `json:"may_edit"`
+	Name        string    `json:"name"`
+
+	// Owner A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	Owner     Principal `json:"owner"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Version   int64     `json:"version"`
+}
+
+// ConsumerDetails defines model for ConsumerDetails.
+type ConsumerDetails struct {
+	// ClientID The client of the identity provider the application is: a reference, never a secret
+	ClientID    *string `json:"client_id,omitempty"`
+	Contact     *string `json:"contact,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+
+	// Owner A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	Owner *Principal `json:"owner,omitempty"`
+}
+
+// ConsumerList defines model for ConsumerList.
+type ConsumerList struct {
+	Items []Consumer `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// ConsumerName defines model for ConsumerName.
+type ConsumerName struct {
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID Identifier `json:"consumer_id"`
+	Name       string     `json:"name"`
+}
+
+// ConsumerSummary defines model for ConsumerSummary.
+type ConsumerSummary struct {
+	ClientID string `json:"client_id"`
+
+	// ConsumerID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ConsumerID Identifier `json:"consumer_id"`
+	Contact    string     `json:"contact"`
+	Name       string     `json:"name"`
+
+	// Owner A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
+	Owner Principal `json:"owner"`
+}
 
 // ContractDigest defines model for ContractDigest.
 type ContractDigest = string
@@ -2785,6 +3296,22 @@ type SourceFault struct {
 // SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
 type SourceFaultCode string
 
+// UnreadAnnouncement defines model for UnreadAnnouncement.
+type UnreadAnnouncement struct {
+	Announcement Announcement `json:"announcement"`
+	AssetName    string       `json:"asset_name"`
+	ProductName  string       `json:"product_name"`
+}
+
+// UnreadAnnouncementList defines model for UnreadAnnouncementList.
+type UnreadAnnouncementList struct {
+	Items []UnreadAnnouncement `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+	Total         int            `json:"total"`
+}
+
 // Workspace defines model for Workspace.
 type Workspace struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -2877,6 +3404,49 @@ type WorkspaceID = Identifier
 // Unauthenticated The error body of every operation. Callers branch on error_code, never on title or detail.
 type Unauthenticated = Problem
 
+// ListCallerAccessGrantsParams defines parameters for ListCallerAccessGrants.
+type ListCallerAccessGrantsParams struct {
+	Status *AccessGrantStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListUnreadAnnouncementsParams defines parameters for ListUnreadAnnouncements.
+type ListUnreadAnnouncementsParams struct {
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListConsumersParams defines parameters for ListConsumers.
+type ListConsumersParams struct {
+	ProductID *Identifier `form:"product_id,omitempty" json:"product_id,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// RegisterConsumerParams defines parameters for RegisterConsumer.
+type RegisterConsumerParams struct {
+	// IdempotencyKey A stable retry key of the creation. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// ChangeConsumerParams defines parameters for ChangeConsumer.
+type ChangeConsumerParams struct {
+	// IfMatch The ETag the caller was answered with when it read what it changes, as it was given. The change is made only if that is still the version in force. A change needs it, and one without it is refused (428 PRECONDITION_REQUIRED) rather than made unconditionally, so the contract does not mark it required: a request that lacks it would be refused as one that does not match the contract. It names one version: "*", a list and a weak tag are refused (400 REQUEST_INVALID).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // ListProductsParams defines parameters for ListProducts.
 type ListProductsParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -2910,6 +3480,15 @@ type ListProductAccessBlocksParams struct {
 
 // ListProductAccessBlocksParamsStatus defines parameters for ListProductAccessBlocks.
 type ListProductAccessBlocksParamsStatus string
+
+// ListAccessRequestsParams defines parameters for ListAccessRequests.
+type ListAccessRequestsParams struct {
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
 
 // ListProductActivityParams defines parameters for ListProductActivity.
 type ListProductActivityParams struct {
@@ -2959,6 +3538,60 @@ type ListAssetsParams struct {
 
 // ListAssetsParamsReleasePending defines parameters for ListAssets.
 type ListAssetsParamsReleasePending bool
+
+// ListAccessGrantsParams defines parameters for ListAccessGrants.
+type ListAccessGrantsParams struct {
+	Status *AccessGrantStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ChangeAccessGrantParams defines parameters for ChangeAccessGrant.
+type ChangeAccessGrantParams struct {
+	// IfMatch The ETag the caller was answered with when it read what it changes, as it was given. The change is made only if that is still the version in force. A change needs it, and one without it is refused (428 PRECONDITION_REQUIRED) rather than made unconditionally, so the contract does not mark it required: a request that lacks it would be refused as one that does not match the contract. It names one version: "*", a list and a weak tag are refused (400 REQUEST_INVALID).
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListAnnouncementsParams defines parameters for ListAnnouncements.
+type ListAnnouncementsParams struct {
+	Current *ListAnnouncementsParamsCurrent `form:"current,omitempty" json:"current,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListAnnouncementsParamsCurrent defines parameters for ListAnnouncements.
+type ListAnnouncementsParamsCurrent bool
+
+// PublishAnnouncementParams defines parameters for PublishAnnouncement.
+type PublishAnnouncementParams struct {
+	// IdempotencyKey A stable retry key of the creation. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// ListAnnouncementRecipientsParams defines parameters for ListAnnouncementRecipients.
+type ListAnnouncementRecipientsParams struct {
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListAssetChangelogParams defines parameters for ListAssetChangelog.
+type ListAssetChangelogParams struct {
+	PageSize *int `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
 
 // ListAssetPublicationsParams defines parameters for ListAssetPublications.
 type ListAssetPublicationsParams struct {
@@ -3202,11 +3835,32 @@ type ListWorkspaceReviewsParams struct {
 	RequestedBySubject *Reference `form:"requested_by_subject,omitempty" json:"requested_by_subject,omitempty"`
 }
 
+// RegisterConsumerJSONRequestBody defines body for RegisterConsumer for application/json ContentType.
+type RegisterConsumerJSONRequestBody = ConsumerDetails
+
+// ChangeConsumerJSONRequestBody defines body for ChangeConsumer for application/json ContentType.
+type ChangeConsumerJSONRequestBody = ConsumerDetails
+
 // RegisterProductJSONRequestBody defines body for RegisterProduct for application/json ContentType.
 type RegisterProductJSONRequestBody = ProductRegistration
 
 // RegisterAssetJSONRequestBody defines body for RegisterAsset for application/json ContentType.
 type RegisterAssetJSONRequestBody = AssetRegistration
+
+// RequestAccessJSONRequestBody defines body for RequestAccess for application/json ContentType.
+type RequestAccessJSONRequestBody = AccessRequest
+
+// ChangeAccessGrantJSONRequestBody defines body for ChangeAccessGrant for application/json ContentType.
+type ChangeAccessGrantJSONRequestBody = AccessGrantTransition
+
+// PublishAnnouncementJSONRequestBody defines body for PublishAnnouncement for application/json ContentType.
+type PublishAnnouncementJSONRequestBody = AnnouncementPublication
+
+// AcknowledgeAnnouncementJSONRequestBody defines body for AcknowledgeAnnouncement for application/json ContentType.
+type AcknowledgeAnnouncementJSONRequestBody = AcknowledgementRequest
+
+// WithdrawAnnouncementJSONRequestBody defines body for WithdrawAnnouncement for application/json ContentType.
+type WithdrawAnnouncementJSONRequestBody = AnnouncementWithdrawal
 
 // PublishContractJSONRequestBody defines body for PublishContract for application/json ContentType.
 type PublishContractJSONRequestBody = ContractPublication
@@ -3270,6 +3924,24 @@ type ServerInterface interface {
 	// GetCaller Read who the caller is
 	// (GET /v1/caller)
 	GetCaller(w http.ResponseWriter, r *http.Request)
+	// ListCallerAccessGrants List the access of the applications the caller holds
+	// (GET /v1/caller/access-grants)
+	ListCallerAccessGrants(w http.ResponseWriter, r *http.Request, params ListCallerAccessGrantsParams)
+	// ListUnreadAnnouncements List the announcements still to be acknowledged
+	// (GET /v1/caller/announcements)
+	ListUnreadAnnouncements(w http.ResponseWriter, r *http.Request, params ListUnreadAnnouncementsParams)
+	// ListConsumers List consumer applications
+	// (GET /v1/consumers)
+	ListConsumers(w http.ResponseWriter, r *http.Request, params ListConsumersParams)
+	// RegisterConsumer Register a consumer application
+	// (POST /v1/consumers)
+	RegisterConsumer(w http.ResponseWriter, r *http.Request, params RegisterConsumerParams)
+	// GetConsumer Read a consumer application
+	// (GET /v1/consumers/{consumer_id})
+	GetConsumer(w http.ResponseWriter, r *http.Request, consumerID Identifier)
+	// ChangeConsumer Change a consumer application
+	// (PUT /v1/consumers/{consumer_id})
+	ChangeConsumer(w http.ResponseWriter, r *http.Request, consumerID Identifier, params ChangeConsumerParams)
 	// ListProducts List the products
 	// (GET /v1/products)
 	ListProducts(w http.ResponseWriter, r *http.Request, params ListProductsParams)
@@ -3282,6 +3954,9 @@ type ServerInterface interface {
 	// ListProductAccessBlocks List the access blocks of a product, newest first
 	// (GET /v1/products/{product_id}/access-blocks)
 	ListProductAccessBlocks(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductAccessBlocksParams)
+	// ListAccessRequests List the access requests that wait for the caller
+	// (GET /v1/products/{product_id}/access-requests)
+	ListAccessRequests(w http.ResponseWriter, r *http.Request, productID ProductID, params ListAccessRequestsParams)
 	// ListProductActivity List what happened to the API assets of the product, newest first
 	// (GET /v1/products/{product_id}/activity)
 	ListProductActivity(w http.ResponseWriter, r *http.Request, productID ProductID, params ListProductActivityParams)
@@ -3294,6 +3969,36 @@ type ServerInterface interface {
 	// GetAsset Read one API asset within the caller's scope
 	// (GET /v1/products/{product_id}/assets/{api_asset_id})
 	GetAsset(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier)
+	// ListAccessGrants List who uses an API
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
+	ListAccessGrants(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAccessGrantsParams)
+	// RequestAccess Ask for access to an API, or record a use of it
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
+	RequestAccess(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier)
+	// GetAccessGrant Read an access grant
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id})
+	GetAccessGrant(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, grantID Identifier)
+	// ChangeAccessGrant Approve, reject, withdraw or end an access grant
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}/transitions)
+	ChangeAccessGrant(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, grantID Identifier, params ChangeAccessGrantParams)
+	// ListAnnouncements List the announcements of an API
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/announcements)
+	ListAnnouncements(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAnnouncementsParams)
+	// PublishAnnouncement Publish an announcement of an API
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements)
+	PublishAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params PublishAnnouncementParams)
+	// ListAnnouncementRecipients List whom an announcement concerns and who acknowledged it
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements)
+	ListAnnouncementRecipients(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier, params ListAnnouncementRecipientsParams)
+	// AcknowledgeAnnouncement Acknowledge an announcement for an application
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements)
+	AcknowledgeAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier)
+	// WithdrawAnnouncement Withdraw an announcement
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/withdrawal)
+	WithdrawAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier)
+	// ListAssetChangelog List what an API published, version by version
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/changelog)
+	ListAssetChangelog(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAssetChangelogParams)
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID CheckAssetID, params ListAssetPublicationsParams)
@@ -3513,6 +4218,291 @@ func (siw *ServerInterfaceWrapper) GetCaller(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListCallerAccessGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListCallerAccessGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCallerAccessGrantsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCallerAccessGrants(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUnreadAnnouncements operation middleware
+func (siw *ServerInterfaceWrapper) ListUnreadAnnouncements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUnreadAnnouncementsParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUnreadAnnouncements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConsumers operation middleware
+func (siw *ServerInterfaceWrapper) ListConsumers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListConsumersParams
+
+	// ------------- Optional query parameter "product_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "product_id", r.URL.Query(), &params.ProductID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "product_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConsumers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterConsumer operation middleware
+func (siw *ServerInterfaceWrapper) RegisterConsumer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RegisterConsumerParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterConsumer(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConsumer operation middleware
+func (siw *ServerInterfaceWrapper) GetConsumer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "consumer_id" -------------
+	var consumerID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "consumer_id", r.PathValue("consumer_id"), &consumerID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "consumer_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConsumer(w, r, consumerID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeConsumer operation middleware
+func (siw *ServerInterfaceWrapper) ChangeConsumer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "consumer_id" -------------
+	var consumerID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "consumer_id", r.PathValue("consumer_id"), &consumerID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "consumer_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeConsumerParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeConsumer(w, r, consumerID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProducts operation middleware
 func (siw *ServerInterfaceWrapper) ListProducts(w http.ResponseWriter, r *http.Request) {
 
@@ -3723,6 +4713,61 @@ func (siw *ServerInterfaceWrapper) ListProductAccessBlocks(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListProductAccessBlocks(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAccessRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListAccessRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAccessRequestsParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccessRequests(w, r, productID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4063,6 +5108,595 @@ func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAsset(w, r, productID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAccessGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListAccessGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAccessGrantsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccessGrants(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestAccess operation middleware
+func (siw *ServerInterfaceWrapper) RequestAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAccess(w, r, productID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccessGrant operation middleware
+func (siw *ServerInterfaceWrapper) GetAccessGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "grant_id" -------------
+	var grantID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "grant_id", r.PathValue("grant_id"), &grantID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grant_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccessGrant(w, r, productID, apiAssetID, grantID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAccessGrant operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAccessGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "grant_id" -------------
+	var grantID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "grant_id", r.PathValue("grant_id"), &grantID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grant_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeAccessGrantParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAccessGrant(w, r, productID, apiAssetID, grantID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAnnouncements operation middleware
+func (siw *ServerInterfaceWrapper) ListAnnouncements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAnnouncementsParams
+
+	// ------------- Optional query parameter "current" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "current", r.URL.Query(), &params.Current, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "current"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "current", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnnouncements(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) PublishAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PublishAnnouncementParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishAnnouncement(w, r, productID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAnnouncementRecipients operation middleware
+func (siw *ServerInterfaceWrapper) ListAnnouncementRecipients(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "announcement_id" -------------
+	var announcementID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "announcement_id", r.PathValue("announcement_id"), &announcementID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "announcement_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAnnouncementRecipientsParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnnouncementRecipients(w, r, productID, apiAssetID, announcementID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcknowledgeAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) AcknowledgeAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "announcement_id" -------------
+	var announcementID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "announcement_id", r.PathValue("announcement_id"), &announcementID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "announcement_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcknowledgeAnnouncement(w, r, productID, apiAssetID, announcementID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "announcement_id" -------------
+	var announcementID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "announcement_id", r.PathValue("announcement_id"), &announcementID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "announcement_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawAnnouncement(w, r, productID, apiAssetID, announcementID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssetChangelog operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetChangelog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID Identifier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetChangelogParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssetChangelog(w, r, productID, apiAssetID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7336,6 +8970,23 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}", wrapper.GetGatewayRouteSlot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ListGatewayRouteOperations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ChangeGatewayRouteSlot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/consumers", wrapper.ListConsumers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/consumers", wrapper.RegisterConsumer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/consumers/{consumer_id}", wrapper.GetConsumer)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/consumers/{consumer_id}", wrapper.ChangeConsumer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/caller/access-grants", wrapper.ListCallerAccessGrants)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/caller/announcements", wrapper.ListUnreadAnnouncements)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/access-requests", wrapper.ListAccessRequests)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/access-grants", wrapper.ListAccessGrants)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/access-grants", wrapper.RequestAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}", wrapper.GetAccessGrant)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}/transitions", wrapper.ChangeAccessGrant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/announcements", wrapper.ListAnnouncements)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/announcements", wrapper.PublishAnnouncement)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/withdrawal", wrapper.WithdrawAnnouncement)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements", wrapper.ListAnnouncementRecipients)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements", wrapper.AcknowledgeAnnouncement)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets/{api_asset_id}/changelog", wrapper.ListAssetChangelog)
 
 	return m
 }
@@ -7471,6 +9122,665 @@ type GetCallerdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetCallerdefaultApplicationProblemPlusJSONResponse) VisitGetCallerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCallerAccessGrantsRequestObject struct {
+	Params ListCallerAccessGrantsParams
+}
+
+type ListCallerAccessGrantsResponseObject interface {
+	VisitListCallerAccessGrantsResponse(w http.ResponseWriter) error
+}
+
+type ListCallerAccessGrants200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListCallerAccessGrants200JSONResponse struct {
+	Body    AccessGrantList
+	Headers ListCallerAccessGrants200ResponseHeaders
+}
+
+func (response ListCallerAccessGrants200JSONResponse) VisitListCallerAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCallerAccessGrants400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListCallerAccessGrants400ApplicationProblemPlusJSONResponse) VisitListCallerAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCallerAccessGrants401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCallerAccessGrants401ApplicationProblemPlusJSONResponse) VisitListCallerAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCallerAccessGrantsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListCallerAccessGrantsdefaultApplicationProblemPlusJSONResponse) VisitListCallerAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnreadAnnouncementsRequestObject struct {
+	Params ListUnreadAnnouncementsParams
+}
+
+type ListUnreadAnnouncementsResponseObject interface {
+	VisitListUnreadAnnouncementsResponse(w http.ResponseWriter) error
+}
+
+type ListUnreadAnnouncements200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListUnreadAnnouncements200JSONResponse struct {
+	Body    UnreadAnnouncementList
+	Headers ListUnreadAnnouncements200ResponseHeaders
+}
+
+func (response ListUnreadAnnouncements200JSONResponse) VisitListUnreadAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnreadAnnouncements400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListUnreadAnnouncements400ApplicationProblemPlusJSONResponse) VisitListUnreadAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnreadAnnouncements401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUnreadAnnouncements401ApplicationProblemPlusJSONResponse) VisitListUnreadAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUnreadAnnouncementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListUnreadAnnouncementsdefaultApplicationProblemPlusJSONResponse) VisitListUnreadAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumersRequestObject struct {
+	Params ListConsumersParams
+}
+
+type ListConsumersResponseObject interface {
+	VisitListConsumersResponse(w http.ResponseWriter) error
+}
+
+type ListConsumers200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListConsumers200JSONResponse struct {
+	Body    ConsumerList
+	Headers ListConsumers200ResponseHeaders
+}
+
+func (response ListConsumers200JSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumers400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListConsumers400ApplicationProblemPlusJSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConsumers401ApplicationProblemPlusJSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumers403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListConsumers403ApplicationProblemPlusJSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumers404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListConsumers404ApplicationProblemPlusJSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsumersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListConsumersdefaultApplicationProblemPlusJSONResponse) VisitListConsumersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumerRequestObject struct {
+	Params RegisterConsumerParams
+	Body   *RegisterConsumerJSONRequestBody
+}
+
+type RegisterConsumerResponseObject interface {
+	VisitRegisterConsumerResponse(w http.ResponseWriter) error
+}
+
+type RegisterConsumer201ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+	Location     string
+}
+
+type RegisterConsumer201JSONResponse struct {
+	Body    Consumer
+	Headers RegisterConsumer201ResponseHeaders
+}
+
+func (response RegisterConsumer201JSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumer400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterConsumer400ApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterConsumer401ApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumer409ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterConsumer409ApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumer422ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterConsumer422ApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumer503ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterConsumer503ApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterConsumerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterConsumerdefaultApplicationProblemPlusJSONResponse) VisitRegisterConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConsumerRequestObject struct {
+	ConsumerID Identifier `json:"consumer_id"`
+}
+
+type GetConsumerResponseObject interface {
+	VisitGetConsumerResponse(w http.ResponseWriter) error
+}
+
+type GetConsumer200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type GetConsumer200JSONResponse struct {
+	Body    Consumer
+	Headers GetConsumer200ResponseHeaders
+}
+
+func (response GetConsumer200JSONResponse) VisitGetConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConsumer400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetConsumer400ApplicationProblemPlusJSONResponse) VisitGetConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConsumer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetConsumer401ApplicationProblemPlusJSONResponse) VisitGetConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConsumer404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetConsumer404ApplicationProblemPlusJSONResponse) VisitGetConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConsumerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetConsumerdefaultApplicationProblemPlusJSONResponse) VisitGetConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumerRequestObject struct {
+	ConsumerID Identifier `json:"consumer_id"`
+	Params     ChangeConsumerParams
+	Body       *ChangeConsumerJSONRequestBody
+}
+
+type ChangeConsumerResponseObject interface {
+	VisitChangeConsumerResponse(w http.ResponseWriter) error
+}
+
+type ChangeConsumer200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type ChangeConsumer200JSONResponse struct {
+	Body    Consumer
+	Headers ChangeConsumer200ResponseHeaders
+}
+
+func (response ChangeConsumer200JSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeConsumer400ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeConsumer401ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer403ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer403ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer404ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer412ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer412ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer422ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer428ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer428ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumer503ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeConsumer503ApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeConsumerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeConsumerdefaultApplicationProblemPlusJSONResponse) VisitChangeConsumerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -7938,6 +10248,101 @@ type ListProductAccessBlocksdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListProductAccessBlocksdefaultApplicationProblemPlusJSONResponse) VisitListProductAccessBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessRequestsRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    ListAccessRequestsParams
+}
+
+type ListAccessRequestsResponseObject interface {
+	VisitListAccessRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListAccessRequests200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListAccessRequests200JSONResponse struct {
+	Body    AccessRequestList
+	Headers ListAccessRequests200ResponseHeaders
+}
+
+func (response ListAccessRequests200JSONResponse) VisitListAccessRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessRequests400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccessRequests400ApplicationProblemPlusJSONResponse) VisitListAccessRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccessRequests401ApplicationProblemPlusJSONResponse) VisitListAccessRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessRequests404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAccessRequests404ApplicationProblemPlusJSONResponse) VisitListAccessRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAccessRequestsdefaultApplicationProblemPlusJSONResponse) VisitListAccessRequestsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -8418,6 +10823,1290 @@ type GetAssetdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAssetdefaultApplicationProblemPlusJSONResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessGrantsRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     ListAccessGrantsParams
+}
+
+type ListAccessGrantsResponseObject interface {
+	VisitListAccessGrantsResponse(w http.ResponseWriter) error
+}
+
+type ListAccessGrants200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListAccessGrants200JSONResponse struct {
+	Body    AssetAccessGrantList
+	Headers ListAccessGrants200ResponseHeaders
+}
+
+func (response ListAccessGrants200JSONResponse) VisitListAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessGrants400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccessGrants400ApplicationProblemPlusJSONResponse) VisitListAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessGrants401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccessGrants401ApplicationProblemPlusJSONResponse) VisitListAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessGrants404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAccessGrants404ApplicationProblemPlusJSONResponse) VisitListAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccessGrantsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAccessGrantsdefaultApplicationProblemPlusJSONResponse) VisitListAccessGrantsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccessRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Body       *RequestAccessJSONRequestBody
+}
+
+type RequestAccessResponseObject interface {
+	VisitRequestAccessResponse(w http.ResponseWriter) error
+}
+
+type RequestAccess201ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+	Location     string
+}
+
+type RequestAccess201JSONResponse struct {
+	Body    AccessGrant
+	Headers RequestAccess201ResponseHeaders
+}
+
+func (response RequestAccess201JSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAccess400ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAccess401ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess403ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAccess403ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess404ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAccess404ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess409ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAccess409ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess422ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAccess422ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccess503ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAccess503ApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAccessdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestAccessdefaultApplicationProblemPlusJSONResponse) VisitRequestAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccessGrantRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	GrantID    Identifier `json:"grant_id"`
+}
+
+type GetAccessGrantResponseObject interface {
+	VisitGetAccessGrantResponse(w http.ResponseWriter) error
+}
+
+type GetAccessGrant200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type GetAccessGrant200JSONResponse struct {
+	Body    AccessGrant
+	Headers GetAccessGrant200ResponseHeaders
+}
+
+func (response GetAccessGrant200JSONResponse) VisitGetAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccessGrant400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccessGrant400ApplicationProblemPlusJSONResponse) VisitGetAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccessGrant401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccessGrant401ApplicationProblemPlusJSONResponse) VisitGetAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccessGrant404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetAccessGrant404ApplicationProblemPlusJSONResponse) VisitGetAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccessGrantdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAccessGrantdefaultApplicationProblemPlusJSONResponse) VisitGetAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrantRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	GrantID    Identifier `json:"grant_id"`
+	Params     ChangeAccessGrantParams
+	Body       *ChangeAccessGrantJSONRequestBody
+}
+
+type ChangeAccessGrantResponseObject interface {
+	VisitChangeAccessGrantResponse(w http.ResponseWriter) error
+}
+
+type ChangeAccessGrant200ResponseHeaders struct {
+	CacheControl string
+	ETag         EntityTag
+}
+
+type ChangeAccessGrant200JSONResponse struct {
+	Body    AccessGrant
+	Headers ChangeAccessGrant200ResponseHeaders
+}
+
+func (response ChangeAccessGrant200JSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccessGrant400ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccessGrant401ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant403ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant403ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant404ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant409ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant412ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant412ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant422ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant428ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant428ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrant503ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeAccessGrant503ApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccessGrantdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeAccessGrantdefaultApplicationProblemPlusJSONResponse) VisitChangeAccessGrantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementsRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     ListAnnouncementsParams
+}
+
+type ListAnnouncementsResponseObject interface {
+	VisitListAnnouncementsResponse(w http.ResponseWriter) error
+}
+
+type ListAnnouncements200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListAnnouncements200JSONResponse struct {
+	Body    AnnouncementList
+	Headers ListAnnouncements200ResponseHeaders
+}
+
+func (response ListAnnouncements200JSONResponse) VisitListAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncements400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnnouncements400ApplicationProblemPlusJSONResponse) VisitListAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncements401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnnouncements401ApplicationProblemPlusJSONResponse) VisitListAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncements404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAnnouncements404ApplicationProblemPlusJSONResponse) VisitListAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAnnouncementsdefaultApplicationProblemPlusJSONResponse) VisitListAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncementRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     PublishAnnouncementParams
+	Body       *PublishAnnouncementJSONRequestBody
+}
+
+type PublishAnnouncementResponseObject interface {
+	VisitPublishAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type PublishAnnouncement201ResponseHeaders struct {
+	CacheControl string
+	Location     string
+}
+
+type PublishAnnouncement201JSONResponse struct {
+	Body    Announcement
+	Headers PublishAnnouncement201ResponseHeaders
+}
+
+func (response PublishAnnouncement201JSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PublishAnnouncement400ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishAnnouncement401ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement403ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAnnouncement403ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement404ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAnnouncement404ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement409ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAnnouncement409ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement422ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAnnouncement422ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncement503ApplicationProblemPlusJSONResponse Problem
+
+func (response PublishAnnouncement503ApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitPublishAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipientsRequestObject struct {
+	ProductID      ProductID  `json:"product_id"`
+	APIAssetID     Identifier `json:"api_asset_id"`
+	AnnouncementID Identifier `json:"announcement_id"`
+	Params         ListAnnouncementRecipientsParams
+}
+
+type ListAnnouncementRecipientsResponseObject interface {
+	VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error
+}
+
+type ListAnnouncementRecipients200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListAnnouncementRecipients200JSONResponse struct {
+	Body    AnnouncementRecipientList
+	Headers ListAnnouncementRecipients200ResponseHeaders
+}
+
+func (response ListAnnouncementRecipients200JSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipients400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnnouncementRecipients400ApplicationProblemPlusJSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipients401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnnouncementRecipients401ApplicationProblemPlusJSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipients403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAnnouncementRecipients403ApplicationProblemPlusJSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipients404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAnnouncementRecipients404ApplicationProblemPlusJSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnnouncementRecipientsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAnnouncementRecipientsdefaultApplicationProblemPlusJSONResponse) VisitListAnnouncementRecipientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncementRequestObject struct {
+	ProductID      ProductID  `json:"product_id"`
+	APIAssetID     Identifier `json:"api_asset_id"`
+	AnnouncementID Identifier `json:"announcement_id"`
+	Body           *AcknowledgeAnnouncementJSONRequestBody
+}
+
+type AcknowledgeAnnouncementResponseObject interface {
+	VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type AcknowledgeAnnouncement200ResponseHeaders struct {
+	CacheControl string
+}
+
+type AcknowledgeAnnouncement200JSONResponse struct {
+	Body    Acknowledgement
+	Headers AcknowledgeAnnouncement200ResponseHeaders
+}
+
+func (response AcknowledgeAnnouncement200JSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AcknowledgeAnnouncement400ApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response AcknowledgeAnnouncement401ApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncement404ApplicationProblemPlusJSONResponse Problem
+
+func (response AcknowledgeAnnouncement404ApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncement409ApplicationProblemPlusJSONResponse Problem
+
+func (response AcknowledgeAnnouncement409ApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncement503ApplicationProblemPlusJSONResponse Problem
+
+func (response AcknowledgeAnnouncement503ApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcknowledgeAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AcknowledgeAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitAcknowledgeAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncementRequestObject struct {
+	ProductID      ProductID  `json:"product_id"`
+	APIAssetID     Identifier `json:"api_asset_id"`
+	AnnouncementID Identifier `json:"announcement_id"`
+	Body           *WithdrawAnnouncementJSONRequestBody
+}
+
+type WithdrawAnnouncementResponseObject interface {
+	VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type WithdrawAnnouncement200ResponseHeaders struct {
+	CacheControl string
+}
+
+type WithdrawAnnouncement200JSONResponse struct {
+	Body    Announcement
+	Headers WithdrawAnnouncement200ResponseHeaders
+}
+
+func (response WithdrawAnnouncement200JSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawAnnouncement400ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawAnnouncement401ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement403ApplicationProblemPlusJSONResponse Problem
+
+func (response WithdrawAnnouncement403ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement404ApplicationProblemPlusJSONResponse Problem
+
+func (response WithdrawAnnouncement404ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement409ApplicationProblemPlusJSONResponse Problem
+
+func (response WithdrawAnnouncement409ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement422ApplicationProblemPlusJSONResponse Problem
+
+func (response WithdrawAnnouncement422ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncement503ApplicationProblemPlusJSONResponse Problem
+
+func (response WithdrawAnnouncement503ApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response WithdrawAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitWithdrawAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelogRequestObject struct {
+	ProductID  ProductID  `json:"product_id"`
+	APIAssetID Identifier `json:"api_asset_id"`
+	Params     ListAssetChangelogParams
+}
+
+type ListAssetChangelogResponseObject interface {
+	VisitListAssetChangelogResponse(w http.ResponseWriter) error
+}
+
+type ListAssetChangelog200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListAssetChangelog200JSONResponse struct {
+	Body    Changelog
+	Headers ListAssetChangelog200ResponseHeaders
+}
+
+func (response ListAssetChangelog200JSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelog400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssetChangelog400ApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelog401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssetChangelog401ApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelog403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAssetChangelog403ApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelog404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAssetChangelog404ApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetChangelogdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAssetChangelogdefaultApplicationProblemPlusJSONResponse) VisitListAssetChangelogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16177,6 +19866,24 @@ type StrictServerInterface interface {
 	// GetCaller Read who the caller is
 	// (GET /v1/caller)
 	GetCaller(ctx context.Context, request GetCallerRequestObject) (GetCallerResponseObject, error)
+	// ListCallerAccessGrants List the access of the applications the caller holds
+	// (GET /v1/caller/access-grants)
+	ListCallerAccessGrants(ctx context.Context, request ListCallerAccessGrantsRequestObject) (ListCallerAccessGrantsResponseObject, error)
+	// ListUnreadAnnouncements List the announcements still to be acknowledged
+	// (GET /v1/caller/announcements)
+	ListUnreadAnnouncements(ctx context.Context, request ListUnreadAnnouncementsRequestObject) (ListUnreadAnnouncementsResponseObject, error)
+	// ListConsumers List consumer applications
+	// (GET /v1/consumers)
+	ListConsumers(ctx context.Context, request ListConsumersRequestObject) (ListConsumersResponseObject, error)
+	// RegisterConsumer Register a consumer application
+	// (POST /v1/consumers)
+	RegisterConsumer(ctx context.Context, request RegisterConsumerRequestObject) (RegisterConsumerResponseObject, error)
+	// GetConsumer Read a consumer application
+	// (GET /v1/consumers/{consumer_id})
+	GetConsumer(ctx context.Context, request GetConsumerRequestObject) (GetConsumerResponseObject, error)
+	// ChangeConsumer Change a consumer application
+	// (PUT /v1/consumers/{consumer_id})
+	ChangeConsumer(ctx context.Context, request ChangeConsumerRequestObject) (ChangeConsumerResponseObject, error)
 	// ListProducts List the products
 	// (GET /v1/products)
 	ListProducts(ctx context.Context, request ListProductsRequestObject) (ListProductsResponseObject, error)
@@ -16189,6 +19896,9 @@ type StrictServerInterface interface {
 	// ListProductAccessBlocks List the access blocks of a product, newest first
 	// (GET /v1/products/{product_id}/access-blocks)
 	ListProductAccessBlocks(ctx context.Context, request ListProductAccessBlocksRequestObject) (ListProductAccessBlocksResponseObject, error)
+	// ListAccessRequests List the access requests that wait for the caller
+	// (GET /v1/products/{product_id}/access-requests)
+	ListAccessRequests(ctx context.Context, request ListAccessRequestsRequestObject) (ListAccessRequestsResponseObject, error)
 	// ListProductActivity List what happened to the API assets of the product, newest first
 	// (GET /v1/products/{product_id}/activity)
 	ListProductActivity(ctx context.Context, request ListProductActivityRequestObject) (ListProductActivityResponseObject, error)
@@ -16201,6 +19911,36 @@ type StrictServerInterface interface {
 	// GetAsset Read one API asset within the caller's scope
 	// (GET /v1/products/{product_id}/assets/{api_asset_id})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
+	// ListAccessGrants List who uses an API
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
+	ListAccessGrants(ctx context.Context, request ListAccessGrantsRequestObject) (ListAccessGrantsResponseObject, error)
+	// RequestAccess Ask for access to an API, or record a use of it
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/access-grants)
+	RequestAccess(ctx context.Context, request RequestAccessRequestObject) (RequestAccessResponseObject, error)
+	// GetAccessGrant Read an access grant
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id})
+	GetAccessGrant(ctx context.Context, request GetAccessGrantRequestObject) (GetAccessGrantResponseObject, error)
+	// ChangeAccessGrant Approve, reject, withdraw or end an access grant
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/access-grants/{grant_id}/transitions)
+	ChangeAccessGrant(ctx context.Context, request ChangeAccessGrantRequestObject) (ChangeAccessGrantResponseObject, error)
+	// ListAnnouncements List the announcements of an API
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/announcements)
+	ListAnnouncements(ctx context.Context, request ListAnnouncementsRequestObject) (ListAnnouncementsResponseObject, error)
+	// PublishAnnouncement Publish an announcement of an API
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements)
+	PublishAnnouncement(ctx context.Context, request PublishAnnouncementRequestObject) (PublishAnnouncementResponseObject, error)
+	// ListAnnouncementRecipients List whom an announcement concerns and who acknowledged it
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements)
+	ListAnnouncementRecipients(ctx context.Context, request ListAnnouncementRecipientsRequestObject) (ListAnnouncementRecipientsResponseObject, error)
+	// AcknowledgeAnnouncement Acknowledge an announcement for an application
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/acknowledgements)
+	AcknowledgeAnnouncement(ctx context.Context, request AcknowledgeAnnouncementRequestObject) (AcknowledgeAnnouncementResponseObject, error)
+	// WithdrawAnnouncement Withdraw an announcement
+	// (POST /v1/products/{product_id}/assets/{api_asset_id}/announcements/{announcement_id}/withdrawal)
+	WithdrawAnnouncement(ctx context.Context, request WithdrawAnnouncementRequestObject) (WithdrawAnnouncementResponseObject, error)
+	// ListAssetChangelog List what an API published, version by version
+	// (GET /v1/products/{product_id}/assets/{api_asset_id}/changelog)
+	ListAssetChangelog(ctx context.Context, request ListAssetChangelogRequestObject) (ListAssetChangelogResponseObject, error)
 	// ListAssetPublications List where an API asset is published
 	// (GET /v1/products/{product_id}/assets/{api_asset_id}/publications)
 	ListAssetPublications(ctx context.Context, request ListAssetPublicationsRequestObject) (ListAssetPublicationsResponseObject, error)
@@ -16470,6 +20210,177 @@ func (sh *strictHandler) GetCaller(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListCallerAccessGrants operation middleware
+func (sh *strictHandler) ListCallerAccessGrants(w http.ResponseWriter, r *http.Request, params ListCallerAccessGrantsParams) {
+	var request ListCallerAccessGrantsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCallerAccessGrants(ctx, request.(ListCallerAccessGrantsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCallerAccessGrants")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCallerAccessGrantsResponseObject); ok {
+		if err := validResponse.VisitListCallerAccessGrantsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUnreadAnnouncements operation middleware
+func (sh *strictHandler) ListUnreadAnnouncements(w http.ResponseWriter, r *http.Request, params ListUnreadAnnouncementsParams) {
+	var request ListUnreadAnnouncementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUnreadAnnouncements(ctx, request.(ListUnreadAnnouncementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUnreadAnnouncements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUnreadAnnouncementsResponseObject); ok {
+		if err := validResponse.VisitListUnreadAnnouncementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConsumers operation middleware
+func (sh *strictHandler) ListConsumers(w http.ResponseWriter, r *http.Request, params ListConsumersParams) {
+	var request ListConsumersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConsumers(ctx, request.(ListConsumersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConsumers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConsumersResponseObject); ok {
+		if err := validResponse.VisitListConsumersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterConsumer operation middleware
+func (sh *strictHandler) RegisterConsumer(w http.ResponseWriter, r *http.Request, params RegisterConsumerParams) {
+	var request RegisterConsumerRequestObject
+
+	request.Params = params
+
+	var body RegisterConsumerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterConsumer(ctx, request.(RegisterConsumerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterConsumer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterConsumerResponseObject); ok {
+		if err := validResponse.VisitRegisterConsumerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConsumer operation middleware
+func (sh *strictHandler) GetConsumer(w http.ResponseWriter, r *http.Request, consumerID Identifier) {
+	var request GetConsumerRequestObject
+
+	request.ConsumerID = consumerID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetConsumer(ctx, request.(GetConsumerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConsumer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConsumerResponseObject); ok {
+		if err := validResponse.VisitGetConsumerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeConsumer operation middleware
+func (sh *strictHandler) ChangeConsumer(w http.ResponseWriter, r *http.Request, consumerID Identifier, params ChangeConsumerParams) {
+	var request ChangeConsumerRequestObject
+
+	request.ConsumerID = consumerID
+	request.Params = params
+
+	var body ChangeConsumerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeConsumer(ctx, request.(ChangeConsumerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeConsumer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeConsumerResponseObject); ok {
+		if err := validResponse.VisitChangeConsumerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProducts operation middleware
 func (sh *strictHandler) ListProducts(w http.ResponseWriter, r *http.Request, params ListProductsParams) {
 	var request ListProductsRequestObject
@@ -16573,6 +20484,33 @@ func (sh *strictHandler) ListProductAccessBlocks(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListProductAccessBlocksResponseObject); ok {
 		if err := validResponse.VisitListProductAccessBlocksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAccessRequests operation middleware
+func (sh *strictHandler) ListAccessRequests(w http.ResponseWriter, r *http.Request, productID ProductID, params ListAccessRequestsParams) {
+	var request ListAccessRequestsRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAccessRequests(ctx, request.(ListAccessRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAccessRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAccessRequestsResponseObject); ok {
+		if err := validResponse.VisitListAccessRequestsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -16687,6 +20625,322 @@ func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, produc
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAssetResponseObject); ok {
 		if err := validResponse.VisitGetAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAccessGrants operation middleware
+func (sh *strictHandler) ListAccessGrants(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAccessGrantsParams) {
+	var request ListAccessGrantsRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAccessGrants(ctx, request.(ListAccessGrantsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAccessGrants")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAccessGrantsResponseObject); ok {
+		if err := validResponse.VisitListAccessGrantsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestAccess operation middleware
+func (sh *strictHandler) RequestAccess(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier) {
+	var request RequestAccessRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+
+	var body RequestAccessJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestAccess(ctx, request.(RequestAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAccessResponseObject); ok {
+		if err := validResponse.VisitRequestAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccessGrant operation middleware
+func (sh *strictHandler) GetAccessGrant(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, grantID Identifier) {
+	var request GetAccessGrantRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.GrantID = grantID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAccessGrant(ctx, request.(GetAccessGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccessGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccessGrantResponseObject); ok {
+		if err := validResponse.VisitGetAccessGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAccessGrant operation middleware
+func (sh *strictHandler) ChangeAccessGrant(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, grantID Identifier, params ChangeAccessGrantParams) {
+	var request ChangeAccessGrantRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.GrantID = grantID
+	request.Params = params
+
+	var body ChangeAccessGrantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeAccessGrant(ctx, request.(ChangeAccessGrantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAccessGrant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAccessGrantResponseObject); ok {
+		if err := validResponse.VisitChangeAccessGrantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAnnouncements operation middleware
+func (sh *strictHandler) ListAnnouncements(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAnnouncementsParams) {
+	var request ListAnnouncementsRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAnnouncements(ctx, request.(ListAnnouncementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnnouncements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnnouncementsResponseObject); ok {
+		if err := validResponse.VisitListAnnouncementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishAnnouncement operation middleware
+func (sh *strictHandler) PublishAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params PublishAnnouncementParams) {
+	var request PublishAnnouncementRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body PublishAnnouncementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PublishAnnouncement(ctx, request.(PublishAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishAnnouncementResponseObject); ok {
+		if err := validResponse.VisitPublishAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAnnouncementRecipients operation middleware
+func (sh *strictHandler) ListAnnouncementRecipients(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier, params ListAnnouncementRecipientsParams) {
+	var request ListAnnouncementRecipientsRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.AnnouncementID = announcementID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAnnouncementRecipients(ctx, request.(ListAnnouncementRecipientsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnnouncementRecipients")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnnouncementRecipientsResponseObject); ok {
+		if err := validResponse.VisitListAnnouncementRecipientsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcknowledgeAnnouncement operation middleware
+func (sh *strictHandler) AcknowledgeAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier) {
+	var request AcknowledgeAnnouncementRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.AnnouncementID = announcementID
+
+	var body AcknowledgeAnnouncementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AcknowledgeAnnouncement(ctx, request.(AcknowledgeAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcknowledgeAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcknowledgeAnnouncementResponseObject); ok {
+		if err := validResponse.VisitAcknowledgeAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawAnnouncement operation middleware
+func (sh *strictHandler) WithdrawAnnouncement(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, announcementID Identifier) {
+	var request WithdrawAnnouncementRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.AnnouncementID = announcementID
+
+	var body WithdrawAnnouncementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.WithdrawAnnouncement(ctx, request.(WithdrawAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawAnnouncementResponseObject); ok {
+		if err := validResponse.VisitWithdrawAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAssetChangelog operation middleware
+func (sh *strictHandler) ListAssetChangelog(w http.ResponseWriter, r *http.Request, productID ProductID, apiAssetID Identifier, params ListAssetChangelogParams) {
+	var request ListAssetChangelogRequestObject
+
+	request.ProductID = productID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAssetChangelog(ctx, request.(ListAssetChangelogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssetChangelog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssetChangelogResponseObject); ok {
+		if err := validResponse.VisitListAssetChangelogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

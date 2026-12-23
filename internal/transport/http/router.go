@@ -24,6 +24,7 @@ import (
 
 	catalog "go.idp.xyz/idp-api-fabric/internal/apicatalog/application"
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
+	access "go.idp.xyz/idp-api-fabric/internal/developeraccess/application"
 	"go.idp.xyz/idp-api-fabric/internal/platform/buildinfo"
 	"go.idp.xyz/idp-api-fabric/internal/platform/ids"
 	auditing "go.idp.xyz/idp-api-fabric/internal/platformoperations/application"
@@ -51,6 +52,9 @@ type Config struct {
 	Workbench Workbench
 	// Audit reads the audit records of a product to its auditors.
 	Audit AuditReading
+	// DeveloperAccess are the consumers of the APIs, their access, the
+	// announcements and the changelogs.
+	DeveloperAccess DeveloperAccess
 }
 
 // NewHandler returns the root handler of fabric-api.
@@ -76,11 +80,14 @@ func NewHandler(config Config) (http.Handler, error) {
 		return nil, errors.New("the transport needs the reads of the workbench")
 	case config.Audit == nil:
 		return nil, errors.New("the transport needs the use case of reading the audit records")
+	case config.DeveloperAccess == nil:
+		return nil, errors.New("the transport needs the use cases of Developer Access")
 	}
 	return newHandler(config.Logger, config.Verifier, operations{
 		build: config.Build, governance: config.Governance, catalog: config.Catalog, registry: config.Registry,
 		policyReview: config.PolicyReview, releases: config.Releases, publication: config.Publication,
 		publishing: config.Publishing, workbench: config.Workbench, audit: config.Audit,
+		developerAccess: config.DeveloperAccess,
 	})
 }
 
@@ -138,6 +145,8 @@ type operations struct {
 	publishing   ContractPublishing
 	workbench    Workbench
 	audit        AuditReading
+
+	developerAccess DeveloperAccess
 }
 
 func (operations) GetHealthz(context.Context, GetHealthzRequestObject) (GetHealthzResponseObject, error) {
@@ -188,6 +197,8 @@ func (f failures) operationFailed(w http.ResponseWriter, r *http.Request, err er
 		expected.CheckRunID = &stopped.CheckRunID
 	}
 	switch {
+	case errors.Is(err, access.ErrRefusalNotAudited):
+		fallthrough
 	case errors.Is(err, application.ErrRefusalNotAudited), errors.Is(err, catalog.ErrRefusalNotAudited), errors.Is(err, registry.ErrRefusalNotAudited), errors.Is(err, checks.ErrRefusalNotAudited), errors.Is(err, checks.ErrReviewNotAudited), errors.Is(err, publication.ErrRefusalNotAudited), errors.Is(err, auditing.ErrRefusalNotAudited):
 		// The caller was refused all the same. Whoever operates the service
 		// has to know that the audit trail has a gap.
