@@ -7,7 +7,7 @@ import { contactControl, responsibleField } from "./asset-fields.js";
 import {
   announcementDraft, changeBody, descriptionBody, endedWords, goneReplacement, lifecycleWords, movesFrom, removable, replacements, retired, today,
 } from "./asset-model.js";
-import { assetDestinations, destinationName, placementOf, versionOf } from "./board-model.js";
+import { assetDestinations, destinationName, isIngress, liveAt, placementOf, versionOf } from "./board-model.js";
 import { formField, keyInvalid, keyPattern, selectControl, textControl } from "./management-fields.js";
 import { person } from "./person.js";
 import { announce } from "./usage.js";
@@ -285,15 +285,16 @@ export function openAssetInfo(context, productID, assetID) {
     const destinations = context.board.product(productID)?.destinations || [];
     if (!found?.placements) return [];
     return assetDestinations(destinations, found.asset).map(dest => ({ dest, placement: placementOf(found, dest) }))
-      .filter(place => place.placement?.active_release_id)
-      .map(place => ({ ...place, version: versionOf(found, place.placement.active_release_id, place.placement) }));
+      .filter(place => liveAt(place.dest, place.placement))
+      .map(place => ({ ...place, version: versionOf(found, place.placement.active_release_id || place.placement.ingress.in_effect_release_id,
+        place.placement) }));
   }
 
   function stillInEffect(places) {
     handle.setTitle(asset.display_name, "下线");
     const items = node("ul", "", "asset-places");
     const destinations = context.board.product(productID)?.destinations || [];
-    for (const { dest, version } of places) {
+    for (const { dest, placement, version } of places) {
       const gateway = dest.kind === "GATEWAY_ROUTE";
       const name = destinationName(dest, destinations);
       const row = node("li");
@@ -301,7 +302,12 @@ export function openAssetInfo(context, productID, assetID) {
       words.append(node("b", name), " " + version);
       row.append(words);
       if (gateway) row.append(node("span", "需要网关管理员撤掉", "mut"));
-      else if (rights().publisher) {
+      else if (placement?.visibility === "WITHDRAWN") {
+        // Asked for, and the gateway has not been read to have done it.
+        const see = act("看进度", "small", "asset-withdraw-" + dest.target_id, () => context.actions.openSlot(productID, assetID, dest));
+        see.setAttribute("aria-label", "看撤下进度：" + name);
+        row.append(node("span", "撤下还没有被网关确认", "mut"), see);
+      } else if (rights().publisher) {
         const withdraw = act("去撤下", "small", "asset-withdraw-" + dest.target_id,
           () => context.actions.openSlot(productID, assetID, dest));
         withdraw.setAttribute("aria-label", "去撤下：" + name);
@@ -311,6 +317,7 @@ export function openAssetInfo(context, productID, assetID) {
     }
     const back = act("返回", "secondary", "asset-cancel", () => view("asset-retire"));
     handle.body.replaceChildren(node("h3", "还在这些地方生效"), node("p", "全部撤下以后才能下线。撤下后回到「API 信息」继续。", "mut"), items,
+      ...places.some(place => isIngress(place.dest)) ? [node("p", "入口要由发布人撤下：撤下后这个应用的地址会全部变成 404。", "notice")] : [],
       ...places.some(place => place.dest.kind === "GATEWAY_ROUTE") ? [node("p", gatewayStays, "notice")] : [], back);
     back.focus();
   }

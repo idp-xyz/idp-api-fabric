@@ -6,7 +6,7 @@
 import {
   blockLevel, filterCount, isID, readFilters, requestParams, servedReleases, statusFilters, writeFilters,
 } from "./access-block-model.js";
-import { blockWords, destinationName, targetName, versionOf, unreadableVersion } from "./board-model.js";
+import { blockWords, destinationName, isGateway, isIngress, servesAsset, targetName, versionOf, unreadableVersion } from "./board-model.js";
 import { shortTime } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, filterField, nameBox, pickerLabels, replaceRoute } from "./filters.js";
@@ -112,7 +112,8 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     return stacked(name ? node("b", name) : idText(block.api_asset_id), under);
   }
 
-  const activeWords = block => targetOf(block.publication_target_id)?.kind === "GATEWAY_ROUTE"
+  const gatewayAt = target => Boolean(target) && isGateway(target);
+  const activeWords = block => gatewayAt(targetOf(block.publication_target_id))
     ? blockWords("GATEWAY_ROUTE").state : "生效中";
 
   function statusCell(block) {
@@ -128,7 +129,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     const box = node("div", "", "act-buttons");
     const name = scopeName(block);
     if (canClear && block.status === "BLOCK_ACTIVE") {
-      const gateway = targetOf(block.publication_target_id)?.kind === "GATEWAY_ROUTE";
+      const gateway = gatewayAt(targetOf(block.publication_target_id));
       const lift = button(gateway ? blockWords("GATEWAY_ROUTE").lift.label : "解除", "small");
       lift.dataset.f = "block-lift-" + block.access_block_id;
       lift.setAttribute("aria-label", (gateway ? "恢复提交：" : "解除阻断：") + name);
@@ -292,15 +293,17 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     const current = AbortSignal.any([controller.signal, signal]);
     table.loading(true);
     try {
-      const [portals, gateways] = await Promise.all([
+      const [portals, gateways, ingresses] = await Promise.all([
         list(productPath(product) + "/publication-targets", current),
         list(productPath(product) + "/gateway-route-targets", current),
+        list(productPath(product) + "/ingress-targets", current),
         board()?.read ? null : context.board.refresh(product),
       ]);
       if (current.aborted) return;
       targets = [
         ...portals.map(item => ({ ...item, kind: "PORTAL", target_id: item.publication_target_id })),
         ...gateways.map(item => ({ ...item, kind: "GATEWAY_ROUTE", target_id: item.gateway_route_target_id })),
+        ...ingresses.map(item => ({ ...item, kind: "GATEWAY_INGRESS", target_id: item.ingress_target_id })),
       ];
     } catch (error) {
       if (!current.aborted) table.error(error.message, load);
@@ -371,7 +374,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
   }
 
   async function openBlock(block, lifting) {
-    const gateway = targetOf(block.publication_target_id)?.kind === "GATEWAY_ROUTE";
+    const gateway = gatewayAt(targetOf(block.publication_target_id));
     const words = blockWords(gateway ? "GATEWAY_ROUTE" : "PORTAL");
     const handle = context.openPanel({
       title: lifting ? words.lift.one : "阻断详情", subtitle: scopeName(block), key: "block-" + block.access_block_id,
@@ -520,24 +523,25 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     handle.foot.append(submit, cancel);
 
     const chosenTarget = () => targetOf(target.value);
-    const isGateway = () => chosenTarget()?.kind === "GATEWAY_ROUTE";
-    // A gateway route target is of one API.
-    const assetID = () => isGateway() ? chosenTarget().api_asset_id
+    const toGateway = () => gatewayAt(chosenTarget());
+    // A gateway route target is of one API, an ingress of those connected to it.
+    const ofOne = () => toGateway() && !isIngress(chosenTarget());
+    const assetID = () => ofOne() ? chosenTarget().api_asset_id
       : readable ? choices.get(assetBox.value.trim()) || "" : assetBox.value.trim();
     const releaseID = () => version.value === typed ? releaseBox.value.trim() : version.value;
 
     function fillAssets() {
       const dest = chosenTarget();
       // An API of an external provider is never in a partner or public portal.
-      const items = (board()?.items || []).filter(item => isGateway()
-        ? item.asset.api_asset_id === dest.api_asset_id
+      const items = (board()?.items || []).filter(item => toGateway()
+        ? servesAsset(dest, item.asset.api_asset_id)
         : !dest || dest.audience === "internal" || item.asset.origin !== "EXTERNAL_PROVIDER");
       choices = pickerLabels(items.map(item => ({
         id: item.asset.api_asset_id, name: item.asset.display_name, key: item.asset.asset_key,
       })));
       assetChoices.replaceChildren(...[...choices.keys()].map(label => new Option("", label)));
-      assetBox.readOnly = isGateway();
-      if (isGateway()) assetBox.value = [...choices.keys()][0] || (readable ? "" : dest.api_asset_id);
+      assetBox.readOnly = ofOne();
+      if (ofOne()) assetBox.value = [...choices.keys()][0] || (readable ? "" : dest.api_asset_id);
     }
 
     let versionsOf = null; // the API the versions on offer are of
@@ -561,8 +565,8 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     }
 
     function sync() {
-      const gateway = isGateway();
-      const words = blockWords(gateway ? "GATEWAY_ROUTE" : "PORTAL");
+      const gateway = toGateway();
+      const words = blockWords(gateway ? chosenTarget().kind : "PORTAL");
       assetField.hidden = !level() || level() === "target";
       versionField.hidden = level() !== "release";
       releaseField.hidden = versionField.hidden || version.value !== typed;
@@ -623,7 +627,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
       }
       if (!data.reason) return wrong(reason, "请填写阻断理由。");
 
-      const gateway = isGateway();
+      const gateway = toGateway();
       const words = blockWords(gateway ? "GATEWAY_ROUTE" : "PORTAL");
       const values = [...targetFacts(target.value), ...scopeFacts(data), ["阻断理由", data.reason]];
       if (!await confirmChange(gateway ? "确认停止向网关提交" : "确认阻断访问", values,

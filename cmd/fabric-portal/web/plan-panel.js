@@ -2,14 +2,15 @@
 // the run, route by route. The panel only shows a run; closing it leaves the
 // run going (publish-run.js). A batch is one run after another.
 import {
-  batchKinds, batchPlan, destinationName, inSandbox, isOlder, maxDestinations, placementOf,
+  batchKinds, batchPlan, destinationName, inSandbox, isGateway, isIngress, isOlder, maxDestinations, placementOf,
   nothingServed, planDestinations, reasonRequired, restores, servedRelease, suggestFor, versionOf,
 } from "./board-model.js";
 import { blockers, ruleEntry, ruleText } from "./checks.js";
 import { pooled } from "./pool.js";
-import { publishBody, versionCheck } from "./publish.js";
+import { closuresOf, previewVerdict } from "./ingress-model.js";
+import { destinationBodies, publishBody, versionCheck } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
-import { api, assetPath, button, field, icon, list, loading, methodTag, node, productPath, revisionPath, segment } from "./workbench.js";
+import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment, slotRequest } from "./workbench.js";
 import { pathCode } from "./ui.js";
 
 // What the label of the reason says, by why one is required.
@@ -19,7 +20,27 @@ const reasonLabels = {
   incompatible: "说明（必填，这次改动可能影响现有调用方，要写明原因）",
   asked: "说明（必填，这次发布要写明原因）",
   restore: "说明（必填，这个版本以前在这里用过，再换回去要写明原因）",
+  again: "说明（必填，重新提交要写明原因）",
 };
+
+// The preview of an ingress is read by what only a plan that goes there needs.
+let changesModule;
+const loadChanges = () => changesModule ||= import("./ingress-changes.js").catch(error => {
+  changesModule = undefined;
+  throw error;
+});
+
+// nowWords is what a destination gives callers now. An ingress may still give
+// the version before the one its slot points at, or the routes written by hand.
+function nowWords(item, placement) {
+  if (placement && isIngress(placement)) {
+    const { in_effect_release_id: taken, serving } = placement.ingress || {};
+    if (taken) return versionOf(item, taken);
+    if (serving?.source === "HANDWRITTEN") return "手写的路由";
+    return nothingServed(placement);
+  }
+  return servedRelease(placement) ? versionOf(item, servedRelease(placement), placement) : nothingServed(placement);
+}
 
 export function planPanels(context, find) {
   const runKey = run => "run:" + run.assetID + ":" + run.targets.join(",");
@@ -28,38 +49,53 @@ export function planPanels(context, find) {
 
   // --- sending ---------------------------------------------------------------
 
-  function gatewaysOf(row, dests, revisionID) {
-    const names = operationNames(row.ps.product.product_id, row.item.asset.api_asset_id, revisionID);
-    return dests.filter(dest => dest.kind === "GATEWAY_ROUTE").map(dest => ({
-      target_id: dest.target_id, name: destinationName(dest, row.destinations), names,
-      routes: placementOf(row.item, dest)?.routes || [],
-      path: "/v1/products/" + segment(row.ps.product.product_id) + "/gateway-route-targets/" + segment(dest.target_id) +
-        "/assets/" + segment(row.item.asset.api_asset_id),
+  function gatewaysOf(row, dests, revisionID, count) {
+    const productID = row.ps.product.product_id;
+    const assetID = row.item.asset.api_asset_id;
+    const names = dests.some(dest => dest.kind === "GATEWAY_ROUTE") && operationNames(productID, assetID, revisionID);
+    return dests.filter(isGateway).map(dest => ({
+      target_id: dest.target_id, name: destinationName(dest, row.destinations), path: slotRequest(productID, dest, assetID),
+      ...isIngress(dest) ? { kind: "ingress", count } : { names, routes: placementOf(row.item, dest)?.routes || [] },
     }));
   }
 
   // send starts the publication of one asset to the destinations chosen: a
   // draft through publishContract, a version through publishRelease.
-  function send(row, held, dests, { version, reason = "", waivers = [], releases = [], revisionID }) {
+  function send(row, held, dests, { version, reason = "", waivers = [], closures = [], count, releases = [], revisionID }) {
     const productID = row.ps.product.product_id;
     const assetID = row.item.asset.api_asset_id;
-    const destinations = dests.map(dest => ({ kind: dest.kind, targetID: dest.target_id, generation: placementOf(row.item, dest).generation }));
+    const destinations = dests.map(dest => ({ kind: dest.kind, targetID: dest.target_id, generation: placementOf(row.item, dest).generation,
+      ...isIngress(dest) ? { closures } : {} }));
     const served = dests.map(dest => ({ dest, releaseID: servedRelease(placementOf(row.item, dest)) }))
       .find(item => item.releaseID && item.releaseID !== held.releaseID);
     const path = held.draft ? assetPath(productID, assetID) + "/publish"
       : assetPath(productID, assetID) + "/releases/" + segment(held.releaseID) + "/publish";
     const data = held.draft ? publishBody({ revisionID, version, reason, waivers, destinations }) : {
       ...reason.trim() ? { reason: reason.trim() } : {},
-      destinations: destinations.map(item => ({ kind: item.kind, target_id: item.targetID, expected_generation: item.generation })),
+      destinations: destinationBodies(destinations),
     };
     const known = new Map(releases.map(item => [item.release_id, item.version]));
     return context.runs.publish({
       productID, assetID, name: row.item.asset.display_name, path, data, version,
       versionOf: id => known.get(id) || versionOf(row.item, id), releaseID: held.releaseID,
-      targets: dests.map(dest => dest.target_id), gateways: gatewaysOf(row, dests, revisionID),
+      targets: dests.map(dest => dest.target_id), gateways: gatewaysOf(row, dests, revisionID, count),
       portal: dests.some(dest => dest.kind === "PORTAL"), checks: Boolean(held.draft),
       where: dests.map(dest => destinationName(dest, row.destinations)).join("和"),
       undo: served && { dest: served.dest, releaseID: served.releaseID, version: known.get(served.releaseID) || versionOf(row.item, served.releaseID) },
+    });
+  }
+
+  // sendAgain hands the release an ingress points at over again, with the
+  // routes written by hand now agreed to.
+  function sendAgain(row, held, dest, { version, reason, closures, count, revisionID }) {
+    const placement = placementOf(row.item, dest);
+    return context.runs.operate({
+      productID: row.ps.product.product_id, assetID: row.item.asset.api_asset_id, name: row.item.asset.display_name,
+      where: destinationName(dest, row.destinations), path: slotRequest(row.ps.product.product_id, dest, row.item.asset.api_asset_id),
+      data: { action: "RESUBMIT", expected_generation: placement.generation, reason: reason.trim(),
+        ...closures.length ? { acknowledged_closures: closures } : {} },
+      label: "重新提交", version, releaseID: held.releaseID, targets: [dest.target_id], versionOf: id => versionOf(row.item, id),
+      gateways: gatewaysOf(row, [dest], revisionID, count),
     });
   }
 
@@ -107,6 +143,10 @@ export function planPanels(context, find) {
     const revisionID = held.draft || release.revision_id;
     const placement = placementOf(item, aimed);
     const served = servedRelease(placement);
+    // The routes written by hand that a refusal named are asked about.
+    const refused = values.refused || closuresOf(placement?.ingress?.latest_submission?.problems);
+    const sections = new Map(); // ingress target → its changes
+    let changesFailed = false;
     const back = !held.draft && Boolean(served) && isOlder({ ...item, releases }, held.releaseID, placement);
     const from = served ? placement.revision_id || releases.find(entry => entry.release_id === served)?.revision_id : "";
     const comparison = !from ? null : from === revisionID ? Promise.resolve(null) : compareRevisions(productID, assetID, from, revisionID, signal);
@@ -119,7 +159,7 @@ export function planPanels(context, find) {
     // Now and after.
     const move = node("div", "", "move");
     const now = node("div");
-    now.append(node("p", "现在"), node("span", served ? versionOf({ ...item, releases }, served, placement) : nothingServed(placement), "mono"));
+    now.append(node("p", "现在"), node("span", nowWords({ ...item, releases }, placement), "mono"));
     const after = node("div");
     after.append(node("p", held.draft ? "新版本" : "之后"));
     const versionInput = node("input");
@@ -145,6 +185,9 @@ export function planPanels(context, find) {
     }
     form.append(move);
     if (held.draft) form.append(versionNote);
+    // What changes for callers comes first where an ingress is among them.
+    const forCallers = node("div", "", "for-callers");
+    form.append(forCallers);
 
     // What the latest check of the draft found.
     if (check) {
@@ -178,7 +221,9 @@ export function planPanels(context, find) {
       input.checked = values.targets ? values.targets.includes(choice.dest.target_id) && !choice.disabled : choice.checked;
       input.disabled = choice.disabled;
       const text = node("span", destinationName(choice.dest, destinations));
-      text.append(node("small", choice.why || (choice.served ? "现在是 " + versionOf({ ...item, releases }, choice.served, choice.placement) : nothingServed(choice.placement))));
+      const serves = nowWords({ ...item, releases }, choice.placement);
+      const byHand = isIngress(choice.dest) && choice.placement?.ingress?.serving?.source === "HANDWRITTEN";
+      text.append(node("small", choice.why || (byHand ? "现在是" + serves : choice.served ? "现在是 " + serves : serves)));
       label.append(input, text);
       where.append(label);
       return { ...choice, input };
@@ -214,7 +259,8 @@ export function planPanels(context, find) {
         refresh();
       }, () => {});
     };
-    const needsReason = () => reasonRequired({ ...item, releases }, held, selected(), compared, values.required,
+    const again = () => boxes.some(box => box.again && box.input.checked);
+    const needsReason = () => again() ? "again" : reasonRequired({ ...item, releases }, held, selected(), compared, values.required,
       selected().some(dest => history.get(dest.target_id)));
     const clearReasonError = () => {
       reason.removeAttribute("aria-invalid");
@@ -223,11 +269,40 @@ export function planPanels(context, find) {
 
     const submit = node("button", "", "go wide");
     submit.type = "submit";
-    handle.foot.append(submit);
+    const stopped = node("p", "", "field-error foot-why");
+    stopped.id = "plan-stopped";
+    stopped.setAttribute("role", "status");
+    submit.setAttribute("aria-describedby", stopped.id);
+    handle.foot.append(stopped, submit);
     form.id = "plan-form";
     submit.setAttribute("form", form.id);
 
     const selected = () => boxes.filter(box => box.input.checked).map(box => box.dest);
+    const ingressOf = dests => dests.find(isIngress);
+
+    // showChanges puts under the versions what changes for the callers of the
+    // ingress chosen, read while the rest is filled in.
+    function showChanges(dest) {
+      const section = dest && sections.get(dest.target_id);
+      const shown = section ? section.element : null;
+      if (forCallers.firstChild !== shown) forCallers.replaceChildren(...shown ? [shown] : []);
+      if (!dest || sections.has(dest.target_id)) return;
+      if (changesFailed) return forCallers.replaceChildren(node("p", "对调用方的变化没有加载出来。仍然可以提交，由服务端判断。", "notice"));
+      sections.set(dest.target_id, null);
+      loadChanges().then(module => {
+        if (signal.aborted) return;
+        sections.set(dest.target_id, module.ingressChanges({
+          productID, assetID, dest, name: destinationName(dest, destinations), signal, agreed: values.closures, refused,
+          request: held.draft ? { revision_id: revisionID } : { release_id: held.releaseID },
+          changed: () => queueMicrotask(refresh),
+        }));
+        refresh();
+      }, () => {
+        sections.delete(dest.target_id);
+        changesFailed = true;
+        if (!signal.aborted) refresh();
+      });
+    }
 
     function showVersion(forced = "") {
       if (!held.draft) return;
@@ -260,17 +335,21 @@ export function planPanels(context, find) {
         warn.append(node("strong", "这个版本没有在沙箱生效过"), node("p", "可以直接发到生产，但没人在沙箱试过它。"));
         warnings.push(warn);
       }
-      const hasGateway = choices.some(choice => choice.dest.kind === "GATEWAY_ROUTE" && !choice.disabled);
-      if (to.length && hasGateway && !to.some(dest => dest.kind === "GATEWAY_ROUTE")) {
+      const hasGateway = choices.some(choice => isGateway(choice.dest) && !choice.disabled);
+      if (to.length && hasGateway && !to.some(isGateway)) {
         warnings.push(node("p", "没有选网关，请求不会有变化。", "notice"));
       }
       if (to.some(dest => dest.kind === "GATEWAY_ROUTE" && servedRelease(placementOf(item, dest)))) {
         warnings.push(node("p", "某条路由没有更新成功时，它继续用现在的内容。", "mut"));
       }
+      if (ingressOf(to)) warnings.push(node("p", "入口一次换完；换不上时，外面用的还是现在的。", "mut"));
       caution.replaceChildren(...warnings);
+      showChanges(ingressOf(to));
+      const barring = ingressOf(to) && sections.get(ingressOf(to).target_id)?.why() || "";
+      if (stopped.textContent !== barring) stopped.textContent = barring;
       const shown = held.draft ? versionInput.value.trim() : release.version;
-      submit.textContent = to.length ? (back ? "退回到 " : "发布 ") + shown : "先选择发到哪里";
-      submit.disabled = !to.length;
+      submit.textContent = !to.length ? "先选择发到哪里" : again() ? "同意并重新提交" : (back ? "退回到 " : "发布 ") + shown;
+      submit.disabled = !to.length || Boolean(barring);
       if (to.length) whereError.textContent = "";
     }
 
@@ -283,7 +362,7 @@ export function planPanels(context, find) {
     form.onsubmit = event => {
       event.preventDefault();
       const to = selected();
-      if (!to.length) return;
+      if (!to.length || submit.disabled) return;
       const version = held.draft ? versionInput.value.trim() : release.version;
       if (held.draft) {
         const result = versionCheck(version, releases, revisionID, suggested);
@@ -299,8 +378,10 @@ export function planPanels(context, find) {
         reason.focus();
         return;
       }
-      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id), required: values.required };
-      const run = send(row, held, to, { ...chosen, releases, revisionID });
+      const changes = ingressOf(to) && sections.get(ingressOf(to).target_id);
+      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id), required: values.required,
+        closures: changes?.closures() || [], count: changes?.routeCount(), refused: values.refused };
+      const run = again() ? sendAgain(row, held, to[0], { ...chosen, revisionID }) : send(row, held, to, { ...chosen, releases, revisionID });
       run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
       openRun(run);
     };
@@ -337,10 +418,18 @@ export function planPanels(context, find) {
   // --- the run ---------------------------------------------------------------
 
   const titles = { done: "发布完成", failed: "有路由没生效", unknown: "结果未确认", refused: "没有发布", stale: "内容已经变了" };
+  // The set of an ingress goes in whole or not at all, and may be taken away.
+  function titleOf(run) {
+    if (run.gateways?.[0]?.kind !== "ingress") return titles[run.state] || "正在发布";
+    const withdrawal = run.data.action === "WITHDRAW";
+    if (run.state === "done") return withdrawal ? "撤下完成" : titles.done;
+    if (run.state === "failed") return withdrawal ? "没有撤下" : "入口没有换上";
+    return titles[run.state] || (withdrawal ? "正在撤下" : "正在发布");
+  }
 
   function openRun(run, { back } = {}) {
     const handle = context.openPanel({
-      title: titles[run.state] || "正在发布", subtitle: run.name + (run.where ? "，" + run.where : ""), key: runKey(run),
+      title: titleOf(run), subtitle: run.name + (run.where ? "，" + run.where : ""), key: runKey(run),
       onClose: () => {
         leave();
         if (["refused", "stale"].includes(run.state)) run.stop();
@@ -397,20 +486,24 @@ export function planPanels(context, find) {
         add("查看结果", "go wide", () => run.again(), "again");
         add("关闭", "", () => handle.close(), "close");
       } else if (run.state === "failed") {
-        if (run.retryable) add("重试这 " + run.retryable + " 条", "go wide", () => context.runs.retry(run), "retry");
+        const ingress = run.gateways[0]?.kind === "ingress";
+        if (run.closures?.length) add("去勾选要关掉的路由", "go wide", () => agree(run, run.closures), "agree");
+        if (run.retryable) add(ingress ? "重试" : "重试这 " + run.retryable + " 条", "go wide", () => context.runs.retry(run), "retry");
         if (run.halted) add("刷新状态", "wide", () => context.runs.watch(run), "reread");
         add("完成", "", () => handle.close(), "done");
       } else if (run.state === "refused" || run.state === "stale") {
         const asked = run.refusal?.code === "PUBLISH_REASON_REQUIRED";
         // A batch sends no reason and keeps no plan; asked for one, this run
         // is finished by itself.
-        const plan = run.plan || asked && run.reasonPlan;
+        const plan = run.plan || (asked || run.refusal?.code === "INGRESS_CLOSES_HANDWRITTEN_ROUTES") && run.reasonPlan;
         if (plan) {
-          add("返回修改", "go wide", () => {
+          const closing = run.refusal?.code === "INGRESS_CLOSES_HANDWRITTEN_ROUTES";
+          add(closing ? "去勾选要关掉的路由" : "返回修改", "go wide", () => {
             run.stop();
             openPlan(plan.productID, plan.assetID, plan.held, plan.aimed, {
               note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。" : "",
-              values: asked ? { ...plan.values, required: true } : plan.values,
+              values: asked ? { ...plan.values, required: true }
+                : closing ? { ...plan.values, refused: closuresOf(run.refusal.problems) } : plan.values,
             });
           }, "back");
         }
@@ -423,7 +516,7 @@ export function planPanels(context, find) {
     function draw() {
       const focused = handle.body.contains(document.activeElement) || handle.foot.contains(document.activeElement)
         ? document.activeElement.dataset.f : null;
-      handle.setTitle(titles[run.state] || (run.label ? "正在" + run.label : "正在发布"));
+      handle.setTitle(run.gateways[0]?.kind === "ingress" ? titleOf(run) : titles[run.state] || (run.label ? "正在" + run.label : "正在发布"));
       if (run.label && run.state === "done") handle.setTitle(run.label + "完成");
       banner.dataset.state = run.state;
       if (headline.textContent !== run.title) headline.textContent = run.title;
@@ -438,14 +531,26 @@ export function planPanels(context, find) {
       if (shownState !== run.state) {
         shownState = run.state;
         if (run.state === "refused") showRefusal();
-        else after.replaceChildren();
+        else {
+          after.replaceChildren();
+          if (run.state === "failed" && run.problems?.length) showProblems(run.problems, run.problemCount);
+        }
       }
+    }
+
+    // The list of an ingress stands above what else is said.
+    function showProblems(problems, count) {
+      loadChanges().then(module => {
+        if (handle.signal.aborted || !["failed", "refused"].includes(run.state)) return;
+        after.prepend(module.problemList(problems, count));
+      }, () => {});
     }
 
     async function showRefusal() {
       const detail = node("details", "", "technical");
       detail.append(node("summary", "技术详情"), node("p", run.refusal.message || ""));
       after.replaceChildren(detail);
+      if (run.refusal.problems?.length) showProblems(run.refusal.problems, run.refusal.problemCount);
       const plan = run.plan;
       if (!run.refusal.stopped || !run.refusal.checkRunID || !plan) return;
       const wait = loading("正在读取检查结果…");
@@ -468,6 +573,17 @@ export function planPanels(context, find) {
     const leave = run.subscribe(draw);
     handle.signal.addEventListener("abort", leave, { once: true });
     draw();
+  }
+
+  // agree goes back to the plan of the release an ingress refused.
+  function agree(run, refused) {
+    const row = find(run.productID, run.assetID);
+    const dest = row?.destinations.find(item => isIngress(item) && item.target_id === run.gateways[0].target_id);
+    if (!dest) return;
+    run.stop();
+    const sent = run.data.destinations?.find(item => item.kind === "GATEWAY_INGRESS") || run.data;
+    openPlan(run.productID, run.assetID, { assetID: run.assetID, releaseID: run.releaseID }, dest,
+      { values: { refused, closures: sent.acknowledged_closures } });
   }
 
   // waiverForm lists what stopped a publication; where every such rule can be
@@ -538,8 +654,7 @@ export function planPanels(context, find) {
   // servedBefore reads a slot's history to say whether putting the release
   // there again is a restoration, which takes a reason.
   function servedBefore(productID, assetID, item, dest, releaseID, signal) {
-    const path = productPath(productID) + (dest.kind === "GATEWAY_ROUTE" ? "/gateway-route-targets/" : "/publication-targets/") +
-      segment(dest.target_id) + "/assets/" + segment(assetID) + "/operations";
+    const path = slotRequest(productID, dest, assetID) + "/operations";
     return restores(async (after, size) => (await api(path + "?after_generation=" + after + "&page_size=" + size, { signal })).items,
       placementOf(item, dest), releaseID);
   }
@@ -566,6 +681,18 @@ export function planPanels(context, find) {
     return reasonRequired(item, entry.held, entry.dests, compared, false, restored);
   }
 
+  // ingressWhy says why a batch cannot send to the ingress of an entry: it
+  // has problems, or closes routes nobody can agree to here. A preview that
+  // cannot be read is left to the server.
+  async function ingressWhy(productID, assetID, entry, request, signal) {
+    const dest = entry.dests.find(isIngress);
+    if (!dest) return "";
+    const preview = await api(slotRequest(productID, dest, assetID) + "/preview", { data: request, signal }).catch(() => null);
+    const verdict = preview && previewVerdict(preview);
+    if (verdict?.count) return "发到入口有 " + verdict.count + " 个问题，请单独发布";
+    return verdict?.closures.length ? "会关掉网关上手写的路由，请单独发布并逐条同意" : "";
+  }
+
   // --- a batch ---------------------------------------------------------------
 
   async function openBatch(kind, rows) {
@@ -589,7 +716,8 @@ export function planPanels(context, find) {
           const release = releases.find(item => item.release_id === entry.held.releaseID);
           const why = release && await promotionReason(productID, assetID, { ...entry, row }, releases, release.revision_id, handle.signal);
           return { ...entry, row, releases, revisionID: release?.revision_id, version: release?.version || entry.version,
-            why: why ? "这次发布要写明原因，请单独发布" : "" };
+            why: why ? "这次发布要写明原因，请单独发布"
+              : await ingressWhy(productID, assetID, entry, { release_id: entry.held.releaseID }, handle.signal) };
         }
         const placement = placementOf(row.item, entry.dests[0]);
         let comparison = null;
@@ -597,7 +725,9 @@ export function planPanels(context, find) {
           comparison = await compareRevisions(productID, assetID, placement.revision_id, entry.revisionID, handle.signal).catch(() => null);
         }
         const version = suggestFor(releases, comparison);
-        return { ...entry, row, releases, version, why: version ? "" : "版本号要手动填，请单独发布" };
+        const why = version ? await ingressWhy(productID, assetID, entry, { revision_id: entry.revisionID }, handle.signal)
+          : "版本号要手动填，请单独发布";
+        return { ...entry, row, releases, version, why };
       } catch (error) {
         return { ...entry, row, why: "没有读到它的版本：" + error.message };
       }
@@ -616,6 +746,8 @@ export function planPanels(context, find) {
     unreadable: "已提交，读不到进度", replaced: "之后又被改过", sending: "正在发布", watching: "正在生效",
   };
 
+  const outcomeOf = run => run.state === "failed" && run.gateways?.[0]?.kind === "ingress" ? "入口没有换上" : outcomes[run.state];
+
   function showBatch(existing) {
     const handle = existing || context.openPanel({ title: batchKinds[batch.kind], subtitle: batch.items.length + " 个 API", key: "batch" });
     const current = batch;
@@ -632,7 +764,7 @@ export function planPanels(context, find) {
           text.append(node("p", "不发到" + destinationName(dest, entry.row.destinations) + "：" + why, "mut"));
         }
         const state = entry.run?.state;
-        if (state) text.append(node("p", outcomes[state] + (state === "refused" ? "：" + entry.run.title : ""), state === "done" ? "ok" :
+        if (state) text.append(node("p", outcomeOf(entry.run) + (state === "refused" ? "：" + entry.run.title : ""), state === "done" ? "ok" :
           ["failed", "refused", "unknown", "stale"].includes(state) ? "bad" : "mut"));
         else if (current.started) text.append(node("p", current.running ? "等待" : "没有做", "mut"));
         item.append(text);

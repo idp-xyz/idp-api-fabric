@@ -2,14 +2,14 @@
 // their versions, the destinations, the lines between them and what a line
 // leads to. Tested by testdata/views_test.mjs.
 import {
-  behind, canTake, columns, destinationsOf, draftOf, itemDestinations, matches, needsAttention, placementOf, presentTo, publishable,
+  behind, canTake, columns, destinationsOf, draftOf, isGateway, itemDestinations, matches, needsAttention, placementOf, presentTo, publishable,
   servedRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 
 // APIs on one page of the map.
 export const mapLimit = 12;
 
-const columnKey = dest => dest.kind === "GATEWAY_ROUTE" ? "g:" + dest.environment : "p:" + dest.environment + ":" + dest.audience;
+const columnKey = dest => isGateway(dest) ? "g:" + dest.environment : "p:" + dest.environment + ":" + dest.audience;
 
 // Those with something to see come first.
 function weight(item, destinations) {
@@ -27,7 +27,7 @@ function apiOf(item, destinations, open) {
   const id = item.asset.api_asset_id;
   const places = itemDestinations(destinations, item).map(dest => {
     const placement = placementOf(item, dest);
-    const state = slotState(placement);
+    const state = slotState(placement, item);
     return { dest, key: columnKey(dest), placement, state, releaseID: servedRelease(placement), bad: state.state === "failed" };
   });
   const releases = item.releases || [];
@@ -85,7 +85,7 @@ export function mapGraph({ items, destinations }, { query = "", page = 0, open =
       for (const dest of destinationsOf(destinations, item.asset, column)) {
         const placement = placementOf(item, dest);
         if (!placement) continue;
-        const state = slotState(placement);
+        const state = slotState(placement, item);
         const releaseID = servedRelease(placement);
         if (releaseID || state.state === "failed") {
           there.push({ item, dest, placement, state, releaseID, version: releaseID ? versionLabel(item, releaseID, placement) : "" });
@@ -96,7 +96,7 @@ export function mapGraph({ items, destinations }, { query = "", page = 0, open =
       ...column, node: "d:" + column.key, there,
       apis: new Set(there.map(entry => entry.item.asset.api_asset_id)).size,
       bad: new Set(there.filter(entry => entry.state.state === "failed").map(entry => entry.item.asset.api_asset_id)).size,
-      publishable: column.kind === "GATEWAY_ROUTE" || column.audience === "internal",
+      publishable: column.kind === "GATEWAY" || column.audience === "internal",
       disabled: column.kind === "PORTAL" && destinations.filter(dest => dest.kind === "PORTAL" &&
         dest.environment === column.environment && dest.audience === column.audience).every(dest => dest.disabled),
     };
