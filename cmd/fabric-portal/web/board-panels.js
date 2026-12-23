@@ -10,6 +10,7 @@ import { shortTime } from "./date-model.js";
 import { readsEvidence, readDetails } from "./evidence.js";
 import { poolBaseForm } from "./gateway.js";
 import { pager } from "./pager.js";
+import { person } from "./person.js";
 import { inEffect, routeProgress } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import {
@@ -200,8 +201,8 @@ export function detailPanels(context, find, { plans, importing }) {
     function otherVersion(release) {
       const item = node("li");
       const text = node("div");
-      const by = node("p", release.prepared_by.subject + "，", "mut");
-      by.append(timeText(release.prepared_at));
+      const by = node("p", "", "mut");
+      by.append(person(release.prepared_by, releases.map(one => one.prepared_by)), "，", timeText(release.prepared_at));
       text.append(node("strong", release.version, "mono"), by);
       item.append(text);
       const answer = takes(release);
@@ -280,8 +281,8 @@ export function detailPanels(context, find, { plans, importing }) {
             const covering = found.filter(block => block.status === "BLOCK_ACTIVE" && (!block.api_asset_id || block.api_asset_id === assetID));
             holder.replaceChildren(...covering.map(block => {
               const box = node("div", "", "warn");
-              const by = node("p", block.created_by.subject + "，", "mut");
-              by.append(timeText(block.created_at));
+              const by = node("p", "", "mut");
+              by.append(person(block.created_by, covering.map(one => one.created_by)), "，", timeText(block.created_at));
               box.append(node("p", words.record + (block.release_id ? "了一个版本" : block.api_asset_id ? "了这个 API" : "了整个发布目标") +
                 "：" + block.reason), by, reasoned({
                 label: words.lift.one, submit: words.lift.submit, about: afterLifting(placement, block),
@@ -357,8 +358,9 @@ export function detailPanels(context, find, { plans, importing }) {
       line.append(node("span", state.text, state.state === "failed" ? "bad" : ""));
       now.append(line);
       if (placement.changed_at) {
-        const changed = node("p", (placement.changed_by?.subject || "") + " 在 ", "mut");
-        changed.append(timeText(placement.changed_at), " 操作");
+        const changed = node("p", "", "mut");
+        if (placement.changed_by) changed.append(person(placement.changed_by), " ");
+        changed.append("在 ", timeText(placement.changed_at), " 操作");
         now.append(changed);
       }
       const parts = [now];
@@ -571,8 +573,8 @@ export function detailPanels(context, find, { plans, importing }) {
           name.setAttribute("aria-haspopup", "menu");
           name.onclick = () => choose(release.release_id, name, releases);
         }
-        const by = node("p", release.prepared_by.subject + "，", "mut");
-        by.append(timeText(release.prepared_at));
+        const by = node("p", "", "mut");
+        by.append(person(release.prepared_by, releases.map(one => one.prepared_by)), "，", timeText(release.prepared_at));
         text.append(name, by);
         item.append(text);
         if (row.permissions.publisher) {

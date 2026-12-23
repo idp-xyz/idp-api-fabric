@@ -86,7 +86,7 @@ button.go.red, .warn-form button.red, .primary.danger { background: var(--bad); 
 .ib { width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--mut); flex: none; }
 .ib:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
 .toggle[aria-pressed="true"] { background: var(--acts); border-color: var(--act); color: var(--act); }
-.row-link { min-height: 24px; padding: 0; border: 0; background: none; color: var(--act); font-weight: 600; text-align: left; justify-content: flex-start; }
+.row-link { min-width: 24px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--act); font-weight: 600; text-align: left; justify-content: flex-start; }
 .row-link:hover:not(:disabled) { text-decoration: underline; }
 input, select, textarea {
   min-height: 38px; max-width: 100%; padding: 7px 11px; border: 1px solid var(--field-line); border-radius: 7px; background: var(--pane);
