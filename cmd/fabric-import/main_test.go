@@ -83,7 +83,7 @@ func TestCollectRefusesWhatTheImportWouldRefuse(t *testing.T) {
 		"no entrypoint":     {map[string]string{"api.yaml": "a: b\n"}, "", "name the entrypoint with -entry"},
 		"unknown entry":     {map[string]string{"openapi.yaml": "a: b\n"}, "other.yaml", "is not one of the contract files"},
 		"too many files":    {many, "", "at most 16"},
-		"too many bytes":    {map[string]string{"openapi.yaml": strings.Repeat("a", maxBytes+1)}, "", "at most 40960"},
+		"too many bytes":    {map[string]string{"openapi.yaml": strings.Repeat("a", maxBytes+1)}, "", "at most 1048576"},
 		"not UTF-8":         {map[string]string{"openapi.yaml": "title: caf\xe9\n"}, "", "is not UTF-8 text"},
 		"path out of range": {map[string]string{"open api.yaml": "a: b\n"}, "open api.yaml", "a path has letters"},
 	} {

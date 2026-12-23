@@ -3,6 +3,7 @@ package reference
 import (
 	"cmp"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -34,6 +35,9 @@ func Index(specification registry.Specification, entrypoint string, files []regi
 		return nil
 	}
 	total := 0
+	budget := newWalkBudget()
+	// The index has a bound of its own on the fields.
+	budget.fields = math.MaxInt
 	paths := doc.Paths.Map()
 	for _, path := range slices.Sorted(maps.Keys(paths)) {
 		item := paths[path]
@@ -50,16 +54,19 @@ func Index(specification registry.Specification, entrypoint string, files []regi
 			for _, p := range operationParameters(item.Parameters, op.Parameters) {
 				found.add(p.In, "", p.Name, p.Description)
 			}
-			if op.RequestBody != nil && op.RequestBody.Value != nil {
-				for _, body := range contents(op.RequestBody.Value.Content, false, false) {
+			// Past the bound the fields of an operation are dropped, so those
+			// of the bodies of the rest of the document are not walked.
+			full := total > indexedFields
+			if !full && op.RequestBody != nil && op.RequestBody.Value != nil {
+				for _, body := range contents(op.RequestBody.Value.Content, false, false, budget) {
 					found.schema(registry.InBody, "", body.Fields)
 				}
 			}
-			if op.Responses != nil {
+			if !full && op.Responses != nil {
 				responses := op.Responses.Map()
 				for _, code := range slices.Sorted(maps.Keys(responses)) {
 					if ref := responses[code]; ref != nil && ref.Value != nil {
-						for _, body := range contents(ref.Value.Content, false, false) {
+						for _, body := range contents(ref.Value.Content, false, false, budget) {
 							found.schema(registry.InResponse, code, body.Fields)
 						}
 					}

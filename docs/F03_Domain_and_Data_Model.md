@@ -288,7 +288,7 @@ CR-0001 起，`ContractRelease` 必须引用一次检查，豁免随 Release 记
 
 闭包清单是入口路径加上每个文件的路径和 SHA-256，文件按路径的字节顺序排列；`ref_closure_digest` 是清单的 SHA-256。逻辑模型里的 `RefClosureManifest` 在物理上是快照的一列。逻辑模型里的 `ContractSource`（来源登记）尚未实现：现在的“来源”指一个资产的全部上传，或者一个 Git 仓库网址。
 
-采集只在提交的文件之内进行，不访问文件系统和网络。入口必须是 OpenAPI 3.1.2，文件为 UTF-8 的 YAML 或 JSON，最多 16 个、解码后合计 40960 字节。只解析包内的相对 JSON Pointer 引用；远程引用、越出包的路径、循环引用、锚点、YAML 别名、重复键、多文档文件和 `$id` 都被拒绝。没有被引用到的文件不进入闭包，也不保存。
+采集只在提交的文件之内进行，不访问文件系统和网络。入口必须是 OpenAPI 3.1.0、3.1.1 或 3.1.2，文件为 UTF-8 的 YAML 或 JSON，最多 16 个、解码后合计 1048576 字节（1 MiB）。只解析包内的相对 JSON Pointer 引用；远程引用、越出包的路径、循环引用、锚点、YAML 别名、重复键、多文档文件和 `$id` 都被拒绝。没有被引用到的文件不进入闭包，也不保存。
 
 **去重和 Git 来源。** 相同闭包在同一个来源下只登记一次：再次提交返回最先登记的那个修订。去重和“一个提交只有一份内容”由下面三个部分唯一索引保证；登记时还对资产加事务级咨询锁，使查重和序号分配按顺序进行。
 
@@ -436,10 +436,10 @@ Git 来源是提交者的声明：仓库的 https 网址（至多 300 个字符�
 
 | 表 | 内容 | 关键约束 |
 |---|---|---|
-| `contractregistry.release_artifact` | 制品：`artifact_digest` 和 `payload` | 表约束要求摘要等于内容的 SHA-256；内容 1–65536 字节 |
+| `contractregistry.release_artifact` | 制品：`artifact_digest` 和 `payload` | 表约束要求摘要等于内容的 SHA-256；内容 1–1441792 字节 |
 | `contractregistry.contract_release` | Release：所属产品、Workspace、资产和修订，评审、检查、策略快照及其摘要，输入摘要，制品摘要，版本号，准备时间和准备人 | `(product_id, api_asset_id, release_version)` 唯一；外键指向制品和修订，修订表为此加了唯一约束 `contract_revision_release_scope_key` |
 
-制品是一份 JSON，格式名 `fabric-openapi-source/v1`：入口路径、规范版本、闭包摘要，以及按路径排序的每个文件的路径、SHA-256 和 Base64 内容。它从登记的原文生成，生成前按 §5.7 的方式核对摘要。字节相同的制品只存一份，可以被多个 Release 引用。登记时允许的最大源文件（16 个文件、共 40 KiB、路径各 200 个字符）生成的制品不超过 65536 字节的上限。版本号在一个资产内唯一：同一版本号、同一修订和评审再次提交，返回已有的 Release；换了修订或评审则拒绝。记录下来的 Release 都是 `READY`，§8.2 的其余状态尚未实现。索引 `contract_release_history (product_id, api_asset_id, prepared_at, release_id)` 支撑 Release 历史。
+制品是一份 JSON，格式名 `fabric-openapi-source/v1`：入口路径、规范版本、闭包摘要，以及按路径排序的每个文件的路径、SHA-256 和 Base64 内容。它从登记的原文生成，生成前按 §5.7 的方式核对摘要。字节相同的制品只存一份，可以被多个 Release 引用。登记时允许的最大源文件（16 个文件、共 1 MiB、路径各 200 个字符）生成的制品不超过 1441792 字节的上限。版本号在一个资产内唯一：同一版本号、同一修订和评审再次提交，返回已有的 Release；换了修订或评审则拒绝。记录下来的 Release 都是 `READY`，§8.2 的其余状态尚未实现。索引 `contract_release_history (product_id, api_asset_id, prepared_at, release_id)` 支撑 Release 历史。
 
 **使用批准时的重新核对。** 0.22.0 在准备 Release、激活、恢复和读取已发布制品时都重新核对批准。核对项包括修订和内容是否匹配、批准和豁免是否有效、检查是否使用现行策略和工具，以及批准人当时使用的评审人成员关系是否仍有效。重新授予评审人角色后，旧批准仍失效。发布人须独立于导入、检查发起、评审提交和批准。发布时还要核对批准范围。用另一修订的 Release 替换槽位上最近生效的 Release 时，批准依据的检查须以那个修订为基线。只有属于“在检查之外把关”的阻断级规则允许没有工具评估。这对应 INV-07。0.33.0 起内部恢复和制品读取遵循 §5.14。
 
@@ -826,7 +826,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 ### 5.23 入站网关目标（ADR-0010，0.49.0）
 
-本节记录现状，权威 DDL 为 `migrations/publication/005_gateway_ingress_targets.sql`。决定见 [ADR-0010](../decisions/ADR-0010.md)，接口见 F04 §11.26。
+本节记录现状，权威 DDL 为 `migrations/publication/005_gateway_ingress_targets.sql`。决定见 [ADR-0010](../decisions/ADR-0010.md)，接口见 F04 §11.27。
 
 **第三种目标。** `publication.target.kind` 增加 `GATEWAY_INGRESS`。它与网关路由目标共用 `publication.gateway_target`（增加 `kind` 和 `public_base_url`，提供方、资产、凭证和上游各列只属于网关路由目标）、槽位、操作历史、访问阻断、已知代次与暂停（增加 `reported_generation`）和提交队列。`gateway_key` 在两种网关目标之间唯一。
 

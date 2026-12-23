@@ -520,6 +520,7 @@ func (e ContractRevisionSourceKind) Valid() bool {
 // Defines values for ContractRevisionSpecVersion.
 const (
 	ContractRevisionSpecVersionN310 ContractRevisionSpecVersion = "3.1.0"
+	ContractRevisionSpecVersionN311 ContractRevisionSpecVersion = "3.1.1"
 	ContractRevisionSpecVersionN312 ContractRevisionSpecVersion = "3.1.2"
 )
 
@@ -527,6 +528,8 @@ const (
 func (e ContractRevisionSpecVersion) Valid() bool {
 	switch e {
 	case ContractRevisionSpecVersionN310:
+		return true
+	case ContractRevisionSpecVersionN311:
 		return true
 	case ContractRevisionSpecVersionN312:
 		return true
@@ -2649,7 +2652,7 @@ type ContractRevision struct {
 	// SourceSnapshotID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	SourceSnapshotID Identifier `json:"source_snapshot_id"`
 
-	// SpecVersion The version of the specification the entrypoint declares: 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
+	// SpecVersion The version of the specification the entrypoint declares: 3.1.0, 3.1.1 or 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
 	SpecVersion ContractRevisionSpecVersion `json:"spec_version"`
 
 	// Specification The language of the contract: OPENAPI for an HTTP asset, ASYNCAPI for an event asset. A revision recorded before 0.39.0 is OpenAPI.
@@ -2662,7 +2665,7 @@ type ContractRevision struct {
 // ContractRevisionSourceKind GIT for a source submitted with a Git origin, UPLOAD for one without
 type ContractRevisionSourceKind string
 
-// ContractRevisionSpecVersion The version of the specification the entrypoint declares: 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
+// ContractRevisionSpecVersion The version of the specification the entrypoint declares: 3.1.0, 3.1.1 or 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
 type ContractRevisionSpecVersion string
 
 // ContractRevisionSpecification The language of the contract: OPENAPI for an HTTP asset, ASYNCAPI for an event asset. A revision recorded before 0.39.0 is OpenAPI.
@@ -4014,7 +4017,7 @@ type RevisionCompatibility struct {
 
 // SourceFault One requirement of an import that a bundle breaks: the first one found. It carries nothing of a file but the keys a pointer is made of.
 type SourceFault struct {
-	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 1 MiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 262144 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 16384. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
 	Code SourceFaultCode `json:"code"`
 
 	// File The path of the file in the uploaded bundle
@@ -4027,7 +4030,7 @@ type SourceFault struct {
 	Pointer *string `json:"pointer,omitempty"`
 }
 
-// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 1 MiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 262144 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 16384. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
 type SourceFaultCode string
 
 // UnreadAnnouncement defines model for UnreadAnnouncement.

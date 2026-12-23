@@ -230,3 +230,7 @@ func internalAddressOn(line string) string {
 	}
 	return ""
 }
+
+// NamesInternalAddress reports whether F04-GOV-010 would find something on a
+// line, for whoever prepares a contract to say so before it is imported.
+func NamesInternalAddress(line string) bool { return internalAddressOn(line) != "" }

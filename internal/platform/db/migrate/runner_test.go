@@ -180,12 +180,12 @@ func TestRunUpgradesTheReviewBuildForPublication(t *testing.T) {
 	redelivery := []string{"publication/004_redeliver"}
 	// And the targets of an ingress pool (ADR-0010).
 	ingress := []string{"publication/005_gateway_ingress_targets"}
-	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool {
-		return slices.Contains(publicationSteps, step.ID) || slices.Contains(checkRelease, step.ID) ||
-			slices.Contains(gatewayRoutes, step.ID) || slices.Contains(ownClearance, step.ID) ||
-			slices.Contains(redelivery, step.ID) || slices.Contains(ingress, step.ID)
-	})
-	if len(plan)-len(before) != len(publicationSteps)+len(checkRelease)+len(gatewayRoutes)+len(ownClearance)+len(redelivery)+len(ingress) {
+	// The bound of the artifacts of releases was raised with the source
+	// (0.49.0), on the table publication brought.
+	largerArtifact := []string{"contractregistry/009_larger_release_artifact"}
+	added := slices.Concat(publicationSteps, checkRelease, gatewayRoutes, ownClearance, redelivery, ingress, largerArtifact)
+	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool { return slices.Contains(added, step.ID) })
+	if len(plan)-len(before) != len(added) {
 		t.Fatal("the plan is missing a publication migration")
 	}
 	if err := migrate.Apply(t.Context(), conn, quiet, before); err != nil {

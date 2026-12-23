@@ -27,7 +27,7 @@ func ArtifactFormatOf(specification Specification) string {
 // them does. The largest source a revision is recorded from (MaxSourceBytes
 // in MaxSourceFiles files under paths of MaxSourcePath) makes an artifact
 // within it, and a test holds the two together.
-const MaxArtifactBytes = 64 << 10
+const MaxArtifactBytes = 1408 << 10
 
 // ReleaseVersionPattern is the form of the version a release is prepared
 // under. The contract of the API and the table of releases state the same

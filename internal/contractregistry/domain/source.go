@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	MaxSourceBytes = 40 << 10
+	MaxSourceBytes = 1 << 20
 	MaxSourceFiles = 16
 	MaxSourcePath  = 200
 )

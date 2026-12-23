@@ -17,8 +17,8 @@ const severities = { BLOCK: "阻断", WARN: "警告" };
 const ruleTexts = {
   "F04-GOV-001": {
     name: "规范版本受支持",
-    meaning: "只检查 OpenAPI 3.1.2 的 HTTP 契约和 AsyncAPI 3.1.0 的事件契约，入口文件要声明这个版本。",
-    fix: "把入口文件里的版本改成 openapi: 3.1.2（事件契约为 asyncapi: 3.1.0），其余写法按该版本调整后重新导入。",
+    meaning: "只检查 OpenAPI 3.1（3.1.0、3.1.1、3.1.2）的 HTTP 契约和 AsyncAPI 3.1.0 的事件契约，入口文件要声明其中的版本。",
+    fix: "把入口文件里的版本改成 openapi: 3.1.0、3.1.1 或 3.1.2（事件契约为 asyncapi: 3.1.0），其余写法按该版本调整后重新导入。",
   },
   "F04-GOV-002": {
     name: "契约写明 API 的名称和版本",

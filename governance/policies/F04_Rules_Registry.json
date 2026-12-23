@@ -270,7 +270,7 @@
       "evaluator": "capability_registry",
       "verification_mode": "OUTSIDE_CHECK",
       "normative_source": "IDP API Fabric F04 V1.0 design candidate",
-      "enforced_at": "Import accepts OpenAPI 3.1.2 only; F04-GOV-001, 009 and 011 refuse a release when they cannot be judged (F04 §11.3, §11.6)"
+      "enforced_at": "Import accepts OpenAPI 3.1.0, 3.1.1 and 3.1.2 only; F04-GOV-001, 009 and 011 refuse a release when they cannot be judged (F04 §11.3, §11.6)"
     },
     {
       "rule_id": "F04-GOV-021",

@@ -142,6 +142,7 @@ func read(source Source, query string, limited bool) (Document, error) {
 	}
 	match := strings.ToLower(strings.TrimSpace(query))
 	paths := doc.Paths.Map()
+	budget := newWalkBudget()
 	for _, path := range slices.Sorted(maps.Keys(paths)) {
 		item := paths[path]
 		if item == nil {
@@ -171,7 +172,7 @@ func read(source Source, query string, limited bool) (Document, error) {
 			if op.RequestBody != nil && op.RequestBody.Value != nil {
 				body := op.RequestBody.Value
 				entry.RequestBody = &requestBody{Description: body.Description, Required: body.Required,
-					Contents: contents(body.Content, limited, false)}
+					Contents: contents(body.Content, limited, false, budget)}
 			}
 			if op.Responses != nil {
 				responses := op.Responses.Map()
@@ -181,7 +182,7 @@ func read(source Source, query string, limited bool) (Document, error) {
 						if ref.Value.Description != nil {
 							next.Description = *ref.Value.Description
 						}
-						next.Contents = contents(ref.Value.Content, limited, limited)
+						next.Contents = contents(ref.Value.Content, limited, limited, budget)
 					}
 					entry.Responses = append(entry.Responses, next)
 				}
@@ -191,10 +192,18 @@ func read(source Source, query string, limited bool) (Document, error) {
 				entry.Credentials = append(entry.Credentials, credentialHeader{Header: c.header, Prefix: c.prefix})
 			}
 			entry.OtherCredentials = sent.otherAuth
-			if entry.RequestBody != nil {
-				entry.RequestBody.SampleMediaType, entry.RequestBody.Sample = sent.contentType, sent.body
+			// A contract of very many operations has no samples for the last
+			// of them.
+			if budget.samples > 0 {
+				if entry.RequestBody != nil {
+					entry.RequestBody.SampleMediaType, entry.RequestBody.Sample = sent.contentType, sent.body
+					budget.samples -= len(sent.body)
+				}
+				entry.Samples = codeSamples(sent)
+				for _, sample := range entry.Samples {
+					budget.samples -= len(sample.Code)
+				}
 			}
-			entry.Samples = codeSamples(sent)
 			view.Operations = append(view.Operations, entry)
 		}
 	}
@@ -259,7 +268,7 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 	return nil
 }
 
-func contents(mediaTypes openapi3.Content, limited, sampled bool) []content {
+func contents(mediaTypes openapi3.Content, limited, sampled bool, budget *walkBudget) []content {
 	var listed []content
 	for _, name := range slices.Sorted(maps.Keys(mediaTypes)) {
 		media := mediaTypes[name]
@@ -270,11 +279,14 @@ func contents(mediaTypes openapi3.Content, limited, sampled bool) []content {
 		base = strings.ToLower(strings.TrimSpace(base))
 		next := content{MediaType: name,
 			Problem:  base == "application/problem+json" || base == "application/problem+xml",
-			Fields:   schemaFieldsOf(media.Schema, limited),
+			Fields:   schemaFieldsOf(media.Schema, limited, budget),
 			Examples: examplesOf(media)}
 		// An example kept outside the contract is still one it gives.
 		if sampled && isJSON(name) && len(next.Examples) == 0 && len(media.Examples) == 0 {
-			next.Sample = schemaSample(media.Schema, true)
+			if budget.samples > 0 {
+				next.Sample = schemaSample(media.Schema, true)
+				budget.samples -= len(next.Sample)
+			}
 		}
 		listed = append(listed, next)
 	}

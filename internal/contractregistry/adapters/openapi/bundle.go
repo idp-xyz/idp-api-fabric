@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,14 +17,17 @@ import (
 	"go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
 )
 
-// The one version of each specification a revision is recorded in.
-const (
-	specVersion      = "3.1.2"
-	eventSpecVersion = "3.1.0"
+// The versions of each specification a revision is recorded in. A revision
+// records the one its entrypoint declares.
+var (
+	specVersions      = []string{"3.1.0", "3.1.1", "3.1.2"}
+	eventSpecVersions = []string{"3.1.0"}
+)
 
-	maxNodes          = 8192
+const (
+	maxNodes          = 262144
 	maxNodeDepth      = 64
-	maxReferences     = 512
+	maxReferences     = 16384
 	maxReferenceDepth = 16
 	maxReferenceBytes = 1024
 )
@@ -86,18 +90,18 @@ func Capture(entrypoint string, files []domain.SourceFile) (domain.SourceSnapsho
 		return domain.SourceSnapshot{}, fault(domain.FaultEntrypointMissing, entrypoint)
 	}
 	root := bundle.mapping[document]
-	specification, supported := domain.OpenAPI, specVersion
+	specification, supported := domain.OpenAPI, specVersions
 	version := root["openapi"]
 	if event := root["asyncapi"]; event != nil {
 		if version != nil {
 			return domain.SourceSnapshot{}, at(domain.FaultBothSpecifications, entrypoint, document, event)
 		}
-		specification, supported, version = domain.AsyncAPI, eventSpecVersion, event
+		specification, supported, version = domain.AsyncAPI, eventSpecVersions, event
 	}
 	if version == nil || version.ShortTag() != "!!str" || version.Kind != yaml.ScalarNode {
 		return domain.SourceSnapshot{}, at(domain.FaultSpecVersionMissing, entrypoint, document, version)
 	}
-	if version.Value != supported {
+	if !slices.Contains(supported, version.Value) {
 		return domain.SourceSnapshot{}, domain.ErrUnsupportedSpecVersion
 	}
 	info := bundle.mapping[root["info"]]
@@ -115,7 +119,7 @@ func Capture(entrypoint string, files []domain.SourceFile) (domain.SourceSnapsho
 		}
 		closure = append(closure, bundle.files[name])
 	}
-	return domain.CaptureSource(entrypoint, specification, supported, closure)
+	return domain.CaptureSource(entrypoint, specification, version.Value, closure)
 }
 
 func readDocument(file domain.SourceFile) (*yaml.Node, error) {

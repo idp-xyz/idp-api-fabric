@@ -17,7 +17,7 @@ import (
 // sent.
 const (
 	maxFiles = 16
-	maxBytes = 40960
+	maxBytes = 1 << 20
 )
 
 var (

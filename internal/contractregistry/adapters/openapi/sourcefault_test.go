@@ -49,7 +49,7 @@ func TestCaptureSaysWhichRequirementABundleBreaksAndWhere(t *testing.T) {
 		{"too deep", entry("x: " + strings.Repeat("[", maxNodeDepth+1) + strings.Repeat("]", maxNodeDepth+1) + "\n"),
 			domain.SourceFault{Code: domain.FaultNestingTooDeep, File: at, Line: 3, Pointer: "/x" + strings.Repeat("/0", maxNodeDepth)}},
 		{"too many nodes", entry("x: [" + strings.Repeat("1,", maxNodes) + "1]\n"),
-			domain.SourceFault{Code: domain.FaultTooManyNodes, File: at, Line: 3, Pointer: "/x/8181"}},
+			domain.SourceFault{Code: domain.FaultTooManyNodes, File: at, Line: 3, Pointer: fmt.Sprintf("/x/%d", maxNodes-11)}},
 		{"alias", entry("x/y: [&a {type: string}, *a]\n"), domain.SourceFault{Code: domain.FaultYAMLAlias, File: at, Line: 3, Pointer: "/x~1y/1"}},
 		{"tag", entry("x: !!binary aGk=\n"), domain.SourceFault{Code: domain.FaultUnsupportedYAMLTag, File: at, Line: 3, Pointer: "/x"}},
 		{"number as key", entry("responses:\n  200: {description: OK}\n"),

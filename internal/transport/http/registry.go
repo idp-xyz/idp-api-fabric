@@ -184,10 +184,10 @@ func registryProblem(err error) (Problem, bool) {
 		// reached it another way.
 		return problem(http.StatusUnprocessableEntity, CodeRequestUnprocessable, ""), true
 	case errors.Is(err, domain.ErrUnsupportedSpecVersion):
-		return problem(http.StatusUnprocessableEntity, "UNSUPPORTED_SPEC_VERSION", "The entrypoint must be OpenAPI 3.1.2 or AsyncAPI 3.1.0."), true
+		return problem(http.StatusUnprocessableEntity, "UNSUPPORTED_SPEC_VERSION", "The entrypoint must be OpenAPI 3.1.0, 3.1.1 or 3.1.2, or AsyncAPI 3.1.0."), true
 	case errors.Is(err, registry.ErrSpecificationMismatch):
 		return problem(http.StatusUnprocessableEntity, "UNSUPPORTED_SPEC_VERSION",
-			"An HTTP asset takes an OpenAPI 3.1.2 contract and an event asset an AsyncAPI 3.1.0 one."), true
+			"An HTTP asset takes an OpenAPI 3.1.0, 3.1.1 or 3.1.2 contract and an event asset an AsyncAPI 3.1.0 one."), true
 	case errors.Is(err, domain.ErrInvalidSource):
 		refused := problem(http.StatusUnprocessableEntity, "CONTRACT_SOURCE_INVALID", "The source bundle violates the import requirements.")
 		var fault *domain.SourceFault

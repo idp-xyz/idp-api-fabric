@@ -15,12 +15,14 @@ type Comparator struct{}
 
 // Version 2 tells a change of how an external provider is called
 // (x-idp-provider-auth, ADR-0009 §2) as risky, where version 1 left it among
-// the document changes it could not judge.
+// the document changes it could not judge. Version 3 compares the patch
+// versions of 3.1 with one another, and judges the expressions of a document
+// as ECMA-262, so that it can compare documents it could not read before.
 func (Comparator) Tool() domain.Tool {
-	return domain.Tool{Name: "fabric-openapi-compatibility", Version: "2"}
+	return domain.Tool{Name: "fabric-openapi-compatibility", Version: "3"}
 }
 
-// Compare classifies changes to recorded, bounded OpenAPI 3.1.2 inputs.
+// Compare classifies changes to recorded, bounded OpenAPI 3.1 inputs.
 // A change outside the implemented comparisons remains unknown.
 func (Comparator) Compare(baseline, candidate domain.Source) domain.Comparison {
 	diff := comparison{Classification: domain.Compatible}
@@ -54,7 +56,7 @@ func (Comparator) Compare(baseline, candidate domain.Source) domain.Comparison {
 		diff.add(domain.Risky, "PROVIDER_AUTH_CHANGED", "/x-idp-provider-auth")
 	}
 	if !equalExcept(objectAt(before, "info"), objectAt(after, "info"), "title", "summary", "description", "version") ||
-		!equalExcept(before, after, "info", "externalDocs", "paths", "security", "components", "x-idp-provider-auth") {
+		!equalExcept(before, after, "openapi", "info", "externalDocs", "paths", "security", "components", "x-idp-provider-auth") {
 		diff.add(domain.Unknown, "DOCUMENT_CHANGED", "")
 	}
 	diff.paths(objectAt(before, "paths"), objectAt(after, "paths"))
@@ -128,6 +130,7 @@ func (d *comparison) result() domain.Comparison {
 }
 
 func (d *comparison) paths(before, after object) {
+	routes := routesOf(before)
 	for _, key := range differentKeys(before, after) {
 		pointer := "/paths/" + escapePointer.Replace(key)
 		if !strings.HasPrefix(key, "/") {
@@ -139,7 +142,7 @@ func (d *comparison) paths(before, after object) {
 		case newPath == nil:
 			d.add(domain.Breaking, "PATH_REMOVED", pointer)
 		case oldPath == nil:
-			if routeMayOverlap(key, before) {
+			if routes.mayOverlap(key) {
 				d.add(domain.Risky, "PATH_MAY_OVERLAP", pointer)
 			} else {
 				d.add(domain.Compatible, "PATH_ADDED", pointer)
@@ -152,28 +155,45 @@ func (d *comparison) paths(before, after object) {
 	}
 }
 
-func routeMayOverlap(path string, before object) bool {
-	newParts := strings.Split(path, "/")
-	for old := range before {
-		if !strings.HasPrefix(old, "/") {
+// routes are the paths of a document by the number of their segments, apart
+// for those with a parameter and those without: a new path without one can
+// only meet an old one that has one. A large document has many of both, and
+// every path added to it is held against them.
+type routes struct{ templated, static map[int][][]string }
+
+func routesOf(paths object) routes {
+	listed := routes{templated: map[int][][]string{}, static: map[int][][]string{}}
+	for path := range paths {
+		if !strings.HasPrefix(path, "/") {
 			continue
 		}
-		oldParts := strings.Split(old, "/")
-		if len(oldParts) != len(newParts) {
-			continue
+		parts := strings.Split(path, "/")
+		into := listed.static
+		if strings.Contains(path, "{") {
+			into = listed.templated
 		}
-		matches := true
-		for i, part := range oldParts {
-			if part != newParts[i] && !strings.Contains(part, "{") && !strings.Contains(newParts[i], "{") {
-				matches = false
-				break
-			}
-		}
-		if matches {
-			return true
-		}
+		into[len(parts)] = append(into[len(parts)], parts)
 	}
-	return false
+	return listed
+}
+
+func (r routes) mayOverlap(path string) bool {
+	parts := strings.Split(path, "/")
+	templated := make([]bool, len(parts))
+	for i, part := range parts {
+		templated[i] = strings.Contains(part, "{")
+	}
+	meets := func(olds [][]string) bool {
+		return slices.ContainsFunc(olds, func(old []string) bool {
+			for i, part := range old {
+				if part != parts[i] && !templated[i] && !strings.Contains(part, "{") {
+					return false
+				}
+			}
+			return true
+		})
+	}
+	return meets(r.templated[len(parts)]) || strings.Contains(path, "{") && meets(r.static[len(parts)])
 }
 
 func (d *comparison) operations(before, after object, pointer string) {

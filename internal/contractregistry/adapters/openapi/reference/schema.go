@@ -11,11 +11,25 @@ import (
 
 // A contract is untrusted input, so a schema is listed only to a bounded depth
 // and length; the source bundle download keeps the whole of it.
+// documentFields bounds the whole reference: a contract of 1 MiB can name one
+// wide schema in thousands of operations. documentSteps bounds the schemas
+// that are walked for it, also those that add no field, which allOf can
+// multiply without end.
 const (
-	schemaDepth  = 6
-	schemaFields = 200
-	enumValues   = 20
+	schemaDepth    = 6
+	schemaFields   = 200
+	enumValues     = 20
+	documentFields = 50_000
+	documentSteps  = 500_000
+	documentSample = 4 << 20 // bytes of sample bodies and code
 )
+
+// walkBudget is what is left of the bounds of one reference.
+type walkBudget struct{ fields, steps, samples int }
+
+func newWalkBudget() *walkBudget {
+	return &walkBudget{fields: documentFields, steps: documentSteps, samples: documentSample}
+}
 
 type field struct {
 	Depth       int    `json:"depth"`
@@ -33,13 +47,14 @@ type schemaWalk struct {
 	open      map[*openapi3.Schema]bool
 	truncated bool
 	limited   bool // rows carry their limits
+	budget    *walkBudget
 }
 
-func schemaFieldsOf(ref *openapi3.SchemaRef, limited bool) []field {
+func schemaFieldsOf(ref *openapi3.SchemaRef, limited bool, budget *walkBudget) []field {
 	if ref == nil || ref.Value == nil {
 		return nil
 	}
-	walk := schemaWalk{open: map[*openapi3.Schema]bool{}, limited: limited}
+	walk := schemaWalk{open: map[*openapi3.Schema]bool{}, limited: limited, budget: budget}
 	walk.field(ref.Value, "", false, 0)
 	if walk.truncated {
 		walk.rows = append(walk.rows, field{Note: "Further fields are omitted; see the source bundle."})
@@ -48,10 +63,11 @@ func schemaFieldsOf(ref *openapi3.SchemaRef, limited bool) []field {
 }
 
 func (w *schemaWalk) field(s *openapi3.Schema, name string, required bool, depth int) {
-	if len(w.rows) >= schemaFields {
+	if len(w.rows) >= schemaFields || w.budget.fields <= 0 {
 		w.truncated = true
 		return
 	}
+	w.budget.fields--
 	row := field{Depth: depth, Name: name, Type: schemaType(s), Description: s.Description, Required: required, Note: schemaNote(s)}
 	if w.limited {
 		row.Limits = fieldLimits(s)
@@ -69,6 +85,11 @@ func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
 	if w.open[s] {
 		return
 	}
+	if w.budget.steps <= 0 {
+		w.truncated = true
+		return
+	}
+	w.budget.steps--
 	if depth > schemaDepth {
 		if len(s.Properties) > 0 || len(s.AllOf)+len(s.OneOf)+len(s.AnyOf) > 0 || s.Items != nil {
 			w.rows[len(w.rows)-1].Note = "Nested fields are omitted; see the source bundle."
@@ -235,6 +256,10 @@ func sampleValue(s *openapi3.Schema, response bool, depth int, open map[*openapi
 			if property == nil || property.Value == nil || omitted(property.Value, response) {
 				continue
 			}
+			if *budget <= 0 {
+				break
+			}
+			*budget--
 			object[name] = sampleValue(property.Value, response, depth+1, open, budget)
 		}
 		return object

@@ -13,21 +13,23 @@ import (
 // requestBodyMaxBytes bounds the body of a request. The validator reads a
 // body whole, and reads it before it has asked who sends the request, so the
 // bound comes first: it is what an unauthenticated caller can make the
-// process hold. A contract upload shares this HTTP limit and also bounds
-// the decoded source bundle.
+// process hold.
 const requestBodyMaxBytes = 64 << 10
 
-// The operations that take a larger body: an excerpt of an ingress pool with
+// The operations that take a larger body: the import of a revision, whose
+// source of at most 1 MiB comes in base64, an excerpt of an ingress pool with
 // its routes written by hand, and the publications that acknowledge routes
 // they close. The larger bound is given only to a request whose token
 // verifies, so that the bound above stays what an unauthenticated caller can
 // make the process hold.
 const (
+	importBodyMaxBytes  = 1536 << 10
 	excerptBodyMaxBytes = 1 << 20
 	publishBodyMaxBytes = 256 << 10
 )
 
 var largerBodies = map[string]int64{
+	"POST /v1/products/{product_id}/assets/{api_asset_id}/revisions":                                      importBodyMaxBytes,
 	"POST /v1/products/{product_id}/ingress-targets":                                                      excerptBodyMaxBytes,
 	"PUT /v1/products/{product_id}/ingress-targets/{ingress_target_id}/configuration":                     excerptBodyMaxBytes,
 	"POST /v1/products/{product_id}/assets/{api_asset_id}/publish":                                        publishBodyMaxBytes,

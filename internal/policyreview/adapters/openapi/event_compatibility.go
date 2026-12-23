@@ -5,7 +5,7 @@ import "go.idp.xyz/idp-api-fabric/internal/policyreview/domain"
 type EventComparator struct{}
 
 func (EventComparator) Tool() domain.Tool {
-	return domain.Tool{Name: "fabric-asyncapi-compatibility", Version: "1"}
+	return domain.Tool{Name: "fabric-asyncapi-compatibility", Version: "2"}
 }
 
 // Compare recognizes changes to named channels and operations in AsyncAPI
