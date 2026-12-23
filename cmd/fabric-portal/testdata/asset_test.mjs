@@ -75,12 +75,12 @@ test("the board lists retired APIs under their own filter", () => {
 test("the announcement of an end says why, when and what instead", () => {
   const asset = { display_name: "订单 API", lifecycle: "DEPRECATED", lifecycle_detail: { reason: "并入新接口", sunset_date: "2027-03-31" } };
   assert.deepEqual(announcementDraft(asset, "交易 API"), {
-    kind: "DEPRECATION", title: "订单 API 计划 2027-03-31 下线", effectiveOn: "2027-03-31",
+    kind: "DEPRECATION", title: "计划 2027-03-31 下线", effectiveOn: "2027-03-31",
     body: "这个 API 已弃用，请不要再新接入；已经接入的请安排迁移。\n原因：并入新接口\n请改用：交易 API",
   });
   // The day it was planned for is not when a retirement took effect.
   assert.deepEqual(announcementDraft({ ...asset, lifecycle: "RETIRED" }), {
-    kind: "RETIREMENT", title: "订单 API 已下线", body: "这个 API 已下线，不再提供服务。\n原因：并入新接口",
+    kind: "RETIREMENT", title: "已下线", body: "这个 API 已下线，不再提供服务。\n原因：并入新接口",
   });
 });
 
@@ -91,5 +91,6 @@ test("a gateway whose routes were confirmed gone serves nothing", () => {
   const gone = placementOf(item("RETIRED", true), dest);
   assert.equal(servedRelease(gone), "");
   assert.equal(slotState(gone).text, "已确认撤掉");
+  assert.equal(slotState(placementOf(item("RETIRED", true), { kind: "GATEWAY_ROUTE", target_id: "never" })).text, "还没有发布");
   assert.equal(servedRelease(placementOf(item("STABLE", undefined), dest)), "r");
 });

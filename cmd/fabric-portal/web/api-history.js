@@ -64,8 +64,7 @@ export function banner(context, asset, open) {
       if (focused) element.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]")?.focus({ preventScroll: true });
     } catch { /* the history tab says what could not be read */ }
   }
-  load();
-  return { element, reload: load };
+  return { element, reload: load, first: load() };
 }
 
 export function historyTab(context, asset, { selected, onSelect, openVersion }) {

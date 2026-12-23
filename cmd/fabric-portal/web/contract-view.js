@@ -25,7 +25,7 @@ import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
 import { roleHint } from "./role-hint.js";
 import { onUsage } from "./usage.js";
-import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText } from "./workbench.js";
+import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText, workspacePath } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
@@ -90,10 +90,11 @@ function create(context) {
       const box = node("div", "", "whole-" + name);
       const made = { box, view: null };
       page.whole.set(name, made);
-      wholeModules[name === "users" ? "users" : "history"]().then(module => {
+      made.first = wholeModules[name === "users" ? "users" : "history"]().then(module => {
         if (page !== target) return;
         made.view = make(module);
         box.append(made.view.element);
+        return made.view.first;
       }, () => {
         target.whole.delete(name);
         box.append(node("p", "这一页没有加载出来，刷新页面再试。", "notice error"));
@@ -101,6 +102,8 @@ function create(context) {
     }
     return page.whole.get(name);
   }
+
+  const inForce = () => whole("banner", module => module.banner(context, assetRef(), openHistory));
 
   const chooseItem = key => {
     route.list = { ...route.list, item: key };
@@ -156,14 +159,20 @@ function create(context) {
     const base = assetPath(target.productID, target.assetID);
     // The board reads releases only for those who may; asking anyway is a 403.
     target.listed = !context.board.asset(target.productID, target.assetID) || Boolean(found.item.releases);
-    const [read, releases, revisions, activity] = await Promise.all([
+    const names = permissions.owner && !(permissions.publisher && permissions.author);
+    const [read, releases, revisions, activity, members] = await Promise.all([
       settle(readLists()),
       target.listed ? settle(list(base + "/releases", target.signal)) : { value: [] },
       target.evidence ? settle(list(base + "/revisions", target.signal)) : { value: [] },
       settle(api(productPath(target.productID) + "/activity?page_size=100&api_asset_id=" + segment(target.assetID), { signal: target.signal })),
+      names ? settle(list(workspacePath(target.productID, asset.workspace_id) + "/memberships", target.signal)) : {},
+      // They stand above the rest, which would move down if they came later;
+      // it is not held up long for them.
+      Promise.race([inForce().first, new Promise(resolve => setTimeout(resolve, 800))]),
     ]);
     if (page !== target || target.signal.aborted) return;
     if (read.error) return message("这一页没有加载出来，刷新页面再试。");
+    target.members = members.value;
     target.releases = releases.value || [];
     target.revisions = revisions.value || [];
     target.activity = activity.value?.items || [];
@@ -847,7 +856,7 @@ function create(context) {
     if (state.chosen) route.op = state.chosen.key;
     const offered = offeredTabs();
     const tab = offered.includes(route.tab) ? route.tab : offered[0] || "";
-    const placed = JSON.stringify([item.placements, destinations.length]);
+    const placed = JSON.stringify([item.placements, destinations.length, asset.lifecycle]);
     const side = [route.from, route.to].join(">");
     const comparison = tab && from && from.revisionID !== to.revisionID ? comparisonOf(from.revisionID, to.revisionID) : null;
     const compared = comparison && Object.keys(comparison)[0];
@@ -872,7 +881,7 @@ function create(context) {
           ? "当前身份不能读取这个 API 的契约内容（需要产品负责人，或这个工作区的作者、发布人、维护人或评审人）。下面只列出版本和生效位置。"
           : "当前身份不能读取这个 API 的版本和契约内容（需要产品负责人，或这个工作区里的角色）。", "notice"),
       // Who came to read the documentation is not told who publishes it.
-      page.evidence ? roleHint(page.productID, asset.workspace_id, page.permissions, { signal: page.signal }) : null,
+      page.evidence ? roleHint(page.productID, asset.workspace_id, page.permissions, { signal: page.signal, members: page.members }) : null,
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
     page.work.classList.toggle("only-list", !readable());
@@ -885,8 +894,8 @@ function create(context) {
     page.parts.standing.hidden = ofAPI;
     // The announcements in force, above whatever of the API is on show.
     const ref = assetRef();
-    const inForce = whole("banner", module => module.banner(context, ref, openHistory));
-    if (page.parts.current.firstChild !== inForce.box) page.parts.current.replaceChildren(inForce.box);
+    const { box } = inForce();
+    if (page.parts.current.firstChild !== box) page.parts.current.replaceChildren(box);
     const query = route.list || {};
     redraw("ops", [side, read, state.chosen?.key, state.list.map(one => one.tag).join(), query.ops, query.seek], () => {
       if (!state.none) {

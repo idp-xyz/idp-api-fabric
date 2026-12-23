@@ -92,11 +92,13 @@ export function placementOf(item, dest) {
   if (!item.placements) return null;
   // Fabric still has the release of a gateway whose routes were confirmed gone
   // when the API was retired; nothing is served there.
-  if (dest.kind === "GATEWAY_ROUTE" && item.asset.lifecycle === "RETIRED" && item.asset.lifecycle_detail?.gateway_routes_removed) {
-    const { active_release_id: _, ...rest } = slotOf(item, dest) || { target_id: dest.target_id, generation: 0 };
-    return { ...rest, kind: dest.kind, visibility: "WITHDRAWN", blocked: false, confirmed: true };
+  const found = slotOf(item, dest);
+  if (dest.kind === "GATEWAY_ROUTE" && found?.active_release_id && item.asset.lifecycle === "RETIRED" &&
+    item.asset.lifecycle_detail?.gateway_routes_removed) {
+    const { active_release_id: _, ...rest } = found;
+    return { ...rest, visibility: "WITHDRAWN", blocked: false, confirmed: true };
   }
-  const placement = slotOf(item, dest) ||
+  const placement = found ||
     { kind: dest.kind, target_id: dest.target_id, generation: 0, visibility: "EMPTY", blocked: false };
   const whole = item.blocks?.some(block => block.target_id === dest.target_id && !block.release_id);
   return whole || dest.disabled ? { ...placement, blocked: placement.blocked || Boolean(whole), disabled: Boolean(dest.disabled) } : placement;

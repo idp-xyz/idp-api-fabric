@@ -107,7 +107,10 @@ export function dataTable({
   if (stack) {
     const narrowest = parseFloat(stack) * parseFloat(getComputedStyle(document.documentElement).fontSize);
     // Its own width, not the screen's: a side panel may leave it little.
-    new ResizeObserver(([entry]) => element.classList.toggle("cards", entry.contentRect.width <= narrowest)).observe(element);
+    // Not on the page yet, it has none, and is no narrow one for that.
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width) element.classList.toggle("cards", entry.contentRect.width <= narrowest);
+    }).observe(element);
   }
   const fault = node("div", "", "dt-error");
   fault.setAttribute("role", "alert");

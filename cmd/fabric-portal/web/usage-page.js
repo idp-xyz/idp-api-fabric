@@ -130,11 +130,13 @@ export function usagePage(context, element) {
     mine.setRows(data.grants);
     consumers.setRows(data.consumers);
     // A table with nothing to say at all is left out until there is something.
+    const uses = data.consumers.length || data.grants.length;
     const sections = [
       products && section("等我处理的申请", waiting, data.waiting.length),
-      !nothing && section("没确认的公告", unread, data.unread.length),
-      !nothing && section("我的接入", mine),
-      !nothing && section("我的使用方", consumers),
+      data.unread.length && section("没确认的公告", unread, data.unread.length),
+      uses && section("我的接入", mine),
+      uses && section("我的使用方", consumers),
+      !uses && !nothing && node("p", "你自己还没有使用方。要调用别人的 API，先点「登记使用方」。", "mut"),
     ].filter(Boolean);
     body.replaceChildren(...sections);
   }

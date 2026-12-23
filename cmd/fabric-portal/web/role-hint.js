@@ -29,7 +29,8 @@ export function whoDoes(permissions, members, { draft = false } = {}) {
   return [...pieces, "。"];
 }
 
-export function roleHint(productID, workspaceID, permissions, { signal, draft } = {}) {
+// members are those of the workspace where the caller has read them.
+export function roleHint(productID, workspaceID, permissions, { signal, draft, members } = {}) {
   if (permissions.publisher && permissions.author) return null;
   const line = node("p", "", "hint role-hint");
   const say = members => {
@@ -37,7 +38,7 @@ export function roleHint(productID, workspaceID, permissions, { signal, draft } 
     const among = (members || []).map(item => item.member);
     line.replaceChildren(...pieces.map(piece => typeof piece === "string" ? piece : person(piece, among)));
   };
-  if (!permissions.owner) say(null);
-  else list(workspacePath(productID, workspaceID) + "/memberships", signal).then(say, () => say(null));
+  say(members || null);
+  if (permissions.owner && !members) list(workspacePath(productID, workspaceID) + "/memberships", signal).then(say, () => {});
   return line;
 }

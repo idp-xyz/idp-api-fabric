@@ -77,7 +77,8 @@ export function announcementDraft(asset, successor = "") {
   const day = detail.sunset_date;
   return {
     kind: gone ? "RETIREMENT" : "DEPRECATION",
-    title: asset.display_name + (gone ? " 已下线" : day ? " 计划 " + day + " 下线" : " 已弃用"),
+    // The API is named wherever the title is shown.
+    title: gone ? "已下线" : day ? "计划 " + day + " 下线" : "已弃用，请不要再新接入",
     body: [
       gone ? "这个 API 已下线，不再提供服务。" : "这个 API 已弃用，请不要再新接入；已经接入的请安排迁移。",
       detail.reason && "原因：" + detail.reason,

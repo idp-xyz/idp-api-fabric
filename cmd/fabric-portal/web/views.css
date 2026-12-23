@@ -199,3 +199,6 @@ body.dragging .people-table.dt.cards .dt-table thead th.people-role[data-drop] {
 @container dt (max-width: 62rem) {
   .people-table .dt-table thead th.people-role { padding-inline: 2px; }
 }
+
+.audit-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.audit-links a { padding-block: 3px; }

@@ -355,7 +355,7 @@ export function activityPage(context, element) {
     if (denied.length) said.push(node("p", denied.join("、") + "：当前身份看不到这里的动态。", "notice"));
     const audited = context.products().filter(item => context.roles(item.product_id).auditor);
     if (audited.length) {
-      const line = node("p", "", "notice");
+      const line = node("p", "", "notice audit-links");
       line.append(node("span", "你是审计员，完整的操作记录在设置里："), ...audited.map(item => {
         const link = node("a", item.display_name + " 的审计记录");
         link.href = "#settings/audit/" + segment(item.product_id);

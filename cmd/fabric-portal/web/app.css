@@ -650,4 +650,4 @@ mark { background: var(--warns); color: inherit; border-radius: 2px; }
 .console-links[hidden] { display: none; }
 .console-links a { display: inline-block; min-height: 24px; line-height: 24px; }
 .top .console-links { order: 1; flex-basis: 100%; }
-#main :is(.role-hint) { margin: 0 0 8px; max-width: 90ch; }
+#main :is(.role-hint) { margin: 0 0 8px; }

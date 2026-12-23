@@ -82,6 +82,9 @@
 }
 /* With one place more, the bar at the foot of a phone still shows all. */
 @media (max-width: 30rem) {
-  #rail button, #app.open #rail button { flex: 1 0 40px; font-size: 11px; }
-  #rail button.who, #app.open #rail button.who { flex: 0 0 36px; }
+  #rail, #app.open #rail { gap: 2px; padding-inline: 4px; }
+  #rail button, #app.open #rail button { flex: 1 1 36px; padding: 0; font-size: 11px; }
+  #rail button.who, #app.open #rail button.who { flex: 0 0 34px; }
+  .usage-view > .top h1 { flex-basis: 100%; }
+  .usage-view > .top button { flex: 1; }
 }
