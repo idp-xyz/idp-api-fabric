@@ -48,7 +48,7 @@
           <h2 id="base-urls">Base URLs</h2>
           {{if .Servers}}<dl>{{range .Servers}}<div><dt><code>{{.URL}}</code></dt><dd>{{.Description}}</dd></div>{{end}}</dl>
           {{else}}<p>This contract does not declare a base URL. Ask your CargoPai representative which address to use.</p>{{end}}
-          <p class="note">Code samples read the base URL from <code>API_BASE_URL</code> and credentials from <code>API_ACCESS_TOKEN</code> or <code>API_KEY</code>. They contain no real credentials.</p>
+          <p class="note">Request examples read the base URL from <code>API_BASE_URL</code> and credentials from <code>API_ACCESS_TOKEN</code> or <code>API_KEY</code>. They contain no real credentials.</p>
         </article>
         {{range .Operations}}
         <article id="{{.Anchor}}">
@@ -67,6 +67,16 @@
           {{if .Description}}<p class="description">{{.Description}}</p>{{end}}
           {{range .Contents}}{{template "content" .}}{{end}}
           {{end}}
+          <div class="code-box">
+            <div class="code-head">
+              <h3 class="code-title">Request example</h3>
+              <fieldset class="code-tabs">
+                <legend class="hidden">Example language for {{.Method}} {{.Path}}</legend>
+                {{$anchor := .Anchor}}{{range $i, $sample := .Samples}}<label><input class="pick-{{$i}}" type="radio" name="sample-{{$anchor}}"{{if eq $i 0}} checked{{end}}><span>{{$sample.Language}}</span></label>{{end}}
+              </fieldset>
+            </div>
+            {{$operation := print .Method " " .Path}}{{range $i, $sample := .Samples}}<pre class="sample-{{$i}}" tabindex="0" role="region" aria-label="{{$sample.Language}} example for {{$operation}}"><code>{{range tokens $sample.Code (grammar $sample.Language)}}{{if .Kind}}<span class="tok-{{.Kind}}">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}</code></pre>{{end}}
+          </div>
           {{if .Responses}}
           <h3>Responses</h3>
           {{range .Responses}}
@@ -76,8 +86,6 @@
           </section>
           {{end}}
           {{end}}
-          <h3>Code samples</h3>
-          {{range $i, $sample := .Samples}}<details class="sample"{{if eq $i 0}} open{{end}}><summary>{{$sample.Language}}</summary><pre><code>{{$sample.Code}}</code></pre></details>{{end}}
         </article>
         {{else}}
         <article>{{if .Query}}<p>No operations match your search.</p><a href="/">See all operations</a>{{else}}<p>This contract has no HTTP operations to display. The original source bundle is available for download.</p>{{end}}</article>
