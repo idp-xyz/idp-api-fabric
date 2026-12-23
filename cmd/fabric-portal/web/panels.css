@@ -571,6 +571,13 @@ h4.card-title { font-size: 15px; }
 .asset-steps .status-line { flex-basis: 100%; margin: 0; }
 .asset-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .asset-places li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.asset-gateway { display: grid; gap: 8px; }
+.asset-gateway p { margin: 0; }
+.asset-routes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.asset-routes li { display: flex; align-items: baseline; gap: 8px; }
+.asset-routes code { min-width: 0; overflow-wrap: anywhere; }
+.asset-check { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+.asset-check input { flex: none; width: auto; margin: 0; }
 .responsible-account { display: grid; gap: 14px; }
 .responsible-account[hidden] { display: none; }
 /* What every reader of a deprecated or retired API is told. */

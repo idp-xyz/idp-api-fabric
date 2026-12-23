@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -39,4 +40,24 @@ func (s *Store) AssetNamed(ctx context.Context, productID, assetID string) (bool
     OR EXISTS (SELECT 1 FROM publication.access_block WHERE product_id = $1 AND api_asset_id = $2)`,
 		productID, assetID).Scan(&named)
 	return named, err
+}
+
+func (s *Store) StopDelivery(ctx context.Context, productID, assetID string, at time.Time) (bool, error) {
+	tx, err := s.db.RequireExecutor(ctx)
+	if err != nil {
+		return false, err
+	}
+	// The update waits for a worker that is beginning an attempt, and then
+	// leaves that submission to it.
+	if _, err := tx.Exec(ctx, `UPDATE publication.gateway_submission sub SET status = 'UNSENT_SUPERSEDED', concluded_at = $3
+FROM publication.slot s
+WHERE s.slot_id = sub.slot_id AND s.product_id = $1 AND s.api_asset_id = $2 AND sub.status = 'PENDING' AND sub.attempts = 0`,
+		productID, assetID, at); err != nil {
+		return false, fmt.Errorf("drop what is queued of an asset: %w", err)
+	}
+	var sending bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM publication.gateway_submission sub
+JOIN publication.slot s ON s.slot_id = sub.slot_id
+WHERE s.product_id = $1 AND s.api_asset_id = $2 AND sub.concluded_at IS NULL)`, productID, assetID).Scan(&sending)
+	return sending, err
 }

@@ -1912,7 +1912,7 @@
 </ul>
 <h3 id="section-5-22">5.22 API 资产的维护、弃用和下线（ADR-0014 第 4 节）</h3>
 <p>本节记录现状，权威 DDL 为 <code>migrations/apicatalog/003_asset_care.sql</code>。决定见 ADR-0014，接口见 F04 §11.25，权限见 F05 §6.28。</p>
-<p><strong>列。</strong> <code>apicatalog.api_asset</code> 增加：负责人 <code>responsible_issuer</code>、<code>responsible_subject</code>（一起出现）；<code>contact</code>（1–200 字）；最近一次生命周期改动的 <code>lifecycle_reason</code>（1–500 字）、<code>sunset_date</code>、<code>replacement_asset_id</code>（不能是自己）、<code>lifecycle_changed_at</code> 和 <code>lifecycle_changed_by_*</code>。新列都可空，迁移后的库上旧进程照常登记。</p>
+<p><strong>列。</strong> <code>apicatalog.api_asset</code> 增加：负责人 <code>responsible_issuer</code>、<code>responsible_subject</code>（一起出现）；<code>contact</code>（1–200 字）；最近一次生命周期改动的 <code>lifecycle_reason</code>（1–500 字）、<code>sunset_date</code>、<code>gateway_routes_removed</code>（下线时确认网关路由已撤掉）、<code>replacement_asset_id</code>（不能是自己）、<code>lifecycle_changed_at</code> 和 <code>lifecycle_changed_by_*</code>。新列都可空，迁移后的库上旧进程照常登记。</p>
 <p><strong>能改什么。</strong> 应用角色有 <code>SELECT</code>、<code>INSERT</code>、<code>UPDATE</code>、<code>DELETE</code>。触发器 <code>api_asset_keeps_its_registration</code> 拒绝改动登记时定下的列（标识、产品、工作区、资产键、类型、来源、提供方、登记人和时间），并要求每次更新把 <code>aggregate_version</code> 加一。删除只用于没有任何契约修订、也没有被点名的资产；修订属于 Contract Registry，数据库里不做跨上下文约束，由应用层在锁住资产行时判定。</p>
 <p><strong>并发。</strong> 每个写入都在自己的事务里先锁资产行，锁的强度说明用途：</p>
 <div aria-label="可左右滚动的领域模型与验收表格" class="table-scroll" role="region" tabindex="0"><table>
@@ -1924,7 +1924,7 @@
 </thead>
 <tbody>
 <tr>
-<td>导入、检查、准备 Release、激活、网关提交、登记网关目标、建立访问阻断</td>
+<td>导入、检查、准备 Release、激活、网关提交、登记网关目标、建立访问阻断、申请、登记和同意接入、发公告</td>
 <td><code>FOR SHARE</code></td>
 </tr>
 <tr>
@@ -1941,7 +1941,8 @@
 </tr>
 </tbody>
 </table></div>
-<p>下线先锁资产，再读发布槽位；发布先锁资产，再写槽位。两者同时发生时后到的一方等先到的提交，因此不会出现已下线而仍生效，也不会出现没有资产的修订。</p>
+<p>下线先锁资产，再读发布槽位；发布先锁资产，再写槽位。两者同时发生时后到的一方等先到的提交，因此不会出现已下线而仍生效，也不会出现没有资产的修订。新接入与下线、接入申请和公告与删除同样以这一行排序。</p>
+<p><strong>网关下发。</strong> 经网关提供的资产凭确认下线时，同一事务把从未送出的提交记为 <code>UNSENT_SUPERSEDED</code>；还有送出而没有结束的提交时拒绝下线。正在开始一次发送的 Worker 与这个更新在提交行上排队，先到者生效。</p>
 <p><strong>事件。</strong> 同事务写 Outbox：<code>fabric.apicatalog.asset.updated</code>、<code>.lifecycle_changed</code>（带 <code>previous_lifecycle</code> 和 <code>lifecycle</code>）、<code>.removed</code>。载荷不带名称和联系方式。</p>
 <p><strong>列表。</strong> <code>listAssets</code>、发布看板和产品动态默认不含 <code>RETIRED</code> 的资产，带 <code>include_retired=true</code> 时包含；按标识单读不受影响。</p>
 <h2 id="section-6">6. 数据权威、制品摘要与可追溯发布链</h2>
@@ -2170,7 +2171,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>现行实现按 ADR-0014 第 4 节，比上表简单：没有稳定性证明和审批步骤。<code>EXPERIMENTAL</code> 与 <code>STABLE</code> 可以互换；两者都可弃用；<code>DEPRECATED</code> 可以回到 <code>STABLE</code>；三者都可下线；<code>RETIRED</code> 可以恢复为另外三种。弃用和下线要写原因；下线要求任何目标上都没有生效版本。见 §5.19。</p>
+<p>现行实现按 ADR-0014 第 4 节，比上表简单：没有稳定性证明和审批步骤。<code>EXPERIMENTAL</code> 与 <code>STABLE</code> 可以互换；两者都可弃用；<code>DEPRECATED</code> 可以回到 <code>STABLE</code>；三者都可下线；<code>RETIRED</code> 可以恢复为另外三种。弃用和下线要写原因；下线要求任何门户上都没有生效版本，网关路由须确认已在网关撤掉。见 §5.22。</p>
 <h2 id="section-9">9. 命令、查询、事件与数据流映射</h2>
 <div aria-label="可左右滚动的领域模型与验收表格" class="table-scroll" role="region" tabindex="0"><table>
 <thead>

@@ -29,7 +29,7 @@ var (
 	transitionFrom = map[Lifecycle][]Lifecycle{
 		Experimental: {Stable, Deprecated, Retired},
 		Stable:       {Experimental, Deprecated, Retired},
-		Deprecated:   {Stable, Retired},
+		Deprecated:   {Stable, Deprecated, Retired},
 		Retired:      {Experimental, Stable, Deprecated},
 	}
 )
@@ -40,8 +40,11 @@ type LifecycleNote struct {
 	// SunsetDate is a date (YYYY-MM-DD), only of a deprecated or retired asset.
 	SunsetDate  string
 	Replacement AssetID
-	ChangedAt   time.Time
-	ChangedBy   Principal
+	// GatewayRoutesRemoved says whoever retired the asset confirmed that
+	// the gateway no longer has its routes, which Fabric cannot withdraw.
+	GatewayRoutesRemoved bool
+	ChangedAt            time.Time
+	ChangedBy            Principal
 }
 
 // Description is what an asset says of itself and may be changed. Its parts
@@ -92,10 +95,13 @@ type LifecycleChange struct {
 	Reason      string
 	SunsetDate  string
 	Replacement AssetID
+	// GatewayRoutesRemoved is the confirmation a retirement needs when a
+	// gateway route target still serves the asset.
+	GatewayRoutesRemoved bool
 }
 
 // Validate holds a change to what does not depend on the asset.
-func (c LifecycleChange) Validate(now time.Time) error {
+func (c LifecycleChange) Validate() error {
 	ending := c.To == Deprecated || c.To == Retired
 	switch {
 	case !slices.Contains([]Lifecycle{Experimental, Stable, Deprecated, Retired}, c.To):
@@ -106,33 +112,43 @@ func (c LifecycleChange) Validate(now time.Time) error {
 		return fmt.Errorf("%w: the reason is at most 500 characters without surrounding whitespace or control characters", ErrInvalid)
 	case !ending && (c.SunsetDate != "" || c.Replacement != ""):
 		return fmt.Errorf("%w: only a deprecated or retired asset has a sunset date or a replacement", ErrInvalid)
+	case c.GatewayRoutesRemoved && c.To != Retired:
+		return fmt.Errorf("%w: only retiring confirms that gateway routes are removed", ErrInvalid)
 	case c.Replacement != "" && !ValidIdentifier(c.Replacement):
 		return fmt.Errorf("%w: the replacement is named by its identifier", ErrInvalid)
 	}
 	if c.SunsetDate != "" {
-		day, err := time.Parse(time.DateOnly, c.SunsetDate)
-		if err != nil {
+		if _, err := time.Parse(time.DateOnly, c.SunsetDate); err != nil {
 			return fmt.Errorf("%w: the sunset date is a date", ErrInvalid)
-		}
-		// A date kept from the deprecation may have passed by the time the
-		// asset is retired.
-		if c.To == Deprecated && day.Before(now.UTC().Truncate(24*time.Hour)) {
-			return ErrSunsetPast
 		}
 	}
 	return nil
 }
 
-// Move returns the asset in another lifecycle, at its next version.
-func (a Asset) Move(change LifecycleChange, by Principal, now time.Time) (Asset, error) {
-	if err := change.Validate(now); err != nil {
-		return Asset{}, err
+// Move returns the asset in another lifecycle, at its next version, or a
+// deprecated asset with another reason, date or replacement. A deprecation that
+// says what is already said changes nothing. The note does not take the
+// confirmation of the change: whether it means anything is for the caller, who
+// knows where the asset is served.
+func (a Asset) Move(change LifecycleChange, by Principal, now time.Time) (Asset, bool, error) {
+	if err := change.Validate(); err != nil {
+		return Asset{}, false, err
 	}
 	if !slices.Contains(transitionFrom[a.Lifecycle], change.To) {
-		return Asset{}, ErrTransition
+		return Asset{}, false, ErrTransition
 	}
 	if change.Replacement == a.ID {
-		return Asset{}, fmt.Errorf("%w: an asset does not replace itself", ErrInvalid)
+		return Asset{}, false, fmt.Errorf("%w: an asset does not replace itself", ErrInvalid)
+	}
+	again := a.Lifecycle == change.To
+	if again && change.Reason == a.Note.Reason && change.SunsetDate == a.Note.SunsetDate && change.Replacement == a.Note.Replacement {
+		return a, false, nil
+	}
+	// A date kept from before may have passed by the time it is said again;
+	// a retirement takes any.
+	kept := again && change.SunsetDate == a.Note.SunsetDate
+	if change.To == Deprecated && change.SunsetDate != "" && !kept && change.SunsetDate < now.UTC().Format(time.DateOnly) {
+		return Asset{}, false, ErrSunsetPast
 	}
 	a.Lifecycle = change.To
 	a.Note = LifecycleNote{
@@ -140,7 +156,7 @@ func (a Asset) Move(change LifecycleChange, by Principal, now time.Time) (Asset,
 		ChangedAt: now.UTC().Truncate(time.Microsecond), ChangedBy: by,
 	}
 	a.Version++
-	return a, nil
+	return a, true, nil
 }
 
 func validName(name string) bool { return name != "" && validText(name, 120) }

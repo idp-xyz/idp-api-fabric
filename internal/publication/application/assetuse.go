@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 
 	"go.idp.xyz/idp-api-fabric/internal/publication/ports"
 )
@@ -33,4 +34,12 @@ func (u *AssetUse) Serving(ctx context.Context, productID, assetID string) ([]po
 // asset.
 func (u *AssetUse) Named(ctx context.Context, productID, assetID string) (bool, error) {
 	return u.store.AssetNamed(ctx, productID, assetID)
+}
+
+// StopDelivery drops what is queued for a gateway of the asset and was never
+// sent, so that the worker does not put back what was taken away, and says
+// whether a route that was sent is still being followed. A worker that begins
+// to send one first is seen here; one that comes later finds it ended.
+func (u *AssetUse) StopDelivery(ctx context.Context, productID, assetID string, at time.Time) (bool, error) {
+	return u.store.StopDelivery(ctx, productID, assetID, at)
 }

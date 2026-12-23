@@ -231,7 +231,7 @@ func TestSearchLeavesOutWhatIsBlockedWithdrawnOrNotServed(t *testing.T) {
 	}
 
 	// A retired asset is not searched.
-	if _, err := w.owner.Exec(t.Context(), `UPDATE apicatalog.api_asset SET lifecycle = 'RETIRED'`); err != nil {
+	if _, err := w.owner.Exec(t.Context(), `UPDATE apicatalog.api_asset SET lifecycle = 'RETIRED', aggregate_version = aggregate_version + 1`); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.said("owner", "receiver.name"); !reflect.DeepEqual(got, nothing) {

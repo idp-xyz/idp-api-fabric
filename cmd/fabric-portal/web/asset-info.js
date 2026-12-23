@@ -5,14 +5,27 @@
 import { permissions } from "./access.js";
 import { contactControl, responsibleField } from "./asset-fields.js";
 import {
-  changeBody, descriptionBody, endedWords, lifecycleWords, movesFrom, removable, replacements, retired, today,
+  changeBody, descriptionBody, goneReplacement, lifecycleWords, movesFrom, removable, replacements, retired, today,
 } from "./asset-model.js";
 import { assetDestinations, destinationName, placementOf, versionOf } from "./board-model.js";
 import { formField, keyInvalid, keyPattern, selectControl, textControl } from "./management-fields.js";
 import { person } from "./person.js";
-import { api, assetPath, badge, button, facts, loading, node, timeText } from "./workbench.js";
+import { api, assetPath, badge, button, facts, loading, methodTag, node, productPath, timeText } from "./workbench.js";
 
-const gatewayStays = "网关路由不能撤下，所以经网关提供的 API 现在不能下线，只能弃用。";
+const gatewayStays = "网关路由 Fabric 撤不了，要先让网关管理员撤掉；文档都撤下以后，在下线时确认。";
+const gatewayWarning = "Fabric 撤不了网关路由，请先让网关管理员撤掉；没有撤掉就确认，调用方仍然能调到它";
+const routesStayAway = "恢复不会带回网关路由：恢复后请发布人在发布板点开网关那一格，选「重新下发」。";
+
+// Who to ask about an API: whoever answers for it and how to reach them, or
+// nothing where neither is said.
+export function contactLine(asset) {
+  if (!asset.responsible && !asset.contact) return null;
+  const line = node("p", "", "asset-contact");
+  if (asset.responsible) line.append("负责人 ", person(asset.responsible), ...asset.contact ? [" · "] : []);
+  else line.append("联系方式 ");
+  line.append(asset.contact || "");
+  return line;
+}
 
 // Everything that follows a lifecycle change that the server accepted goes
 // through here: what else should be offered then, such as an announcement of
@@ -27,9 +40,14 @@ export function openAssetInfo(context, productID, assetID) {
   const path = assetPath(productID, assetID);
   const self = context.identity.principal;
   let asset;
+  let routesGone = false; // just restored, and its gateway routes did not come back
 
   const item = () => context.board.asset(productID, assetID);
-  const others = () => context.board.product(productID)?.items || [];
+  // Every API of the product on the board, the retired ones with them.
+  const others = () => {
+    const found = context.board.product(productID);
+    return found ? [...found.items, ...found.retired] : [];
+  };
   const nameOf = id => context.board.asset(productID, id)?.asset.display_name || "";
   const rights = () => permissions(context.caller(productID), asset.workspace_id);
   const edits = () => rights().owner || rights().maintainer;
@@ -74,6 +92,12 @@ export function openAssetInfo(context, productID, assetID) {
     if (detail.changed_at) rows.push(["生命周期改动", by(detail.changed_by, detail.changed_at)]);
     rows.push(["登记", by(asset.created_by, asset.created_at)], ["资产键", node("code", asset.asset_key)]);
     handle.body.replaceChildren(facts(rows, "facts compact"));
+    if (detail.gateway_routes_removed) {
+      const line = node("p", "", "mut");
+      line.append("网关路由由 ", person(detail.changed_by), " 在 ", timeText(detail.changed_at), " 确认已撤掉。");
+      handle.body.append(line);
+    }
+    if (routesGone || detail.gateway_routes_removed && edits()) handle.body.append(node("p", routesStayAway, "notice"));
     if (!edits()) return;
 
     const edit = act("编辑信息", "small", "asset-edit", editing);
@@ -101,7 +125,11 @@ export function openAssetInfo(context, productID, assetID) {
   function replacementLink(id) {
     const link = node("a", nameOf(id) || "查看替代 API");
     link.href = "#contract/" + productID + "/" + id;
-    return link;
+    const gone = goneReplacement(context.board.asset(productID, id)?.asset);
+    if (!gone) return link;
+    const words = node("span");
+    words.append(gone[0], link, gone[1]);
+    return words;
   }
 
   // A form in the panel: what it sends, and what it says when refused.
@@ -183,16 +211,22 @@ export function openAssetInfo(context, productID, assetID) {
   }
 
   function replacementControl(current) {
-    const control = selectControl(Object.fromEntries(replacements(others(), asset)
-      .map(other => [other.api_asset_id, other.display_name + "（" + other.asset_key + "）"])), "不指定");
+    const control = selectControl(Object.fromEntries(replacements(others(), asset).map(other =>
+      [other.api_asset_id, other.display_name + "（" + other.asset_key + (retired(other) ? "，已下线" : "") + "）"])), "不指定");
     control.required = false;
+    // What is named stays chosen though the board has not read it.
+    if (current && ![...control.options].some(option => option.value === current)) control.add(new Option("现在指定的 API", current));
     control.value = current || "";
     return control;
   }
 
   async function sendChange(to, said) {
+    const before = asset;
     const next = await write(changeBody(to, said), "POST", "/lifecycle");
-    lifecycleChanged(context, next);
+    routesGone = Boolean(before.lifecycle_detail?.gateway_routes_removed) && !retired(next);
+    if (next.version === before.version) context.toast("没有改动");
+    else if (next.lifecycle === before.lifecycle) context.toast("已更新弃用说明");
+    else lifecycleChanged(context, next);
     await saved(next);
   }
 
@@ -216,15 +250,18 @@ export function openAssetInfo(context, productID, assetID) {
     const reason = reasonControl();
     reason.value = detail.reason || "";
     const sunset = textControl(10, { type: "date", required: false });
-    sunset.min = today();
+    // A date that was said before may have passed and may stay.
+    sunset.min = detail.sunset_date && detail.sunset_date < today() ? detail.sunset_date : today();
     const replacement = replacementControl(detail.replacement_api_asset_id);
-    form("弃用", [
+    const again = asset.lifecycle === "DEPRECATED";
+    sunset.value = detail.sunset_date || "";
+    form(again ? "修改弃用说明" : "弃用", [
       formField("原因", reason, "asset-reason", { note: "读契约的人会看到。" }),
       formField("计划下线日期", sunset, "asset-sunset", { note: "选填，不早于今天。" }),
       formField("替代 API", replacement, "asset-replacement", { note: "选填。" }),
     ], {
-      submit: "弃用",
-      note: "弃用后照常可用，发布板、关系图和切换列表上标「已弃用」，契约页顶部说明原因。",
+      submit: again ? "保存" : "弃用",
+      note: again ? "" : "弃用后照常可用，发布板、关系图和切换列表上标「已弃用」，契约页顶部说明原因。",
       send: () => sendChange("DEPRECATED", { reason: reason.value, sunset: sunset.value, replacement: replacement.value }),
     });
   }
@@ -251,7 +288,7 @@ export function openAssetInfo(context, productID, assetID) {
       const words = node("span");
       words.append(node("b", name), " " + version);
       row.append(words);
-      if (gateway) row.append(node("span", "撤不下来", "mut"));
+      if (gateway) row.append(node("span", "需要网关管理员撤掉", "mut"));
       else if (rights().publisher) {
         const withdraw = act("去撤下", "small", "asset-withdraw-" + dest.target_id,
           () => context.actions.openSlot(productID, assetID, dest));
@@ -266,17 +303,53 @@ export function openAssetInfo(context, productID, assetID) {
     back.focus();
   }
 
+  // The routes still registered for the gateway, and the confirmation that
+  // they are gone there, without which the API is not retired.
+  function gatewayConfirmation(places) {
+    const fields = node("div", "", "asset-gateway");
+    const destinations = context.board.product(productID)?.destinations || [];
+    for (const { dest, version } of places) {
+      const list = node("ul", "", "asset-routes");
+      list.append(node("li", "正在读取路由…", "mut"));
+      const title = node("p");
+      title.append(node("b", destinationName(dest, destinations)), " " + version);
+      fields.append(title, list);
+      api(productPath(productID) + "/gateway-route-targets/" + encodeURIComponent(dest.target_id), { signal: handle.signal })
+        .then(target => list.replaceChildren(...target.configuration.routes.map(route => {
+          const row = node("li");
+          row.append(methodTag(route.method), node("code", route.logical_path));
+          return row;
+        })), error => {
+          if (!handle.signal.aborted) list.replaceChildren(node("li", "读不到路由表。" + error.message, "bad"));
+        });
+    }
+    const box = node("input");
+    box.type = "checkbox";
+    box.required = true;
+    box.id = "asset-gateway-removed";
+    box.dataset.f = box.id;
+    box.setAttribute("aria-describedby", "asset-gateway-warning");
+    const label = node("label", "", "asset-check");
+    label.append(box, "网关上的这些路由已经撤掉");
+    const warning = node("p", gatewayWarning, "notice");
+    warning.id = "asset-gateway-warning";
+    fields.append(label, warning);
+    return { fields, box };
+  }
+
   function retiring() {
     const places = inEffect();
-    if (places.length) return stillInEffect(places);
+    if (places.some(place => place.dest.kind !== "GATEWAY_ROUTE")) return stillInEffect(places);
     handle.setTitle(asset.display_name, "下线");
     const detail = asset.lifecycle_detail || {};
     const reason = reasonControl();
     reason.value = detail.reason || "";
     const replacement = replacementControl(detail.replacement_api_asset_id);
-    form("下线", [
+    const gateway = places.length ? gatewayConfirmation(places) : null;
+    const element = form("下线", [
       formField("原因", reason, "asset-reason"),
       formField("替代 API", replacement, "asset-replacement", { note: "选填。" }),
+      ...gateway ? [gateway.fields] : [],
     ], {
       submit: "下线…", danger: true,
       note: "下线后不能再导入、检查和发布，发布板和各处列表默认不再显示；历史都保留，以后可以恢复。",
@@ -284,12 +357,15 @@ export function openAssetInfo(context, productID, assetID) {
         const sure = await context.confirm("下线 " + asset.display_name, [["API", asset.display_name], ["资产键", asset.asset_key]], "下线", "下线后不能再导入、检查和发布，默认从发布板隐藏。历史保留，可以恢复。", { danger: true });
         if (!sure || handle.signal.aborted) return;
         try {
-          await sendChange("RETIRED", { reason: reason.value, sunset: detail.sunset_date, replacement: replacement.value });
+          await sendChange("RETIRED", {
+            reason: reason.value, sunset: detail.sunset_date, replacement: replacement.value, gatewayRemoved: Boolean(gateway?.box.checked),
+          });
         } catch (error) {
           if (!error.activeDestinations || handle.signal.aborted) throw error;
           // Something went into effect since the board was read.
           await context.board.refresh(productID);
           if (handle.signal.aborted) return;
+          if (error.activeDestinations.every(place => place.kind === "GATEWAY_ROUTE") && inEffect().length) return retiring();
           const destinations = context.board.product(productID)?.destinations || [];
           stillInEffect(error.activeDestinations.map(place => ({
             dest: destinations.find(dest => dest.target_id === place.target_id &&
@@ -299,6 +375,11 @@ export function openAssetInfo(context, productID, assetID) {
         }
       },
     });
+    if (gateway) {
+      const go = element.querySelector("button[type=submit]");
+      go.disabled = true;
+      gateway.box.onchange = () => { go.disabled = !gateway.box.checked; };
+    }
   }
 
   async function remove() {

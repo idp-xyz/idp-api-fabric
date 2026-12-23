@@ -43,7 +43,8 @@ UPDATE apicatalog.api_asset SET
     responsible_issuer = NULLIF($7, ''), responsible_subject = NULLIF($8, ''), contact = NULLIF($9, ''),
     lifecycle_reason = NULLIF($10, ''), sunset_date = NULLIF($11, '')::date,
     replacement_asset_id = NULLIF($12, '')::uuid, lifecycle_changed_at = $13,
-    lifecycle_changed_by_issuer = NULLIF($14, ''), lifecycle_changed_by_subject = NULLIF($15, '')
+    lifecycle_changed_by_issuer = NULLIF($14, ''), lifecycle_changed_by_subject = NULLIF($15, ''),
+    gateway_routes_removed = NULLIF($16, false)
 WHERE product_id = $1 AND api_asset_id = $2 AND aggregate_version = $6 - 1`
 
 func (s *Assets) Change(ctx context.Context, asset domain.Asset) error {
@@ -59,7 +60,7 @@ func (s *Assets) Change(ctx context.Context, asset domain.Asset) error {
 		asset.DisplayName, asset.DomainKey, string(asset.Lifecycle), asset.Version,
 		asset.Responsible.Issuer, asset.Responsible.Subject, asset.Contact,
 		asset.Note.Reason, asset.Note.SunsetDate, string(asset.Note.Replacement), changedAt,
-		asset.Note.ChangedBy.Issuer, asset.Note.ChangedBy.Subject)
+		asset.Note.ChangedBy.Issuer, asset.Note.ChangedBy.Subject, asset.Note.GatewayRoutesRemoved)
 	if err != nil {
 		return fmt.Errorf("change an API asset: %w", err)
 	}

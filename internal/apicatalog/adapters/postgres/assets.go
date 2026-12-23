@@ -51,7 +51,8 @@ SELECT api_asset_id, product_id, workspace_id, asset_key, display_name, domain_k
        coalesce(responsible_issuer, ''), coalesce(responsible_subject, ''), coalesce(contact, ''),
        coalesce(lifecycle_reason, ''), coalesce(to_char(sunset_date, 'YYYY-MM-DD'), ''),
        coalesce(replacement_asset_id::text, ''), lifecycle_changed_at,
-       coalesce(lifecycle_changed_by_issuer, ''), coalesce(lifecycle_changed_by_subject, '')
+       coalesce(lifecycle_changed_by_issuer, ''), coalesce(lifecycle_changed_by_subject, ''),
+       coalesce(gateway_routes_removed, false)
 FROM apicatalog.api_asset
 WHERE product_id = $1`
 
@@ -63,7 +64,7 @@ func scanAsset(row pgx.CollectableRow) (domain.Asset, error) {
 		&asset.Version, &asset.CreatedAt, &asset.CreatedBy.Issuer, &asset.CreatedBy.Subject,
 		&asset.Responsible.Issuer, &asset.Responsible.Subject, &asset.Contact,
 		&asset.Note.Reason, &asset.Note.SunsetDate, &replacement, &changedAt,
-		&asset.Note.ChangedBy.Issuer, &asset.Note.ChangedBy.Subject); err != nil {
+		&asset.Note.ChangedBy.Issuer, &asset.Note.ChangedBy.Subject, &asset.Note.GatewayRoutesRemoved); err != nil {
 		return domain.Asset{}, err
 	}
 	asset.ID, asset.ProductID, asset.WorkspaceID = domain.AssetID(id), domain.ProductID(product), domain.WorkspaceID(workspace)

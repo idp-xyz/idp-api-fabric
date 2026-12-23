@@ -501,3 +501,106 @@ func (s *accessFixture) ownerDoes(statement string) {
 		s.t.Fatal(err)
 	}
 }
+
+var announced = map[string]any{"kind": "CHANGE", "title": "字段调整", "body": "见文档。"}
+
+func TestARetiredAPITakesNoNewAccessAndIsStillAnnouncedAbout(t *testing.T) {
+	s := accessFor(t)
+	mine, other := s.consumer("reader", "reports"), s.consumer("author", "tooling")
+	approved := s.ask("reader", mine, "sandbox", nil)
+	s.require(approved, http.StatusCreated, "")
+	s.require(s.decide(approved.id("grant_id"), "maintainer", "APPROVE", "", "1"), http.StatusOK, "")
+	open := s.ask("author", other, "sandbox", nil)
+	s.require(open, http.StatusCreated, "")
+	s.require(s.move(s.asset, "maintainer", "RETIRED", because), http.StatusOK, "")
+
+	s.require(s.ask("reader", mine, "production", nil), http.StatusConflict, "ASSET_RETIRED")
+	s.require(s.ask("maintainer", mine, "production", map[string]any{"existing": true}), http.StatusConflict, "ASSET_RETIRED")
+	s.require(s.decide(open.id("grant_id"), "maintainer", "APPROVE", "", "1"), http.StatusConflict, "ASSET_RETIRED")
+	s.require(s.decide(open.id("grant_id"), "maintainer", "REJECT", "已下线", "1"), http.StatusOK, "")
+
+	grants := s.call(http.MethodGet, s.asset+"/access-grants", "maintainer", "")
+	s.require(grants, http.StatusOK, "")
+	if grants.body["may_request"] != false {
+		t.Fatalf("a retired API offers access: %v", grants.body)
+	}
+	// What was agreed stays, and whoever uses the API is still told.
+	if got := s.call(http.MethodGet, s.asset+"/access-grants/"+approved.id("grant_id"), "reader", ""); got.body["status"] != "APPROVED" {
+		t.Fatalf("the agreed access of a retired API: %d %v", got.status, got.body)
+	}
+	notice := s.post(s.asset+"/announcements", "maintainer", "gone", announced)
+	s.require(notice, http.StatusCreated, "")
+	s.require(s.post(s.asset+"/announcements/"+notice.id("announcement_id")+"/acknowledgements", "reader", "", map[string]any{"consumer_id": mine}), http.StatusOK, "")
+}
+
+func TestRemovalAndAccessOrAnAnnouncementAtOnce(t *testing.T) {
+	writes := map[string]func(*accessFixture) func() answer{
+		"a request": func(s *accessFixture) func() answer {
+			mine := s.consumer("reader", "reports")
+			return s.send(http.MethodPost, s.asset+"/access-grants", "reader",
+				jsonBody(map[string]any{"consumer_id": mine, "environment": "sandbox", "purpose": "下单"}), nil)
+		},
+		"an announcement": func(s *accessFixture) func() answer {
+			return s.send(http.MethodPost, s.asset+"/announcements", "maintainer", jsonBody(announced),
+				http.Header{"Idempotency-Key": {"at-once"}})
+		},
+	}
+	remove := func(s *accessFixture) func() answer {
+		return s.send(http.MethodDelete, s.asset, "maintainer", "", http.Header{"If-Match": {s.version(s.asset)}})
+	}
+	for name, prepare := range writes {
+		t.Run(name+" first", func(t *testing.T) {
+			s := accessFor(t)
+			write := prepare(s)
+			wrote, removed := s.overlap(write, remove(s))
+			s.require(wrote, http.StatusCreated, "")
+			s.require(removed, http.StatusConflict, "ASSET_REFERENCED")
+		})
+		t.Run("removal before "+name, func(t *testing.T) {
+			s := accessFor(t)
+			write := prepare(s)
+			removed, wrote := s.overlap(remove(s), write)
+			s.require(removed, http.StatusNoContent, "")
+			s.require(wrote, http.StatusNotFound, "API_ASSET_NOT_FOUND")
+			if left := s.count("developeraccess.access_grant") + s.count("developeraccess.announcement"); left != 0 {
+				t.Fatalf("%d rows name a removed asset", left)
+			}
+		})
+	}
+}
+
+func TestRetirementAndNewAccessAtOnce(t *testing.T) {
+	retire := func(s *accessFixture) func() answer {
+		return s.send(http.MethodPost, s.asset+"/lifecycle", "maintainer",
+			jsonBody(map[string]string{"lifecycle": "RETIRED", "reason": "at once"}), http.Header{"If-Match": {s.version(s.asset)}})
+	}
+	writes := map[string]func(*accessFixture) (func() answer, int){
+		"a request": func(s *accessFixture) (func() answer, int) {
+			mine := s.consumer("reader", "reports")
+			return s.send(http.MethodPost, s.asset+"/access-grants", "reader",
+				jsonBody(map[string]any{"consumer_id": mine, "environment": "sandbox", "purpose": "下单"}), nil), http.StatusCreated
+		},
+		"an approval": func(s *accessFixture) (func() answer, int) {
+			asked := s.ask("reader", s.consumer("reader", "reports"), "sandbox", nil)
+			s.require(asked, http.StatusCreated, "")
+			return s.send(http.MethodPost, s.asset+"/access-grants/"+asked.id("grant_id")+"/transitions", "maintainer",
+				jsonBody(map[string]any{"action": "APPROVE"}), http.Header{"If-Match": {`"1"`}}), http.StatusOK
+		},
+	}
+	for name, prepare := range writes {
+		t.Run(name+" first", func(t *testing.T) {
+			s := accessFor(t)
+			write, done := prepare(s)
+			wrote, retired := s.overlap(write, retire(s))
+			s.require(wrote, done, "")
+			s.require(retired, http.StatusOK, "")
+		})
+		t.Run("retirement before "+name, func(t *testing.T) {
+			s := accessFor(t)
+			write, _ := prepare(s)
+			retired, wrote := s.overlap(retire(s), write)
+			s.require(retired, http.StatusOK, "")
+			s.require(wrote, http.StatusConflict, "ASSET_RETIRED")
+		})
+	}
+}

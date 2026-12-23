@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"go.idp.xyz/idp-api-fabric/internal/apicatalog/domain"
 	"go.idp.xyz/idp-api-fabric/internal/apicatalog/ports"
@@ -17,6 +18,7 @@ var (
 	ErrAssetReferenced = errors.New("the API asset is named elsewhere and is not removed")
 	ErrNotAMember      = errors.New("the responsible person is not a member of the workspace of the asset")
 	ErrReplacement     = errors.New("the replacement is not another API asset of the product that is in service")
+	ErrStillSending    = errors.New("a route of the API asset is being handed to the gateway")
 )
 
 // InEffect is ErrAssetInEffect with the targets that serve the asset.
@@ -93,14 +95,14 @@ func (c *Catalog) ChangeAssetLifecycle(ctx context.Context, command ChangeLifecy
 	if err := command.Request.validate(); err != nil {
 		return domain.Asset{}, err
 	}
-	if err := command.Change.Validate(c.deps.Clock.Now()); err != nil {
+	if err := command.Change.Validate(); err != nil {
 		return domain.Asset{}, err
 	}
 	return c.care(ctx, command.Request, command.AssetID, command.Version, actionLifecycle, ports.HoldForChange,
 		func(tx context.Context, asset domain.Asset, _ ports.Stewardship) (domain.Asset, error) {
-			next, err := asset.Move(command.Change, command.Caller, c.deps.Clock.Now())
-			if err != nil {
-				return domain.Asset{}, err
+			next, changed, err := asset.Move(command.Change, command.Caller, c.deps.Clock.Now())
+			if err != nil || !changed {
+				return asset, err
 			}
 			// A replacement kept from before is not asked about again.
 			if to := command.Change.Replacement; to != "" && to != asset.Note.Replacement {
@@ -113,9 +115,10 @@ func (c *Catalog) ChangeAssetLifecycle(ctx context.Context, command ChangeLifecy
 				if err != nil {
 					return domain.Asset{}, err
 				}
-				if len(serving) > 0 {
-					return domain.Asset{}, &InEffect{Destinations: serving}
+				if err := c.letGo(tx, asset, serving, command.Change.GatewayRoutesRemoved); err != nil {
+					return domain.Asset{}, err
 				}
+				next.Note.GatewayRoutesRemoved = len(serving) > 0
 			}
 			if err := c.deps.Assets.Change(tx, next); err != nil {
 				return domain.Asset{}, err
@@ -125,6 +128,23 @@ func (c *Catalog) ChangeAssetLifecycle(ctx context.Context, command ChangeLifecy
 			}
 			return next, c.deps.Events.LifecycleChanged(tx, next, asset.Lifecycle, command.CorrelationID)
 		})
+}
+
+// letGo says an asset that is served like this may be retired. Documentation is
+// withdrawn first. A gateway route cannot be withdrawn here, so the caller
+// confirms the gateway no longer has it, and nothing may be on its way there.
+func (c *Catalog) letGo(tx context.Context, asset domain.Asset, serving []ports.Destination, confirmed bool) error {
+	if len(serving) == 0 {
+		return nil
+	}
+	if !confirmed || slices.ContainsFunc(serving, func(d ports.Destination) bool { return !d.Gateway }) {
+		return &InEffect{Destinations: serving}
+	}
+	sending, err := c.deps.Use.StopDelivery(tx, asset.ProductID, placeOf(asset))
+	if err == nil && sending {
+		err = ErrStillSending
+	}
+	return err
 }
 
 type RemoveAsset struct {

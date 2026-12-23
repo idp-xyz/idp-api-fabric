@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"go.idp.xyz/idp-api-fabric/internal/publication/domain"
 )
@@ -18,4 +19,7 @@ type Serving struct {
 type AssetUse interface {
 	Serving(ctx context.Context, productID, assetID string) ([]Serving, error)
 	AssetNamed(ctx context.Context, productID, assetID string) (bool, error)
+	// StopDelivery ends unsent every submission of the asset that was never
+	// sent, and says whether one remains that has not ended.
+	StopDelivery(ctx context.Context, productID, assetID string, at time.Time) (bool, error)
 }

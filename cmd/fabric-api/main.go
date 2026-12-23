@@ -305,6 +305,10 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
+	accessUse, err := access.NewAssetUse(accessdb.NewAssetUse(database.Framework))
+	if err != nil {
+		return nil, err
+	}
 	apiCatalog, err := catalog.New(catalog.Dependencies{
 		Transactions: transactions,
 		Scopes:       catalogScopes{governance: productGovernance},
@@ -314,7 +318,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 		Clock:        clock,
 		Identifiers:  identifiers,
 		Overviews:    assetOverviews{heads: revisionHeads, latest: lastChecks},
-		Use:          assetUse{heads: revisionHeads, publications: servedAssets},
+		Use:          assetUse{heads: revisionHeads, publications: servedAssets, access: accessUse, clock: clock},
 	})
 	if err != nil {
 		return nil, err

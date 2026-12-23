@@ -51,15 +51,26 @@ func standingOf(scope governance.ConsumerScope) accessports.Standing {
 type accessAssets struct{ catalog *catalog.Catalog }
 
 func (a accessAssets) Asset(ctx context.Context, product, asset string) (accessports.Asset, error) {
-	found, err := a.catalog.AssetInProduct(ctx, catalogdomain.ProductID(product), catalogdomain.AssetID(asset))
+	return accessAssetOf(a.catalog.AssetInProduct(ctx, catalogdomain.ProductID(product), catalogdomain.AssetID(asset)))
+}
+
+// Hold is the lock new work takes, so that the asset is neither retired nor
+// removed before what stands on it has committed.
+func (a accessAssets) Hold(ctx context.Context, product, asset string) (accessports.Asset, error) {
+	return accessAssetOf(a.catalog.HoldAsset(ctx, catalogdomain.ProductID(product), catalogdomain.AssetID(asset)))
+}
+
+func accessAssetOf(found catalogdomain.Asset, err error) (accessports.Asset, error) {
 	if errors.Is(err, catalog.ErrAssetNotFound) {
 		return accessports.Asset{}, nil
 	}
 	if err != nil {
 		return accessports.Asset{}, err
 	}
-	// Every asset takes new access for now: retiring one is not built yet.
-	return accessports.Asset{Found: true, WorkspaceID: string(found.WorkspaceID), Name: found.DisplayName, AcceptsGrants: true}, nil
+	return accessports.Asset{
+		Found: true, WorkspaceID: string(found.WorkspaceID), Name: found.DisplayName,
+		AcceptsGrants: found.Lifecycle != catalogdomain.Retired,
+	}, nil
 }
 
 // trustedIssuer says whether a principal of the issuer can act here: the one
