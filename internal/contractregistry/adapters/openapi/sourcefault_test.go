@@ -79,8 +79,8 @@ func TestCaptureSaysWhichRequirementABundleBreaksAndWhere(t *testing.T) {
 			domain.SourceFault{Code: domain.FaultInvalidReferencePointer, File: at, Line: 3, Pointer: "/x/$ref"}},
 		{"nothing there", with("x: {$ref: 's.yaml#/a'}\n", "s.yaml", "y: {$ref: '#/missing'}\na: {$ref: '#/y'}\n"),
 			domain.SourceFault{Code: domain.FaultReferenceUnresolved, File: "s.yaml", Line: 1, Pointer: "/y/$ref"}},
-		{"cycle", entry("schema: {items: {$ref: '#/schema'}}\n"),
-			domain.SourceFault{Code: domain.FaultReferenceCycle, File: at, Line: 3, Pointer: "/schema/items/$ref"}},
+		{"cycle", entry("schema: {allOf: [{$ref: '#/schema'}]}\n"),
+			domain.SourceFault{Code: domain.FaultReferenceCycle, File: at, Line: 3, Pointer: "/schema/allOf/0/$ref"}},
 		{"chain too long", entry(chain), domain.SourceFault{
 			Code: domain.FaultReferenceTooDeep, File: at, Line: 3 + maxReferenceDepth, Pointer: fmt.Sprintf("/c%d/$ref", maxReferenceDepth-1),
 		}},

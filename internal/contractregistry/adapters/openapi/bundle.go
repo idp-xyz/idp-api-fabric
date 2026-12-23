@@ -54,8 +54,7 @@ func Capture(entrypoint string, files []domain.SourceFile) (domain.SourceSnapsho
 		documents: make(map[string]*yaml.Node, len(files)),
 		files:     make(map[string]domain.SourceFile, len(files)),
 		mapping:   make(map[*yaml.Node]map[string]*yaml.Node),
-		active:    make(map[*yaml.Node]bool),
-		heights:   make(map[*yaml.Node]int),
+		ids:       make(map[*yaml.Node]int),
 		used:      map[string]bool{entrypoint: true},
 		queue:     []string{entrypoint},
 	}
@@ -114,10 +113,13 @@ func Capture(entrypoint string, files []domain.SourceFile) (domain.SourceSnapsho
 	closure := make([]domain.SourceFile, 0, len(files))
 	for i := 0; i < len(bundle.queue); i++ {
 		name := bundle.queue[i]
-		if _, err := bundle.walk(name, bundle.documents[name], 0); err != nil {
+		if _, err := bundle.visit(name, bundle.documents[name]); err != nil {
 			return domain.SourceSnapshot{}, err
 		}
 		closure = append(closure, bundle.files[name])
+	}
+	if err := bundle.judge(); err != nil {
+		return domain.SourceSnapshot{}, err
 	}
 	return domain.CaptureSource(entrypoint, specification, version.Value, closure)
 }
@@ -169,8 +171,12 @@ type bundle struct {
 	mapping   map[*yaml.Node]map[string]*yaml.Node
 	nodes     int
 
-	active     map[*yaml.Node]bool
-	heights    map[*yaml.Node]int
+	// The graph of the references: what the files hold and lead to.
+	ids      map[*yaml.Node]int
+	vertices []vertex
+	// seeds are the vertices that stand where OpenAPI and AsyncAPI have a
+	// schema.
+	seeds      []int
 	references int
 	used       map[string]bool
 	queue      []string
@@ -222,69 +228,6 @@ func (b *bundle) index(node *yaml.Node, depth int) error {
 		}
 	}
 	return nil
-}
-
-// walk checks the graph without expanding it. Caching the longest ref path
-// from each node also enforces the depth limit when that node is shared.
-func (b *bundle) walk(file string, node *yaml.Node, hops int) (int, error) {
-	broken := func(code domain.SourceFaultCode, where *yaml.Node) (int, error) {
-		return 0, at(code, file, b.documents[file], where)
-	}
-	if b.active[node] {
-		return broken(domain.FaultReferenceCycle, node)
-	}
-	if hops > maxReferenceDepth {
-		return broken(domain.FaultReferenceTooDeep, node)
-	}
-	if height, ok := b.heights[node]; ok {
-		if hops+height > maxReferenceDepth {
-			return broken(domain.FaultReferenceTooDeep, node)
-		}
-		return height, nil
-	}
-	b.active[node] = true
-	defer delete(b.active, node)
-
-	var height int
-	if reference := b.mapping[node]["$ref"]; reference != nil {
-		b.references++
-		if b.references > maxReferences {
-			return broken(domain.FaultTooManyReferences, reference)
-		}
-		if !nonemptyString(reference) || len(reference.Value) > maxReferenceBytes {
-			return broken(domain.FaultInvalidReference, reference)
-		}
-		name, target, code := b.target(file, reference.Value)
-		if code != "" {
-			return broken(code, reference)
-		}
-		// What the target would be refused for is said of the reference
-		// that leads there.
-		if b.active[target] {
-			return broken(domain.FaultReferenceCycle, reference)
-		}
-		if hops+1+b.heights[target] > maxReferenceDepth {
-			return broken(domain.FaultReferenceTooDeep, reference)
-		}
-		if !b.used[name] {
-			b.used[name] = true
-			b.queue = append(b.queue, name)
-		}
-		targetHeight, err := b.walk(name, target, hops+1)
-		if err != nil {
-			return 0, err
-		}
-		height = targetHeight + 1
-	}
-	for _, child := range node.Content {
-		childHeight, err := b.walk(file, child, hops)
-		if err != nil {
-			return 0, err
-		}
-		height = max(height, childHeight)
-	}
-	b.heights[node] = height
-	return height, nil
 }
 
 // target resolves a reference made in a file, or says by a code why it
