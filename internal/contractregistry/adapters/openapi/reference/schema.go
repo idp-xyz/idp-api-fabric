@@ -24,6 +24,14 @@ const (
 	documentSample = 4 << 20 // bytes of sample bodies and code
 )
 
+// A schema that returns to itself, as a tree does, is listed once: the row
+// that would list it again says so instead. The portal words these notes in
+// Chinese (contract-model.js).
+const (
+	repeatsNote       = "Repeats an enclosing schema."
+	repeatsValuesNote = "Its values repeat an enclosing schema."
+)
+
 // walkBudget is what is left of the bounds of one reference.
 type walkBudget struct{ fields, steps, samples int }
 
@@ -73,16 +81,18 @@ func (w *schemaWalk) field(s *openapi3.Schema, name string, required bool, depth
 		row.Limits = fieldLimits(s)
 	}
 	if w.open[s] {
-		row.Note = "Repeats an enclosing schema."
+		row.Note = repeatsNote
 		w.rows = append(w.rows, row)
 		return
 	}
 	w.rows = append(w.rows, row)
-	w.children(s, depth+1)
+	w.children(s, depth+1, len(w.rows)-1)
 }
 
-func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
+// children lists what a schema holds under the row owner.
+func (w *schemaWalk) children(s *openapi3.Schema, depth, owner int) {
 	if w.open[s] {
+		w.rows[owner].Note = repeatsNote
 		return
 	}
 	if w.budget.steps <= 0 {
@@ -92,7 +102,7 @@ func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
 	w.budget.steps--
 	if depth > schemaDepth {
 		if len(s.Properties) > 0 || len(s.AllOf)+len(s.OneOf)+len(s.AnyOf) > 0 || s.Items != nil {
-			w.rows[len(w.rows)-1].Note = "Nested fields are omitted; see the source bundle."
+			w.rows[owner].Note = "Nested fields are omitted; see the source bundle."
 		}
 		return
 	}
@@ -100,8 +110,13 @@ func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
 	defer delete(w.open, s)
 	for _, member := range s.AllOf {
 		if member != nil && member.Value != nil {
-			w.children(member.Value, depth)
+			w.children(member.Value, depth, owner)
 		}
+	}
+	// The values of a map are not listed; that they are of the same shape
+	// again is said all the same.
+	if values := s.AdditionalProperties.Schema; values != nil && w.returns(values.Value) {
+		w.rows[owner].Note = repeatsValuesNote
 	}
 	required := map[string]bool{}
 	for _, name := range s.Required {
@@ -113,7 +128,7 @@ func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
 		}
 	}
 	if s.Items != nil && s.Items.Value != nil {
-		w.children(s.Items.Value, depth)
+		w.children(s.Items.Value, depth, owner)
 	}
 	for _, choice := range []struct {
 		label   string
@@ -125,6 +140,24 @@ func (w *schemaWalk) children(s *openapi3.Schema, depth int) {
 			}
 		}
 	}
+}
+
+// returns tells whether a schema, or the items of it, is one that is being
+// listed.
+func (w *schemaWalk) returns(s *openapi3.Schema) bool {
+	for range schemaDepth {
+		if s == nil {
+			return false
+		}
+		if w.open[s] {
+			return true
+		}
+		if s.Items == nil {
+			return false
+		}
+		s = s.Items.Value
+	}
+	return false
 }
 
 func schemaType(s *openapi3.Schema) string {

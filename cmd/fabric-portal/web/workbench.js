@@ -207,7 +207,7 @@ const sourceFaultWords = {
   reference_file_missing: ["这一行 $ref 引用的文件没有一起上传", "把它引用的那个文件一起上传，或直接选择包含它们的整个文件夹"],
   invalid_reference_pointer: ["$ref 里 # 后面的部分写法不对", "写成 #/components/schemas/名称 这样的路径"],
   reference_unresolved: ["$ref 指向的内容在那个文件里不存在", "核对 # 后面的路径和名称"],
-  reference_cycle: ["引用互相指向，形成了循环", "断开其中一处引用"],
+  reference_cycle: ["引用绕成了没有尽头的循环", "让这一圈经过某个字段、数组元素或映射值（树形结构就是这样），或者断开其中一处引用"],
   reference_too_deep: ["一串引用超过 16 层", "让引用直接指向最终的定义"],
 };
 
@@ -248,7 +248,7 @@ export function describeError(status, code, trace) {
     ASSET_SUNSET_PAST: "计划下线日期不能早于今天。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
-    CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1（3.1.0–3.1.2），引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
+    CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1（3.1.0–3.1.2），引用只能指向本次导入的文件，不能有远程引用、包外路径或没有尽头的循环引用。",
     REQUEST_TOO_LARGE: "导入内容超过大小上限。",
     POLICY_STALE: "该检查不是按现行策略和工具完成的，请重新运行检查。",
     RELEASE_BLOCKED: "检查中有不可豁免的规则失败或未知，不能生成版本。",

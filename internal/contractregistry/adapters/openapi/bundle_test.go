@@ -59,7 +59,7 @@ func TestCaptureRefusesUnsafeOrAmbiguousSources(t *testing.T) {
 		{"escape", header + "schema: {$ref: '%2e%2e/s.json'}\n", domain.ErrInvalidSource},
 		{"missing", header + "schema: {$ref: '#/missing'}\n", domain.ErrInvalidSource},
 		{"anchor", header + "schema: {$ref: '#anchor'}\n", domain.ErrInvalidSource},
-		{"cycle", header + "schema: {items: {$ref: '#/schema'}}\n", domain.ErrInvalidSource},
+		{"cycle", header + "schema: {not: {$ref: '#/schema'}}\n", domain.ErrInvalidSource},
 		{"duplicate key", header + "schema: {type: string, type: number}\n", domain.ErrInvalidSource},
 		{"alias", header + "schema: [&a {type: string}, *a]\n", domain.ErrInvalidSource},
 		{"schema base", header + "schema: {$id: 'https://example.test/schema'}\n", domain.ErrInvalidSource},
