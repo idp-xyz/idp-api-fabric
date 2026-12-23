@@ -252,12 +252,20 @@ func deliveryFor(t *testing.T, identity string, outcomes map[string]string) *del
 	}
 	s := &deliveryFixture{t: t, owner: owner, delivery: delivery, clock: clock, gateway: gateway,
 		target: ids.NewUUID(), slot: ids.NewUUID(), asset: ids.NewUUID(), release: ids.NewUUID(), check: ids.NewUUID()}
+	s.place("wanb-test")
+	return s
+}
+
+// place registers the target of the fixture at the gateway of the key, with
+// its routes and an activated slot.
+func (s *deliveryFixture) place(key string) {
+	s.t.Helper()
 	product := ids.NewUUID()
 	s.exec(`INSERT INTO publication.target (target_id, product_id, kind, environment, created_at) VALUES ($1, $2, 'GATEWAY_ROUTE', 'sandbox', now())`, s.target, product)
 	s.exec(`INSERT INTO publication.gateway_target (target_id, product_id, gateway_key, gateway_pool, gateway_environment, provider_id,
     api_asset_id, configuration_version, credential_binding_ref, upstream_hostname, upstream_port, upstream_tls, configured_at)
-VALUES ($1, $2, 'wanb-test', 'egress-test', 'TEST', 'wanbexpress', $3, 1, 'gatekeeper:wanbexpress-test', 'api-sbx.wanbexpress.com', 80,
-        'PLAIN_HTTP_SANDBOX_EXCEPTION', now())`, s.target, product, s.asset)
+VALUES ($1, $2, $4, 'egress-test', 'TEST', 'wanbexpress', $3, 1, 'gatekeeper:wanbexpress-test', 'api-sbx.wanbexpress.com', 80,
+        'PLAIN_HTTP_SANDBOX_EXCEPTION', now())`, s.target, product, s.asset, key)
 	for i, route := range deliveryRoutes {
 		s.exec(`INSERT INTO publication.gateway_route VALUES ($1, $2, $3, $4, $5, $6, 'provider-account-allowlist-v1', 'policy:wanbexpress-sandbox-v1')`,
 			s.target, i+1, route.operation, route.method, route.intent, route.path)
@@ -266,7 +274,6 @@ VALUES ($1, $2, 'wanb-test', 'egress-test', 'TEST', 'wanbexpress', $3, 1, 'gatek
 	s.exec(`INSERT INTO publication.slot (slot_id, product_id, target_id, api_asset_id, active_release_id, generation) VALUES ($1, $2, $3, $4, NULL, 0)`,
 		s.slot, product, s.target, s.asset)
 	s.exec(`UPDATE publication.slot SET generation = 1, active_release_id = $2 WHERE slot_id = $1`, s.slot, s.release)
-	return s
 }
 
 func (s *deliveryFixture) exec(statement string, arguments ...any) {
@@ -422,5 +429,60 @@ func TestTheWorkerPausesATargetWhoseIdentityTheGatewayRefuses(t *testing.T) {
 	}
 	if routes := s.routes(); routes[0].status != "PENDING" || routes[0].error != "HTTP 401" || len(s.gateway.envelopes) != 0 {
 		t.Fatalf("routes %+v", routes)
+	}
+}
+
+// A target whose next route is not due yet leaves the worker to the others,
+// though more of its routes are queued behind that one: a pool whose gateway
+// does not answer holds up its own routes only. With nothing due anywhere the
+// worker has nothing to do, and Run waits.
+func TestATargetThatWaitsDoesNotHoldUpTheOthers(t *testing.T) {
+	s := deliveryFor(t, fabricIdentity, nil)
+	down := *s
+	// The lowest identifier of all, so that it comes first where nothing
+	// else decides.
+	down.target, down.slot, down.asset = "00000000-0000-4000-8000-000000000001", ids.NewUUID(), ids.NewUUID()
+	down.place("down-test")
+	down.queue(1, 2, 3)
+	s.queue(1, 2, 3)
+	attempts := func(target string) (sent, tried int) {
+		t.Helper()
+		if err := s.owner.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE status = 'SUBMITTED'), coalesce(sum(attempts), 0)
+FROM publication.gateway_submission WHERE target_id = $1`, target).Scan(&sent, &tried); err != nil {
+			t.Fatal(err)
+		}
+		return sent, tried
+	}
+	step := func() bool {
+		t.Helper()
+		worked, err := s.delivery.Step(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return worked
+	}
+	if !step() || !step() {
+		t.Fatal("the worker found nothing to do")
+	}
+	if sent, tried := attempts(down.target); sent != 0 || tried != 1 {
+		t.Fatalf("the target whose gateway does not answer: %d sent, %d attempts", sent, tried)
+	}
+	if sent, _ := attempts(s.target); sent != 1 {
+		t.Fatalf("the other target sent %d routes", sent)
+	}
+	if step() {
+		t.Fatal("the worker went on though nothing was due")
+	}
+	for range 40 {
+		step()
+		s.clock.pass(time.Second)
+	}
+	var active int
+	if err := s.owner.QueryRow(t.Context(), `SELECT count(*) FROM publication.gateway_submission WHERE target_id = $1 AND gateway_state = 'ACTIVE'`,
+		s.target).Scan(&active); err != nil || active != 3 {
+		t.Fatalf("%d routes of the other target are ACTIVE, %v", active, err)
+	}
+	if sent, _ := attempts(down.target); sent != 0 {
+		t.Fatalf("%d routes sent to a gateway that does not answer", sent)
 	}
 }
