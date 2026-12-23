@@ -228,6 +228,14 @@ export function describeError(status, code, trace) {
     GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复、重试或重新下发。",
     GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
     ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个版本的操作。",
+    ASSET_IN_EFFECT: "还有地方在用它，全部撤下以后才能下线。",
+    ASSET_RETIRED: "这个 API 已下线，不再接受导入、检查和发布。要用先恢复它。",
+    ASSET_HAS_REVISIONS: "这个 API 导入过契约，不能删除登记；可以下线。",
+    ASSET_REFERENCED: "网关路由目标、访问阻断或别的 API 的“替代 API”指着它，不能删除登记。",
+    ASSET_LIFECYCLE_TRANSITION: "生命周期已经变了，不能这样改。请重新读取。",
+    ASSET_RESPONSIBLE_NOT_MEMBER: "负责人须是这个工作区的成员。",
+    ASSET_REPLACEMENT_INVALID: "替代 API 须是同一产品里另一个没下线、你能看到的 API。",
+    ASSET_SUNSET_PAST: "计划下线日期不能早于今天。",
     API_ASSET_KEY_TAKEN: "此产品已有使用该资产键的 API 资产。",
     API_ASSET_KIND_UNSUPPORTED: "此类资产暂不支持导入契约。",
     CONTRACT_SOURCE_INVALID: "文件不符合导入要求：入口须为 OpenAPI 3.1.2，引用只能指向本次导入的文件，不能有远程引用、包外路径或循环引用。",
@@ -330,6 +338,7 @@ export async function api(path, {
     error.code = body?.error_code;
     error.trace = body?.trace_id;
     error.checkRunID = body?.check_run_id;
+    error.activeDestinations = body?.active_destinations;
     throw error;
   }
   if (!body) throw new Error("Fabric API 返回了无法读取的结果。");

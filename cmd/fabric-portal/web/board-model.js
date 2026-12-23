@@ -272,6 +272,8 @@ export const filters = [
   { id: "todo", label: "要处理", test: needsAttention },
   { id: "draft", label: "有新草稿", test: item => Boolean(draftOf(item)) },
   { id: "behind", label: "生产落后于沙箱", test: behind },
+  // Lists the retired APIs, which no other filter does.
+  { id: "retired", label: "已下线", test: () => true, retired: true },
 ];
 
 export function matches(item, text) {
@@ -286,7 +288,7 @@ export function matches(item, text) {
 export function changedAt(item) {
   const overview = item.asset.overview;
   const times = [
-    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at,
+    overview?.latest_revision?.created_at, overview?.latest_release?.prepared_at, item.asset.lifecycle_detail?.changed_at,
     ...(item.releases || []).map(release => release.prepared_at),
     ...(item.placements || []).map(placement => placement.changed_at),
   ].map(value => Date.parse(value)).filter(value => !Number.isNaN(value));

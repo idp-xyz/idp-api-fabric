@@ -127,6 +127,9 @@ const context = {
   palette,
   drag,
   renderRail: () => renderRail(),
+  // Not part of the first screen: read when it is first asked for.
+  assetInfo: (productID, assetID) => import("./asset-info.js")
+    .then(module => module.openAssetInfo(context, productID, assetID), () => toast("这一页没有加载出来，刷新页面再试。")),
 };
 context.board = boardStore({ api, context });
 context.runs = createRunner({

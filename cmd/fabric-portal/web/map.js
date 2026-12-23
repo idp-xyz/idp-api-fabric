@@ -4,6 +4,7 @@
 // there is no room for the lines it is shown as that list. A draft or version
 // is dragged, picked up or chosen from a menu onto a destination by the same
 // rules as on the board.
+import { endedWords } from "./asset-model.js";
 import { readsProduct } from "./access.js";
 import { destinationName } from "./board-model.js";
 import { pagedList } from "./board-panels.js";
@@ -11,7 +12,7 @@ import { replaceRoute } from "./filters.js";
 import { mapGraph, mapLimit, refusal, related, takers } from "./map-model.js";
 import { pager } from "./pager.js";
 import { readQuery } from "./route-model.js";
-import { button, node } from "./workbench.js";
+import { badge, button, node } from "./workbench.js";
 
 const svgNS = "http://www.w3.org/2000/svg";
 // What the map was left at, kept while other views are on show.
@@ -247,6 +248,7 @@ function create(context) {
     const kind = api.asset.origin === "EXTERNAL_PROVIDER" ? "外部提供方" : "自有";
     const control = box("button", api.node, api.asset.display_name,
       troubles.length ? troubles.join("；") : api.bad ? "草稿检查没通过" : kind, api.bad);
+    if (endedWords(api.asset)) control.append(badge(api.asset.lifecycle, endedWords(api.asset)));
     control.onclick = () => openApi(productID, api, team);
     own.append(control);
     if (api.expandable) {

@@ -1,3 +1,5 @@
+import { contactControl, responsibleField } from "./asset-fields.js";
+import { formField } from "./management-fields.js";
 import { api, button, field, icon, node, productPath } from "./workbench.js";
 
 // What importRevision takes: at most 16 files and 40960 decoded bytes.
@@ -39,7 +41,7 @@ function say(status, text, error = false) {
 // identifier and the lifecycle it starts in. An asset is IDP's own API or
 // the HTTP API of an external provider, named as the egress gateway names
 // it; neither changes after registration.
-export function assetForm({ product, workspace, signal, onRegistered, suggested = {} }) {
+export function assetForm({ product, workspace, signal, onRegistered, self, owner = false, suggested = {} }) {
   const name = textInput(120, "如 Shipments API");
   const key = textInput(63, "如 shipments-api");
   key.pattern = keyPattern;
@@ -65,6 +67,8 @@ export function assetForm({ product, workspace, signal, onRegistered, suggested 
     kind.disabled = external();
   };
   origin.onchange = showOrigin;
+  const responsible = responsibleField({ self, owner, product, workspace, prefix: "asset-new-responsible", signal });
+  const contact = contactControl();
   const submit = node("button", "", "primary");
   submit.type = "submit";
   submit.append(icon("asset"), node("span", "登记资产"));
@@ -72,12 +76,13 @@ export function assetForm({ product, workspace, signal, onRegistered, suggested 
   status.setAttribute("role", "status");
   const fields = node("div", "", "form operation-form import-fields");
   fields.append(field("名称", name, "asset-name"), field("资产键", key, "asset-key"), field("领域键", domain, "asset-domain"),
-    field("类型", kind, "asset-kind"), field("来源", origin, "asset-origin"), providerField);
+    field("类型", kind, "asset-kind"), field("来源", origin, "asset-origin"), providerField, ...responsible.fields,
+    formField("联系方式", contact, "asset-new-contact", { note: "选填，最多 200 字。" }));
   name.value = suggested.name || "";
   key.value = suggested.key || "";
   showOrigin();
   const form = node("form", "", "form import-form");
-  form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试验”生命周期开始。" +
+  form.append(fields, node("p", "一个资产是一组一起出版本和发布的接口，对应一份契约，不要为单个接口登记资产。资产键在产品内唯一，登记后不能修改。资产属于当前 Workspace，从“试用”生命周期开始。" +
     "外部提供方 API 是 IDP 工作负载经出站网关调用的提供方接口，只能是 HTTP，只发布到内部门户；来源和提供方登记后不能修改。", "hint"), submit, status);
   form.onsubmit = async event => {
     event.preventDefault();
@@ -89,6 +94,8 @@ export function assetForm({ product, workspace, signal, onRegistered, suggested 
         data: {
           workspace_id: workspace, asset_key: key.value, display_name: name.value.trim(), domain_key: domain.value, api_kind: kind.value,
           origin: origin.value, ...(external() ? { provider_id: provider.value } : {}),
+          ...(responsible.value() ? { responsible: responsible.value() } : {}),
+          ...(contact.value.trim() ? { contact: contact.value.trim() } : {}),
         },
       });
       if (signal.aborted) return;

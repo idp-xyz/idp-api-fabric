@@ -88,6 +88,15 @@ m=[]
 for i,(principal,res,action,channel,conditions,pep,fail) in enumerate(matrix_rows_raw,1):
  rid=f'AC-{i:02d}'
  m.append(dict(rule_id=rid,principal_role=principal,resource=res,action=action,channel=channel,allow_if=conditions,pep=pep,default_fail=fail,status='RETIRED' if rid in retired else 'PROPOSED',runtime_verification='NOT_RUN',change_ref=retired.get(rid) or changed.get(rid,'')))
+# Rules of later changes take their number from the range each was given
+# (ADR-0014), so they are numbered here and not by their place in the list.
+# Maintaining an API asset; the maintainer's update is AC-12. F05 §6.25.
+for rid,principal,action,conditions in (
+ ('AC-65','product_owner','asset.update','role.product_owner & product.same & product.active & cas.match'),
+ ('AC-66','product_owner_or_workspace_maintainer','asset.lifecycle','product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match'),
+ ('AC-67','product_owner_or_workspace_maintainer','asset.delete','product.same & workspace.same & (role.product_owner OR role.maintainer) & product.active & cas.match & revision.none'),
+):
+ m.append(dict(rule_id=rid,principal_role=principal,resource='APIAsset',action=action,channel='internal',allow_if=conditions,pep='control-plane',default_fail='DENY_OR_404',status='PROPOSED',runtime_verification='NOT_RUN',change_ref=''))
 write_csv(POL/'F05_Access_Matrix.csv',list(m[0]),m)
 
 # Threat registry: STRIDE, boundaries, attack, control IDs, assigned scenarios

@@ -148,6 +148,7 @@ func (c *Catalog) listKept(ctx context.Context, query ListAssets, size int, scop
 		assets, err := c.deps.Assets.List(ctx, query.ProductID, ports.Selection{
 			All: scope.Owner, Workspaces: scope.Readers, Workspace: query.WorkspaceID,
 			Kind: query.Kind, DomainKey: query.DomainKey, Query: query.Query, After: after, Limit: limit,
+			IncludeRetired: query.IncludeRetired,
 		})
 		if err != nil {
 			return Page{}, err

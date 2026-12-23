@@ -93,7 +93,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", staticFile("index.html"))
 	for _, name := range []string{
-		"access-block-model.js", "access-blocks.js", "access.js", "activity-model.js", "activity-page.js", "activity.js", "app.css", "app.js",
+		"access-block-model.js", "access-blocks.js", "access.js", "activity-model.js", "activity-page.js", "activity.js", "app.css", "app.js", "asset-fields.js", "asset-info.js", "asset-model.js",
 		"audit-model.js", "audit.js", "board-actions.js", "board-model.js", "board-panels.js", "board.js", "boot.js", "checks.js",
 		"code-editor.js", "code-model.js", "code-view.js", "compare.js", "contract-fields.js", "contract-lists.js", "contract-model.js", "contract-side.js",
 		"contract-view.js", "contract.css", "date-model.js", "date-range.js", "drag.js", "evidence.js", "favicon.svg", "filters.js",
@@ -189,6 +189,9 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.Handle("DELETE "+roles+"/{assignment}", proxy)
 	// Reviews are read only: since CR-0001 a release is prepared on a check.
 	mux.Handle("POST "+product+"/assets", proxy)
+	mux.Handle("PATCH "+asset, proxy)
+	mux.Handle("POST "+asset+"/lifecycle", proxy)
+	mux.Handle("DELETE "+asset, proxy)
 	mux.Handle("POST "+asset+"/revisions", proxy)
 	mux.Handle("POST "+revision+"/check-runs", proxy)
 	mux.Handle("POST "+asset+"/releases", proxy)

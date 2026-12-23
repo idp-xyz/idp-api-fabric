@@ -42,7 +42,11 @@ func ApplicationPrivileges() []TablePrivileges {
 		// remove what it recorded (FR-062). No UPDATE, no DELETE: those are
 		// the privileges that would make it a record that can be rewritten.
 		{"platformoperations", "audit_record", []string{"SELECT", "INSERT"}},
-		{"apicatalog", "api_asset", []string{"SELECT", "INSERT"}},
+		// An asset is registered, read, changed and, when it was registered by
+		// mistake, removed. A trigger of the table refuses a change of what it
+		// was registered as. UPDATE is also what locks an asset while work on
+		// it commits.
+		{"apicatalog", "api_asset", []string{"SELECT", "INSERT", "UPDATE", "DELETE"}},
 		// A product is registered and read, and its brand is changed.
 		// Changing the brand is an UPDATE, and a trigger of the table
 		// refuses the role every other one. The privilege is also what locks

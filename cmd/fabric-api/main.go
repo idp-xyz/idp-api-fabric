@@ -296,15 +296,21 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
+	publicationStore := publicationdb.NewStore(database.Framework)
+	servedAssets, err := publication.NewAssetUse(publicationStore)
+	if err != nil {
+		return nil, err
+	}
 	apiCatalog, err := catalog.New(catalog.Dependencies{
 		Transactions: transactions,
 		Scopes:       catalogScopes{governance: productGovernance},
 		Assets:       catalogdb.NewAssets(database.Framework),
 		Audit:        audit.recordCatalog,
-		Events:       catalogoutbox.NewEvents(outbox, identifiers),
+		Events:       catalogoutbox.NewEvents(outbox, clock, identifiers),
 		Clock:        clock,
 		Identifiers:  identifiers,
 		Overviews:    assetOverviews{heads: revisionHeads, latest: lastChecks},
+		Use:          assetUse{heads: revisionHeads, publications: servedAssets},
 	})
 	if err != nil {
 		return nil, err
@@ -358,7 +364,6 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
-	publicationStore := publicationdb.NewStore(database.Framework)
 	releaseBlocks, err := publication.NewReleaseBlocks(publicationStore)
 	if err != nil {
 		return nil, err

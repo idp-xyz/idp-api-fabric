@@ -773,6 +773,11 @@ paths:
           name: workspace_id
           schema:
             $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: include_retired
+          description: Lists retired assets too, which are left out otherwise
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/PageToken'
       responses:
@@ -850,6 +855,13 @@ paths:
           name: api_asset_id
           schema:
             $ref: '#/components/schemas/Identifier'
+        - in: query
+          name: include_retired
+          description: >-
+            Lists the facts of retired assets too, which are left out unless
+            api_asset_id names the asset
+          schema:
+            type: boolean
         - in: query
           name: kind
           schema:
@@ -1031,6 +1043,11 @@ paths:
           schema:
             $ref: '#/components/schemas/Identifier'
         - in: query
+          name: include_retired
+          description: Lists retired assets too, which are left out otherwise
+          schema:
+            type: boolean
+        - in: query
           name: api_kind
           schema:
             $ref: '#/components/schemas/AssetKind'
@@ -1171,6 +1188,8 @@ paths:
         '200':
           description: The API asset
           headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
             Cache-Control:
               required: true
               schema:
@@ -1185,6 +1204,189 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '404':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: updateAsset
+      summary: Change the name, domain, responsible person and contact of an API asset
+      description: >-
+        For a maintainer of the owning workspace (AC-12) or an owner of the
+        product (AC-65). The four are replaced together: a body without
+        responsible names nobody, and one without contact gives none. Who is
+        newly named responsible is a current member of the owning workspace
+        (422 ASSET_RESPONSIBLE_NOT_MEMBER). The key, kind, origin, provider
+        and workspace never change. The change is made from the version the
+        caller read, sent in If-Match: without it 428
+        PRECONDITION_REQUIRED, and if the asset changed since, 412
+        PRECONDITION_FAILED. A change to what the asset says already changes
+        nothing. A suspended product takes no change (409
+        PRODUCT_NOT_ACTIVE).
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetChange'
+      responses:
+        '200':
+          description: The API asset as it is now
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIAsset'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: removeAsset
+      summary: Remove an API asset that was registered by mistake
+      description: >-
+        For a maintainer of the owning workspace or an owner of the product
+        (AC-67), and only for an asset that no revision was ever imported
+        into (409 ASSET_HAS_REVISIONS) and that no gateway route target,
+        access block or other asset names (409 ASSET_REFERENCED). The audit
+        records of the asset stay. If-Match is as for updateAsset.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204':
+          description: The API asset was removed
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        default:
+          $ref: '#/components/responses/Problem'
+  /v1/products/{product_id}/assets/{api_asset_id}/lifecycle:
+    post:
+      operationId: changeAssetLifecycle
+      summary: Move an API asset between experimental, stable, deprecated and retired
+      description: >-
+        For a maintainer of the owning workspace or an owner of the product
+        (AC-66). The changes there are: EXPERIMENTAL and STABLE either way;
+        either of them to DEPRECATED; DEPRECATED to STABLE; any of the three
+        to RETIRED; and RETIRED to any of the three. Any other is 409
+        ASSET_LIFECYCLE_TRANSITION. DEPRECATED and RETIRED take a reason;
+        they may name a replacement, which is another API asset of the product
+        that the caller reads and that is not retired (422
+        ASSET_REPLACEMENT_INVALID), and DEPRECATED a sunset date that is not
+        before today in UTC (422 ASSET_SUNSET_PAST). What the request says
+        replaces what was said before.
+
+
+        A deprecated asset serves what it published as before. An asset is
+        retired only when no target serves a release of it, on a portal or a
+        gateway: otherwise 409 ASSET_IN_EFFECT, with active_destinations. A
+        gateway route target cannot withdraw a route, so an asset that one
+        serves cannot be retired. A retired asset takes no import, check,
+        release or publication (409 ASSET_RETIRED); withdrawing and blocking
+        stay, and its history is kept. A publication made at the same time as
+        a retirement either commits first and refuses the retirement, or is
+        refused by it. If-Match is as for updateAsset.
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - in: path
+          name: api_asset_id
+          required: true
+          schema:
+            $ref: '#/components/schemas/Identifier'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetLifecycleChange'
+      responses:
+        '200':
+          description: The API asset as it is now
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIAsset'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '503':
           $ref: '#/components/responses/Problem'
         default:
           $ref: '#/components/responses/Problem'
@@ -6032,9 +6234,92 @@ components:
         provider_id:
           description: Required with the origin EXTERNAL_PROVIDER, and refused with IDP_OWNED
           $ref: '#/components/schemas/ProviderId'
+        responsible:
+          description: A current member of the workspace
+          $ref: '#/components/schemas/Principal'
+        contact:
+          $ref: '#/components/schemas/AssetContact'
+    AssetChange:
+      type: object
+      additionalProperties: false
+      required: [display_name, domain_key]
+      properties:
+        display_name:
+          $ref: '#/components/schemas/DisplayName'
+        domain_key:
+          $ref: '#/components/schemas/Key'
+        responsible:
+          $ref: '#/components/schemas/Principal'
+        contact:
+          $ref: '#/components/schemas/AssetContact'
+    AssetContact:
+      description: How to reach who answers for the API, in plain words
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: '^[^\p{Cc}]+$'
+    AssetLifecycle:
+      type: string
+      enum: [EXPERIMENTAL, STABLE, DEPRECATED, RETIRED]
+    AssetLifecycleReason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: '^[^\p{Cc}]+$'
+    AssetLifecycleChange:
+      type: object
+      additionalProperties: false
+      required: [lifecycle]
+      properties:
+        lifecycle:
+          $ref: '#/components/schemas/AssetLifecycle'
+        reason:
+          description: Required to deprecate or retire
+          $ref: '#/components/schemas/AssetLifecycleReason'
+        sunset_date:
+          description: Only with DEPRECATED or RETIRED
+          type: string
+          format: date
+        replacement_api_asset_id:
+          description: Only with DEPRECATED or RETIRED
+          $ref: '#/components/schemas/Identifier'
+    AssetLifecycleDetail:
+      description: What the latest change of the lifecycle said
+      type: object
+      additionalProperties: false
+      required: [changed_at, changed_by]
+      properties:
+        reason:
+          $ref: '#/components/schemas/AssetLifecycleReason'
+        sunset_date:
+          type: string
+          format: date
+        replacement_api_asset_id:
+          $ref: '#/components/schemas/Identifier'
+        changed_at:
+          type: string
+          format: date-time
+        changed_by:
+          $ref: '#/components/schemas/Principal'
+    ActiveDestination:
+      description: A target that serves a release of an asset
+      type: object
+      additionalProperties: false
+      required: [target_id, kind, environment, release_id]
+      properties:
+        target_id:
+          $ref: '#/components/schemas/Identifier'
+        kind:
+          $ref: '#/components/schemas/PublicationTargetKind'
+        environment:
+          $ref: '#/components/schemas/Environment'
+        portal_key:
+          type: string
+        release_id:
+          $ref: '#/components/schemas/Identifier'
     APIAsset:
       type: object
-      required: [api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key, api_kind, origin, lifecycle, created_at]
+      required: [api_asset_id, product_id, workspace_id, asset_key, display_name, domain_key, api_kind, origin, lifecycle, version, created_at, created_by]
       properties:
         api_asset_id:
           $ref: '#/components/schemas/Identifier'
@@ -6057,11 +6342,25 @@ components:
           description: Present exactly when the origin is EXTERNAL_PROVIDER
           $ref: '#/components/schemas/ProviderId'
         lifecycle:
-          type: string
-          enum: [EXPERIMENTAL, STABLE, DEPRECATED, RETIRED]
+          $ref: '#/components/schemas/AssetLifecycle'
+        version:
+          description: The version of the asset, which its ETag states
+          type: integer
+          format: int64
+          minimum: 1
         created_at:
           type: string
           format: date-time
+        created_by:
+          $ref: '#/components/schemas/Principal'
+        responsible:
+          description: Who answers for the API. Absent when nobody is named.
+          $ref: '#/components/schemas/Principal'
+        contact:
+          $ref: '#/components/schemas/AssetContact'
+        lifecycle_detail:
+          description: Absent until the lifecycle has changed
+          $ref: '#/components/schemas/AssetLifecycleDetail'
         overview:
           description: >-
             Where the asset stands. Present for a product owner or a current
@@ -6438,6 +6737,11 @@ components:
         check_run_id:
           description: The check that stopped a publish, for the caller to read what failed
           type: string
+        active_destinations:
+          description: With ASSET_IN_EFFECT, where the asset is still served
+          type: array
+          items:
+            $ref: '#/components/schemas/ActiveDestination'
         source_fault:
           description: >-
             With CONTRACT_SOURCE_INVALID, which requirement of an import the

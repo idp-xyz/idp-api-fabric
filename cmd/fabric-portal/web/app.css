@@ -162,7 +162,7 @@ input::placeholder, textarea::placeholder { color: var(--mut); }
 .board .dt-table .c-changed { padding-inline: 10px; }
 .nm-line { display: flex; align-items: center; gap: 6px; }
 .nm-line .name { display: block; flex: 1; min-width: 7.5rem; min-height: 0; padding: 2px 4px; border: 0; background: none; text-align: left; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.nm-line .name > span { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
+.nm-line .name > span:not(.badge) { display: block; font: 400 12px/1.4 var(--mono); color: var(--mut); }
 .nm-line .name:hover { color: var(--act); }
 .nm-line .of-product { font-family: var(--ui); }
 .board:not(.sorted) .of-product { display: none; }

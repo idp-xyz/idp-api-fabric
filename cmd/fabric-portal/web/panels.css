@@ -566,3 +566,16 @@ h4.card-title { font-size: 15px; }
 .set-page .notice, .people-pane > .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; }
 .people-pane > .notice { margin-bottom: 12px; }
 .set-page > div:has(> .notice) { display: grid; }
+
+/* 「API 信息」: the lifecycle moves, and where a release is still in effect. */
+.asset-steps, .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.asset-steps .status-line { flex-basis: 100%; margin: 0; }
+.asset-places { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.asset-places li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.responsible-account { display: grid; gap: 14px; }
+.responsible-account[hidden] { display: none; }
+/* What every reader of a deprecated or retired API is told. */
+.notice.asset-end { border-color: var(--warn); background: var(--amber-soft); }
+button.small.danger { border-color: var(--bad); color: var(--bad); }
+/* A button on its own in the panel keeps its own width. */
+.panel-body > :is(button[data-f="asset-edit"], button[data-f="asset-cancel"], button[data-f="asset-remove"]) { align-self: flex-start; }

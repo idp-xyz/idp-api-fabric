@@ -274,7 +274,7 @@ CR-0001 起，`ContractRelease` 必须引用一次检查，豁免随 Release 记
 
 本节记录 PR #12、#14–#17 以及随后的 Git 来源和原文读取（管理 API 0.8.0–0.12.0）的实现事实，不替代 §5.4 逻辑模型的候选状态。权威 DDL 为 `migrations/apicatalog/001_api_asset.sql`、`migrations/contractregistry/001_uploaded_contract_revision.sql` 和 `002_git_origin.sql`。接口见 F04 §11.3，权限见 F05 §6.4。
 
-**API 资产。** `apicatalog.api_asset` 以 UUID `api_asset_id` 为主键。`product_id` 和 `workspace_id` 是对 Product Governance 的引用，不设跨 schema 外键，登记时在同一事务内向 Product Governance 核对。资产归属的 Workspace 就是它的所有者，登记后不变。`asset_key` 在一个产品内唯一（跨 Workspace），不同产品可以重复；`asset_key` 与 `domain_key` 的格式都是 `^[a-z][a-z0-9-]{0,61}[a-z0-9]$`，`display_name` 为 1–120 个字符，`api_kind` 为 `HTTP` 或 `EVENT`。`lifecycle` 登记时为 `EXPERIMENTAL`；表约束还允许 `STABLE`、`DEPRECATED`、`RETIRED`，但目前没有改变生命周期的用例。索引 `api_asset_product_order (product_id, created_at, api_asset_id)` 和 `api_asset_workspace_order (product_id, workspace_id, created_at, api_asset_id)` 支撑列表。应用角色只有 `SELECT`、`INSERT`。
+**API 资产。** `apicatalog.api_asset` 以 UUID `api_asset_id` 为主键。`product_id` 和 `workspace_id` 是对 Product Governance 的引用，不设跨 schema 外键，登记时在同一事务内向 Product Governance 核对。资产归属的 Workspace 就是它的所有者，登记后不变。`asset_key` 在一个产品内唯一（跨 Workspace），不同产品可以重复；`asset_key` 与 `domain_key` 的格式都是 `^[a-z][a-z0-9-]{0,61}[a-z0-9]$`，`display_name` 为 1–120 个字符，`api_kind` 为 `HTTP` 或 `EVENT`。`lifecycle` 登记时为 `EXPERIMENTAL`；改变生命周期、修改和删除见 §5.19。索引 `api_asset_product_order (product_id, created_at, api_asset_id)` 和 `api_asset_workspace_order (product_id, workspace_id, created_at, api_asset_id)` 支撑列表。应用角色的权限见 §5.19。
 
 登记资产时，事务内对调用方在目标 Workspace 的成员关系加共享锁，再写入资产、成功审计和 Outbox 事件 `fabric.apicatalog.asset.registered`（版本 1），三者一起提交。事件载荷是事件编号、时间、关联编号、产品、Workspace、资产编号和聚合版本，不含 key 和名称。逻辑模型中的 `AssetOwnership`、`AssetLifecycleTransition` 尚未实现。
 
@@ -695,7 +695,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 本节记录管理 API 0.40.0 的实现事实，不替代 §5.4 逻辑模型的候选状态。方案见 [ADR-0009](../decisions/ADR-0009.md) 第 1 条，决定见 [CR-0003](../decisions/CR-0003.md)。权威 DDL 为 `migrations/apicatalog/002_asset_origin.sql`。接口见 F04 §11.12，权限见 F05 §6.16。
 
-**来源和提供方。** `apicatalog.api_asset` 增加两列：`origin` 为 `IDP_OWNED` 或 `EXTERNAL_PROVIDER`，默认 `IDP_OWNED`；`provider_id` 只在 `EXTERNAL_PROVIDER` 时有值，格式与网关的 `provider_id` 相同，`^[a-z][a-z0-9-]{1,63}$`。表约束要求二者同时出现或同时为空，外部提供方 API 的 `api_kind` 只能是 `HTTP`。迁移前的资产都是 `IDP_OWNED`。应用角色对这张表仍只有 `SELECT`、`INSERT`，所以来源和提供方登记后不变；迁移不授予新权限。默认值保留，迁移后的库上旧进程照常登记 IDP 自有资产。
+**来源和提供方。** `apicatalog.api_asset` 增加两列：`origin` 为 `IDP_OWNED` 或 `EXTERNAL_PROVIDER`，默认 `IDP_OWNED`；`provider_id` 只在 `EXTERNAL_PROVIDER` 时有值，格式与网关的 `provider_id` 相同，`^[a-z][a-z0-9-]{1,63}$`。表约束要求二者同时出现或同时为空，外部提供方 API 的 `api_kind` 只能是 `HTTP`。迁移前的资产都是 `IDP_OWNED`。来源和提供方登记后不变（§5.19 的触发器）。默认值保留，迁移后的库上旧进程照常登记 IDP 自有资产。
 
 统一语言里叫“外部提供方 API”（`ExternalProviderAPI`），与 FR-004 的 Consumer Application 是两回事。`api_kind` 仍只表示协议。资产登记事件 `fabric.apicatalog.asset.registered` 不变，仍是版本 1，载荷不带来源。
 
@@ -771,6 +771,29 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 **代次。** 只有读到这条自己的 Release 处于 `ACTIVE` 时，已知代次才加一。读到 `UNKNOWN`、`PARTIAL` 时目标暂停为 `GENERATION_UNCERTAIN`，结局读到后自动解除。
 
 **和网关的状态分开。** 条目状态只用 Fabric 的五个词，网关的词原样记在 `gateway_state` 和回读记录里，两套词不混用。
+
+### 5.19 API 资产的维护、弃用和下线（ADR-0014 第 4 节）
+
+本节记录现状，权威 DDL 为 `migrations/apicatalog/003_asset_care.sql`。决定见 ADR-0014，接口见 F04 §11.22，权限见 F05 §6.25。
+
+**列。** `apicatalog.api_asset` 增加：负责人 `responsible_issuer`、`responsible_subject`（一起出现）；`contact`（1–200 字）；最近一次生命周期改动的 `lifecycle_reason`（1–500 字）、`sunset_date`、`replacement_asset_id`（不能是自己）、`lifecycle_changed_at` 和 `lifecycle_changed_by_*`。新列都可空，迁移后的库上旧进程照常登记。
+
+**能改什么。** 应用角色有 `SELECT`、`INSERT`、`UPDATE`、`DELETE`。触发器 `api_asset_keeps_its_registration` 拒绝改动登记时定下的列（标识、产品、工作区、资产键、类型、来源、提供方、登记人和时间），并要求每次更新把 `aggregate_version` 加一。删除只用于没有任何契约修订、也没有被点名的资产；修订属于 Contract Registry，数据库里不做跨上下文约束，由应用层在锁住资产行时判定。
+
+**并发。** 每个写入都在自己的事务里先锁资产行，锁的强度说明用途：
+
+| 用途 | 行锁 |
+|---|---|
+| 导入、检查、准备 Release、激活、网关提交、登记网关目标、建立访问阻断 | `FOR SHARE` |
+| 被指为替代 API | `FOR KEY SHARE` |
+| 修改信息、改变生命周期 | `FOR NO KEY UPDATE` |
+| 删除 | `FOR UPDATE` |
+
+下线先锁资产，再读发布槽位；发布先锁资产，再写槽位。两者同时发生时后到的一方等先到的提交，因此不会出现已下线而仍生效，也不会出现没有资产的修订。
+
+**事件。** 同事务写 Outbox：`fabric.apicatalog.asset.updated`、`.lifecycle_changed`（带 `previous_lifecycle` 和 `lifecycle`）、`.removed`。载荷不带名称和联系方式。
+
+**列表。** `listAssets`、发布看板和产品动态默认不含 `RETIRED` 的资产，带 `include_retired=true` 时包含；按标识单读不受影响。
 
 ## 6. 数据权威、制品摘要与可追溯发布链
 
@@ -856,6 +879,8 @@ CR-0001 起上表的转换都不再发生：修订登记为 `DRAFT` 后不再转
 | STABLE → DEPRECATED | 记录替代资产、通知/迁移计划及生效时间；已发布版本仍按策略服务 |
 | DEPRECATED → RETIRED | 满足停用门禁，停止新公开发布；历史 Release、审计与法定保留事实留存 |
 | 退回/例外 | 不允许通过直接覆写状态规避既有消费者影响；如需恢复，提出独立例外审批和迁移流程（F04） |
+
+现行实现按 ADR-0014 第 4 节，比上表简单：没有稳定性证明和审批步骤。`EXPERIMENTAL` 与 `STABLE` 可以互换；两者都可弃用；`DEPRECATED` 可以回到 `STABLE`；三者都可下线；`RETIRED` 可以恢复为另外三种。弃用和下线要写原因；下线要求任何目标上都没有生效版本。见 §5.19。
 
 ## 9. 命令、查询、事件与数据流映射
 

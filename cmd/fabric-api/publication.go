@@ -48,6 +48,10 @@ func (s releaseAuthority) ReleaseAccess(ctx context.Context, actor registrydomai
 // records of them in the words of the registry.
 func (s releaseAuthority) Check(ctx context.Context, revision registrydomain.Revision, checkRunID string,
 	waivers []registrydomain.Waiver) (registrydomain.CheckEvidence, []registrydomain.Waiver, error) {
+	// Asked inside the transaction that prepares the release.
+	if err := s.admitWork(ctx, revision.Asset.ProductID, revision.Asset.AssetID); err != nil {
+		return registrydomain.CheckEvidence{}, nil, err
+	}
 	given := make([]checkdomain.ReleaseWaiver, 0, len(waivers))
 	for _, waiver := range waivers {
 		given = append(given, checkdomain.ReleaseWaiver(waiver))
@@ -198,7 +202,9 @@ func (s publicationAuthority) BlockScope(ctx context.Context, block publicationd
 	if block.AssetID == "" {
 		return nil
 	}
-	asset, err := s.catalog.AssetInProduct(ctx, catalogdomain.ProductID(block.ProductID), catalogdomain.AssetID(block.AssetID))
+	// A block is taken by a retired asset, and holds it so that the asset it
+	// names is not removed meanwhile.
+	asset, err := s.catalog.HoldAsset(ctx, catalogdomain.ProductID(block.ProductID), catalogdomain.AssetID(block.AssetID))
 	if err != nil || block.ReleaseID == "" {
 		return err
 	}
@@ -223,6 +229,9 @@ func (s publicationAuthority) Artifact(ctx context.Context, request publicationd
 // compared the revision with that one, or with compare the two are compared
 // now.
 func (s publicationAuthority) Admission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string, compare bool) (string, error) {
+	if err := s.admitWork(ctx, request.ProductID, request.AssetID); err != nil {
+		return "", err
+	}
 	_, _, classification, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID, compare)
 	return string(classification), err
 }
@@ -230,7 +239,7 @@ func (s publicationAuthority) Admission(ctx context.Context, request publication
 // ProviderAsset reads the provider of an asset of the product, for a gateway
 // route target to publish its routes.
 func (s publicationAuthority) ProviderAsset(ctx context.Context, productID, assetID string) (string, bool, error) {
-	asset, err := s.catalog.AssetInProduct(ctx, catalogdomain.ProductID(productID), catalogdomain.AssetID(assetID))
+	asset, err := s.catalog.AdmitWork(ctx, catalogdomain.ProductID(productID), catalogdomain.AssetID(assetID))
 	if errors.Is(err, catalog.ErrAssetNotFound) {
 		return "", false, nil
 	}
@@ -242,6 +251,9 @@ func (s publicationAuthority) ProviderAsset(ctx context.Context, productID, asse
 // operations its contract serves, from the artifact verified against its
 // digest. An artifact that is not an OpenAPI source serves no operation.
 func (s publicationAuthority) GatewayAdmission(ctx context.Context, request publicationdomain.Request, workspaceID, releaseID, previousID string, compare bool) (publicationports.GatewayRelease, error) {
+	if err := s.admitWork(ctx, request.ProductID, request.AssetID); err != nil {
+		return publicationports.GatewayRelease{}, err
+	}
 	release, artifact, classification, err := s.verify(ctx, assetOf(request, workspaceID), releaseID, previousID, compare)
 	if err != nil {
 		return publicationports.GatewayRelease{}, err

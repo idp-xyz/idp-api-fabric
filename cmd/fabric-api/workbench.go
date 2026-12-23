@@ -63,6 +63,7 @@ func (w workbench) Board(ctx context.Context, query httptransport.BoardQuery) (h
 	var none httptransport.ReleaseBoardPage
 	listed, err := w.catalog.ListAssets(ctx, catalog.ListAssets{
 		Request: query.Request, WorkspaceID: query.WorkspaceID, PageSize: query.PageSize, After: query.After,
+		IncludeRetired: query.IncludeRetired,
 	})
 	if err != nil {
 		return none, err
@@ -212,7 +213,11 @@ func (w workbench) Activity(ctx context.Context, query httptransport.ActivityQue
 	if size == 0 {
 		size = 50
 	}
-	visible, err := w.catalog.Visible(ctx, query.Request, query.WorkspaceID, query.AssetID)
+	list := w.catalog.Visible
+	if query.IncludeRetired {
+		list = w.catalog.VisibleWithRetired
+	}
+	visible, err := list(ctx, query.Request, query.WorkspaceID, query.AssetID)
 	if err != nil {
 		return none, err
 	}
