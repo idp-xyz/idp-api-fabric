@@ -11,6 +11,7 @@ import { blockedBy, destinationName, placementOf, publishable, servedRelease } f
 import { clockText, dayHeading, dayKey } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, filterField, nameBox, onText, replaceRoute } from "./filters.js";
+import { findPerson, fullName, personName } from "./person-model.js";
 import { pooled } from "./pool.js";
 import { readReleases } from "./reads.js";
 import { readQuery } from "./route-model.js";
@@ -63,12 +64,18 @@ export function activityPage(context, element) {
   person.dataset.f = "activity-person";
   const subject = node("input");
   subject.maxLength = 255;
-  subject.placeholder = "主体，如 alice";
+  subject.placeholder = "短编号或「我」";
   subject.autocomplete = "off";
   subject.spellcheck = false;
   subject.setAttribute("aria-label", "操作人主体");
   subject.dataset.f = "activity-subject";
-  const setSubject = onText(subject, value => apply({ by: value, issuer: "" }));
+  const setSubject = onText(subject, value => {
+    const who = findPerson(value, everyone());
+    if (!who) return apply({ by: value, issuer: "" });
+    // The box gives way to the choice, which then names them.
+    person.focus();
+    apply({ by: who.subject, issuer: who.issuer });
+  });
   person.onchange = () => {
     subject.hidden = person.value !== otherPerson;
     if (person.value === otherPerson) return subject.focus();
@@ -200,8 +207,8 @@ export function activityPage(context, element) {
       { id: "who", header: "操作人", className: "act-who", cell: item => {
         const who = item.performed_by;
         if (!who) return nothing("导入、检查和路由出错没有记录操作人");
-        const control = button(who.subject, "row-link");
-        control.title = "只看此人的记录（签发方 " + who.issuer + "）";
+        const control = button(personName(who, undefined, everyone()), "row-link");
+        control.title = "只看此人的记录（" + fullName(who) + "）";
         control.dataset.f = "activity-who-" + item.activity_id;
         control.onclick = () => {
           apply({ by: who.subject, issuer: who.issuer });
@@ -246,10 +253,12 @@ export function activityPage(context, element) {
   }
 
   let known = []; // principals the owned products know
+  const everyone = () => [context.identity.principal, ...known, ...seen, ...context.board.state()
+    .flatMap(state => state.items.flatMap(item => (item.placements || []).map(entry => entry.changed_by)))];
+
   function fillPeople() {
-    const changed = context.board.state().flatMap(state => state.items.flatMap(item => (item.placements || []).map(entry => entry.changed_by)));
     const chosen = filters.by && filters.issuer ? { issuer: filters.issuer, subject: filters.by } : null;
-    const people = peopleOf([...known, ...changed, ...seen, chosen]);
+    const people = peopleOf([...everyone().slice(1), chosen], context.identity.principal);
     const typed = Boolean(filters.by) && !filters.issuer;
     // "其他人…" stays chosen while its box is still empty.
     const value = chosen ? personKey(chosen) : typed || !filters.by && person.value === otherPerson ? otherPerson : "";

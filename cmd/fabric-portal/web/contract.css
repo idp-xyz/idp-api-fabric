@@ -4,8 +4,13 @@
 .contract-view > .top .origin { color: var(--mut); font-size: 13px; }
 .api-switch { margin-left: auto; white-space: nowrap; }
 
-.work { display: grid; grid-template-columns: 270px minmax(0, 1fr) 256px; border-radius: 12px; background: var(--pane); }
-.work.no-ops { grid-template-columns: minmax(0, 1fr) 256px; }
+/* The lists beside the middle widen with the room: 270 and 256px at 1440px of
+   window, 320 and 300px at 2560px. */
+#app { --room: 100vw; }
+#app.open { --room: (100vw - 404px); }
+.work { --ops: clamp(270px, calc(206px + var(--room) * .0446), 340px); --line-col: clamp(256px, calc(199px + var(--room) * .0393), 320px); }
+.work { display: grid; grid-template-columns: var(--ops) minmax(0, 1fr) var(--line-col); border-radius: 12px; background: var(--pane); }
+.work.no-ops { grid-template-columns: minmax(0, 1fr) var(--line-col); }
 .work > * { min-width: 0; padding: 16px; }
 .work h2 { font-size: 14px; margin: 0 0 10px; }
 /* The middle draws the lines between the three, as the lists beside it are only
@@ -79,6 +84,31 @@
 .operation-head h2 { font-size: 18px; margin: 0; }
 .operation-route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
 .operation-route code { overflow-wrap: anywhere; }
+.operation-route .reference-method { padding-inline: 9px; font-size: 12.5px; }
+.operation > p, .fields-section > p, .standing p, .work-panel > p, .fields td p, .changes-list p { max-width: 90ch; }
+.changes-list { max-width: 72rem; }
+.exchange-body .code-select { max-width: 26rem; }
+
+/* Names, values, types and methods, coloured; each is said in words too. */
+.syn-key { color: var(--syn-key); }
+.syn-string { color: var(--syn-string); }
+.syn-number { color: var(--syn-number); }
+.syn-word { color: var(--syn-word); }
+.syn-need { color: var(--syn-need); font-weight: 600; }
+.syn-mut { color: var(--mut); }
+.status-code, .status-seg button { font-weight: 600; }
+.status-code[data-class="2"], .status-seg button[data-class="2"] { color: var(--ok); }
+.status-code[data-class="3"], .status-seg button[data-class="3"] { color: var(--act); }
+.status-code[data-class="4"], .status-seg button[data-class="4"] { color: var(--syn-need); }
+.status-code[data-class="5"], .status-seg button[data-class="5"] { color: var(--bad); }
+/* A quieter ground than other choosers, on which the four colours read; the
+   one chosen is tinted and outlined. */
+.work-middle .status-seg { background: var(--soft); }
+.status-seg button[aria-pressed="true"] { background: var(--pane); box-shadow: inset 0 0 0 1.5px currentColor; }
+.status-seg button[aria-pressed="true"][data-class="2"] { background: var(--oks); }
+.status-seg button[aria-pressed="true"][data-class="3"] { background: var(--acts); }
+.status-seg button[aria-pressed="true"][data-class="4"] { background: var(--warns); }
+.status-seg button[aria-pressed="true"][data-class="5"] { background: var(--bads); }
 .fields-section { display: flex; flex-direction: column; gap: 8px; }
 .fields-section :is(h3, h4) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: 14px; }
 .fields-section h4 code, .fields-section h4 .mut { font-weight: 400; font-size: 13px; }
@@ -90,17 +120,20 @@
 .exchange > h3 { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 16px; font-weight: 700; }
 .exchange-body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
 .exchange-fields, .exchange-statuses { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.exchange-fields { container: fields / inline-size; }
 @container operation (min-width: 56rem) {
-  .exchange-body:not(.alone) { grid-template-columns: minmax(0, 1fr) minmax(0, 28rem); gap: 24px; }
+  .exchange-body:not(.alone) { grid-template-columns: minmax(0, 58fr) minmax(28rem, 42fr); gap: 24px; }
   .exchange-body > .code-box { position: sticky; top: calc(8px - var(--main-top, 0px)); }
+  /* Beside the fields, the code is as tall as the window lets the card be. */
+  .exchange-body > .code-box pre { max-height: max(24rem, 100dvh - 10rem); }
 }
 .fields-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 
 table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-collapse: collapse; }
-.fields th, .fields td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.fields th, .fields td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; overflow-wrap: anywhere; }
 .fields thead th { color: var(--mut); font-weight: 500; font-size: 13px; }
-.fields thead th:nth-child(1) { width: 34%; }
-.fields thead th:nth-child(2) { width: 18%; }
+.fields thead th:nth-child(1) { width: 32%; }
+.fields thead th:nth-child(2) { width: 21%; }
 .fields thead th:nth-child(3) { width: 9%; }
 .gateway-codes thead th:nth-child(1) { width: 14%; }
 .gateway-codes thead th:nth-child(2) { width: 62%; }
@@ -108,25 +141,49 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 .fields td p { margin: 0 0 2px; }
 .fields tbody th { font-weight: 400; }
 .field-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+/* The name, not the chevron before it, is what the row lines up on. */
+.field-line > code { align-self: baseline; }
 .field-toggle { width: 24px; height: 24px; min-height: 24px; padding: 0; border: 0; background: none; flex: none; }
 .field-toggle .icon { transition: transform .12s; }
 .field-toggle[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .field-leaf { width: 24px; flex: none; }
-.field-name.depth-1 { padding-left: 22px; }
-.field-name.depth-2 { padding-left: 38px; }
-.field-name.depth-3 { padding-left: 54px; }
-.field-name.depth-4 { padding-left: 66px; }
-.field-name.depth-5 { padding-left: 78px; }
-.field-name.depth-6 { padding-left: 90px; }
-.field-name.depth-7 { padding-left: 102px; }
-.field-limits { display: flex; flex-wrap: wrap; gap: 4px; }
+/* A thin line under the chevron of each object a field is within. */
+.fields .field-name {
+  padding-left: calc(6px + var(--depth, 0) * 16px);
+  background-image: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 16px);
+  background-repeat: no-repeat; background-position: 18px 0; background-size: calc(var(--depth, 0) * 16px) 100%;
+}
+.field-name.depth-1 { --depth: 1; }
+.field-name.depth-2 { --depth: 2; }
+.field-name.depth-3 { --depth: 3; }
+.field-name.depth-4 { --depth: 4; }
+.field-name.depth-5 { --depth: 5; }
+.field-name.depth-6 { --depth: 6; }
+.field-name.depth-7 { --depth: 7; }
+.field-name code.syn-key { font-weight: 600; }
+.field-type { font-family: var(--mono); font-size: 13px; }
+.field-limits { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .field-limits span { padding: 0 7px; border-radius: 5px; background: var(--soft); font-size: 12px; }
+.field-limits code { font-size: 12px; }
+.field-limits .limit-name { padding: 0; background: none; }
+@media (forced-colors: active) {
+  .field-limits span:not(.limit-name) { border: 1px solid CanvasText; }
+  .status-seg button[aria-pressed="true"][data-class] { background: Highlight; color: HighlightText; box-shadow: none; }
+}
 .field-was { margin: 0; font-size: 13px; font-weight: 600; }
-.fields tr[data-change="added"] > * { background: var(--acts); }
-.fields tr[data-change="changed"] > * { background: var(--warns); }
-.fields tr[data-change="removed"] > * { background: var(--bads); }
+.fields tr[data-change="added"] > * { background-color: var(--acts); }
+.fields tr[data-change="changed"] > * { background-color: var(--warns); }
+.fields tr[data-change="removed"] > * { background-color: var(--bads); }
 .fields tr[data-change="removed"] code { text-decoration: line-through; }
 .fields .tag { min-width: 0; }
+/* In a wide column the first three keep to what they hold, and the words get
+   the rest. */
+@container fields (min-width: 56rem) {
+  .fields thead th:nth-child(1) { width: 20rem; }
+  .fields thead th:nth-child(2) { width: 14rem; }
+  .fields thead th:nth-child(3) { width: 5rem; }
+}
+.fields.gateway-codes { max-width: 84rem; }
 /* On a tinted row the quiet colour would be too faint. */
 .fields tr[data-change] :is(.tag, .mut), .fields tr[data-change="changed"] .tag { color: var(--ink); }
 
@@ -185,8 +242,7 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 }
 
 @media (max-width: 102.5rem) {
-  #app.open .work { grid-template-columns: 230px minmax(0, 1fr) 230px; }
-  #app.open .work.no-ops { grid-template-columns: minmax(0, 1fr) 230px; }
+  #app.open .work { --ops: 230px; --line-col: 230px; }
 }
 @media (max-width: 77.5rem) {
   .work, #app.open .work { grid-template-columns: 230px minmax(0, 1fr); }

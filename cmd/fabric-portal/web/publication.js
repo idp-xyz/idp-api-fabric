@@ -3,6 +3,7 @@ import { historyReached, historyWindow, pageOf } from "./contract-model.js";
 import { shortTime } from "./date-model.js";
 import { api, assetPath, badge, button, card, confirmChange, facts, field, fill, icon, list, loading, node, productPath, segment, statuses, timeText } from "./workbench.js";
 import { artifactDownload } from "./evidence.js";
+import { person } from "./person.js";
 
 const actions = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复" };
 const visibility = { EMPTY: "尚未发布", ACTIVE: "已生效", WITHDRAWN: "已撤下" };
@@ -24,6 +25,7 @@ function historyView({ path, name, id, versionOf, signal }) {
   let page = 0;
   let size = 10;
   let found = []; // what a search by time kept
+  let actors = []; // of the operations on show
   let ticket = 0;
   let parts;
 
@@ -47,7 +49,7 @@ function historyView({ path, name, id, versionOf, signal }) {
           return box;
         } },
         { id: "version", header: "版本", cell: version },
-        { id: "by", header: "操作人", cell: op => op.performed_by.subject },
+        { id: "by", header: "操作人", cell: op => person(op.performed_by, actors) },
         { id: "reason", header: "理由", className: "history-reason", cell: op => op.reason || "—" },
       ],
     });
@@ -124,6 +126,7 @@ function historyView({ path, name, id, versionOf, signal }) {
         if (!current()) return;
       }
       scope.textContent = words;
+      actors = shown.map(op => op.performed_by);
       table.setRows(shown);
       pages.draw({ index: page, size, sizes: [10, 25, 50], noun: "次", total });
     } catch (error) {

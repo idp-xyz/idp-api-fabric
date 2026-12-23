@@ -7,7 +7,7 @@
 import { readsProduct } from "./access.js";
 import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
-import { fieldsView } from "./contract-fields.js";
+import { fieldsView, placeNodes } from "./contract-fields.js";
 import {
   addedAndRemoved, barredFrom, defaultPair, diffOperation, entriesOf, listOperations, operationKey, placeWords, placesOf,
   readRoute, standingOf, writeRoute,
@@ -15,6 +15,8 @@ import {
 import { openChecks, openOrigin, technical } from "./contract-side.js";
 import { shortTime } from "./date-model.js";
 import { readsEvidence, saveFile, sourceFiles } from "./evidence.js";
+import { personName } from "./person-model.js";
+import { person } from "./person.js";
 import { compareRevisions } from "./reads.js";
 import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
@@ -358,7 +360,7 @@ function create(context) {
         label: "",
         items: page.entries.map(item => ({
           value: item.key, label: item.label, current: item.key === route[side],
-          hint: [shortTime(item.at), item.by?.subject].filter(Boolean).join(" · "),
+          hint: [shortTime(item.at), personName(item.by, undefined, page.entries.map(one => one.by))].filter(Boolean).join(" · "),
         })),
       }],
       choose: key => show({ [side]: key }),
@@ -480,7 +482,11 @@ function create(context) {
       const item = node("li");
       const words = node("div");
       words.append(node("p", text));
-      if (where) words.append(node("p", where, "mut where"));
+      if (where) {
+        const place = node("p", "", "mut where");
+        place.append(...placeNodes(where));
+        words.append(place);
+      }
       item.append(node("span", tag, "tag " + tone), words);
       if (operation) {
         const see = button("看字段", "small");
@@ -654,7 +660,7 @@ function create(context) {
     const waived = item.release?.review_id ? "旧审批"
       : item.release?.waivers?.length ? "放行 " + item.release.waivers.length + " 条规则" : "";
     const meta = node("p", "", "tl-meta");
-    for (const part of [item.by?.subject, timeText(item.at), check && node("span", check, item.check === "FAIL" ? "bad" : ""), waived]) {
+    for (const part of [item.by && person(item.by, page.entries.map(one => one.by)), timeText(item.at), check && node("span", check, item.check === "FAIL" ? "bad" : ""), waived]) {
       if (part) meta.append(...meta.childNodes.length ? [" · "] : [], part);
     }
     row.append(top, meta);

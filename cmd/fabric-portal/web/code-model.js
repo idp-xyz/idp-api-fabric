@@ -277,7 +277,30 @@ const yaml = [
   plainScalar,
 ];
 
-const languages = { json, shell, go, typescript, yaml };
+// valueKind tells what one value typed or sent as text reads as.
+export const valueKind = text => /^(?:true|false|null)$/.test(text) ? "word"
+  : /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text) ? "number" : "string";
+
+// Headers as a bulk edit and an answer write them: a line "name: value" each,
+// and a line begun with "//" is left out of the request.
+function headerLine(source, i, add) {
+  const end = lineEnd(source, i);
+  const line = source.slice(i, end).trimEnd();
+  const colon = line.indexOf(":");
+  if (line.startsWith("//")) add("note", i, i + line.length);
+  else if (colon < 0) add("key", i, i + line.length);
+  else {
+    const value = line.slice(colon + 1).trimStart();
+    add("key", i, i + colon);
+    add("", i + colon, i + line.length - value.length);
+    add(valueKind(value), i + line.length - value.length, i + line.length);
+  }
+  add("", i + line.length, end);
+  return end;
+}
+const http = [blanks, headerLine];
+
+const languages = { json, shell, go, typescript, yaml, http };
 
 // tokens cuts source into runs: [kind, text] pairs in order, whose texts joined
 // are source, exactly.
@@ -304,4 +327,107 @@ export function tokens(source, language) {
     i = end;
   }
   return runs.map(([kind, from, to]) => [kind, source.slice(from, to)]);
+}
+
+// lineRuns are the tokens of source line by line, without the line breaks.
+export function lineRuns(source, language) {
+  const lines = [[]];
+  for (const [kind, text] of tokens(source, language)) {
+    text.split("\n").forEach((piece, index) => {
+      if (index) lines.push([]);
+      if (piece) lines[lines.length - 1].push([kind, piece]);
+    });
+  }
+  return lines;
+}
+
+const jsonPart = new RegExp(/([{}[\],:])/.source + /|("[^"\\\u0000-\u001f]*(?:\\(?:["\\/bfnrt]|u[\da-fA-F]{4})[^"\\\u0000-\u001f]*)*")/.source +
+  /|(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)(?![\w.+-])/.source, "y");
+const jsonBlank = /[ \t\r\n]*/y;
+const jsonWants = {
+  value: "一个值", item: "一个值或 ]", key: "双引号括起来的名字", name: "双引号括起来的名字或 }", colon: "冒号",
+  "{": "逗号或 }", "[": "逗号或 ]", end: "",
+};
+
+// jsonFault says where source stops reading as JSON and what should stand
+// there, "" for nothing more, or is null where it is JSON. Browsers word this
+// each in their own way and leave the place out of their commonest message.
+export function jsonFault(source) {
+  const open = [];
+  let wants = "value";
+  let at = 0;
+  const after = () => { wants = open.at(-1) || "end"; };
+  for (;;) {
+    jsonBlank.lastIndex = at;
+    jsonBlank.test(source);
+    at = jsonBlank.lastIndex;
+    if (at === source.length && wants === "end") return null;
+    jsonPart.lastIndex = at;
+    const found = jsonPart.exec(source);
+    if (!found) break;
+    const [, mark, text] = found;
+    if (wants === "value" || wants === "item") {
+      if (mark === "{" || mark === "[") {
+        open.push(mark);
+        wants = mark === "{" ? "name" : "item";
+      } else if (mark === "]" && wants === "item") {
+        open.pop();
+        after();
+      } else if (mark) break;
+      else after();
+    } else if (wants === "key" || wants === "name") {
+      if (text) wants = "colon";
+      else if (mark === "}" && wants === "name") {
+        open.pop();
+        after();
+      } else break;
+    } else if (wants === "colon") {
+      if (mark !== ":") break;
+      wants = "value";
+    } else if (mark === "," && wants !== "end") wants = wants === "{" ? "key" : "value";
+    else if (mark === (wants === "{" ? "}" : "]") && wants !== "end") {
+      open.pop();
+      after();
+    } else break;
+    at = jsonPart.lastIndex;
+  }
+  // What is missing at the end is missing after the last thing written.
+  if (at === source.length) at = source.trimEnd().length;
+  const lines = source.slice(0, at).split("\n");
+  return { line: lines.length, column: lines.at(-1).length + 1, wants: jsonWants[wants] };
+}
+
+// faultWords says in words what jsonFault found.
+export const faultWords = ({ line, column, wants }) =>
+  "第 " + line + " 行第 " + column + (wants ? " 个字处应该是" + wants + "。" : " 个字起是多余的内容。");
+
+// addressRuns cuts the address of a request into [kind, text] runs whose texts
+// joined are the address. path is the operation's, whose variables are
+// "number" once filled and "need" while they still read "{name}".
+export function addressRuns(address, path) {
+  const runs = [];
+  const add = (kind, text) => { if (text) runs.push([kind, text]); };
+  const at = address.indexOf("?");
+  const route = at < 0 ? address : address.slice(0, at);
+  const literal = part => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const found = new RegExp(path.split(/\{[^{}]*\}/).map(literal).join("([^/]*)") + "$", "d").exec(route);
+  let done = 0;
+  for (const [from, to] of found?.indices.slice(1) || []) {
+    add("", route.slice(done, from));
+    const value = route.slice(from, to);
+    add(/^(?:\{|%7B)/i.test(value) ? "need" : "number", value);
+    done = to;
+  }
+  add("", route.slice(done));
+  if (at < 0) return runs;
+  add("mut", "?");
+  address.slice(at + 1).split("&").forEach((pair, index) => {
+    if (index) add("mut", "&");
+    const equals = pair.indexOf("=");
+    add("key", equals < 0 ? pair : pair.slice(0, equals));
+    if (equals < 0) return;
+    add("mut", "=");
+    add("string", pair.slice(equals + 1));
+  });
+  return runs;
 }

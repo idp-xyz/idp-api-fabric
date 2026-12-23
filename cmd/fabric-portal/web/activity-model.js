@@ -3,6 +3,7 @@
 // gone back from and what the filters ask. Tested by testdata/views_test.mjs.
 import { environmentName } from "./board-model.js";
 import { readRange, resolveRange, writeRange } from "./date-model.js";
+import { personName } from "./person-model.js";
 import { pooled } from "./pool.js";
 import { routeFailure } from "./publish.js";
 
@@ -150,15 +151,15 @@ export function canGoBack(item, items, servedID) {
 
 export const personKey = principal => principal ? principal.issuer + "\n" + principal.subject : "";
 
-// peopleOf lists the principals as [key, name], one of each, by name. A name
-// that two issuers have is told apart by the issuer.
-export function peopleOf(principals) {
+// peopleOf lists the principals as [key, name], one of each, the caller first
+// and the others by name.
+export function peopleOf(principals, self) {
   const found = new Map();
   for (const principal of principals) if (principal) found.set(personKey(principal), principal);
-  const all = [...found];
-  const twice = new Set(all.map(([, who]) => who.subject).filter((name, index, names) => names.indexOf(name) !== index));
-  return all.map(([key, who]) => [key, twice.has(who.subject) ? who.subject + "（" + who.issuer + "）" : who.subject])
-    .sort((a, b) => a[1].localeCompare(b[1], "zh-CN"));
+  const among = [...found.values()];
+  const mine = personKey(self);
+  return [...found].map(([key, who]) => [key, personName(who, self, among)])
+    .sort((a, b) => (b[0] === mine) - (a[0] === mine) || a[1].localeCompare(b[1], "zh-CN"));
 }
 
 // What the address says of the filters: without a range it is the last 30

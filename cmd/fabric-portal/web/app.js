@@ -43,6 +43,7 @@ import { createMenu } from "./menu.js";
 import { createPalette } from "./palette.js";
 import { createPanel } from "./panel.js";
 import { peopleView } from "./people.js";
+import { personName, signIn } from "./person-model.js";
 import { pooled } from "./pool.js";
 import { createRunner } from "./publish-run.js";
 import { settingsView } from "./settings-view.js";
@@ -172,8 +173,8 @@ function renderRail() {
   };
   const shortcuts = entry("快捷键", "help", "?", openHelp, "aux");
   shortcuts.dataset.f = "rail-help";
-  const who = entry(identity.principal.subject, "person", "", openIdentity, "aux who");
-  who.setAttribute("aria-label", "当前身份 " + identity.principal.subject + " 和服务信息");
+  const who = entry(personName(identity.principal), "person", "", openIdentity, "aux who");
+  who.setAttribute("aria-label", "当前身份（" + personName(identity.principal) + "）和服务信息");
   who.dataset.f = "rail-who";
   const shown = offered();
   rail.replaceChildren(logo, find, ...shown.filter(view => view.place !== "foot").map(place), node("span", "", "spring"),
@@ -296,6 +297,7 @@ context.palette.register(() => offered().map(view => ({
 async function start() {
   const answer = await api("/v1/caller", { signal: session.signal });
   const principal = answer.principal;
+  signIn(principal);
   await readProducts();
   identity = { principal, administrator: answer.platform_administrator };
   for (const view of views) view.setup?.(context);

@@ -9,6 +9,7 @@ import {
 import { clockText, dayHeading, dayKey } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
+import { findPerson, fullName, personName } from "./person-model.js";
 import { popover } from "./popover.js";
 import { cursorPages, readTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
@@ -43,6 +44,7 @@ export function auditPanel({ product, signal }) {
   let shown = ""; // the address of the search on show
   let request;
   const issuers = new Set(); // of the records read so far
+  const actors = new Map(); // likewise, by issuer and subject
 
   // --- the controls ---------------------------------------------------------
 
@@ -80,8 +82,11 @@ export function auditPanel({ product, signal }) {
   for (const [value, words] of Object.entries(outcomeWords)) outcome.add(new Option(words, value));
   outcome.onchange = () => apply({ outcome: outcome.value });
 
-  const actor = textBox(255, "主体，如 alice");
-  const setActor = onText(actor, value => apply({ actor: value }));
+  const actor = textBox(255, "短编号或「我」");
+  const setActor = onText(actor, value => {
+    const who = findPerson(value, [...actors.values()]);
+    apply(who ? { actor: who.subject, issuer: who.issuer } : { actor: value });
+  });
   // The whole issuer is in its title: the bar has room for the word alone.
   const issuerChip = button("限签发方", "filter-chip", "close");
   issuerChip.onclick = () => {
@@ -162,8 +167,8 @@ export function auditPanel({ product, signal }) {
       { id: "at", header: "时间", className: "dt-nowrap", card: "head", cell: record =>
         timeText(record.recorded_at, clockText(record.recorded_at)) },
       { id: "actor", header: "操作人", cell: record => {
-        const who = button(record.actor.subject, "row-link");
-        who.title = "只看此操作人的记录（签发方 " + record.actor.issuer + "）";
+        const who = button(personName(record.actor, undefined, [...actors.values()]), "row-link");
+        who.title = "只看此操作人的记录（" + fullName(record.actor) + "）";
         who.dataset.f = "audit-actor-" + record.audit_id;
         who.onclick = () => {
           apply({ actor: record.actor.subject, issuer: record.actor.issuer });
@@ -211,7 +216,11 @@ export function auditPanel({ product, signal }) {
     }
     code.hidden = action.value !== otherAction;
     outcome.value = filters.outcome;
-    setActor(filters.actor);
+    // With its issuer the actor is somebody, and called so; else it is what
+    // was typed.
+    const chosen = filters.actor && filters.issuer ? { issuer: filters.issuer, subject: filters.actor } : null;
+    setActor(chosen ? personName(chosen, undefined, [...actors.values()]) : filters.actor);
+    actor.title = chosen ? fullName(chosen) : "";
     setCorrelation(filters.correlation);
     setIssuer(filters.issuer);
     issuerChip.hidden = !filters.issuer;
@@ -266,7 +275,10 @@ export function auditPanel({ product, signal }) {
     try {
       const result = await asked.read(index, current);
       if (current.aborted) return;
-      for (const record of result.items) issuers.add(record.actor.issuer);
+      for (const record of result.items) {
+        issuers.add(record.actor.issuer);
+        actors.set(record.actor.issuer + "\n" + record.actor.subject, record.actor);
+      }
       table.setRows(result.items);
       table.setPage(result);
       announce(result.items.length ? "本页 " + result.items.length + " 条审计记录" : "没有符合条件的审计记录");

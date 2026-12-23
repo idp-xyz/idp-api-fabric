@@ -9,6 +9,7 @@ import * as blocks from "../web/access-block-model.js";
 import { pickerLabels } from "../web/filters.js";
 import { mapGraph, mapLimit, related, takers } from "../web/map-model.js";
 import { columnsOf, filterPeople, headcount, matches, poolOf, productRules, rowsOf } from "../web/people-model.js";
+import { findPerson, personName } from "../web/person-model.js";
 
 // A small generator, so that a failing run can be had again.
 function random(seed) {
@@ -331,4 +332,48 @@ test("a member is there since the oldest role it holds, and is found by subject 
   assert.deepEqual(found({ q: "partner" }), ["mia"]);
   assert.deepEqual(found({ role: "internal_author" }), ["Lin"]);
   assert.deepEqual(found({ q: "mia", role: "internal_author" }), []);
+});
+
+const account = "52062d44-7c1e-4b0a-9f3d-2a1b6c8e9f10";
+
+test("the caller is 「我」 and a long identifier is cut short", () => {
+  const self = { issuer: "i", subject: account };
+  assert.equal(personName(self, self), "我");
+  assert.equal(personName({ issuer: "j", subject: account }, self), "52062d44");
+  assert.equal(personName({ issuer: "i", subject: "alice" }, self), "alice");
+  assert.equal(personName({ issuer: "i", subject: "a".repeat(24) }, self), "a".repeat(24));
+  assert.equal(personName({ issuer: "i", subject: "service-account-billing-42" }, self), "service-acco…");
+  assert.equal(personName(undefined, self), "");
+  assert.equal(personName({ issuer: "i", subject: "" }, self), "");
+});
+
+test("two of a list that would be called the same are written out", () => {
+  const one = { issuer: "i", subject: account };
+  const other = { issuer: "i", subject: "52062d44-0000-4000-8000-000000000000" };
+  const elsewhere = { issuer: "j", subject: account };
+  assert.equal(personName(one, undefined, [one, one]), "52062d44");
+  assert.equal(personName(one, undefined, [one, undefined, other]), account);
+  assert.equal(personName(one, undefined, [one, elsewhere]), account + "（i）");
+  // The caller is told apart already.
+  assert.equal(personName(elsewhere, one, [one, elsewhere]), "52062d44");
+  assert.deepEqual(peopleOf([elsewhere, { issuer: "i", subject: "alice" }, one], one).map(([, name]) => name), ["我", "52062d44", "alice"]);
+});
+
+test("「我」 and a short identifier find one of the known", () => {
+  const self = { issuer: "i", subject: "owner" };
+  const one = { issuer: "i", subject: account };
+  const long = { issuer: "i", subject: "service-account-billing-42" };
+  const known = [self, one, one, long, { issuer: "i", subject: "alice" }, undefined];
+  assert.equal(findPerson(" 我 ", known, self), self);
+  assert.equal(findPerson("52062D44", known, self), one);
+  assert.equal(findPerson("service-acco", known, self), long);
+  assert.equal(findPerson("service-acco…", known, self), long);
+  // Typed in full, or naming nobody, it stands as typed.
+  for (const words of ["alice", "Alice", account, "5206", "nobody", ""]) assert.equal(findPerson(words, known, self), undefined, words);
+  const twin = { issuer: "i", subject: "52062d44-0000-4000-8000-000000000000" };
+  assert.equal(findPerson("52062d44", [one, twin], self), undefined);
+  assert.equal(matches(one, "52062d44", self), true);
+  assert.equal(matches(long, "service-acco…", self), true);
+  assert.equal(matches(self, "我", self), true);
+  assert.equal(matches(one, "我", self), false);
 });

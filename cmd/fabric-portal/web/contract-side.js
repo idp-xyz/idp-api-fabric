@@ -7,6 +7,7 @@ import { readDetails, releaseEvidence, reviewDetails } from "./evidence.js";
 import { gatewayPanel } from "./gateway.js";
 import { publicationPanel } from "./publication.js";
 import { releaseForm } from "./releases.js";
+import { person } from "./person.js";
 import {
   api, assetPath, badge, button, facts, field, fill, list, loading, node, revisionPath, segment, statuses, timestamp, timeText, workspacePath,
 } from "./workbench.js";
@@ -188,7 +189,7 @@ export function openChecks(page, revisionID, title) {
       row: item => {
         const line = node("li");
         const text = node("div");
-        text.append(badge(item.status), " " + item.requested_by.subject + "，", timeText(item.requested_at),
+        text.append(badge(item.status), " ", person(item.requested_by, items.map(one => one.requested_by)), "，", timeText(item.requested_at),
           reviewDetails(productID, item, signal));
         line.append(text);
         return line;

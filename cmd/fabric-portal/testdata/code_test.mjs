@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { tokens } from "../web/code-model.js";
+import { addressRuns, jsonFault, lineRuns, tokens } from "../web/code-model.js";
 
-const languages = ["json", "shell", "go", "typescript", "yaml"];
+const languages = ["json", "shell", "go", "typescript", "yaml", "http"];
 
 // Every call also checks that the runs join back to the source.
 function cut(source, language) {
@@ -115,6 +115,75 @@ test("YAML", () => {
   assert.deepEqual(of(source, "yaml", "number"), ["1", "-2"]);
   assert.deepEqual(of(source, "yaml", "word"), ["true", "null", "false"]);
   assert.deepEqual(of("a: |\r\n  b: c\r\nd: 1\r\n", "yaml", "key"), ["a", "d"]);
+});
+
+test("headers as lines of name and value", () => {
+  const source = "Accept: application/json\r\n// X-Off: 1\r\n  X-Count :  12 \nX-Flag: true\nLink: <https://a.test/x>; rel=next\nno colon here\nX-Empty:\n\n";
+  assert.deepEqual(of(source, "http", "key"), ["Accept", "X-Count ", "Link", "no colon here", "X-Empty", "X-Flag"].sort((a, b) => source.indexOf(a) - source.indexOf(b)));
+  assert.deepEqual(of(source, "http", "note"), ["// X-Off: 1"]);
+  assert.deepEqual(of(source, "http", "string"), ["application/json", "<https://a.test/x>; rel=next"]);
+  assert.deepEqual(of(source, "http", "number"), ["12"]);
+  assert.deepEqual(of(source, "http", "word"), ["true"]);
+});
+
+test("runs line by line", () => {
+  const source = "a: |\n  b\n  c\n\nd: 1\n";
+  const lines = lineRuns(source, "yaml");
+  assert.equal(lines.length, 6);
+  assert.equal(lines.map((runs) => runs.map(([, text]) => text).join("")).join("\n"), source);
+  assert.deepEqual(lines[2], [["string", "  c"]]);
+  assert.deepEqual(lines[3], []);
+});
+
+test("where JSON stops being JSON", () => {
+  const at = (source) => {
+    const fault = jsonFault(source);
+    return fault && fault.line + ":" + fault.column + " " + fault.wants;
+  };
+  assert.equal(at('{"a": [1, -2.5e3, "x\\u00e9\\n", true, null, {}, []]}\n'), null);
+  assert.equal(at('{\n  "a": 1,\n}'), "3:1 双引号括起来的名字");
+  assert.equal(at('{\n  "a": 1\n  "b": 2\n}'), "3:3 逗号或 }");
+  assert.equal(at('{\n  "a": abc\n}'), "2:8 一个值");
+  assert.equal(at('{\n  "a" 1\n}'), "2:7 冒号");
+  assert.equal(at('{\n  "a": [1, 2\n}'), "3:1 逗号或 ]");
+  assert.equal(at('{\n  "a": 1\n\n'), "2:9 逗号或 }");
+  assert.equal(at("{} {}"), "1:4 ");
+  assert.equal(at("{'a': 1}"), "1:2 双引号括起来的名字或 }");
+  assert.equal(at('["open'), "1:2 一个值或 ]");
+});
+
+test("jsonFault and JSON.parse agree on what is JSON", () => {
+  const parts = ["{", "}", "[", "]", ",", ":", '"a"', '"\\n"', '"\\x"', "1", "-0", "01", "1.", "2e+1", "true", "nul", " ", "\n", '"', "\u00a0"];
+  let seed = 11;
+  let valid = 0;
+  const pick = (size) => (seed = (seed * 48271) % 2147483647) % size;
+  for (let round = 0; round < 60000; round++) {
+    const source = Array.from({ length: 1 + pick(7) }, () => parts[pick(parts.length)]).join("");
+    let parses = true;
+    try { JSON.parse(source); } catch { parses = false; }
+    if (parses) valid++;
+    assert.equal(jsonFault(source) === null, parses, JSON.stringify(source));
+  }
+  assert.ok(valid > 1000, String(valid));
+});
+
+test("a long broken body is read once", () => {
+  const started = performance.now();
+  assert.equal(jsonFault('["' + "x\\n".repeat(300000) + '", ' + "[".repeat(300000)).wants, "一个值或 ]");
+  assert.ok(performance.now() - started < 1000);
+});
+
+test("an address in parts", () => {
+  const runs = (address, path) => {
+    const cut = addressRuns(address, path);
+    assert.equal(cut.map(([, text]) => text).join(""), address);
+    return cut.filter(([kind]) => kind).map(([kind, text]) => kind + " " + text);
+  };
+  assert.deepEqual(runs("https://a.test/base/v1/orders/A%2F1/items/{itemId}?lang=zh&flag", "/v1/orders/{orderId}/items/{itemId}"),
+    ["number A%2F1", "need {itemId}", "mut ?", "key lang", "mut =", "string zh", "mut &", "key flag"]);
+  assert.deepEqual(runs("https://a.test/v1/files/7.json", "/v1/files/{id}.json"), ["number 7"]);
+  assert.deepEqual(runs("https://a.test/v1/files/%7Bid%7D", "/v1/files/{id}"), ["need %7Bid%7D"]);
+  assert.deepEqual(runs("https://a.test/elsewhere?a=b=c", "/v1/files/{id}"), ["mut ?", "key a", "mut =", "string b=c"]);
 });
 
 test("an unknown language is one run", () => {

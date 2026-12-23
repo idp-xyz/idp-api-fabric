@@ -2,9 +2,9 @@
 // tables, each field that differs from the other revision marked in words and
 // colour, each half beside its examples, and then what the gateway may answer.
 import { codeView, jsonMedia } from "./code-view.js";
-import { operationWords } from "./contract-model.js";
+import { limitParts, operationWords, typeRuns, valueFamily } from "./contract-model.js";
 import { gatewayResponses } from "./gateway-responses.js";
-import { button, copyButton, node, switcher } from "./workbench.js";
+import { button, copyButton, methodTag, node, switcher } from "./workbench.js";
 
 const changeWords = { added: "新增", removed: "删除", changed: "修改" };
 const tones = { added: "add", removed: "break", changed: "edit" };
@@ -13,6 +13,41 @@ function mark(change) {
   const tag = node("span", changeWords[change], "tag " + tones[change]);
   tag.dataset.change = change;
   return tag;
+}
+
+// The colour of a family of name, value or type; "mut" is the quiet one.
+const tinted = (tag, family, text) => node(tag, text, !family ? "" : family === "mut" ? "mut" : "syn-" + family);
+
+// pathNode is a path with its parameters coloured.
+function pathNode(path) {
+  const code = node("code", "", "path");
+  code.append(...path.split(/(\{[^}]*\})/).filter(Boolean).map(part => part.startsWith("{") ? node("span", part, "syn-key") : part));
+  return code;
+}
+
+// placeNodes colours where a change is: "GET /orders/{id} 的 200 返回".
+export function placeNodes(words) {
+  const found = words.match(/^(?:(GET|PUT|POST|DELETE|OPTIONS|HEAD|PATCH|TRACE) )?(\/\S*)(.*)$/s);
+  if (!found) return [words];
+  const [, method, path, rest] = found;
+  return [...method ? [methodTag(method), " "] : [], pathNode(path), rest];
+}
+
+// A limit as small labels: one for each value of an enumeration, after its name.
+function limitTags(limit, type) {
+  const { label, values, after } = limitParts(limit);
+  if (!values.length) return [node("span", label)];
+  const value = text => tinted("code", text === "…" ? "mut" : valueFamily(label, text, type), text);
+  if (label.endsWith("枚举值")) {
+    return [node("span", label, "limit-name mut"), ...values.map(text => {
+      const tag = node("span");
+      tag.append(value(text));
+      return tag;
+    })];
+  }
+  const tag = node("span");
+  tag.append(label ? label + " " : "", value(values[0]), after ? " " + after : "");
+  return [tag];
 }
 
 // tree shows the rows of one section, the fields of an object folded away
@@ -76,19 +111,22 @@ function tree(rows, caption) {
       toggles.set(row.key, toggle);
       inner.append(toggle);
     } else inner.append(node("span", "", "field-leaf"));
-    inner.append(node("code", row.name || "（整体）"));
+    // "（整体）" and "one of #1" name no field.
+    inner.append(node("code", row.name || "（整体）", !row.name || / of #\d+$/.test(row.name) ? "mut" : "syn-key"));
     if (row.change) inner.append(mark(row.change));
     name.append(inner);
-    const type = node("td", row.type);
+    const type = node("td", "", "field-type");
+    type.append(...typeRuns(row.type).map(([family, text]) => tinted("span", family, text)));
     type.dataset.label = "类型";
-    const required = node("td", row.required === null ? "—" : row.required ? "必填" : "选填");
+    const required = node("td");
+    required.append(node("span", row.required === null ? "—" : row.required ? "必填" : "选填", row.required ? "syn-need" : "mut"));
     required.dataset.label = "必填";
     const about = node("td");
     about.dataset.label = "说明";
     if (row.description) about.append(node("p", row.description));
     if (row.limits.length) {
       const limits = node("p", "", "field-limits");
-      limits.append(...row.limits.map(limit => node("span", limit)));
+      limits.append(...row.limits.flatMap(limit => limitTags(limit, row.type)));
       about.append(limits);
     }
     if (row.note) about.append(node("p", row.note, "mut"));
@@ -282,7 +320,9 @@ function gatewayView(responses) {
     const row = node("tr");
     const code = node("th", "", "field-name depth-0");
     code.scope = "row";
-    code.append(node("code", item.code));
+    const number = node("code", item.code, "status-code");
+    number.dataset.class = String(item.code)[0];
+    code.append(number);
     const when = node("td", item.meaning + (declared.has(item.code) ? "契约也声明了这个状态码，也可能是提供方返回的。" : ""));
     when.dataset.label = "什么时候";
     const reached = node("td", item.reached);
@@ -321,8 +361,8 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
   const head = node("div", "", "operation-head");
   const title = node("h2", operation.summary || operation.path);
   const route = node("p", "", "operation-route");
-  const path = node("code", operation.path);
-  route.append(node("code", operation.method), path, copyButton("复制路径", () => operation.path, path));
+  const path = pathNode(operation.path);
+  route.append(methodTag(operation.method), path, copyButton("复制路径", () => operation.path, path));
   head.append(title, route);
   box.append(head);
   if (entry.tag === "remove") {
@@ -340,7 +380,8 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
     section.append(node("h4", "认证"));
     for (const credential of credentials) {
       const line = node("p");
-      line.append(node("code", credential.header), " 请求头，" + (credential.prefix ? credential.prefix.trim() + " 令牌" : "密钥") + "，必填。");
+      line.append(node("code", credential.header, "syn-key"), " 请求头，" + (credential.prefix ? credential.prefix.trim() + " 令牌" : "密钥") + "，",
+        node("span", "必填", "syn-need"), "。");
       section.append(line);
     }
     if (operation.other_credentials) section.append(node("p", "契约还要求其他凭据，见契约原文的安全方案。", "mut"));
@@ -379,8 +420,11 @@ export function fieldsView({ entry, difference, contract, gateway, against }) {
       draw(first);
       box.append(exchange("返回", [content], card?.box));
     } else {
-      chooser = switcher("响应状态", options, draw, "seg");
-      [...chooser.group.children].forEach(control => { control.dataset.f = "status-" + control.dataset.code; });
+      chooser = switcher("响应状态", options, draw, "seg status-seg");
+      [...chooser.group.children].forEach(control => {
+        control.dataset.f = "status-" + control.dataset.code;
+        control.dataset.class = control.dataset.code[0];
+      });
       box.append(exchange("返回", [chooser.group, content], card?.box));
       chooser.select(first);
     }

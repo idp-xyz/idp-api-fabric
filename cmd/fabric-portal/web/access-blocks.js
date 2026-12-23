@@ -11,6 +11,8 @@ import { shortTime } from "./date-model.js";
 import { dateRange } from "./date-range.js";
 import { filterBar, filterField, nameBox, pickerLabels, replaceRoute } from "./filters.js";
 import { cursorPages, readTableQuery } from "./table-model.js";
+import { personName, fullName } from "./person-model.js";
+import { person } from "./person.js";
 import { dataTable, idText } from "./table.js";
 import { announce } from "./ui.js";
 import {
@@ -40,6 +42,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
   let pages; // the pages of one search
   let request;
   let shown = 0; // the index of the page on show
+  let people = []; // who set and lifted the blocks on show
   let targets = [];
   const releases = new Map(); // asset id → its releases, where they can be read
   signal.addEventListener("abort", () => {
@@ -114,8 +117,9 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
 
   function statusCell(block) {
     if (block.status === "BLOCK_ACTIVE") return badge(block.status, activeWords(block));
-    const by = node("small", block.cleared_by.subject + " · " + shortTime(block.cleared_at));
+    const by = node("small", personName(block.cleared_by, undefined, people) + " · " + shortTime(block.cleared_at));
     const box = stacked(node("span", "已解除", "mut"), by);
+    by.title = fullName(block.cleared_by) + "；解除理由：" + block.clear_reason;
     box.title = "解除理由：" + block.clear_reason;
     return box;
   }
@@ -189,11 +193,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
         text.title = block.reason;
         return text;
       } },
-      { id: "by", header: "设置人", className: "block-by", cell: block => {
-        const who = node("span", block.created_by.subject);
-        who.title = "签发方 " + block.created_by.issuer;
-        return who;
-      } },
+      { id: "by", header: "设置人", className: "block-by", cell: block => person(block.created_by, people) },
       { id: "status", header: "状态", className: "block-status", card: "head", cell: statusCell },
       { id: "acts", header: "操作", className: "block-acts", card: "head", cell: actions },
     ],
@@ -270,6 +270,7 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
       await Promise.all([...new Set(result.items.filter(block => block.release_id).map(block => block.api_asset_id))].map(readReleasesOf));
       if (current.aborted) return;
       shown = result.index;
+      people = result.items.flatMap(block => [block.created_by, block.cleared_by]);
       table.setRows(result.items);
       table.setPage(result);
       // What a cell says of a target or an API may have been read since.
@@ -346,15 +347,16 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
     : "请先撤下受影响的发布。解除后由发布人单独恢复。";
 
   function blockFacts(block) {
-    const who = principal => principal.subject;
+    const who = principal => person(principal, [block.created_by, block.cleared_by]);
     const box = node("div", "", "block-detail");
     const technical = node("details", "", "technical");
     technical.append(node("summary", "技术详情"), facts([
       ["阻断编号", idText(block.access_block_id)], ["发布目标 ID", idText(block.publication_target_id)],
       ...block.api_asset_id ? [["API 资产 ID", idText(block.api_asset_id)]] : [],
       ...block.release_id ? [["版本 ID", idText(block.release_id)]] : [],
-      ["生效代数", String(block.generation)], ["设置人签发方", block.created_by.issuer],
-      ...block.cleared_by ? [["解除代数", String(block.clear_generation)], ["解除人签发方", block.cleared_by.issuer]] : [],
+      ["生效代数", String(block.generation)], ["设置人主体", idText(block.created_by.subject)], ["设置人签发方", block.created_by.issuer],
+      ...block.cleared_by ? [["解除代数", String(block.clear_generation)], ["解除人主体", idText(block.cleared_by.subject)],
+        ["解除人签发方", block.cleared_by.issuer]] : [],
     ], "facts compact"));
     box.append(facts([
       ...targetFacts(block.publication_target_id), ...scopeFacts(block),
