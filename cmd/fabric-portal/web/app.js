@@ -50,11 +50,12 @@ import { settingsView } from "./settings-view.js";
 import { boardStore } from "./store.js";
 import { idText } from "./table.js";
 import { announce, toast } from "./ui.js";
+import { usageView } from "./usage.js";
 import { api, button, confirmChange, facts, icon, list, node, productPath } from "./workbench.js";
 
 // The views in the order of the rail. A view that is not yet built is simply
 // not in the list.
-const views = [board, mapView, contractView, activityView, peopleView, settingsView];
+const views = [board, mapView, contractView, activityView, peopleView, usageView, settingsView];
 
 const el = id => document.getElementById(id);
 const main = el("main");
@@ -103,6 +104,7 @@ const drag = createDrag({ ghost: el("ghost"), hint: el("drag-hint"), announce, s
 const context = {
   signal: session.signal,
   get identity() { return identity; },
+  api,
   products: () => products,
   caller: id => callers.get(id) || null,
   roles: (product, workspace) => permissions(callers.get(product), workspace),
@@ -196,7 +198,7 @@ function openIdentity() {
 }
 
 const keys = [
-  ["Ctrl K", "搜索，或直接输入要做的事"], ["1 到 5", "切换视图"], ["方向键", "在表格里移动"],
+  ["Ctrl K", "搜索，或直接输入要做的事"], ["1 到 6", "切换视图"], ["方向键", "在表格里移动"],
   ["空格", "拿起版本，再用方向键选去向"], ["回车", "打开，或放下拿起的版本"], ["P", "发布当前这一行的 API"],
   ["X", "选中这一行，用来批量发布"], ["/", "筛选"], ["右键或菜单键", "这一格能做的事"], ["Esc", "取消或关闭"],
 ];
@@ -219,24 +221,10 @@ function openHelp() {
   dialog.showModal();
 }
 
-// What somebody without a role in any product is told: whom to ask, and the
-// account to name.
-function noAccess() {
-  const box = node("section", "", "no-access");
-  box.append(node("h1", "还没有可以看的产品"),
-    node("p", "你已经登录，但还没有产品给你角色。把下面的账号发给产品负责人，请他们在「权限」里添加；添加后刷新这个页面。", "mut"),
-    facts([["账号", idText(identity.principal.subject)], ["签发方", idText(identity.principal.issuer)]], "facts compact"));
-  return box;
-}
-
 function show() {
   const [id, ...params] = parse(location.hash);
   const shown = offered();
   const view = shown.find(item => item.id === id) || shown[0];
-  if (!view) {
-    main.replaceChildren(noAccess());
-    return;
-  }
   const changed = view !== current;
   if (changed) {
     if (current) made.get(current.id).stop();

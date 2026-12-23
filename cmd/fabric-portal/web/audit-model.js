@@ -29,6 +29,13 @@ export const actionGroups = [
     "publication.gateway_target.resume": "恢复网关目标",
     "publication.read": "读取发布", "publication.history": "读取发布历史", "publication.download": "下载已发布制品",
   }],
+  ["使用方、接入和公告", {
+    "consumer.register": "登记使用方", "consumer.change": "修改使用方", "consumer.read": "读取使用方", "consumer.list": "列出使用方",
+    "access.request": "申请接入", "access.record": "登记已有接入", "access.approve": "同意接入", "access.reject": "拒绝接入",
+    "access.withdraw": "撤回申请", "access.end": "结束接入", "access.read": "读取接入", "access.list": "列出接入",
+    "announcement.publish": "发公告", "announcement.withdraw": "撤回公告", "announcement.acknowledge": "确认公告",
+    "announcement.list": "读取公告", "announcement.recipients": "读取确认情况", "changelog.read": "读取更新记录",
+  }],
   ["安全与审计", {
     "security.block": "阻断访问", "security.unblock": "解除阻断", "security.block.read": "读取访问阻断",
     "audit.search": "查询审计记录",
@@ -44,7 +51,7 @@ export const resourceWords = {
   Product: "产品", Workspace: "工作区", Member: "成员资格", RoleAssignment: "产品角色",
   ProductAudienceConfig: "受众配置", APIAsset: "API", ContractRevision: "草稿", ContractRelease: "版本",
   CheckRun: "检查记录", Review: "历史评审", PublicationTarget: "发布目标", PublicationSlot: "发布槽位",
-  AccessBlock: "访问阻断", AuditRecord: "审计记录",
+  AccessBlock: "访问阻断", AuditRecord: "审计记录", ConsumerApplication: "使用方", AccessGrant: "接入", Announcement: "公告",
 };
 
 export const patterns = {

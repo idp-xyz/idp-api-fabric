@@ -560,3 +560,48 @@ func TestPortalForwardsTheReleaseBoardAndAPublishOfARelease(t *testing.T) {
 		}
 	}
 }
+
+func TestPortalForwardsConsumersAccessAndAnnouncements(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"received": r.Method + " " + r.URL.RequestURI() + " " + r.Header.Get("If-Match")})
+	}))
+	defer upstream.Close()
+	handler, err := newPortal(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const asset = "/v1/products/p/assets/a"
+	for _, c := range []struct{ method, path, version string }{
+		{http.MethodGet, "/v1/consumers?product_id=p", ""},
+		{http.MethodPost, "/v1/consumers", ""},
+		{http.MethodGet, "/v1/consumers/c", ""},
+		{http.MethodPut, "/v1/consumers/c", `"1"`},
+		{http.MethodGet, "/v1/caller/access-grants", ""},
+		{http.MethodGet, "/v1/caller/announcements?page_size=1", ""},
+		{http.MethodGet, "/v1/products/p/access-requests", ""},
+		{http.MethodGet, asset + "/access-grants", ""},
+		{http.MethodPost, asset + "/access-grants", ""},
+		{http.MethodGet, asset + "/access-grants/g", ""},
+		{http.MethodPost, asset + "/access-grants/g/transitions", `"2"`},
+		{http.MethodGet, asset + "/announcements?current=true", ""},
+		{http.MethodPost, asset + "/announcements", ""},
+		{http.MethodPost, asset + "/announcements/n/withdrawal", ""},
+		{http.MethodGet, asset + "/announcements/n/acknowledgements", ""},
+		{http.MethodPost, asset + "/announcements/n/acknowledgements", ""},
+		{http.MethodGet, asset + "/changelog?page_size=20", ""},
+	} {
+		req := httptest.NewRequest(c.method, "/api"+c.path, strings.NewReader("{}"))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		if c.version != "" {
+			req.Header.Set("If-Match", c.version)
+		}
+		got := httptest.NewRecorder()
+		handler.ServeHTTP(got, req)
+		var result map[string]string
+		if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &result) != nil || result["received"] != c.method+" "+c.path+" "+c.version {
+			t.Errorf("%s %s returned %d %q", c.method, c.path, got.Code, got.Body.String())
+		}
+	}
+}
