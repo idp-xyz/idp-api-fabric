@@ -137,6 +137,8 @@ func assetOf(asset domain.Asset) (APIAsset, error) {
 func catalogProblem(err error) (Problem, bool) {
 	var serving *catalog.InEffect
 	switch {
+	case errors.Is(err, catalog.ErrStillSending):
+		return problem(http.StatusConflict, "ASSET_DELIVERY_PENDING", "A route of the API is still being handed to the gateway."), true
 	case errors.As(err, &serving):
 		found := problem(http.StatusConflict, "ASSET_IN_EFFECT", "Withdraw what the asset has in effect before retiring it.")
 		destinations := make([]ActiveDestination, 0, len(serving.Destinations))

@@ -12,6 +12,8 @@ ALTER TABLE apicatalog.api_asset
         CONSTRAINT api_asset_reason_size CHECK (char_length(lifecycle_reason) BETWEEN 1 AND 500),
     ADD COLUMN sunset_date         date,
     ADD COLUMN replacement_asset_id uuid,
+    -- Who retired the asset confirmed the gateway no longer has its routes.
+    ADD COLUMN gateway_routes_removed boolean,
     ADD COLUMN lifecycle_changed_at timestamptz,
     ADD COLUMN lifecycle_changed_by_issuer  text,
     ADD COLUMN lifecycle_changed_by_subject text,

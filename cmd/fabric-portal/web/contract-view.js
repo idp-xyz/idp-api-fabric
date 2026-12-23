@@ -5,7 +5,8 @@
 //   #contract/<product>/<asset>    one API; then from=, to=, op= and tab=
 //   .../docs                       the same view, as old links name it
 import { readsProduct } from "./access.js";
-import { endedWords, endNotice, permittedOn } from "./asset-model.js";
+import { contactLine } from "./asset-info.js";
+import { endedWords, endNotice, goneReplacement, permittedOn } from "./asset-model.js";
 import { assetDestinations, destinationName, placementOf, draftCheckWords } from "./board-model.js";
 import { changeWords } from "./compare.js";
 import { fieldsView, placeNodes } from "./contract-fields.js";
@@ -412,9 +413,10 @@ function create(context) {
     if (!notice) return null;
     const line = node("p", notice.text, "notice asset-end");
     if (notice.replacement) {
-      const link = node("a", successor || "查看替代 API");
+      const link = node("a", successor?.display_name || "查看替代 API");
       link.href = "#contract/" + page.productID + "/" + notice.replacement;
-      line.append(" 请改用 ", link, "。");
+      const gone = goneReplacement(successor);
+      line.append(...gone ? [gone[0], link, gone[1]] : [" 请改用 ", link, "。"]);
     }
     return line;
   }
@@ -468,6 +470,8 @@ function create(context) {
       publish.onclick = () => context.publishHere(page.productID, page.assetID);
       items.push(publish);
     }
+    const contact = contactLine(asset);
+    if (contact) items.push(contact);
     return items;
   }
 
@@ -850,7 +854,7 @@ function create(context) {
     const read = [state.pending, Boolean(state.error), Boolean(state.beforeError), compared].join();
     const names = JSON.stringify(context.board.state().map(ps => ps.items.map(one => one.asset.display_name)));
 
-    part("head", JSON.stringify([asset.display_name, asset.lifecycle, names, page.permissions.author, page.permissions.publisher, destinations.length]),
+    part("head", JSON.stringify([asset.display_name, asset.lifecycle, asset.responsible, asset.contact, names, page.permissions.author, page.permissions.publisher, destinations.length]),
       () => header(asset));
     if (refocus) {
       refocus = false;
@@ -858,8 +862,8 @@ function create(context) {
     }
     const { author, publisher, owner } = page.permissions;
     const replaced = endNotice(asset)?.replacement;
-    const successor = replaced ? context.board.asset(page.productID, replaced)?.asset.display_name || "" : "";
-    part("note", JSON.stringify([page.errors, page.evidence, page.listed, page.faults, author, publisher, owner, endNotice(asset), successor]), () => [
+    const successor = replaced ? context.board.asset(page.productID, replaced)?.asset : undefined;
+    part("note", JSON.stringify([page.errors, page.evidence, page.listed, page.faults, author, publisher, owner, endNotice(asset), successor?.display_name, successor?.lifecycle]), () => [
       drawEnd(asset, successor),
       ...page.errors.map(text => node("p", text, "notice error")),
       ...(page.reading ? page.faults : []).map(text => node("p", text, "notice")),

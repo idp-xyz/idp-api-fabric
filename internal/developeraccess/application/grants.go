@@ -65,6 +65,9 @@ func (s *DeveloperAccess) RequestAccess(ctx context.Context, command RequestAcce
 		if err != nil {
 			return err
 		}
+		if asset, err = s.hold(tx, command.ProductID, command.AssetID); err != nil {
+			return err
+		}
 		decides := standing.Decides(asset.WorkspaceID)
 		if command.Existing && !decides {
 			return command.refuse(ErrForbidden, action, command.ProductID, resourceGrant, "")
@@ -225,6 +228,9 @@ func (s *DeveloperAccess) ChangeGrant(ctx context.Context, command ChangeGrant) 
 		if command.Action == domain.Approve {
 			if !standing.Active {
 				return ErrProductSuspended
+			}
+			if asset, err = s.hold(tx, command.ProductID, command.AssetID); err != nil {
+				return err
 			}
 			if !asset.AcceptsGrants {
 				return ErrAssetRetired

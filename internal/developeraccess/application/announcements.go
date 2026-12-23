@@ -52,6 +52,11 @@ func (s *DeveloperAccess) Announce(ctx context.Context, command PublishAnnouncem
 		if !standing.Active {
 			return ErrProductSuspended
 		}
+		// A retired API is still announced about; it is only not removed
+		// meanwhile.
+		if asset, err = s.hold(tx, command.ProductID, command.AssetID); err != nil {
+			return err
+		}
 		announcement, err := domain.Announce(s.deps.Identifiers.NewID(), command.ProductID, command.AssetID, asset.WorkspaceID,
 			command.Kind, command.Title, command.Body, command.EffectiveOn, command.Caller, s.now())
 		if err != nil {

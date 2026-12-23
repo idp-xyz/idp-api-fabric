@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  changeBody, descriptionBody, endedWords, endNotice, movesFrom, permittedOn, removable, replacements, responsibleChoices, today,
+  changeBody, descriptionBody, endedWords, endNotice, goneReplacement, movesFrom, permittedOn, removable, replacements, responsibleChoices, today,
 } from "../web/asset-model.js";
 import { filters } from "../web/board-model.js";
 
@@ -10,7 +10,7 @@ const who = subject => ({ issuer: "https://idp.test", subject });
 test("moves offered are those the server allows, retiring apart", () => {
   assert.deepEqual(movesFrom("EXPERIMENTAL").map(move => move.to), ["STABLE", "DEPRECATED"]);
   assert.deepEqual(movesFrom("STABLE").map(move => move.to), ["EXPERIMENTAL", "DEPRECATED"]);
-  assert.deepEqual(movesFrom("DEPRECATED").map(move => move.to), ["STABLE"]);
+  assert.deepEqual(movesFrom("DEPRECATED").map(move => move.to), ["DEPRECATED", "STABLE"]);
   assert.deepEqual(movesFrom("RETIRED").map(move => move.to), ["STABLE", "EXPERIMENTAL", "DEPRECATED"]);
 });
 
@@ -20,6 +20,8 @@ test("a change says only what its lifecycle takes, on one line", () => {
     { lifecycle: "DEPRECATED", reason: "换了 新接口", sunset_date: "2027-01-31", replacement_api_asset_id: "b" });
   assert.deepEqual(changeBody("STABLE", said), { lifecycle: "STABLE" });
   assert.deepEqual(changeBody("RETIRED", { reason: "  " }), { lifecycle: "RETIRED" });
+  assert.deepEqual(changeBody("RETIRED", { gatewayRemoved: true }), { lifecycle: "RETIRED", gateway_routes_removed: true });
+  assert.deepEqual(changeBody("DEPRECATED", { gatewayRemoved: true }), { lifecycle: "DEPRECATED" });
   assert.equal(today(new Date("2026-12-23T23:59:00Z")), "2026-12-23");
 });
 
@@ -51,6 +53,12 @@ test("a replacement is another API that is not retired", () => {
   const asset = { api_asset_id: "a" };
   const items = ["a", "b", "c"].map(id => ({ asset: { api_asset_id: id, lifecycle: id === "c" ? "RETIRED" : "STABLE" } }));
   assert.deepEqual(replacements(items, asset).map(one => one.api_asset_id), ["b"]);
+  // The one named already stays, retired since, and is said to be gone.
+  const named = { ...asset, lifecycle_detail: { replacement_api_asset_id: "c" } };
+  assert.deepEqual(replacements(items, named).map(one => one.api_asset_id), ["b", "c"]);
+  assert.deepEqual(goneReplacement(items[2].asset), ["替代它的 ", " 也已下线。"]);
+  assert.equal(goneReplacement(items[1].asset), null);
+  assert.equal(goneReplacement(undefined), null);
 });
 
 test("who is responsible is chosen from the members, or named where they cannot be listed", () => {

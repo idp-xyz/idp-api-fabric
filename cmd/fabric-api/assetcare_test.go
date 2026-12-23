@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -192,18 +193,41 @@ func TestADeprecatedAssetIsServedAndARetiredOneTakesNoWork(t *testing.T) {
 	}
 	s.requireArtifact(slot, s.call(http.MethodGet, s.asset+"/releases/"+release, "author", "").id("artifact_digest"), revisionSource)
 	s.require(s.move(s.asset, "maintainer", "EXPERIMENTAL", nil), http.StatusConflict, "ASSET_LIFECYCLE_TRANSITION")
+	// The same deprecation again is no change; another reason is one.
+	said := map[string]string{"reason": "Use the next one", "sunset_date": today, "replacement_api_asset_id": last(replacement)}
+	same := s.move(s.asset, "maintainer", "DEPRECATED", said)
+	s.require(same, http.StatusOK, "")
+	said["reason"] = "Use the next one by Friday"
+	reworded := s.move(s.asset, "maintainer", "DEPRECATED", said)
+	s.require(reworded, http.StatusOK, "")
+	if same.header.Get("ETag") != deprecated.header.Get("ETag") || reworded.header.Get("ETag") == same.header.Get("ETag") ||
+		reworded.body["lifecycle_detail"].(map[string]any)["reason"] != said["reason"] {
+		t.Fatalf("said again %v %v, reworded %v %v", same.header, same.body, reworded.header, reworded.body)
+	}
+	if got := s.recorded(func(row audited) bool {
+		return row.Action == "asset.lifecycle" && row.Outcome == "SUCCEEDED" && row.ResourceID == last(s.asset)
+	}); occurrences(got) != 2 {
+		t.Errorf("records of the deprecation and its rewording: %v", got)
+	}
 	s.require(s.move(replacement, "maintainer", "DEPRECATED", map[string]string{"reason": "x", "replacement_api_asset_id": last(s.asset)}), http.StatusOK, "")
 	s.require(s.move(replacement, "maintainer", "STABLE", nil), http.StatusOK, "")
 
 	inEffect := s.move(s.asset, "maintainer", "RETIRED", because)
 	s.require(inEffect, http.StatusConflict, "ASSET_IN_EFFECT")
+	// Confirming gateway routes says nothing of documentation.
+	s.require(s.retireWithRoutesRemoved(s.asset), http.StatusConflict, "ASSET_IN_EFFECT")
 	serving := inEffect.body["active_destinations"].([]any)
 	if len(serving) != 1 || serving[0].(map[string]any)["portal_key"] != "engineering" || serving[0].(map[string]any)["kind"] != "PORTAL" ||
 		serving[0].(map[string]any)["release_id"] != release {
 		t.Fatalf("where it is in effect: %v", serving)
 	}
 	s.require(s.change(slot, "publisher", "WITHDRAW", 1, "", "retiring", "withdraw-1"), http.StatusOK, "")
-	s.require(s.move(s.asset, "owner", "RETIRED", because), http.StatusOK, "")
+	// With no gateway route to speak of, the confirmation is not recorded.
+	retired := s.retireWithRoutesRemoved(s.asset)
+	s.require(retired, http.StatusOK, "")
+	if _, recorded := retired.body["lifecycle_detail"].(map[string]any)["gateway_routes_removed"]; recorded {
+		t.Fatalf("a confirmation of nothing is recorded: %v", retired.body)
+	}
 
 	// No new work, by any way there is of making it.
 	s.require(s.call(http.MethodPost, s.revisions, "author", uploadRevision("openapi.yaml", checkSource)), http.StatusConflict, "ASSET_RETIRED")
@@ -258,6 +282,72 @@ func TestADeprecatedAssetIsServedAndARetiredOneTakesNoWork(t *testing.T) {
 		return row.Action == "asset.lifecycle" && row.Outcome == "SUCCEEDED" && row.Rule == "AC-66" && row.ResourceID == last(s.asset)
 	}); len(got) == 0 {
 		t.Error("no audit record of the lifecycle")
+	}
+}
+
+// retireWithRoutesRemoved retires an asset, confirming that the gateway no
+// longer has its routes.
+func (s *releaseFixture) retireWithRoutesRemoved(asset string) answer {
+	s.t.Helper()
+	return s.care(http.MethodPost, asset+"/lifecycle", "maintainer",
+		jsonBody(map[string]any{"lifecycle": "RETIRED", "reason": "gone", "gateway_routes_removed": true}))
+}
+
+func TestAnAPIThroughTheGatewayIsRetiredOnTheConfirmationThatItsRoutesAreGone(t *testing.T) {
+	s := gatewayFor(t)
+	s.require(s.change(s.slot, "publisher", "ACTIVATE", 0, s.release, "", "activate-1"), http.StatusOK, "")
+	statuses := func() (lines []string) {
+		for _, q := range s.submissions() {
+			lines = append(lines, q.status)
+		}
+		return lines
+	}
+	asked := s.move(s.asset, "maintainer", "RETIRED", because)
+	s.require(asked, http.StatusConflict, "ASSET_IN_EFFECT")
+	if serving := asked.body["active_destinations"].([]any); len(serving) != 1 || serving[0].(map[string]any)["kind"] != "GATEWAY_ROUTE" {
+		t.Fatalf("where it is in effect: %v", serving)
+	}
+	// The worker has begun to send the first route: the gateway may have it.
+	if _, err := s.owner.Exec(t.Context(), `UPDATE publication.gateway_submission SET attempts = 1 WHERE line = 1`); err != nil {
+		t.Fatal(err)
+	}
+	s.require(s.retireWithRoutesRemoved(s.asset), http.StatusConflict, "ASSET_DELIVERY_PENDING")
+	if got := statuses(); !slices.Equal(got, []string{"PENDING", "PENDING", "PENDING"}) {
+		t.Fatalf("a refused retirement changed the queue: %v", got)
+	}
+	s.takeEffect(1)
+	retired := s.retireWithRoutesRemoved(s.asset)
+	s.require(retired, http.StatusOK, "")
+	detail := retired.body["lifecycle_detail"].(map[string]any)
+	if detail["gateway_routes_removed"] != true || detail["changed_by"].(map[string]any)["subject"] != "maintainer" {
+		t.Fatalf("retired %v", retired.body)
+	}
+	read := s.call(http.MethodGet, s.asset, "publisher", "")
+	if s.require(read, http.StatusOK, ""); read.body["lifecycle_detail"].(map[string]any)["gateway_routes_removed"] != true {
+		t.Fatalf("read again %v", read.body)
+	}
+	// What was never sent is not sent any more.
+	if got := statuses(); !slices.Equal(got, []string{"SUBMITTED", "UNSENT_SUPERSEDED", "UNSENT_SUPERSEDED"}) {
+		t.Fatalf("the queue of a retired asset: %v", got)
+	}
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 1, "", "again", "redeliver-0"), http.StatusConflict, "ASSET_RETIRED")
+
+	restored := s.move(s.asset, "maintainer", "STABLE", nil)
+	s.require(restored, http.StatusOK, "")
+	if _, kept := restored.body["lifecycle_detail"].(map[string]any)["gateway_routes_removed"]; kept {
+		t.Fatalf("a restored asset keeps the confirmation: %v", restored.body)
+	}
+	// The slot still says the release is active. A resubmission sends only
+	// what did not take effect; a redelivery sends every route.
+	s.require(s.change(s.slot, "publisher", "RESUBMIT", 1, "", "back", "resubmit-1"), http.StatusOK, "")
+	if got := statuses(); !slices.Equal(got[3:], []string{"PENDING", "PENDING"}) {
+		t.Fatalf("a resubmission queued %v", got[3:])
+	}
+	s.takeEffect(2, 3)
+	s.require(s.change(s.slot, "publisher", "RESUBMIT", 2, "", "back", "resubmit-2"), http.StatusConflict, "RELEASE_ALREADY_ACTIVE")
+	s.require(s.change(s.slot, "publisher", "REDELIVER", 2, "", "back", "redeliver-1"), http.StatusOK, "")
+	if got := statuses(); !slices.Equal(got[5:], []string{"PENDING", "PENDING", "PENDING"}) {
+		t.Fatalf("a redelivery queued %v", got[5:])
 	}
 }
 

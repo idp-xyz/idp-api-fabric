@@ -1726,7 +1726,9 @@ type AssetLifecycle string
 
 // AssetLifecycleChange defines model for AssetLifecycleChange.
 type AssetLifecycleChange struct {
-	Lifecycle AssetLifecycle `json:"lifecycle"`
+	// GatewayRoutesRemoved Only with RETIRED. Confirms that the gateway no longer has the routes of the asset, which Fabric cannot withdraw. It is needed when a gateway route target still serves the asset, and otherwise ignored.
+	GatewayRoutesRemoved *bool          `json:"gateway_routes_removed,omitempty"`
+	Lifecycle            AssetLifecycle `json:"lifecycle"`
 
 	// Reason Required to deprecate or retire
 	Reason *AssetLifecycleReason `json:"reason,omitempty"`
@@ -1743,8 +1745,11 @@ type AssetLifecycleDetail struct {
 	ChangedAt time.Time `json:"changed_at"`
 
 	// ChangedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
-	ChangedBy Principal             `json:"changed_by"`
-	Reason    *AssetLifecycleReason `json:"reason,omitempty"`
+	ChangedBy Principal `json:"changed_by"`
+
+	// GatewayRoutesRemoved True when the asset was retired while a gateway route target served it, on the confirmation of changed_by
+	GatewayRoutesRemoved *bool                 `json:"gateway_routes_removed,omitempty"`
+	Reason               *AssetLifecycleReason `json:"reason,omitempty"`
 
 	// ReplacementAPIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ReplacementAPIAssetID *Identifier         `json:"replacement_api_asset_id,omitempty"`

@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"time"
 
 	catalogdomain "go.idp.xyz/idp-api-fabric/internal/apicatalog/domain"
 	catalogports "go.idp.xyz/idp-api-fabric/internal/apicatalog/ports"
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
 	registrydomain "go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
+	access "go.idp.xyz/idp-api-fabric/internal/developeraccess/application"
 	governance "go.idp.xyz/idp-api-fabric/internal/productgovernance/application"
 	governancedomain "go.idp.xyz/idp-api-fabric/internal/productgovernance/domain"
 	governanceports "go.idp.xyz/idp-api-fabric/internal/productgovernance/ports"
@@ -46,6 +48,8 @@ func (s catalogScopes) Member(ctx context.Context, product catalogdomain.Product
 type assetUse struct {
 	heads        *registry.Heads
 	publications *publication.AssetUse
+	access       *access.AssetUse
+	clock        catalogports.Clock
 }
 
 func (u assetUse) InEffect(ctx context.Context, product catalogdomain.ProductID, asset catalogports.AssetPlace) ([]catalogports.Destination, error) {
@@ -71,7 +75,15 @@ func (u assetUse) Imported(ctx context.Context, product catalogdomain.ProductID,
 }
 
 func (u assetUse) Referenced(ctx context.Context, product catalogdomain.ProductID, asset catalogports.AssetPlace) (bool, error) {
-	return u.publications.Named(ctx, string(product), string(asset.ID))
+	named, err := u.publications.Named(ctx, string(product), string(asset.ID))
+	if err != nil || named {
+		return named, err
+	}
+	return u.access.Named(ctx, string(product), string(asset.ID))
+}
+
+func (u assetUse) StopDelivery(ctx context.Context, product catalogdomain.ProductID, asset catalogports.AssetPlace) (bool, error) {
+	return u.publications.StopDelivery(ctx, string(product), string(asset.ID), u.clock.Now().UTC().Truncate(time.Microsecond))
 }
 
 func catalogScopeOf(scope governance.CatalogScope) catalogports.ProductScope {

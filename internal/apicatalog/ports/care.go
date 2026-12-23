@@ -43,6 +43,9 @@ type Use interface {
 	// Referenced says something outside the Catalog names the asset, so
 	// that removing it would leave that naming nothing.
 	Referenced(context.Context, domain.ProductID, AssetPlace) (bool, error)
+	// StopDelivery drops the routes of the asset queued for a gateway and
+	// never sent, and says whether one that was sent is still being followed.
+	StopDelivery(context.Context, domain.ProductID, AssetPlace) (bool, error)
 }
 
 // Stewardship is what the caller holds that lets it care for the assets of a

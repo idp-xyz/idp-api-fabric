@@ -76,6 +76,9 @@ type Asset struct {
 
 type Assets interface {
 	Asset(ctx context.Context, product, asset string) (Asset, error)
+	// Hold is Asset for a write that stands on the asset: until the
+	// transaction of ctx ends it is neither retired nor removed.
+	Hold(ctx context.Context, product, asset string) (Asset, error)
 }
 
 // Issuers says whether an issuer is one the deployment trusts. A principal
@@ -227,3 +230,9 @@ type Transactor interface {
 
 type Clock interface{ Now() time.Time }
 type Identifiers interface{ NewID() string }
+
+// AssetUse says what Developer Access keeps of an asset.
+type AssetUse interface {
+	// AssetNamed says a grant or an announcement names the asset.
+	AssetNamed(ctx context.Context, product, asset string) (bool, error)
+}

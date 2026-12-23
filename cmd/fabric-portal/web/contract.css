@@ -2,6 +2,8 @@
    line of drafts and versions. Colours are the tokens of app.css. */
 .contract-view > .top h1 { min-width: 0; margin-right: 0; overflow-wrap: anywhere; }
 .contract-view > .top .origin { color: var(--mut); font-size: 13px; }
+/* Who to ask is a line of its own under the title and what stands beside it. */
+.contract-view > .top .asset-contact { flex-basis: 100%; margin: -8px 0 0; color: var(--mut); font-size: 13px; overflow-wrap: anywhere; }
 .api-switch { margin-left: auto; white-space: nowrap; }
 
 /* The lists beside the middle widen with the room: 270 and 256px at 1440px of

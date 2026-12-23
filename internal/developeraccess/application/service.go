@@ -223,6 +223,17 @@ func (s *DeveloperAccess) visible(ctx context.Context, request AssetRequest, act
 	return standing, asset, nil
 }
 
+// hold keeps a visible asset as it is until the transaction of ctx ends, for a
+// write that names it. It comes after the grants of the caller are locked, the
+// order in which the Catalog takes the two.
+func (s *DeveloperAccess) hold(ctx context.Context, product, asset string) (ports.Asset, error) {
+	held, err := s.deps.Assets.Hold(ctx, product, asset)
+	if err == nil && !held.Found {
+		err = ErrAssetNotFound
+	}
+	return held, err
+}
+
 func (s *DeveloperAccess) now() time.Time { return s.deps.Clock.Now().UTC().Truncate(time.Microsecond) }
 
 var idempotencyKey = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)

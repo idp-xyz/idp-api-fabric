@@ -960,7 +960,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 接口 | 请求 | 成功应答 |
 |---|---|---|
 | `PATCH /v1/products/{product_id}/assets/{api_asset_id}`（`updateAsset`） | `If-Match`；`display_name`、`domain_key` 必填，`responsible`、`contact` 可选。四项整体替换，省略即清空 | 200 `APIAsset`，`ETag` |
-| `POST …/assets/{api_asset_id}/lifecycle`（`changeAssetLifecycle`） | `If-Match`；`lifecycle` 必填；`reason`、`sunset_date`、`replacement_api_asset_id` 只随 `DEPRECATED`、`RETIRED`，其中 `reason` 必填 | 200 `APIAsset`，`ETag` |
+| `POST …/assets/{api_asset_id}/lifecycle`（`changeAssetLifecycle`） | `If-Match`；`lifecycle` 必填；`reason`、`sunset_date`、`replacement_api_asset_id` 只随 `DEPRECATED`、`RETIRED`，其中 `reason` 必填；`gateway_routes_removed` 只随 `RETIRED`。`DEPRECATED` 到 `DEPRECATED` 是修改弃用说明 | 200 `APIAsset`，`ETag` |
 | `DELETE …/assets/{api_asset_id}`（`removeAsset`） | `If-Match` | 204 |
 
 `APIAsset` 增加 `version`、`created_by`、`responsible`、`contact`、`lifecycle_detail`；`AssetRegistration` 增加可选的 `responsible`、`contact`。`getAsset` 返回 `ETag`。`listAssets`、`getReleaseBoard`、`listProductActivity` 增加 `include_retired`，默认不含已下线的资产。
@@ -970,12 +970,16 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 版本不符；缺 `If-Match` | 412 `PRECONDITION_FAILED`；428 `PRECONDITION_REQUIRED` |
 | 不允许的转移 | 409 `ASSET_LIFECYCLE_TRANSITION` |
 | 下线时还有目标在生效 | 409 `ASSET_IN_EFFECT`，`active_destinations` 列出目标、类型、环境和 Release |
+| 凭确认下线时还有送往网关、没有结束的路由 | 409 `ASSET_DELIVERY_PENDING` |
+| 对已下线资产申请、登记或同意接入 | 409 `ASSET_RETIRED`；拒绝、撤回、结束和公告仍可用 |
 | 对已下线资产导入、检查、准备 Release、发布、恢复、重新下发、登记网关目标 | 409 `ASSET_RETIRED`；撤下仍可用 |
-| 删除时已有修订；被网关目标、访问阻断或别的资产的替代 API 点名 | 409 `ASSET_HAS_REVISIONS`；409 `ASSET_REFERENCED` |
-| 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
+| 删除时已有修订；被接入关系、公告、网关目标、访问阻断或别的资产的替代 API 点名 | 409 `ASSET_HAS_REVISIONS`；409 `ASSET_REFERENCED` |
+| 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查，沿用原日期除外） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
 
 - **负责人。** 只在换人时要求是工作区成员；原来的负责人离开后仍可保留。
-- **网关路由目标。** 网关不能撤下路由，所以经网关提供过的 API 现在无法满足下线条件，只能弃用。
+- **网关路由目标。** 网关不能撤下路由，Fabric 里槽位一直记着生效。只剩网关去向时，下线请求要带 `gateway_routes_removed: true`，由操作人确认网关那边已经撤掉；`lifecycle_detail` 记下它，人和时间即 `changed_by`、`changed_at`。没有网关去向时忽略、不记录。Fabric 不核实网关的实际状态。
+- **恢复之后。** 确认随下一次生命周期改动清掉，网关路由不会自己回来。用 `REDELIVER` 重新下发全部路由；`RESUBMIT` 只送没有生效过的路由，全部读到过生效时答 409 `RELEASE_ALREADY_ACTIVE`。
+- **接入。** 下线不结束已同意的接入。
 - **重复提交。** 版本随每次改动增加，重发同一请求得到 412；内容没变的 `updateAsset` 不增加版本。
 - **升级。** 先迁移和授权（`003_asset_care.sql`），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。
 

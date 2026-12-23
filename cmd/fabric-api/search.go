@@ -59,9 +59,6 @@ func (w workbench) Search(ctx context.Context, query httptransport.SearchQuery) 
 	var releasedIDs []string
 	for i, each := range visible {
 		asset := each.Asset
-		if asset.Lifecycle == "RETIRED" {
-			continue
-		}
 		id := string(asset.ID)
 		assets[id], order[id] = asset, i
 		ref := registrydomain.AssetRef{ProductID: product, WorkspaceID: string(asset.WorkspaceID), AssetID: id}

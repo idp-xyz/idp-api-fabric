@@ -803,7 +803,7 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 本节记录现状，权威 DDL 为 `migrations/apicatalog/003_asset_care.sql`。决定见 ADR-0014，接口见 F04 §11.25，权限见 F05 §6.28。
 
-**列。** `apicatalog.api_asset` 增加：负责人 `responsible_issuer`、`responsible_subject`（一起出现）；`contact`（1–200 字）；最近一次生命周期改动的 `lifecycle_reason`（1–500 字）、`sunset_date`、`replacement_asset_id`（不能是自己）、`lifecycle_changed_at` 和 `lifecycle_changed_by_*`。新列都可空，迁移后的库上旧进程照常登记。
+**列。** `apicatalog.api_asset` 增加：负责人 `responsible_issuer`、`responsible_subject`（一起出现）；`contact`（1–200 字）；最近一次生命周期改动的 `lifecycle_reason`（1–500 字）、`sunset_date`、`gateway_routes_removed`（下线时确认网关路由已撤掉）、`replacement_asset_id`（不能是自己）、`lifecycle_changed_at` 和 `lifecycle_changed_by_*`。新列都可空，迁移后的库上旧进程照常登记。
 
 **能改什么。** 应用角色有 `SELECT`、`INSERT`、`UPDATE`、`DELETE`。触发器 `api_asset_keeps_its_registration` 拒绝改动登记时定下的列（标识、产品、工作区、资产键、类型、来源、提供方、登记人和时间），并要求每次更新把 `aggregate_version` 加一。删除只用于没有任何契约修订、也没有被点名的资产；修订属于 Contract Registry，数据库里不做跨上下文约束，由应用层在锁住资产行时判定。
 
@@ -811,12 +811,14 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 | 用途 | 行锁 |
 |---|---|
-| 导入、检查、准备 Release、激活、网关提交、登记网关目标、建立访问阻断 | `FOR SHARE` |
+| 导入、检查、准备 Release、激活、网关提交、登记网关目标、建立访问阻断、申请、登记和同意接入、发公告 | `FOR SHARE` |
 | 被指为替代 API | `FOR KEY SHARE` |
 | 修改信息、改变生命周期 | `FOR NO KEY UPDATE` |
 | 删除 | `FOR UPDATE` |
 
-下线先锁资产，再读发布槽位；发布先锁资产，再写槽位。两者同时发生时后到的一方等先到的提交，因此不会出现已下线而仍生效，也不会出现没有资产的修订。
+下线先锁资产，再读发布槽位；发布先锁资产，再写槽位。两者同时发生时后到的一方等先到的提交，因此不会出现已下线而仍生效，也不会出现没有资产的修订。新接入与下线、接入申请和公告与删除同样以这一行排序。
+
+**网关下发。** 经网关提供的资产凭确认下线时，同一事务把从未送出的提交记为 `UNSENT_SUPERSEDED`；还有送出而没有结束的提交时拒绝下线。正在开始一次发送的 Worker 与这个更新在提交行上排队，先到者生效。
 
 **事件。** 同事务写 Outbox：`fabric.apicatalog.asset.updated`、`.lifecycle_changed`（带 `previous_lifecycle` 和 `lifecycle`）、`.removed`。载荷不带名称和联系方式。
 
@@ -907,7 +909,7 @@ CR-0001 起上表的转换都不再发生：修订登记为 `DRAFT` 后不再转
 | DEPRECATED → RETIRED | 满足停用门禁，停止新公开发布；历史 Release、审计与法定保留事实留存 |
 | 退回/例外 | 不允许通过直接覆写状态规避既有消费者影响；如需恢复，提出独立例外审批和迁移流程（F04） |
 
-现行实现按 ADR-0014 第 4 节，比上表简单：没有稳定性证明和审批步骤。`EXPERIMENTAL` 与 `STABLE` 可以互换；两者都可弃用；`DEPRECATED` 可以回到 `STABLE`；三者都可下线；`RETIRED` 可以恢复为另外三种。弃用和下线要写原因；下线要求任何目标上都没有生效版本。见 §5.19。
+现行实现按 ADR-0014 第 4 节，比上表简单：没有稳定性证明和审批步骤。`EXPERIMENTAL` 与 `STABLE` 可以互换；两者都可弃用；`DEPRECATED` 可以回到 `STABLE`；三者都可下线；`RETIRED` 可以恢复为另外三种。弃用和下线要写原因；下线要求任何门户上都没有生效版本，网关路由须确认已在网关撤掉。见 §5.22。
 
 ## 9. 命令、查询、事件与数据流映射
 

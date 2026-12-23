@@ -15,19 +15,20 @@ export const permittedOn = (permissions, asset) => retired(asset) ? { ...permiss
 const moves = {
   EXPERIMENTAL: [["STABLE", "设为正式"], ["DEPRECATED", "弃用"]],
   STABLE: [["EXPERIMENTAL", "退回试用"], ["DEPRECATED", "弃用"]],
-  DEPRECATED: [["STABLE", "恢复为正式"]],
+  DEPRECATED: [["DEPRECATED", "修改弃用说明"], ["STABLE", "恢复为正式"]],
   RETIRED: [["STABLE", "恢复为正式"], ["EXPERIMENTAL", "恢复为试用"], ["DEPRECATED", "恢复为已弃用"]],
 };
 export const movesFrom = lifecycle => (moves[lifecycle] || []).map(([to, label]) => ({ to, label }));
 
 // changeBody is the request of a lifecycle change. A reason is one line.
-export function changeBody(to, { reason = "", sunset = "", replacement = "" } = {}) {
+export function changeBody(to, { reason = "", sunset = "", replacement = "", gatewayRemoved = false } = {}) {
   const body = { lifecycle: to };
   if (to !== "DEPRECATED" && to !== "RETIRED") return body;
   const words = reason.replace(/\s+/g, " ").trim();
   if (words) body.reason = words;
   if (sunset) body.sunset_date = sunset;
   if (replacement) body.replacement_api_asset_id = replacement;
+  if (to === "RETIRED" && gatewayRemoved) body.gateway_routes_removed = true;
   return body;
 }
 
@@ -48,9 +49,11 @@ export function descriptionBody({ name, domain, responsible, contact }) {
 export const removable = asset => Boolean(asset.overview) && !asset.overview.latest_revision;
 
 // The APIs that can be named as the replacement of one: any other of its
-// product that the caller sees and that is not retired.
+// product that the caller sees and that is not retired, and the one named
+// already, which stays though it was retired since.
 export const replacements = (items, asset) => items.map(item => item.asset)
-  .filter(other => other.api_asset_id !== asset.api_asset_id && !retired(other));
+  .filter(other => other.api_asset_id !== asset.api_asset_id &&
+    (!retired(other) || other.api_asset_id === asset.lifecycle_detail?.replacement_api_asset_id));
 
 // The notice every reader of a contract is shown, or nothing.
 export function endNotice(asset) {
@@ -61,6 +64,10 @@ export function endNotice(asset) {
   if (detail.sunset_date && !retired(asset)) parts.push("计划 " + detail.sunset_date + " 下线。");
   return { text: parts.join(""), replacement: detail.replacement_api_asset_id || "" };
 }
+
+// What is said of a replacement that was retired after it was named, in place
+// of advising it. Nothing while it serves, or when it is not known.
+export const goneReplacement = other => other && retired(other) ? ["替代它的 ", " 也已下线。"] : null;
 
 const same = (a, b) => Boolean(a && b) && a.issuer === b.issuer && a.subject === b.subject;
 

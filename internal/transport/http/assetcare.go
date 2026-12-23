@@ -51,6 +51,7 @@ func (o operations) ChangeAssetLifecycle(ctx context.Context, request ChangeAsse
 		To: domain.Lifecycle(request.Body.Lifecycle), Reason: valueOf(request.Body.Reason),
 		Replacement: domain.AssetID(valueOf(request.Body.ReplacementAPIAssetID)),
 	}
+	change.GatewayRoutesRemoved = request.Body.GatewayRoutesRemoved != nil && *request.Body.GatewayRoutesRemoved
 	if request.Body.SunsetDate != nil {
 		change.SunsetDate = request.Body.SunsetDate.Format(time.DateOnly)
 	}
@@ -101,6 +102,9 @@ func lifecycleDetailOf(note domain.LifecycleNote) (*AssetLifecycleDetail, error)
 	detail := &AssetLifecycleDetail{
 		ChangedAt: note.ChangedAt, ChangedBy: Principal{Issuer: note.ChangedBy.Issuer, Subject: note.ChangedBy.Subject},
 		Reason: optionalString(note.Reason), ReplacementAPIAssetID: optionalString(string(note.Replacement)),
+	}
+	if note.GatewayRoutesRemoved {
+		detail.GatewayRoutesRemoved = &note.GatewayRoutesRemoved
 	}
 	if note.SunsetDate != "" {
 		day, err := time.Parse(time.DateOnly, note.SunsetDate)
