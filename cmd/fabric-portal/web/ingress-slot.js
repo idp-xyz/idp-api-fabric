@@ -1,10 +1,11 @@
 // What the panel of an ingress destination shows of the application: its
 // address, what serves there now and every interface that is open. Loaded with
 // the first such panel.
-import { backendOf, versionOf, unreadableVersion } from "./board-model.js";
+import { backendOf, countWords, servedByHand, unreadableVersion, versionOf } from "./board-model.js";
 import { readsEvidence } from "./evidence.js";
 import { interfaceList, problemList } from "./ingress-changes.js";
 import { addressOf } from "./ingress-model.js";
+import { undecided } from "./publish.js";
 import { section } from "./reads.js";
 import { api, copyButton, facts, loading, node, productPath, revisionPath, segment, timeText } from "./workbench.js";
 
@@ -48,10 +49,13 @@ export function ingressSlot({ productID, assetID, dest, signal, redraw }) {
     const item = { ...row.item, releases };
     const backend = backendOf(dest, assetID);
     const set = placement.ingress || {};
-    const taken = set.in_effect_release_id;
+    const latest = set.latest_submission;
+    // While the gateway has not decided, what it serves is not known.
+    const unsure = undecided(latest);
+    const taken = unsure ? "" : set.in_effect_release_id;
     const version = taken ? versionOf(item, taken, placement) : "";
     const release = releases?.find(entry => entry.release_id === taken);
-    const byHand = !taken && set.serving?.source === "HANDWRITTEN";
+    const byHand = !taken && servedByHand(set);
     const readable = readsEvidence(row.permissions.workspace, row.permissions.owner);
 
     const address = addressOf(dest.public_base_url, backend.backend_key);
@@ -67,9 +71,11 @@ export function ingressSlot({ productID, assetID, dest, signal, redraw }) {
     }
 
     let open = null;
-    let count = null;
+    // What Fabric counts, or the paths the gateway counts, until the list says.
+    let count = set.in_effect_operation_count;
+    let paths;
     if (byHand) {
-      count = set.serving.route_count;
+      paths = set.serving.route_count;
       const routes = row.permissions.owner || row.permissions.publisher ? handwritten() : undefined;
       if (routes) {
         count = routes.length;
@@ -83,14 +89,14 @@ export function ingressSlot({ productID, assetID, dest, signal, redraw }) {
       } else open = { note: found ? "读不到这个版本的契约，列不出接口。" + found.message : "正在读取接口…", waiting: !found };
     } else if (taken && !readable) open = { note: "要看接口清单，需要能读这个工作区的契约。" };
 
-    const served = !taken ? byHand ? "还没有发布过，网关上手写的路由在服务" : "没有，地址访问不到任何接口"
+    const served = unsure ? "还不知道（网关还没有定论）" : !taken && placement.ingress && !set.serving ? "还没读到" : !taken ? byHand ? "还没有发布过，网关上手写的路由在服务"
+      : set.serving?.source === "HANDWRITTEN" ? "还没有发布" : "没有，地址访问不到任何接口"
       : version === unreadableVersion ? "版本号读不到" : version;
-    const latest = set.latest_submission;
     const since = taken && latest?.release_id === taken && latest.action !== "WITHDRAW" ? latest.concluded_at || latest.read_at : "";
     const about = facts([
       ["地址", line],
       ["生效版本", taken ? node("strong", served, "mono") : served],
-      ...count === null ? [] : [["接口", count + " 个"]],
+      ...count === undefined && paths === undefined ? [] : [["接口", count === undefined ? countWords(count, paths) : count + " 个"]],
       ...since ? [["生效时间", timeText(since)]] : [],
     ], "facts compact address-facts");
 

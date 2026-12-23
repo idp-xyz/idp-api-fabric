@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { columns, destinationName, destinationsOf, planDestinations, slotState } from "../web/board-model.js";
+import { canTakeDown, columns, destinationName, destinationsOf, planDestinations, slotState } from "../web/board-model.js";
 import {
-  closuresOf, excerptChanges, freeBackends, previewSummary, previewVerdict, problemWords, readExcerpt, splitClosure,
+  closuresOf, excerptChanges, freeBackends, handwrittenCount, previewBase, previewSummary, previewVerdict, problemWords, readExcerpt, splitClosure,
 } from "../web/ingress-model.js";
+import { activityWords } from "../web/activity-model.js";
 import { takers } from "../web/map-model.js";
 import { destinationBodies, setProgress } from "../web/publish.js";
 
@@ -40,21 +41,65 @@ test("an environment has one gateway column, for routes and ingress alike", () =
 
 test("a cell of an ingress says what serves callers", () => {
   const say = (placement, ...rest) => slotState(placement, item([placement], ...rest)).text;
-  assert.equal(say(at("r2", { in_effect_release_id: "r2", route_count: 129, latest_submission: submission("r2", { route_count: 129 }) })), "已生效，129 条路由");
+  assert.equal(say(at("r2", { in_effect_release_id: "r2", latest_submission: submission("r2", { operation_count: 129 }) })), "已生效，129 个接口");
   assert.equal(say(at("r2", { in_effect_release_id: "r1", latest_submission: submission("r2", { status: "PENDING" }) })), "正在换上");
   assert.equal(say(at("r2", { in_effect_release_id: "r1", latest_submission: submission("r2", { status: "REJECTED" }) })), "没有换上，仍是 1.0.0");
   assert.equal(say(at("r2", { serving: { source: "HANDWRITTEN", route_count: 5 },
     latest_submission: submission("r2", { status: "REJECTED" }) })), "没有换上，仍是手写的路由");
-  assert.equal(say(at("", { serving: { source: "HANDWRITTEN", route_count: 129 } }, { generation: 0, visibility: "EMPTY" })),
-    "现在是网关上手写的 129 条");
+  const empty = set => say(at("", set, { generation: 0, visibility: "EMPTY" }));
+  assert.equal(empty({ serving: { source: "HANDWRITTEN", route_count: 81 }, in_effect_operation_count: 129 }), "现在是网关上手写的 129 个接口");
+  assert.equal(empty({ serving: { source: "HANDWRITTEN", route_count: 81 } }), "现在是网关上手写的 81 个路径");
+  assert.equal(empty({ serving: { source: "HANDWRITTEN", route_count: 0 }, in_effect_operation_count: 0 }), "还没有发布");
+  assert.equal(empty({ serving: { source: "NONE", route_count: 0 } }), "还没有发布");
   assert.equal(say(at("", { latest_submission: submission("r2", { action: "WITHDRAW", gateway_state: "REVOKED" }) },
     { visibility: "WITHDRAWN" })), "已撤下");
+});
+
+test("a withdrawal is offered where something of Fabric serves or may yet", () => {
+  const takes = (latest, inEffect) => canTakeDown(at("r2", { in_effect_release_id: inEffect, latest_submission: latest }));
+  assert.equal(takes(submission("r2", { status: "REJECTED" })), false);
+  assert.equal(takes(submission("r2", { gateway_state: "FAILED" })), false);
+  assert.equal(takes(submission("r2", { status: "REJECTED" }), "r1"), true);
+  assert.equal(takes(submission("r2", { status: "PENDING", gateway_state: undefined })), true);
+  assert.equal(takes(submission("r2", { gateway_state: "UNKNOWN" })), true);
+});
+
+test("an undecided set is neither done nor failed", () => {
+  for (const gateway_state of ["UNKNOWN", "PARTIAL"]) {
+    const latest = submission("r2", { gateway_state });
+    assert.equal(setProgress(latest, new Set(["o"]), "r2").state, "undecided");
+    const cell = slotState(at("r2", { in_effect_release_id: "r1", latest_submission: latest }), item([]));
+    assert.deepEqual([cell.state, cell.text, cell.undecided], ["busy", "网关还没有定论", true]);
+    const withdrawal = submission("r2", { action: "WITHDRAW", gateway_state });
+    assert.equal(slotState(at("", { latest_submission: withdrawal }, { visibility: "WITHDRAWN" }), item([])).text, "网关还没有定论");
+  }
+});
+
+test("the set of an ingress is sent again as a whole", () => {
+  const entry = { kind: "PUBLICATION_CHANGED", action: "RESUBMIT", version: "1.1.0" };
+  assert.equal(activityWords({ ...entry, destination: ingress }).text, "重新提交了 1.1.0");
+  assert.equal(activityWords(entry).text, "重试 1.1.0 没生效的路由");
+});
+
+test("interfaces are methods of paths", () => {
+  assert.equal(handwrittenCount({ handwritten_routes: [{ methods: ["GET", "POST"] }, { methods: ["GET"] }] }), 3);
+  const preview = { serving: { source: "HANDWRITTEN" }, kept_count: 0, closed: [] };
+  assert.equal(previewBase(preview), "这个应用现在什么都没开放");
+  assert.equal(previewBase({ ...preview, kept_count: 1 }), "和网关上现在手写的路由相比");
+  assert.equal(problemWords("too_many_routes").todo, "把 API 拆开，分成几份契约");
 });
 
 test("routes closed by a refusal are agreed to in a publication sent alone", () => {
   const placement = at("r2", { latest_submission: submission("r2", { status: "REJECTED", problems: refusal, problem_count: 1 }) });
   const [choice] = planDestinations(item([placement]), [ingress], { releaseID: "r2" }, ingress);
   assert.deepEqual([choice.again, choice.checked, choice.disabled], [true, true, false]);
+});
+
+test("a set the server would not send again for its closures is agreed to in a plan", () => {
+  const placement = at("r2", { latest_submission: submission("r2", { status: "REJECTED" }) });
+  const plan = held => planDestinations(item([placement]), [ingress], held, ingress)[0];
+  assert.equal(plan({ releaseID: "r2" }).disabled, true);
+  assert.deepEqual([plan({ releaseID: "r2", closing: true }).again, plan({ releaseID: "r2", closing: true }).disabled], [true, false]);
 });
 
 test("a set is followed to the end of what the gateway did with it", () => {

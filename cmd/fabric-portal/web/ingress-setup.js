@@ -31,7 +31,7 @@ function applications(backends) {
   items.append(...backends.map(backend => {
     const line = node("li");
     line.append(node("strong", backend.backend_key, "mono"), node("span", backend.public_hostname, "mut"),
-      node("span", "开放 " + scopeWords(backend), "mut"), node("span", "手写路由 " + handwrittenCount(backend) + " 条", "mut"));
+      node("span", "开放 " + scopeWords(backend), "mut"), node("span", "手写接口 " + handwrittenCount(backend) + " 个", "mut"));
     return line;
   }));
   return items;
@@ -191,7 +191,7 @@ export async function connectPanel(context, handle, { productID, asset, environm
     const address = addressOf(target.public_base_url, backend.backend_key);
     text.append(node("strong", backend.backend_key, "mono"), node("span", address || backend.public_hostname, "mut"),
       node("span", "开放 " + scopeWords(backend), "mut"),
-      node("span", handwrittenCount(backend) ? "现在有 " + handwrittenCount(backend) + " 条手写路由在服务" : "现在没有手写路由", "mut"));
+      node("span", handwrittenCount(backend) ? "现在有 " + handwrittenCount(backend) + " 个手写接口在服务" : "现在没有手写接口", "mut"));
     const label = node("label", "", "choice");
     label.append(radio, text);
     choices.append(label);
@@ -330,7 +330,7 @@ export function bindPanel(context, { target, backend, assets, done }) {
   panelForm(context, {
     title: "接上应用 " + backend.backend_key, subtitle: ingressName(target) + " · " + target.gateway_pool, key: "settings:ingress-bind",
     submit: "接上", signal: context.signal,
-    intro: [facts([["开放范围", scopeWords(backend)], ["手写路由", handwrittenCount(backend) + " 条"]], "facts compact")],
+    intro: [facts([["开放范围", scopeWords(backend)], ["手写接口", handwrittenCount(backend) + " 个"]], "facts compact")],
     fields: [formField("API", control, "ingress-api", {
       note: assets.length ? "只列出还没有接在" + ingressName(target) + "上的自有 HTTP API。" : "没有可以接的 API：自有的 HTTP API 都已经接上了。",
     })],

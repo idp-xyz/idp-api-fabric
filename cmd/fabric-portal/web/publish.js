@@ -115,6 +115,13 @@ export function routeProgress(route, operations, releaseID, stopped = false) {
   return { state: "running", label: "进行中" };
 }
 
+// undecided says that the gateway has not decided what became of a set: it
+// may be serving already. It reconciles by itself and Fabric keeps reading.
+export const undecided = latest => latest?.status === "SUBMITTED" && ["UNKNOWN", "PARTIAL"].includes(latest.gateway_state);
+export const undecidedNext = "网关会自己核对，Fabric 接着读；一直这样就找网关负责人。";
+// The pause over such a result (GENERATION_UNCERTAIN) ends by itself.
+export const settlingWords = "网关在核对一次结果，定下来后自动恢复；一直这样就找网关负责人。";
+
 // setProgress is routeProgress of the set of routes of an ingress, which is
 // taken or refused as a whole. A withdrawal is done once the gateway was read
 // to have revoked the empty set.
@@ -135,6 +142,7 @@ export function setProgress(latest, operations, releaseID, stopped = false) {
   if (latest.status === "STOPPED") return failed("网关的答复表明提交的内容有误，需要工程师查看。", latest.last_error);
   if (latest.status === "UNSENT_SUPERSEDED") return failed("交给网关之前就被取消了（可能是安全管理员停止了提交）。");
   const state = latest.gateway_state;
+  if (undecided(latest)) return { state: "undecided", label: "没有定论", reason: undecidedNext, said: state };
   if (withdrawal ? state === "REVOKED" : inEffect(latest, releaseID)) return { state: "done", label: "完成" };
   if (withdrawal && ["ACTIVE", "WITHDRAW_REQUESTED", "REVOKING"].includes(state)) return { state: "running", label: "进行中" };
   if (setEnds[state]) return failed(setEnds[state], state);

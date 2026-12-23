@@ -1,6 +1,6 @@
 // The settings page of the ingress targets of a product: each with its
 // applications and the APIs connected to them.
-import { connectable, servesAsset } from "./board-model.js";
+import { connectable, countWords, servesAsset } from "./board-model.js";
 import { addressOf, handwrittenCount, ingressName, pauseWords, scopeWords } from "./ingress-model.js";
 import { bindPanel, registerPanel, replacePanel, resumePanel, unbind } from "./ingress-setup.js";
 import { dataTable } from "./table.js";
@@ -52,7 +52,7 @@ export function ingressPage({ context, product, signal }) {
             return box;
           } },
           { id: "scope", header: "开放范围", cell: row => scopeWords(row) },
-          { id: "hand", header: "手写路由", className: "dt-number", cell: row => handwrittenCount(row) + " 条" },
+          { id: "hand", header: "手写接口", className: "dt-number", cell: row => handwrittenCount(row) + " 个" },
           { id: "api", header: "接到的 API", card: "lead", cell: row => {
             if (!row.api_asset_id) return node("span", "未接", "mut");
             const asset = assets().find(one => one.api_asset_id === row.api_asset_id);
@@ -61,7 +61,7 @@ export function ingressPage({ context, product, signal }) {
             link.href = "#contract/" + product + "/" + asset.api_asset_id;
             return link;
           } },
-          { id: "serving", header: "现在服务的", cell: row => servingWords(row.serving) },
+          { id: "serving", header: "现在服务的", cell: row => servingWords(row) },
           { id: "acts", header: node("span", "操作", "visually-hidden"), label: "操作", card: "head", className: "set-row-acts", cell: row => {
             const bound = assets().find(one => one.api_asset_id === row.api_asset_id);
             const control = button(row.api_asset_id ? "解绑" : "接上 API", "small" + (row.api_asset_id ? " ghost" : ""));
@@ -84,10 +84,15 @@ export function ingressPage({ context, product, signal }) {
     return box;
   }
 
-  function servingWords(serving) {
+  // The gateway counts paths; of routes written by hand the excerpt says the
+  // methods too.
+  function servingWords(backend) {
+    const { serving } = backend;
     if (!serving) return node("span", "还没读到", "mut");
-    if (serving.source === "HANDWRITTEN") return "手写的 " + serving.route_count + " 条";
-    return serving.source === "FABRIC" ? "发布的 " + serving.route_count + " 条" : "没有";
+    if (serving.source === "HANDWRITTEN") {
+      return handwrittenCount(backend) ? "手写的 " + countWords(handwrittenCount(backend)) : "还没有发布";
+    }
+    return serving.source === "FABRIC" ? "发布的 " + countWords(undefined, serving.route_count) : "没有";
   }
 
   async function load() {

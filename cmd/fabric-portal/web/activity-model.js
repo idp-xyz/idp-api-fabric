@@ -137,7 +137,8 @@ export function activityWords(item) {
     // A withdrawal names no release of its own, only the one it took down.
     WITHDRAW: "撤下了 " + (item.version || item.previous_version || "一个版本"),
     RESTORE: "恢复了 " + version,
-    RESUBMIT: "重试 " + version + " 没生效的路由",
+    // The set of an ingress is sent again as a whole.
+    RESUBMIT: item.destination && isIngress(item.destination) ? "重新提交了 " + version : "重试 " + version + " 没生效的路由",
     REDELIVER: "重新下发了 " + version,
   };
   const text = (texts[item.action] || "改动了发布").replace(/ ?一个版本 ?/, "一个版本");

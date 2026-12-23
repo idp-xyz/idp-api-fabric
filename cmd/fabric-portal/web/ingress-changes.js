@@ -14,7 +14,8 @@ export function interfaceRow(item) {
   const text = node("div");
   text.append(pathCode(item.path));
   if (item.summary) text.append(node("p", item.summary, "mut"));
-  line.append(methodTag(item.method), text);
+  // A problem of a whole path names no method.
+  line.append(...item.method ? [methodTag(item.method)] : [], text);
   return line;
 }
 
@@ -167,7 +168,7 @@ export function ingressChanges({ productID, assetID, dest, name, request, signal
   read();
   return {
     element,
-    routeCount: () => preview?.route_count,
+    operationCount: () => preview?.operation_count,
     // why is what keeps the publication from being sent, or "".
     why: () => state === "loading" ? "" : previewVerdict(state === "read"
       ? { ...preview, handwritten_closures: closures }

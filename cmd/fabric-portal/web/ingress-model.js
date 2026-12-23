@@ -3,15 +3,18 @@
 // preview comes to, and what an excerpt of the gateway says. Tested by
 // testdata/ingress_test.mjs.
 import { environmentName } from "./board-model.js";
+import { settlingWords } from "./publish.js";
 
 // What is wrong and what to do about it, by Fabric's and the gateway's words.
 const reasons = {
-  path_not_expressible: ["网关表达不了这个路径", "参数要占一整段，名字只用字母、数字和下划线；改契约后重新导入"],
+  path_not_expressible: ["网关表达不了这个路径",
+    "每段只用字母、数字和 . _ ~ -，不以点开头；参数要占一整段；至少有一个网关支持的方法。改契约后重新导入"],
   duplicate_route: ["和另一个路径形状相同，方法也相同", "改掉或合并其中一个"],
   reserved_header: ["声明了 x-idp- 开头的请求头，这类请求头是网关专用的", "在契约里改名"],
   path_not_opened: ["网关没有向这个应用开放这个路径", "从契约里去掉，或请网关负责人开放后在「设置」里更新摘录"],
   method_not_opened: ["网关没有向这个应用开放这个方法", "从契约里去掉，或请网关负责人开放后在「设置」里更新摘录"],
   no_routes: ["这份契约里没有任何接口", "补上接口后重新导入"],
+  too_many_routes: ["路径超过 1000 个，一个应用最多开放 1000 个", "把 API 拆开，分成几份契约"],
   handwritten_route_would_close: ["会关掉网关上手写的这条路由", "勾选同意关掉，或把它补进契约"],
   schema: ["网关认为提交内容的格式不对", "请联系网关负责人"],
   pool_mismatch: ["登记的网关池或环境和这个网关端点上的不一致", "请产品负责人在「设置」里核对网关入口"],
@@ -62,8 +65,9 @@ export function previewSummary(preview) {
 
 export function previewBase(preview) {
   const { source, version } = preview.serving;
-  if (source === "HANDWRITTEN") return "和网关上现在手写的路由相比";
-  if (source === "NONE") return "这个应用现在什么都没开放";
+  const byHand = source === "HANDWRITTEN" && preview.kept_count + preview.closed.length > 0;
+  if (byHand) return "和网关上现在手写的路由相比";
+  if (source === "HANDWRITTEN" || source === "NONE") return "这个应用现在什么都没开放";
   return "和现在生效的" + (version ? "版本 " + version + " " : "版本") + "相比";
 }
 
@@ -112,15 +116,15 @@ export function excerptChanges(before, after) {
 
 const pauses = {
   GENERATION_CONFLICT: "网关的代次和 Fabric 记的不同。向网关负责人核实后恢复。",
-  GENERATION_UNCERTAIN: "网关还在对账，代次未定。等网关负责人确认后恢复。",
   IDENTITY_REJECTED: "网关不认 Fabric 的身份。网关负责人处理好以后恢复。",
 };
-export const pauseWords = reason => pauses[reason] || "需要向网关负责人核实后恢复（" + reason + "）。";
+export const pauseWords = reason => reason === "GENERATION_UNCERTAIN" ? settlingWords
+  : pauses[reason] || "需要向网关负责人核实后恢复（" + reason + "）。";
 
 export const scopeWords = backend => backend.path_prefixes.join("、") + "；" +
   (backend.methods.length ? backend.methods.join(" ") : "所有方法");
 
-export const handwrittenCount = backend => backend.handwritten_routes.length;
+export const handwrittenCount = backend => backend.handwritten_routes.reduce((sum, route) => sum + route.methods.length, 0);
 
 export const addressOf = (base, key) => base ? base + "/" + key : "";
 

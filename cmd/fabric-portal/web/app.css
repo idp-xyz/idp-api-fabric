@@ -306,10 +306,10 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .for-callers:empty { display: none; }
 .change-summary { display: grid; gap: 2px; margin: 0; }
 .fold summary { min-height: 32px; cursor: pointer; font-weight: 600; }
-.interfaces .reference-method { flex: none; min-width: 58px; text-align: center; }
+.interfaces .reference-method, .closure .reference-method { flex: none; min-width: 58px; text-align: center; }
 .interfaces code, .closure code { overflow-wrap: anywhere; }
 .closures > p { margin: 0; }
-.closure { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.closure { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
 .problems > div { display: grid; gap: 4px; }
 .problems p { margin: 0; }
 .problem-what { font-weight: 600; }
@@ -317,7 +317,7 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .address code { overflow-wrap: anywhere; }
 .address-facts > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; flex-basis: 100%; grid-column: 1 / -1; }
-.ingress-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ingress-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .connect { gap: 14px; }
 .choices { gap: 8px; }
 .choice { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
@@ -351,7 +351,7 @@ details.technical code { overflow-wrap: anywhere; }
 .banner strong { display: block; font-size: 16px; }
 .banner[data-state="done"] { background: var(--oks); }
 .banner[data-state="failed"], .banner[data-state="refused"] { background: var(--bads); }
-.banner:is([data-state="unknown"], [data-state="stale"], [data-state="unreadable"], [data-state="replaced"]) { background: var(--warns); }
+.banner:is([data-state="unknown"], [data-state="stale"], [data-state="unreadable"], [data-state="replaced"], [data-state="undecided"]) { background: var(--warns); }
 .steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
 .steps li:first-child { border-top: 0; }
 .steps li > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

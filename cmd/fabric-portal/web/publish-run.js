@@ -4,16 +4,16 @@
 // that asking again after a lost answer changes nothing twice; the gateway is
 // read every second for half a minute and then every five, and not at all
 // while the page is not looked at.
-import { blockWords, unreadableVersion } from "./board-model.js";
+import { blockWords, servedByHand, unreadableVersion } from "./board-model.js";
 import { closuresOf } from "./ingress-model.js";
-import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, setProgress, stillMoving } from "./publish.js";
+import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, setProgress, stillMoving, undecidedNext } from "./publish.js";
 
 // The one step of an ingress: its routes are put in place together.
 function setStep(gateway, latest, run, progress, served) {
   const withdrawal = run.data.action === "WITHDRAW";
-  const count = latest?.route_count ?? gateway.count;
-  const title = withdrawal ? "撤下" + gateway.name + "：这个应用开放的路由全部关掉"
-    : "更新" + gateway.name + "：" + (count ? count + " 条路由" : "全部路由") + "一次换完";
+  const count = latest?.operation_count ?? gateway.count;
+  const title = withdrawal ? "撤下" + gateway.name + "：这个应用开放的接口全部关掉"
+    : "更新" + gateway.name + "：" + (count ? count + " 个接口" : "全部接口") + "一次换完";
   return {
     kind: "route", title, state: progress?.state || "waiting", label: progress?.label || "等待",
     reason: progress?.state === "failed" ? progress.reason + served : "", said: progress?.said || "",
@@ -27,7 +27,7 @@ function stillServed(slot, run) {
     const version = run.versionOf(before);
     return "外面用的还是" + (version === unreadableVersion ? "原来的版本" : " " + version) + "，没有变化。";
   }
-  return slot.serving?.source === "HANDWRITTEN" ? "外面用的还是网关上手写的路由，没有变化。" : "外面和之前一样，没有变化。";
+  return servedByHand(slot) ? "外面用的还是网关上手写的路由，没有变化。" : "外面和之前一样，没有变化。";
 }
 
 const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOMPLETE"];
@@ -332,6 +332,11 @@ export function createRunner({
       set(run, "replaced", "之后又有人改了网关上的内容", "这里不再跟踪这一次，以发布板上现在的情况为准。");
       return true;
     }
+    if (progress.state === "undecided") {
+      set(run, "undecided", "网关还没有定论", undecidedNext + (slot.paused ? "定下来之前，这个入口暂停发布。" : "") +
+        (run.portal ? "文档门户已经更新到版本 " + run.version + "。" : ""));
+      return true;
+    }
     if (stillMoving(progress)) {
       set(run, "watching", movingTitle(run), "已经提交，可以关掉这里，网关会继续处理。通常不到半分钟。" + (run.portal ? "文档门户已经更新。" : ""));
       return false;
@@ -341,7 +346,7 @@ export function createRunner({
       if (withdrawal) set(run, "done", "已撤下", "这个应用的地址现在全部是 404，直到重新发布。" + took);
       else {
         set(run, "done", run.label === "重新下发" ? "网关已重新生成版本 " + run.version : "版本 " + run.version + " 已生效",
-          latest.route_count + " 条路由一次换完。" + took);
+          latest.operation_count + " 个接口一次换完。" + took);
       }
       return true;
     }
@@ -351,6 +356,9 @@ export function createRunner({
     run.closures = closuresOf(run.problems);
     // The same set would be refused again for routes nobody agreed to.
     run.retryable = run.halted || run.closures.length ? 0 : 1;
+    // A set the gateway refused is refused again until what it names is put
+    // right.
+    run.refusedSet = latest?.status === "REJECTED";
     const halt = slot.paused ? "网关发布已暂停，需要产品负责人核对并恢复。" : run.halted ? blockWords("GATEWAY_INGRESS").refusal + "。" : "";
     set(run, "failed", withdrawal ? "没有撤下" : "网关没有换上版本 " + run.version,
       stillServed(slot, run) + (run.portal ? "文档门户已经更新到版本 " + run.version + "。" : "") + halt);
@@ -409,8 +417,12 @@ export function createRunner({
   function retryData(run, gateway) {
     const expected_generation = gateway.slot.generation;
     if (gateway.kind === "ingress") {
-      return run.data.action === "WITHDRAW" ? { action: "WITHDRAW", expected_generation, reason: run.data.reason }
-        : { action: "RESUBMIT", expected_generation, reason: "重试没有换上的路由" };
+      if (run.data.action === "WITHDRAW") return { action: "WITHDRAW", expected_generation, reason: run.data.reason };
+      // What was agreed to close goes with the set again: until the first one
+      // takes effect the gateway still asks.
+      const agreed = run.data.acknowledged_closures ||
+        run.data.destinations?.find(item => item.target_id === gateway.target_id)?.acknowledged_closures;
+      return { action: "RESUBMIT", expected_generation, reason: "重试没有换上的路由", ...agreed ? { acknowledged_closures: agreed } : {} };
     }
     const count = gateway.slot.routes.filter(route => !inEffect(route.latest_submission, run.releaseID)).length;
     return count ? { action: "RESUBMIT", expected_generation, reason: "重试 " + count + " 条没有生效的路由" } : null;
@@ -428,6 +440,7 @@ export function createRunner({
         run.operations.add(operation.operation_id);
       } catch (error) {
         if (outcomeUnknown(error)) {
+          run.refusedSet = false;
           set(run, "failed", "还不知道重试有没有提交成功", "再点一次「重试」会原样再问一次，不会重复提交。");
         } else if (error.status === 412) {
           run.retryable = 0;

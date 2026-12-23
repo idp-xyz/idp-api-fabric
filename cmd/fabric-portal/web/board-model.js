@@ -195,6 +195,24 @@ export function blockWords(kind) {
   };
 }
 
+// countWords says how much an ingress serves or takes: interfaces (method and
+// path) where Fabric counts them, else the paths the gateway counts.
+export const countWords = (operations, paths) => operations !== undefined ? operations + " 个接口"
+  : paths !== undefined ? paths + " 个路径" : "";
+
+// servedByHand says that routes written by hand serve an ingress: nothing of
+// Fabric has taken effect and the gateway holds some of its own.
+export const servedByHand = set => set.serving?.source === "HANDWRITTEN" &&
+  (set.in_effect_operation_count ?? set.serving.route_count) > 0;
+
+// canTakeDown says that a withdrawal of an ingress has something to take away:
+// a set in effect, or one the gateway has or may yet take.
+export function canTakeDown(placement) {
+  const { in_effect_release_id: taken, latest_submission: latest } = placement.ingress || {};
+  return Boolean(taken) || latest?.status === "PENDING" || latest?.status === "SUBMITTED" &&
+    !["FAILED", "REJECTED", "CANCELED", "SUPERSEDED", "REVOKED"].includes(latest.gateway_state);
+}
+
 // ingressState is slotState of an ingress: the set of routes goes in at once,
 // so where it did not, what was there before still serves. nameOf names a
 // release.
@@ -205,6 +223,8 @@ function ingressState(placement, nameOf) {
   const halted = Boolean(placement.paused);
   const progress = latest && setProgress(latest, new Set([latest.operation_id]), release, halted);
   const made = (state, text) => ({ state, text, bars: [], blocked: placement.blocked, paused: placement.paused });
+  // Neither done nor failed, and nothing to say about what still serves.
+  if (progress?.state === "undecided" && !placement.blocked) return { ...made("busy", "网关还没有定论"), undecided: true };
   if (placement.visibility === "WITHDRAWN") {
     if (latest?.action === "WITHDRAW" && progress.state !== "done") {
       return progress.state === "failed" ? made("failed", "没有撤下") : made("busy", "正在撤下");
@@ -213,14 +233,15 @@ function ingressState(placement, nameOf) {
   }
   if (!release) {
     if (halted) return made("failed", "发布已暂停");
-    return made("empty", set.serving?.source === "HANDWRITTEN" ? "现在是网关上手写的 " + set.serving.route_count + " 条" : "还没有发布");
+    return made("empty", servedByHand(set)
+      ? "现在是网关上手写的 " + countWords(set.in_effect_operation_count, set.serving.route_count) : "还没有发布");
   }
   if (placement.blocked) return made("failed", blockWords(placement.kind).state);
   if (halted) return made("failed", "发布已暂停");
-  if (progress?.state === "done") return made("live", "已生效，" + latest.route_count + " 条路由");
+  if (progress?.state === "done") return made("live", "已生效，" + countWords(latest.operation_count, latest.route_count));
   if (progress?.state === "failed") {
     const before = set.in_effect_release_id;
-    const still = before ? "，仍是 " + nameOf(before) : set.serving?.source === "HANDWRITTEN" ? "，仍是手写的路由" : "";
+    const still = before ? "，仍是 " + nameOf(before) : servedByHand(set) ? "，仍是手写的路由" : "";
     return made("failed", "没有换上" + still);
   }
   if (progress) return made("busy", "正在换上");
@@ -346,7 +367,9 @@ export function behind(item, destinations) {
 export const needsAttention = (item, destinations) => draftOf(item)?.check?.status === "FAIL" ||
   itemDestinations(destinations, item).some(dest => {
     const placement = placementOf(item, dest);
-    return placement && slotState(placement).state === "failed";
+    if (!placement) return false;
+    const { state, undecided } = slotState(placement);
+    return state === "failed" || Boolean(undecided);
   });
 
 export const filters = [
@@ -503,9 +526,11 @@ export function planDestinations(item, destinations, held, aimed, running = () =
     const target = dest.kind === aimed.kind && dest.target_id === aimed.target_id;
     // Handing the same release over again to agree to what it closes is an
     // operation of its own, sent alone.
-    const again = !held.draft && served === held.releaseID && refusedClosures(placement).length > 0;
+    // held.closing says that the server refused to send it again for that.
+    const closes = one => held.closing || refusedClosures(placementOf(item, one)).length > 0;
+    const again = !held.draft && served === held.releaseID && closes(dest);
     const alone = !held.draft && all.some(one => one.kind === aimed.kind && one.target_id === aimed.target_id &&
-      servedRelease(placementOf(item, one)) === held.releaseID && refusedClosures(placementOf(item, one)).length > 0);
+      servedRelease(placementOf(item, one)) === held.releaseID && closes(one));
     if (dest.environment !== aimed.environment || alone && !target) why = "要分开发布";
     else why = blockedBy(item, dest, held.releaseID, running(dest)) ||
       (!held.draft && served === held.releaseID && !(again && target) ? "已经是这个版本" : "");

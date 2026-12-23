@@ -3,12 +3,12 @@
 // run going (publish-run.js). A batch is one run after another.
 import {
   batchKinds, batchPlan, destinationName, inSandbox, isGateway, isIngress, isOlder, maxDestinations, placementOf,
-  nothingServed, planDestinations, reasonRequired, restores, servedRelease, suggestFor, versionOf,
+  nothingServed, planDestinations, reasonRequired, restores, servedByHand, servedRelease, suggestFor, versionOf,
 } from "./board-model.js";
 import { blockers, ruleEntry, ruleText } from "./checks.js";
 import { pooled } from "./pool.js";
 import { closuresOf, previewVerdict } from "./ingress-model.js";
-import { destinationBodies, publishBody, versionCheck } from "./publish.js";
+import { destinationBodies, publishBody, versionCheck, undecided } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment, slotRequest } from "./workbench.js";
 import { pathCode } from "./ui.js";
@@ -34,9 +34,12 @@ const loadChanges = () => changesModule ||= import("./ingress-changes.js").catch
 // the version before the one its slot points at, or the routes written by hand.
 function nowWords(item, placement) {
   if (placement && isIngress(placement)) {
-    const { in_effect_release_id: taken, serving } = placement.ingress || {};
+    const { in_effect_release_id: taken, serving, latest_submission: latest } = placement.ingress || {};
+    if (undecided(latest)) return "还不知道";
     if (taken) return versionOf(item, taken);
-    if (serving?.source === "HANDWRITTEN") return "手写的路由";
+    if (servedByHand(placement.ingress || {})) return "手写的路由";
+    // Something took effect there and was not read since.
+    if (placement.ingress && !serving) return "还没读到";
     return nothingServed(placement);
   }
   return servedRelease(placement) ? versionOf(item, servedRelease(placement), placement) : nothingServed(placement);
@@ -222,7 +225,7 @@ export function planPanels(context, find) {
       input.disabled = choice.disabled;
       const text = node("span", destinationName(choice.dest, destinations));
       const serves = nowWords({ ...item, releases }, choice.placement);
-      const byHand = isIngress(choice.dest) && choice.placement?.ingress?.serving?.source === "HANDWRITTEN";
+      const byHand = isIngress(choice.dest) && servedByHand(choice.placement?.ingress || {});
       text.append(node("small", choice.why || (byHand ? "现在是" + serves : choice.served ? "现在是 " + serves : serves)));
       label.append(input, text);
       where.append(label);
@@ -380,7 +383,7 @@ export function planPanels(context, find) {
       }
       const changes = ingressOf(to) && sections.get(ingressOf(to).target_id);
       const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id), required: values.required,
-        closures: changes?.closures() || [], count: changes?.routeCount(), refused: values.refused };
+        closures: changes?.closures() || [], count: changes?.operationCount(), refused: values.refused };
       const run = again() ? sendAgain(row, held, to[0], { ...chosen, revisionID }) : send(row, held, to, { ...chosen, releases, revisionID });
       run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
       openRun(run);
@@ -417,7 +420,7 @@ export function planPanels(context, find) {
 
   // --- the run ---------------------------------------------------------------
 
-  const titles = { done: "发布完成", failed: "有路由没生效", unknown: "结果未确认", refused: "没有发布", stale: "内容已经变了" };
+  const titles = { done: "发布完成", undecided: "网关还没有定论", failed: "有路由没生效", unknown: "结果未确认", refused: "没有发布", stale: "内容已经变了" };
   // The set of an ingress goes in whole or not at all, and may be taken away.
   function titleOf(run) {
     if (run.gateways?.[0]?.kind !== "ingress") return titles[run.state] || "正在发布";
@@ -485,12 +488,20 @@ export function planPanels(context, find) {
       else if (run.state === "unknown") {
         add("查看结果", "go wide", () => run.again(), "again");
         add("关闭", "", () => handle.close(), "close");
+      } else if (run.state === "undecided") {
+        add("完成", "go wide", () => handle.close(), "done");
+        add("刷新状态", "wide", () => context.runs.watch(run), "reread");
       } else if (run.state === "failed") {
         const ingress = run.gateways[0]?.kind === "ingress";
+        // Where a retry cures nothing it stands below what closes the panel.
+        const vain = ingress && run.refusedSet;
+        const retry = () => add(ingress ? "重试" : "重试这 " + run.retryable + " 条", vain ? "wide" : "go wide",
+          () => context.runs.retry(run), "retry");
         if (run.closures?.length) add("去勾选要关掉的路由", "go wide", () => agree(run, run.closures), "agree");
-        if (run.retryable) add(ingress ? "重试" : "重试这 " + run.retryable + " 条", "go wide", () => context.runs.retry(run), "retry");
+        if (run.retryable && !vain) retry();
         if (run.halted) add("刷新状态", "wide", () => context.runs.watch(run), "reread");
-        add("完成", "", () => handle.close(), "done");
+        add("完成", vain && run.retryable ? "go wide" : "", () => handle.close(), "done");
+        if (run.retryable && vain) retry();
       } else if (run.state === "refused" || run.state === "stale") {
         const asked = run.refusal?.code === "PUBLISH_REASON_REQUIRED";
         // A batch sends no reason and keeps no plan; asked for one, this run
@@ -742,7 +753,7 @@ export function planPanels(context, find) {
   }
 
   const outcomes = {
-    done: "已生效", failed: "有路由没生效", refused: "没有发布", unknown: "结果未确认", stale: "有人先改过，没有发布",
+    done: "已生效", undecided: "网关还没有定论", failed: "有路由没生效", refused: "没有发布", unknown: "结果未确认", stale: "有人先改过，没有发布",
     unreadable: "已提交，读不到进度", replaced: "之后又被改过", sending: "正在发布", watching: "正在生效",
   };
 
