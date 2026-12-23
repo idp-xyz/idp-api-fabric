@@ -579,6 +579,87 @@ func (e ContractRevisionStatus) Valid() bool {
 	}
 }
 
+// Defines values for ContractSearchHitAssetAPIKind.
+const (
+	ContractSearchHitAssetAPIKindEVENT ContractSearchHitAssetAPIKind = "EVENT"
+	ContractSearchHitAssetAPIKindHTTP  ContractSearchHitAssetAPIKind = "HTTP"
+)
+
+// Valid indicates whether the value is a known member of the ContractSearchHitAssetAPIKind enum.
+func (e ContractSearchHitAssetAPIKind) Valid() bool {
+	switch e {
+	case ContractSearchHitAssetAPIKindEVENT:
+		return true
+	case ContractSearchHitAssetAPIKindHTTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractSearchMatchIn.
+const (
+	ContractSearchMatchInBody      ContractSearchMatchIn = "body"
+	ContractSearchMatchInCookie    ContractSearchMatchIn = "cookie"
+	ContractSearchMatchInHeader    ContractSearchMatchIn = "header"
+	ContractSearchMatchInMessage   ContractSearchMatchIn = "message"
+	ContractSearchMatchInOperation ContractSearchMatchIn = "operation"
+	ContractSearchMatchInPath      ContractSearchMatchIn = "path"
+	ContractSearchMatchInQuery     ContractSearchMatchIn = "query"
+	ContractSearchMatchInResponse  ContractSearchMatchIn = "response"
+)
+
+// Valid indicates whether the value is a known member of the ContractSearchMatchIn enum.
+func (e ContractSearchMatchIn) Valid() bool {
+	switch e {
+	case ContractSearchMatchInBody:
+		return true
+	case ContractSearchMatchInCookie:
+		return true
+	case ContractSearchMatchInHeader:
+		return true
+	case ContractSearchMatchInMessage:
+		return true
+	case ContractSearchMatchInOperation:
+		return true
+	case ContractSearchMatchInPath:
+		return true
+	case ContractSearchMatchInQuery:
+		return true
+	case ContractSearchMatchInResponse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractSearchMatchPart.
+const (
+	ContractSearchMatchPartMethod      ContractSearchMatchPart = "method"
+	ContractSearchMatchPartOperationID ContractSearchMatchPart = "operation_id"
+	ContractSearchMatchPartPath        ContractSearchMatchPart = "path"
+	ContractSearchMatchPartSummary     ContractSearchMatchPart = "summary"
+	ContractSearchMatchPartTag         ContractSearchMatchPart = "tag"
+)
+
+// Valid indicates whether the value is a known member of the ContractSearchMatchPart enum.
+func (e ContractSearchMatchPart) Valid() bool {
+	switch e {
+	case ContractSearchMatchPartMethod:
+		return true
+	case ContractSearchMatchPartOperationID:
+		return true
+	case ContractSearchMatchPartPath:
+		return true
+	case ContractSearchMatchPartSummary:
+		return true
+	case ContractSearchMatchPartTag:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Environment.
 const (
 	EnvironmentProduction Environment = "production"
@@ -2351,6 +2432,72 @@ type ContractRevisionSource struct {
 	SourceSnapshotID Identifier `json:"source_snapshot_id"`
 }
 
+// ContractSearchHit One operation. It has release where it was found in a release that is in effect, else revision.
+type ContractSearchHit struct {
+	Asset struct {
+		// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		APIAssetID  Identifier                    `json:"api_asset_id"`
+		APIKind     ContractSearchHitAssetAPIKind `json:"api_kind"`
+		AssetKey    string                        `json:"asset_key"`
+		DisplayName string                        `json:"display_name"`
+	} `json:"asset"`
+
+	// Matched Why the operation was found
+	Matched     []ContractSearchMatch `json:"matched"`
+	Method      string                `json:"method"`
+	OperationID *string               `json:"operation_id,omitempty"`
+	Path        string                `json:"path"`
+	Release     *struct {
+		Destinations []struct {
+			Environment string `json:"environment"`
+
+			// PublicationTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+			PublicationTargetID Identifier `json:"publication_target_id"`
+		} `json:"destinations"`
+
+		// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		ReleaseID Identifier `json:"release_id"`
+
+		// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		RevisionID Identifier `json:"revision_id"`
+		Version    string     `json:"version"`
+	} `json:"release,omitempty"`
+	Revision *struct {
+		// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		RevisionID       Identifier `json:"revision_id"`
+		RevisionSequence int64      `json:"revision_sequence"`
+	} `json:"revision,omitempty"`
+	Summary *string `json:"summary,omitempty"`
+}
+
+// ContractSearchHitAssetAPIKind defines model for ContractSearchHit.Asset.APIKind.
+type ContractSearchHitAssetAPIKind string
+
+// ContractSearchMatch A part of the operation itself (in is operation, with part and text) or a parameter, field or message (with field and description).
+type ContractSearchMatch struct {
+	Description *string                  `json:"description,omitempty"`
+	Field       *string                  `json:"field,omitempty"`
+	In          ContractSearchMatchIn    `json:"in"`
+	Part        *ContractSearchMatchPart `json:"part,omitempty"`
+
+	// Status The status of the response the field stands in
+	Status *string `json:"status,omitempty"`
+	Text   *string `json:"text,omitempty"`
+}
+
+// ContractSearchMatchIn defines model for ContractSearchMatch.In.
+type ContractSearchMatchIn string
+
+// ContractSearchMatchPart defines model for ContractSearchMatch.Part.
+type ContractSearchMatchPart string
+
+// ContractSearchResult defines model for ContractSearchResult.
+type ContractSearchResult struct {
+	// Indexing Some contracts the caller reads are not indexed yet
+	Indexing bool                `json:"indexing"`
+	Items    []ContractSearchHit `json:"items"`
+}
+
 // ContractSourceFile defines model for ContractSourceFile.
 type ContractSourceFile struct {
 	// ContentBase64 Base64-encoded original UTF-8 bytes
@@ -3710,6 +3857,12 @@ type ChangeProductBrandParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// SearchContractsParams defines parameters for SearchContracts.
+type SearchContractsParams struct {
+	Q     string `form:"q" json:"q"`
+	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListGatewayRouteTargetsParams defines parameters for ListGatewayRouteTargets.
 type ListGatewayRouteTargetsParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -4077,6 +4230,9 @@ type ServerInterface interface {
 	// GetCallerInProduct Read what the caller holds in a product
 	// (GET /v1/products/{product_id}/caller)
 	GetCallerInProduct(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// SearchContracts Find operations of the product by what their contracts say
+	// (GET /v1/products/{product_id}/contract-search)
+	SearchContracts(w http.ResponseWriter, r *http.Request, productID ProductID, params SearchContractsParams)
 	// ListGatewayRouteTargets List a product's gateway route targets
 	// (GET /v1/products/{product_id}/gateway-route-targets)
 	ListGatewayRouteTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListGatewayRouteTargetsParams)
@@ -7153,6 +7309,61 @@ func (siw *ServerInterfaceWrapper) GetCallerInProduct(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SearchContracts operation middleware
+func (siw *ServerInterfaceWrapper) SearchContracts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchContractsParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchContracts(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListGatewayRouteTargets operation middleware
 func (siw *ServerInterfaceWrapper) ListGatewayRouteTargets(w http.ResponseWriter, r *http.Request) {
 
@@ -8915,6 +9126,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/audit-records", wrapper.ListAuditRecords)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/release-board", wrapper.GetReleaseBoard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/activity", wrapper.ListProductActivity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/contract-search", wrapper.SearchContracts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/access-blocks", wrapper.ListProductAccessBlocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.ListAssets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/assets", wrapper.RegisterAsset)
@@ -15615,6 +15827,129 @@ func (response GetCallerInProductdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type SearchContractsRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    SearchContractsParams
+}
+
+type SearchContractsResponseObject interface {
+	VisitSearchContractsResponse(w http.ResponseWriter) error
+}
+
+type SearchContracts200ResponseHeaders struct {
+	CacheControl string
+}
+
+type SearchContracts200JSONResponse struct {
+	Body    ContractSearchResult
+	Headers SearchContracts200ResponseHeaders
+}
+
+func (response SearchContracts200JSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContracts400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SearchContracts400ApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContracts401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchContracts401ApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContracts403ApplicationProblemPlusJSONResponse Problem
+
+func (response SearchContracts403ApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContracts404ApplicationProblemPlusJSONResponse Problem
+
+func (response SearchContracts404ApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContracts422ApplicationProblemPlusJSONResponse Problem
+
+func (response SearchContracts422ApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchContractsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchContractsdefaultApplicationProblemPlusJSONResponse) VisitSearchContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListGatewayRouteTargetsRequestObject struct {
 	ProductID ProductID `json:"product_id"`
 	Params    ListGatewayRouteTargetsParams
@@ -20019,6 +20354,9 @@ type StrictServerInterface interface {
 	// GetCallerInProduct Read what the caller holds in a product
 	// (GET /v1/products/{product_id}/caller)
 	GetCallerInProduct(ctx context.Context, request GetCallerInProductRequestObject) (GetCallerInProductResponseObject, error)
+	// SearchContracts Find operations of the product by what their contracts say
+	// (GET /v1/products/{product_id}/contract-search)
+	SearchContracts(ctx context.Context, request SearchContractsRequestObject) (SearchContractsResponseObject, error)
 	// ListGatewayRouteTargets List a product's gateway route targets
 	// (GET /v1/products/{product_id}/gateway-route-targets)
 	ListGatewayRouteTargets(ctx context.Context, request ListGatewayRouteTargetsRequestObject) (ListGatewayRouteTargetsResponseObject, error)
@@ -21714,6 +22052,33 @@ func (sh *strictHandler) GetCallerInProduct(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetCallerInProductResponseObject); ok {
 		if err := validResponse.VisitGetCallerInProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchContracts operation middleware
+func (sh *strictHandler) SearchContracts(w http.ResponseWriter, r *http.Request, productID ProductID, params SearchContractsParams) {
+	var request SearchContractsRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchContracts(ctx, request.(SearchContractsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchContracts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchContractsResponseObject); ok {
+		if err := validResponse.VisitSearchContractsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

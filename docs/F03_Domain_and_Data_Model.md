@@ -791,6 +791,14 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 更新记录不建表，每次从发布历史和不可变的契约内容推导。
 
+### 5.21 按接口和字段搜索的索引（ADR-0014 §3）
+
+迁移 `contractregistry/008_contract_search_index.sql` 增加两张表：`search_revision`（建过索引的修订）和 `search_operation`（它的每个接口一行：方法、路径、`operationId`、摘要、标签，字段的位置、完整路径和说明，以及用于匹配的小写文本）。内容只来自不可变的契约源文件，应用角色只有 `SELECT`、`INSERT`，需要时可整表清空重建。
+
+- **何时建。** 导入一份新修订时在同一事务里写。此前已有的修订在搜索要读到它、又没有索引时补建，每个请求最多 25 个修订、约 500 毫秒，每个修订一个事务；没建完时应答的 `indexing` 为 `true`，下一次继续。读不出内容的契约记为已建、没有接口。
+- **索引什么。** HTTP 契约的接口、参数、请求体和各状态码返回的字段，层级和个数上限与契约内容接口相同（每个结构 6 层、200 个字段），每份契约合计最多 100,000 个字段；不含接口的长说明和示例。事件契约记频道地址、操作、摘要、标签和消息名。
+- **不决定权限。** 索引不记谁能读什么。可搜的修订在每次请求时按当前授权、发布槽位和访问阻断算出（F05 §6.27），匹配只在这些修订里做。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

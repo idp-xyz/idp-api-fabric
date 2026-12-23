@@ -938,6 +938,21 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **幂等与版本条件。** 登记使用方和发布公告要求 `Idempotency-Key`；修改使用方和处理接入关系要求 `If-Match`，两人同时处理同一条申请时后到者得到 412。重复确认公告返回第一次的记录。
 - **更新记录。** 只列激活过文档目标的 Release，按版本号从新到旧，每页 1–50（默认 20）。比较对象是版本号顺序上前一个发布过的版本，用契约检查的同一套兼容性比较，分为破坏性、新增和其他三类计数，最多给 50 条明细，超出时 `truncated`。新增指比较器认出的新路径、新操作、新通道，以及变为可选的参数和请求体。只能读已发布内容的调用方，遇到任一侧被阻断时得到 `WITHHELD`，不给比较结果。草稿不进入更新记录。
 
+### 11.24 按接口和字段搜索（ADR-0014 §3）
+
+权限见 F05 §6.27，索引见 F03 §5.21。
+
+| 接口 | 请求 | 成功应答 |
+|---|---|---|
+| `GET /v1/products/{product_id}/contract-search`（`searchContracts`） | `q`（必填，1–120 个字符）、`limit`（1–50，默认 20） | 200：`items`、`indexing`；`Cache-Control: no-store` |
+
+- **匹配。** `q` 按空白分词，每个词都要在同一个接口里出现：方法、路径、`operationId`、摘要、标签、字段路径或字段说明。不分大小写，`%`、`_`、反斜杠是普通字符。
+- **排序。** 路径、`operationId` 或摘要完全匹配，前缀，包含（含标签），字段名，字段说明；相同时按资产名和路径。
+- **结果。** 一项是一个接口：资产、方法、路径、`operationId`、摘要；来自版本时给 `release`（`release_id`、`revision_id`、版本号、正在生效的文档目标及环境），来自草稿时给 `revision`（`revision_id`、序号）；`matched` 至多 3 条，写明匹配在接口自身还是哪个位置的哪个字段。同一资产的同一方法和路径只给一项，依次取生产、沙箱、最新修订。不返回总数。
+- **索引未建完。** `indexing` 为 `true` 时结果可能不全，稍后重试。
+- **错误。** 400 参数缺失或超长；401；403 `OBJECT_FORBIDDEN` 和 404 与 `listAssets` 相同；422 `REQUEST_UNPROCESSABLE`：`q` 只有空白或含控制字符。
+- **升级。** 先执行迁移 `contractregistry/008`，旧进程可以继续在新库上运行；旧进程导入的修订在第一次搜到时补建索引。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

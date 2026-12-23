@@ -100,7 +100,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	for _, name := range []string{
 		"access-block-model.js", "access-blocks.js", "access.js", "activity-model.js", "activity-page.js", "activity.js", "app.css", "app.js",
 		"audit-model.js", "audit.js", "board-actions.js", "board-model.js", "board-panels.js", "board.js", "boot.js", "checks.js",
-		"code-editor.js", "code-model.js", "code-view.js", "compare.js", "contract-fields.js", "contract-lists.js", "contract-model.js", "contract-side.js",
+		"code-editor.js", "code-model.js", "code-view.js", "compare.js", "contract-fields.js", "contract-lists.js", "contract-model.js", "contract-search.js", "contract-side.js",
 		"contract-view.js", "contract.css", "console-link.js", "date-model.js", "date-range.js", "drag.js", "evidence.js", "favicon.svg", "filters.js",
 		"gateway-responses.js", "gateway.js", "import-drop.js", "imports.js", "management-fields.js", "management-targets.js", "management.js",
 		"map-model.js", "map.js", "menu.js", "pager.js", "palette.js", "panel.js", "panels.css", "people-model.js", "people-page.js",
@@ -158,6 +158,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		release + "/provenance",
 		asset + "/publications",
 		product + "/release-board",
+		product + "/contract-search",
 		product + "/activity",
 		product + "/access-blocks",
 		product + "/publication-targets",

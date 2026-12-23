@@ -75,7 +75,7 @@ func publicationProblem(err error) (Problem, bool) {
 		return problem(http.StatusConflict, "NO_ACTIVE_RELEASE", ""), true
 	case errors.Is(err, domain.ErrNotInHistory):
 		return problem(http.StatusConflict, "RELEASE_NOT_IN_SLOT_HISTORY", ""), true
-	case errors.Is(err, domain.ErrInvalid), errors.Is(err, registrydomain.ErrReleaseVersion):
+	case errors.Is(err, domain.ErrInvalid), errors.Is(err, registrydomain.ErrReleaseVersion), errors.Is(err, registrydomain.ErrInvalidSearch):
 		return problem(http.StatusUnprocessableEntity, CodeRequestUnprocessable, ""), true
 	default:
 		return Problem{}, false

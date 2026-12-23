@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
   addedAndRemoved, barredFrom, bodyRows, changePlace, defaultPair, diffOperation, diffRows, entriesOf, listOperations, noteParts, operationSections,
   placesOf, publishedEntries, documentationFaults, readRoute, standingOf, writeRoute, limitParts, typeRuns, valueFamily,
-  filterEntries, filterOperations, historyReached, historyWindow, pageOf, pathsOf,
+  fieldPaths, fieldsIn, filterEntries, filterOperations, findOperation, markRuns, historyReached, historyWindow, pageOf, pathsOf,
 } from "../web/contract-model.js";
 
 const field = (depth, name, type, extra = {}) => ({ depth, name, type, ...extra });
@@ -284,4 +285,45 @@ test("a reader is shown what is in effect at a documentation destination, and wh
   const removed = destinations.map(dest => dest.target_id === "s" ? { ...dest, disabled: true } : dest);
   assert.deepEqual(documentationFaults(entries, item([slot("s", "r1")]), removed), ["沙箱文档：受众已停用，没人能打开。"]);
   assert.deepEqual(publishedEntries(entries, { asset: { api_asset_id: "a" } }, destinations), []);
+});
+
+test("a field stands where the search index says it does", async () => {
+  const cases = JSON.parse(await readFile(new URL("field_paths.json", import.meta.url), "utf8"));
+  for (const { name, fields, paths } of cases) assert.deepEqual(fieldPaths(fields), paths, name);
+});
+
+test("an operation is found by its fields too, and says which", () => {
+  const operation = {
+    method: "POST", path: "/v1/shipments", summary: "创建运单", operation_id: "createShipment",
+    parameters: [{ name: "X-Tenant", in: "header", type: "string", description: "租户" }],
+    request_body: { contents: [{ media_type: "application/json", fields: [
+      { depth: 0, type: "object" }, { depth: 1, name: "receiver", type: "object", description: "收件人" },
+      { depth: 2, name: "name", type: "string", description: "收件人姓名" },
+    ] }] },
+    responses: [{ code: "201", contents: [{ media_type: "application/json", fields: [
+      { depth: 0, type: "array of object" }, { depth: 1, name: "sku", type: "string", description: "货号 100%_" },
+    ] }] }],
+  };
+  const why = text => findOperation(operation, text)?.map(field => field.at + "/" + field.path) ?? null;
+  assert.deepEqual(why(""), []);
+  assert.deepEqual(why("post 运单"), []);
+  assert.deepEqual(why("createshipment"), []);
+  assert.deepEqual(why("receiver.NAME"), ["body/receiver.name"]);
+  assert.deepEqual(why("x-tenant"), ["header/X-Tenant"]);
+  assert.deepEqual(why("运单 货号 %_"), ["201/[].sku"]);
+  assert.deepEqual(why("姓名 sku"), ["201/[].sku", "body/receiver.name"]);
+  assert.equal(why("运单 不存在"), null);
+  assert.equal(why("rece_ver"), null);
+  assert.equal(fieldsIn(operation).find(field => field.path === "receiver.name").section, "body:application/json");
+});
+
+test("the words sought are marked where they stand", () => {
+  assert.deepEqual(markRuns("Receiver.name", ["receiver", "am"]), [[true, "Receiver"], [false, ".n"], [true, "am"], [false, "e"]]);
+  assert.deepEqual(markRuns("abc", []), [[false, "abc"]]);
+});
+
+test("the address keeps the field a search led to", () => {
+  const state = { productID: "p", assetID: "a", from: "", to: "release:1", op: "POST /v1/x", at: "body/receiver.name", tab: "" };
+  const hash = writeRoute(state);
+  assert.deepEqual(readRoute(hash.slice(1).split("/").map(decodeURIComponent).slice(1)), state);
 });

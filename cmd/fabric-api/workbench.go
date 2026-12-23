@@ -8,6 +8,7 @@ import (
 	"time"
 
 	catalog "go.idp.xyz/idp-api-fabric/internal/apicatalog/application"
+	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
 	registrydomain "go.idp.xyz/idp-api-fabric/internal/contractregistry/domain"
 	registryports "go.idp.xyz/idp-api-fabric/internal/contractregistry/ports"
 	checkdomain "go.idp.xyz/idp-api-fabric/internal/policyreview/domain"
@@ -38,6 +39,9 @@ type workbench struct {
 	registry     registryports.Facts
 	checks       checkports.CompletedChecks
 	publications *publication.Publication
+	// heads and search serve the search by operation and field (search.go).
+	heads  *registry.Heads
+	search *registry.Search
 }
 
 var _ httptransport.Workbench = workbench{}

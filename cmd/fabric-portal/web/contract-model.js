@@ -232,6 +232,93 @@ export function diffOperation(before, after) {
   return { sections, notes, changed: Boolean(notes.length) || sections.some(section => section.change) };
 }
 
+// --- finding -------------------------------------------------------------
+
+// fieldPaths is where each row of a schema stands, as in receiver.city or
+// items[].sku. The search index does the same (reference/index.go), and
+// testdata/field_paths.json holds both to it.
+export function fieldPaths(rows) {
+  const stack = []; // what the fields one level down start with
+  return rows.map(row => {
+    const depth = Math.min(row.depth || 0, stack.length);
+    let path = depth ? stack[depth - 1] : "";
+    // "one of #1" names a choice, not a field.
+    if (row.name && !row.name.includes(" of #")) path += (path && !path.endsWith(".") ? "." : "") + row.name;
+    stack.length = depth;
+    stack.push(path + (row.type?.startsWith("array of ") ? "[]" : ""));
+    return path;
+  });
+}
+
+const atNames = { path: "路径参数", query: "查询参数", header: "请求头", cookie: "Cookie", body: "请求体", message: "消息" };
+// atWords is where a field stands; a number or "default" is a status.
+export const atWords = at => atNames[at] || "返回 " + at;
+
+const found = new WeakMap();
+
+// fieldsIn is every parameter and field of an operation with where it stands
+// and the section and row that show it.
+export function fieldsIn(operation) {
+  if (!operation) return [];
+  let fields = found.get(operation);
+  if (!fields) {
+    fields = operationSections(operation).flatMap(section => {
+      const parameter = section.id.startsWith("param:");
+      const at = parameter ? section.id.slice("param:".length) : section.side === "request" ? "body" : section.code;
+      const paths = parameter ? section.rows.map(row => row.name) : fieldPaths(section.rows);
+      return section.rows.map((row, index) => ({ at, path: paths[index], description: row.description, section: section.id, key: row.key }));
+    });
+    found.set(operation, fields);
+  }
+  return fields;
+}
+
+export const searchWords = text => [...new Set(text.toLowerCase().split(/\s+/).filter(Boolean))];
+
+// findOperation is null where a word of the text is nowhere in the operation,
+// and else the fields that say why, for the words its method, path and name do
+// not hold: by the name of a field first, then by a description.
+export function findOperation(operation, text) {
+  let left = searchWords(text);
+  const head = [operation.method, operation.path, operation.summary, operation.operation_id].join(" ").toLowerCase();
+  left = left.filter(word => !head.includes(word));
+  const why = [];
+  for (const say of ["path", "description"]) {
+    while (left.length) {
+      let best = null;
+      let most = 0;
+      for (const field of fieldsIn(operation)) {
+        const words = field[say].toLowerCase();
+        const holds = left.filter(word => words.includes(word)).length;
+        if (holds > most) [best, most] = [field, holds];
+      }
+      if (!best) break;
+      const words = best[say].toLowerCase();
+      left = left.filter(word => !words.includes(word));
+      why.push(best);
+    }
+  }
+  return left.length ? null : why;
+}
+
+// markRuns cuts a text into [marked, part] runs, the marked ones being where a
+// word stands.
+export function markRuns(text, words) {
+  const lower = text.toLowerCase();
+  // A letter whose lower case is longer would put the marks out of place.
+  if (lower.length !== text.length) return [[false, text]];
+  const marked = new Array(text.length).fill(false);
+  for (const word of words) {
+    for (let at = lower.indexOf(word); word && at >= 0; at = lower.indexOf(word, at + word.length)) marked.fill(true, at, at + word.length);
+  }
+  const runs = [];
+  for (let at = 0; at < text.length; at++) {
+    if (runs.at(-1)?.[0] === marked[at]) runs.at(-1)[1] += text[at];
+    else runs.push([marked[at], text[at]]);
+  }
+  return runs;
+}
+
 // --- colours -------------------------------------------------------------
 
 const families = new Map([["string", "string"], ["number", "number"], ["integer", "number"],
@@ -493,14 +580,10 @@ export function pageOf(items, index, size) {
 
 // filterOperations is the operations of listOperations a filter keeps: all,
 // those that differ ("changed") or those of one kind of difference, and of
-// them those whose method, path or name holds the text.
+// them those in which findOperation finds the text.
 export function filterOperations(list, show = "", text = "") {
-  const sought = text.trim().toLowerCase();
-  return list.filter(item => {
-    const operation = item.operation || item.before;
-    return (!show || (show === "changed" ? Boolean(item.tag) : item.tag === show)) &&
-      (!sought || [operation.method, operation.path, operation.summary].join(" ").toLowerCase().includes(sought));
-  });
+  return list.filter(item => (!show || (show === "changed" ? Boolean(item.tag) : item.tag === show)) &&
+    findOperation(item.operation || item.before, text) !== null);
 }
 
 const groupedAbove = 20;
@@ -551,6 +634,7 @@ const long = text => text.replace(/^v\./, "release:").replace(/^r\./, "revision:
 // documentation of before had, opens the same view.
 export function readRoute(params) {
   const [productID = "", assetID = "", ...rest] = params[0] === "docs" ? [] : params;
+  // at is the field a search opened the view at, as "body/receiver.name".
   const state = { productID, assetID, from: "", to: "", op: "", tab: "" };
   for (const part of rest) {
     const at = part.indexOf("=");
@@ -558,19 +642,21 @@ export function readRoute(params) {
     const value = part.slice(at + 1);
     if (name === "from" || name === "to") state[name] = long(value);
     else if (name === "op") state.op = value;
+    else if (name === "at") state.at = value;
     else if (name === "tab" && tabs.includes(value)) state.tab = value;
     else if (listNames.includes(name) && value) state.list = { ...state.list, [name]: value };
   }
   return state;
 }
 
-export function writeRoute({ productID, assetID, from, to, op, tab, list = {} }) {
+export function writeRoute({ productID, assetID, from, to, op, at, tab, list = {} }) {
   const parts = ["contract"];
   if (productID && assetID) {
     parts.push(productID, assetID);
     if (from) parts.push("from=" + short(from));
     if (to) parts.push("to=" + short(to));
     if (op) parts.push("op=" + op);
+    if (at) parts.push("at=" + at);
     if (tab && tab !== "fields") parts.push("tab=" + tab);
     for (const name of listNames) if (list[name]) parts.push(name + "=" + list[name]);
   }

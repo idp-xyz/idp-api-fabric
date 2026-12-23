@@ -29,7 +29,7 @@
 //   openDraft(productId, assetId) the draft of an API in the panel
 //   navigate(route, { replace })   as in navigate("contract/p/a")
 //   confirm(title, values, action, guidance, { danger }) → Promise of true or false
-//   menu(items, at), palette.register(provider), drag.register(kind)
+//   menu(items, at), palette.register(provider), palette.open(text), drag.register(kind)
 //   renderRail()      to be called when a badge changed
 import { permissions } from "./access.js";
 import { activityView } from "./activity.js";
@@ -196,7 +196,7 @@ function openIdentity() {
 }
 
 const keys = [
-  ["Ctrl K", "搜索，或直接输入要做的事"], ["1 到 5", "切换视图"], ["方向键", "在表格里移动"],
+  ["Ctrl K", "搜 API、接口和字段，或直接输入要做的事"], ["1 到 5", "切换视图"], ["方向键", "在表格里移动"],
   ["空格", "拿起版本，再用方向键选去向"], ["回车", "打开，或放下拿起的版本"], ["P", "发布当前这一行的 API"],
   ["X", "选中这一行，用来批量发布"], ["/", "筛选"], ["右键或菜单键", "这一格能做的事"], ["Esc", "取消或关闭"],
 ];
@@ -288,6 +288,11 @@ addEventListener("keydown", event => {
     event.preventDefault();
     openHelp();
   }
+});
+
+context.palette.remote({
+  label: "接口和字段", pending: "正在搜索…",
+  find: async (text, signal) => (await import("./contract-search.js")).searchContracts(context, text, signal),
 });
 
 context.palette.register(() => offered().map(view => ({

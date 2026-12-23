@@ -112,6 +112,11 @@ func ApplicationPrivileges() []TablePrivileges {
 		{"developeraccess", "announcement", []string{"SELECT", "INSERT", "UPDATE"}},
 		// An acknowledgement is recorded and read back.
 		{"developeraccess", "acknowledgement", []string{"SELECT", "INSERT"}},
+		// The search index of a revision is written once, with the revision or
+		// by the first search that reads it, and read by searches. Dropping it
+		// for a rebuild is an operator's act, not this process's.
+		{"contractregistry", "search_revision", []string{"SELECT", "INSERT"}},
+		{"contractregistry", "search_operation", []string{"SELECT", "INSERT"}},
 	}
 }
 

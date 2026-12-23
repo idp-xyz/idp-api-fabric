@@ -566,9 +566,17 @@ function create(context) {
       none.append(node("p", all.length ? "没有符合条件的 API。" : readable ? "这里还没有你能看到的 API。"
         : context.products().length ? "当前身份看不到发布情况。需要产品负责人、安全角色或工作区里的角色。" : "当前身份没有可见的产品。"));
       if (all.length) {
+        const ways = node("div", "", "nothing-ways");
         const reset = button("清除筛选");
         reset.onclick = clear;
-        none.append(reset);
+        ways.append(reset);
+        // The box above looks at names only.
+        if (chosen.query) {
+          const elsewhere = button("在接口和字段里搜（Ctrl K）", "", "search");
+          elsewhere.onclick = () => context.palette.open(chosen.query);
+          ways.append(elsewhere);
+        }
+        none.append(ways);
       }
       show(content, none);
     }
