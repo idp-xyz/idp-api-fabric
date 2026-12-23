@@ -50,6 +50,10 @@ function createHistory(context) {
       if (record.failure) result.append(node("small", record.failure));
       return result;
     } },
+    { id: "asset", header: "API 资产", cell: record => record.assetName },
+    { id: "target", header: "调试环境", cell: record => record.target },
+    { id: "duration", header: "耗时", className: "dt-nowrap dt-number", sort: "number", value: record => record.answer?.duration_ms,
+      cell: record => record.answer ? record.answer.duration_ms + " ms" : null },
     { id: "operation", header: "接口", card: "lead", cell: record => {
       const open = button("", "row-link");
       open.append(methodTag(record.method), node("span", record.name));
@@ -60,10 +64,6 @@ function createHistory(context) {
       operation.append(open, node("small", record.path, "mono"));
       return operation;
     } },
-    { id: "asset", header: "API 资产", cell: record => record.assetName },
-    { id: "target", header: "调试环境", cell: record => record.target },
-    { id: "duration", header: "耗时", className: "dt-nowrap dt-number", sort: "number", value: record => record.answer?.duration_ms,
-      cell: record => record.answer ? record.answer.duration_ms + " ms" : null },
   ];
 
   return {

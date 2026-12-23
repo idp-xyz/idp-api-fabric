@@ -121,7 +121,7 @@ h4.card-title { font-size: 15px; }
 .request-history .dt { margin-top: 8px; }
 .request-history > button { margin-top: 10px; }
 .request-history > .hint { margin: 12px 0 0; }
-.request-history .row-link { gap: 6px; min-height: 24px; }
+.request-history .dt-value .row-link { gap: 6px; min-height: 24px; }
 .request-history .debug-status[data-class="2"] { padding: 0; background: none; color: var(--mut); }
 
 /* The reference of one contract: what the contract says of itself, the list
@@ -432,7 +432,6 @@ h4.card-title { font-size: 15px; }
 .access-blocks > .hint { margin: 0 0 8px; }
 .access-blocks .filters-fields .block-api { flex: 1 1 15rem; max-width: 16rem; }
 .access-blocks .dt-table :is(.block-at, .block-where, .block-by, .block-status, .block-acts) { width: 1%; white-space: nowrap; }
-.access-blocks .dt-table .block-acts { text-align: right; }
 .access-blocks .dt-table .block-scope { min-width: 9rem; }
 @media (max-width: 40rem) {
   .access-blocks .filters-fields .block-api { max-width: none; }

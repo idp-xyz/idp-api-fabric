@@ -188,14 +188,15 @@ export function accessBlockPanel({ context, product, productName, canBlock, canC
         const target = targetOf(block.publication_target_id);
         return target ? whereWords(target) : idText(block.publication_target_id);
       } },
+      { id: "by", header: "设置人", className: "block-by", cell: block => person(block.created_by, people) },
+      { id: "status", header: "状态", className: "block-status", card: "head", cell: statusCell },
+      { id: "acts", header: "操作", className: "block-acts", card: "head", cell: actions },
+      // Last, so that what is long takes the rest of the row.
       { id: "reason", header: "理由", cell: block => {
         const text = node("p", block.reason, "block-reason");
         text.title = block.reason;
         return text;
       } },
-      { id: "by", header: "设置人", className: "block-by", cell: block => person(block.created_by, people) },
-      { id: "status", header: "状态", className: "block-status", card: "head", cell: statusCell },
-      { id: "acts", header: "操作", className: "block-acts", card: "head", cell: actions },
     ],
   });
 

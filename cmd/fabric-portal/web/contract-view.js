@@ -758,7 +758,8 @@ function create(context) {
         page.listed
           ? "当前身份不能读取这个 API 的契约内容（需要产品负责人，或这个工作区的作者、发布人、维护人或评审人）。下面只列出版本和生效位置。"
           : "当前身份不能读取这个 API 的版本和契约内容（需要产品负责人，或这个工作区里的角色）。", "notice"),
-      roleHint(page.productID, asset.workspace_id, page.permissions, { signal: page.signal }),
+      // Who came to read the documentation is not told who publishes it.
+      page.evidence ? roleHint(page.productID, asset.workspace_id, page.permissions, { signal: page.signal }) : null,
     ]);
     page.work.classList.toggle("no-ops", Boolean(state.none));
     page.work.classList.toggle("only-list", !readable());
