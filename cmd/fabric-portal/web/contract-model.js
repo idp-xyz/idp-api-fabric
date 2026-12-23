@@ -3,7 +3,7 @@
 // drafts and versions of an API, where each is in effect, what the two sides
 // of a comparison start at, and the route that reopens a view. Tested by
 // testdata/contract_test.mjs.
-import { assetDestinations, blockWords, destinationName, placementOf } from "./board-model.js";
+import { assetDestinations, blockWords, destinationName, isGateway, isIngress, placementOf } from "./board-model.js";
 import { valueKind } from "./code-model.js";
 
 const shown = value => typeof value === "string" ? value : JSON.stringify(value);
@@ -16,6 +16,7 @@ const shown = value => typeof value === "string" ? value : JSON.stringify(value)
 const noteShape = /^(?:Always (?<fixed>.*?)\.(?: |$))?(?:One of: (?<values>.*?)\.(?: |$))?(?<readOnly>Read-only\.(?: |$))?(?<writeOnly>Write-only\.(?: |$))?(?<deprecated>Deprecated\.)?$/;
 const notes = {
   "Repeats an enclosing schema.": "与外层结构相同，不再展开。",
+  "Its values repeat an enclosing schema.": "其中的值与外层结构相同，不再展开。",
   "Nested fields are omitted; see the source bundle.": "更深一层的字段从略，见契约原文。",
   "Further fields are omitted; see the source bundle.": "其余字段从略，见契约原文。",
 };
@@ -452,12 +453,15 @@ export function placesOf(entry, item, destinations) {
   if (!entry.releaseID) return [];
   return assetDestinations(destinations, item.asset).flatMap(dest => {
     const placement = placementOf(item, dest);
-    if (placement.disabled || placement.active_release_id !== entry.releaseID) return [];
-    const gateway = dest.kind === "GATEWAY_ROUTE";
-    if (!gateway && placement.visibility !== "ACTIVE") return [];
+    // An ingress serves what was last taken, also where a later set was not.
+    const taken = isIngress(dest) && placement.ingress?.in_effect_release_id === entry.releaseID;
+    if (placement.disabled || placement.active_release_id !== entry.releaseID && !taken) return [];
+    if (dest.kind === "PORTAL" && placement.visibility !== "ACTIVE") return [];
     let state = "live";
     if (placement.blocked) state = "blocked";
-    else if (gateway && placement.route_summary !== "ALL_ACTIVE") state = "pending";
+    else if (isIngress(dest) && !taken) state = placement.visibility === "ACTIVE" ? "pending" : "";
+    else if (dest.kind === "GATEWAY_ROUTE" && placement.route_summary !== "ALL_ACTIVE") state = "pending";
+    if (!state) return [];
     return [{ dest, name: destinationName(dest, destinations), state }];
   });
 }
@@ -467,11 +471,12 @@ export const placeWords = place => place.name + (place.state === "blocked" ? "�
 
 const served = (entries, item, destinations, environment) => {
   const list = assetDestinations(destinations, item.asset).filter(dest => dest.environment === environment)
-    .sort((a, b) => (a.kind === "GATEWAY_ROUTE" ? 0 : 1) - (b.kind === "GATEWAY_ROUTE" ? 0 : 1));
+    .sort((a, b) => (isGateway(a) ? 0 : 1) - (isGateway(b) ? 0 : 1));
   for (const dest of list) {
     const placement = placementOf(item, dest);
     if (!placement || placement.disabled || (dest.kind === "PORTAL" && placement.visibility !== "ACTIVE")) continue;
-    const found = entries.find(entry => entry.releaseID && entry.releaseID === placement.active_release_id);
+    const serving = isIngress(dest) ? placement.ingress?.in_effect_release_id : placement.active_release_id;
+    const found = entries.find(entry => entry.releaseID && entry.releaseID === serving);
     if (found) return found;
   }
   return null;
@@ -510,12 +515,13 @@ export function standingOf(entry, places, gone = [], barred = []) {
   }
   if (!places) return { state: "UNKNOWN", badge: "发布状态未知", text: "当前身份读不到此 API 的发布状态，无法确认这个版本是否已生效。" };
   const names = state => places.filter(place => place.state === state).map(place => place.name);
+  const wording = dest => dest && isGateway(dest) ? "GATEWAY_ROUTE" : "PORTAL";
   const stopped = ["PORTAL", "GATEWAY_ROUTE"].map(kind => {
-    const at = places.filter(place => place.state === "blocked" && (place.dest?.kind || "PORTAL") === kind).map(place => place.name);
+    const at = places.filter(place => place.state === "blocked" && wording(place.dest) === kind).map(place => place.name);
     return at.length ? blockWords(kind).standing(at.join("、")) : "";
   }).join("");
   const kept = ["PORTAL", "GATEWAY_ROUTE"].map(kind => {
-    const at = barred.filter(place => place.dest.kind === kind).map(place => place.name);
+    const at = barred.filter(place => wording(place.dest) === kind).map(place => place.name);
     return at.length ? "这个版本" + blockWords(kind).standing(at.join("、")) : "";
   }).join("");
   const note = stopped + kept +

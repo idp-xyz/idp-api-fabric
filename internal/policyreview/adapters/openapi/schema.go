@@ -39,6 +39,7 @@ func (embeddedOnly) Load(string) (any, error) {
 func compileOfficialSchema() (*jsonschema.Schema, error) {
 	compiler := jsonschema.NewCompiler()
 	compiler.UseLoader(embeddedOnly{})
+	compiler.UseRegexpEngine(ecmaRegexp)
 	compiler.AssertFormat()
 	for _, name := range []string{
 		"schema-base-2026-11-05.json", "schema-2026-11-05.json", "dialect-2024-11-10.json", "meta-2024-11-10.json",

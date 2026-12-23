@@ -1,7 +1,7 @@
 // What the release board decides without a page: its columns, what a cell
 // says, what can be dropped where, and what a batch takes. Tested by
 // testdata/board_test.mjs.
-import { inEffect, routeProgress, suggestVersion } from "./publish.js";
+import { inEffect, routeProgress, setProgress, suggestVersion } from "./publish.js";
 import { checkReading } from "./checks.js";
 import { comparers } from "./table-model.js";
 
@@ -15,33 +15,49 @@ const rank = (order, value) => (order.indexOf(value) + 1) || order.length + 1;
 
 export const external = asset => asset.origin === "EXTERNAL_PROVIDER";
 
-// columns are the destinations there are, by environment: the gateway where
-// any route target is of that environment, then one column for each audience
-// a portal target is of.
+// A gateway takes the calls, through the route target of an external provider
+// API or the ingress target an own API is connected to (ADR-0010). Both take a
+// destination or a placement.
+export const isGateway = dest => dest.kind === "GATEWAY_ROUTE" || dest.kind === "GATEWAY_INGRESS";
+export const isIngress = dest => dest.kind === "GATEWAY_INGRESS";
+
+// backendOf is the application of an ingress target an API is connected to.
+export const backendOf = (dest, assetID) => dest.backends?.find(backend => backend.api_asset_id === assetID);
+
+export const servesAsset = (dest, assetID) => isIngress(dest) ? Boolean(backendOf(dest, assetID)) : dest.api_asset_id === assetID;
+
+// Only an HTTP API of IDP is connected to an ingress.
+export const connectable = asset => !external(asset) && (asset.api_kind || "HTTP") === "HTTP";
+
+// columns are the destinations there are, by environment: the gateway, then
+// one column for each audience a portal target is of. An environment with any
+// destination has its gateway column, where an own API is connected from.
 export function columns(destinations) {
   const found = new Map();
   for (const item of destinations) {
-    const column = item.kind === "GATEWAY_ROUTE"
-      ? { key: "g:" + item.environment, kind: item.kind, environment: item.environment, label: "网关" }
-      : { key: "p:" + item.environment + ":" + item.audience, kind: item.kind, environment: item.environment, audience: item.audience,
-        label: audienceNames[item.audience] || item.audience };
+    const gateway = { key: "g:" + item.environment, kind: "GATEWAY", environment: item.environment, label: "网关" };
+    gateway.name = environmentName(item.environment) + gateway.label;
+    found.set(gateway.key, gateway);
+    if (isGateway(item)) continue;
+    const column = { key: "p:" + item.environment + ":" + item.audience, kind: item.kind, environment: item.environment,
+      audience: item.audience, label: audienceNames[item.audience] || item.audience };
     column.name = environmentName(item.environment) + column.label;
     found.set(column.key, column);
   }
   return [...found.values()].sort((a, b) => rank(environments, a.environment) - rank(environments, b.environment) ||
-    a.environment.localeCompare(b.environment) || (a.kind === "GATEWAY_ROUTE" ? 0 : rank(audiences, a.audience)) -
-    (b.kind === "GATEWAY_ROUTE" ? 0 : rank(audiences, b.audience)));
+    a.environment.localeCompare(b.environment) || (a.kind === "GATEWAY" ? 0 : rank(audiences, a.audience)) -
+    (b.kind === "GATEWAY" ? 0 : rank(audiences, b.audience)));
 }
 
 // destinationsOf lists the destinations of one asset in one column.
 export function destinationsOf(destinations, asset, column) {
-  return destinations.filter(item => item.kind === column.kind && item.environment === column.environment &&
-    (item.kind === "GATEWAY_ROUTE" ? item.api_asset_id === asset.api_asset_id : item.audience === column.audience));
+  return destinations.filter(item => item.environment === column.environment && (column.kind === "GATEWAY"
+    ? isGateway(item) && servesAsset(item, asset.api_asset_id) : item.kind === column.kind && item.audience === column.audience));
 }
 
 // applies says that an asset can be in effect at a destination at all: an
 // external provider API is never in a partner or public portal.
-const applies = (asset, dest) => dest.kind === "GATEWAY_ROUTE" || dest.audience === "internal" || !external(asset);
+const applies = (asset, dest) => isGateway(dest) || dest.audience === "internal" || !external(asset);
 
 export const assetDestinations = (destinations, asset) => columns(destinations)
   .flatMap(column => destinationsOf(destinations, asset, column)).filter(dest => applies(asset, dest));
@@ -63,13 +79,15 @@ export const itemDestinations = (destinations, item) => columns(destinations)
 export const offered = (items, destinations) => destinations.filter(dest => !dest.disabled ||
   items.some(item => holds(slotOf(item, dest))));
 
-// publishable says that the portal publishes an asset to a destination: the
-// gateway of an external provider API, and the internal portal of any.
-export const publishable = dest => dest.kind === "GATEWAY_ROUTE" || dest.audience === "internal";
+// publishable says that the portal publishes an asset to a destination: a
+// gateway, and the internal portal of any.
+export const publishable = dest => isGateway(dest) || dest.audience === "internal";
 
 export function destinationName(dest, all = []) {
-  const label = environmentName(dest.environment) + (dest.kind === "GATEWAY_ROUTE" ? "网关" : audienceNames[dest.audience] || dest.audience);
-  const twins = all.filter(item => item.kind === dest.kind && item.environment === dest.environment &&
+  const label = environmentName(dest.environment) + (dest.kind === "GATEWAY_ROUTE" ? "网关" : isIngress(dest) ? "入口"
+    : audienceNames[dest.audience] || dest.audience);
+  // An API is connected to one ingress of an environment at most.
+  const twins = isIngress(dest) ? [] : all.filter(item => item.kind === dest.kind && item.environment === dest.environment &&
     (dest.kind === "PORTAL" ? item.audience === dest.audience : item.api_asset_id === dest.api_asset_id));
   if (twins.length < 2) return label;
   return label + "（" + (dest.kind === "PORTAL" ? dest.portal_key : dest.gateway_pool + " / " + dest.gateway_key) +
@@ -80,9 +98,14 @@ export function destinationName(dest, all = []) {
 // name of the destination, with the key.
 export function targetName(target) {
   const gateway = Boolean(target.gateway_pool);
-  return destinationName({ ...target, kind: gateway ? "GATEWAY_ROUTE" : "PORTAL" }) +
+  const kind = target.backends ? "GATEWAY_INGRESS" : gateway ? "GATEWAY_ROUTE" : "PORTAL";
+  return destinationName({ ...target, kind }) +
     "（" + (gateway ? target.gateway_pool + " / " + target.gateway_key : target.portal_key) + "）";
 }
+
+// liveAt says whether a place still gives callers something of the asset. An
+// ingress does until its gateway was read to have taken the routes away.
+export const liveAt = (dest, placement) => Boolean(placement?.active_release_id || isIngress(dest) && placement?.ingress?.in_effect_release_id);
 
 // placementOf is where an asset stands on a destination: an empty slot where
 // none is listed, or null where the caller cannot read slots.
@@ -108,6 +131,15 @@ export function placementOf(item, dest) {
 export const servedRelease = placement => placement && !placement.disabled &&
   (placement.visibility === "ACTIVE" || placement.kind === "GATEWAY_ROUTE") ? placement.active_release_id || "" : "";
 
+// refusedClosures says that the gateway refused the set of the release a slot
+// points at for routes written by hand that it would close: agreeing to them
+// hands the same release over again.
+export function refusedClosures(placement) {
+  const latest = placement?.ingress?.latest_submission;
+  return latest?.status === "REJECTED" && latest.release_id === placement.active_release_id
+    ? (latest.problems || []).filter(item => item.reason === "handwritten_route_would_close") : [];
+}
+
 // nothingServed says why a destination has no version in effect.
 export const nothingServed = placement => placement?.visibility === "WITHDRAWN" ? "已撤下" : "还没有版本";
 
@@ -132,7 +164,7 @@ export function versionOf(item, releaseID, placement) {
 // portal it hides what is there; on a gateway it only stops Fabric handing
 // changes over, and what the gateway serves keeps being served (ADR-0009 §8).
 export function blockWords(kind) {
-  if (kind === "GATEWAY_ROUTE") {
+  if (kind === "GATEWAY_ROUTE" || kind === "GATEWAY_INGRESS") {
     const state = "已停止提交";
     return {
       state, heading: state, empty: "还没有版本，" + state,
@@ -141,7 +173,8 @@ export function blockWords(kind) {
       standing: names => "在" + names + "已停止提交。",
       stop: {
         label: "停止向网关提交", submit: "确认停止提交",
-        about: () => "Fabric 不再把这个 API 的变更提交给网关，还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响。要立刻停流量，请在网关控制台撤销或封禁。",
+        about: () => "Fabric 不再把这个 API 的变更提交给网关，还没送出的会取消，已经送出的照常完成；网关上正在服务的流量不受影响。" +
+          (kind === "GATEWAY_INGRESS" ? "要停流量，由发布人在这里「撤下」。" : "要立刻停流量，请在网关控制台撤销或封禁。"),
         done: name => "已停止向网关提交 " + name + "；网关上正在服务的流量不受影响",
       },
       lift: { label: "恢复提交", one: "解除这条停止", submit: "确认恢复提交", done: "已恢复向网关提交" },
@@ -162,10 +195,65 @@ export function blockWords(kind) {
   };
 }
 
+// countWords says how much an ingress serves or takes: interfaces (method and
+// path) where Fabric counts them, else the paths the gateway counts.
+export const countWords = (operations, paths) => operations !== undefined ? operations + " 个接口"
+  : paths !== undefined ? paths + " 个路径" : "";
+
+// servedByHand says that routes written by hand serve an ingress: nothing of
+// Fabric has taken effect and the gateway holds some of its own.
+export const servedByHand = set => set.serving?.source === "HANDWRITTEN" &&
+  (set.in_effect_operation_count ?? set.serving.route_count) > 0;
+
+// canTakeDown says that a withdrawal of an ingress has something to take away:
+// a set in effect, or one the gateway has or may yet take.
+export function canTakeDown(placement) {
+  const { in_effect_release_id: taken, latest_submission: latest } = placement.ingress || {};
+  return Boolean(taken) || latest?.status === "PENDING" || latest?.status === "SUBMITTED" &&
+    !["FAILED", "REJECTED", "CANCELED", "SUPERSEDED", "REVOKED"].includes(latest.gateway_state);
+}
+
+// ingressState is slotState of an ingress: the set of routes goes in at once,
+// so where it did not, what was there before still serves. nameOf names a
+// release.
+function ingressState(placement, nameOf) {
+  const set = placement.ingress || {};
+  const latest = set.latest_submission;
+  const release = placement.active_release_id;
+  const halted = Boolean(placement.paused);
+  const progress = latest && setProgress(latest, new Set([latest.operation_id]), release, halted);
+  const made = (state, text) => ({ state, text, bars: [], blocked: placement.blocked, paused: placement.paused });
+  // Neither done nor failed, and nothing to say about what still serves.
+  if (progress?.state === "undecided" && !placement.blocked) return { ...made("busy", "网关还没有定论"), undecided: true };
+  if (placement.visibility === "WITHDRAWN") {
+    if (latest?.action === "WITHDRAW" && progress.state !== "done") {
+      return progress.state === "failed" ? made("failed", "没有撤下") : made("busy", "正在撤下");
+    }
+    return made("withdrawn", placement.blocked ? "已撤下，并且" + blockWords(placement.kind).state : "已撤下");
+  }
+  if (!release) {
+    if (halted) return made("failed", "发布已暂停");
+    return made("empty", servedByHand(set)
+      ? "现在是网关上手写的 " + countWords(set.in_effect_operation_count, set.serving.route_count) : "还没有发布");
+  }
+  if (placement.blocked) return made("failed", blockWords(placement.kind).state);
+  if (halted) return made("failed", "发布已暂停");
+  if (progress?.state === "done") return made("live", "已生效，" + countWords(latest.operation_count, latest.route_count));
+  if (progress?.state === "failed") {
+    const before = set.in_effect_release_id;
+    const still = before ? "，仍是 " + nameOf(before) : servedByHand(set) ? "，仍是手写的路由" : "";
+    return made("failed", "没有换上" + still);
+  }
+  if (progress) return made("busy", "正在换上");
+  return made(placement.route_summary === "NEEDS_ATTENTION" ? "failed" : "busy",
+    placement.route_summary === "NEEDS_ATTENTION" ? "路由需要处理" : "状态未确认");
+}
+
 // slotState says what a placement is doing: empty, withdrawn, live, busy or
-// failed, in words, and route by route for a gateway. A route counts as live
-// only once the gateway was read to hold the release ACTIVE.
-export function slotState(placement) {
+// failed, in words, and route by route for a gateway route target. A route
+// counts as live only once the gateway was read to hold the release ACTIVE.
+// item names the versions an ingress speaks of.
+export function slotState(placement, item) {
   if (!placement) return { state: "unreadable", text: "读不到状态", bars: [] };
   if (placement.disabled) {
     return { state: "disabled", text: holds(placement) ? "受众已停用，没人能打开" : "受众已停用", bars: [] };
@@ -174,6 +262,12 @@ export function slotState(placement) {
     return { state: "failed", text: blockWords(placement.kind).empty, bars: [], blocked: true };
   }
   if (placement.confirmed) return { state: "withdrawn", text: "已确认撤掉", bars: [] };
+  if (isIngress(placement)) {
+    return ingressState(placement, id => {
+      const version = item ? versionOf(item, id) : unreadableVersion;
+      return version === unreadableVersion ? "原来的版本" : version;
+    });
+  }
   if (placement.visibility === "WITHDRAWN") {
     return { state: "withdrawn", text: placement.blocked ? "已撤下，并且" + blockWords(placement.kind).state : "已撤下", bars: [], blocked: placement.blocked };
   }
@@ -273,7 +367,9 @@ export function behind(item, destinations) {
 export const needsAttention = (item, destinations) => draftOf(item)?.check?.status === "FAIL" ||
   itemDestinations(destinations, item).some(dest => {
     const placement = placementOf(item, dest);
-    return placement && slotState(placement).state === "failed";
+    if (!placement) return false;
+    const { state, undecided } = slotState(placement);
+    return state === "failed" || Boolean(undecided);
   });
 
 export const filters = [
@@ -427,16 +523,23 @@ export function planDestinations(item, destinations, held, aimed, running = () =
     const placement = placementOf(item, dest);
     const served = servedRelease(placement);
     let why = "";
-    if (dest.environment !== aimed.environment) why = "要分开发布";
-    else why = blockedBy(item, dest, held.releaseID, running(dest)) ||
-      (!held.draft && served === held.releaseID ? "已经是这个版本" : "");
     const target = dest.kind === aimed.kind && dest.target_id === aimed.target_id;
+    // Handing the same release over again to agree to what it closes is an
+    // operation of its own, sent alone.
+    // held.closing says that the server refused to send it again for that.
+    const closes = one => held.closing || refusedClosures(placementOf(item, one)).length > 0;
+    const again = !held.draft && served === held.releaseID && closes(dest);
+    const alone = !held.draft && all.some(one => one.kind === aimed.kind && one.target_id === aimed.target_id &&
+      servedRelease(placementOf(item, one)) === held.releaseID && closes(one));
+    if (dest.environment !== aimed.environment || alone && !target) why = "要分开发布";
+    else why = blockedBy(item, dest, held.releaseID, running(dest)) ||
+      (!held.draft && served === held.releaseID && !(again && target) ? "已经是这个版本" : "");
     let checked = target && !why;
     if (!target && !why && chosen < maxDestinations) {
       checked = true;
       chosen++;
     }
-    return { dest, placement, served, checked, disabled: Boolean(why), why };
+    return { dest, placement, served, checked, disabled: Boolean(why), why, again: again && target };
   });
 }
 

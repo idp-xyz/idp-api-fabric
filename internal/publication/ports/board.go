@@ -67,11 +67,14 @@ type OperationFact struct {
 
 // FailedRoute is the latest submission of a route of a slot that failed.
 type FailedRoute struct {
-	SubmissionID     string
-	AssetID          string
-	TargetID         string
-	Environment      string
-	ReleaseID        string
+	SubmissionID string
+	AssetID      string
+	TargetID     string
+	Environment  string
+	ReleaseID    string
+	// Kind is that of the target. A failed set of an ingress target has no
+	// RouteOperationID.
+	Kind             domain.TargetKind
 	RouteOperationID string
 	Reason           string
 	At               time.Time

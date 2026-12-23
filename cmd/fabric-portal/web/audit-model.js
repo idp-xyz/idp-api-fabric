@@ -17,16 +17,20 @@ export const actionGroups = [
     "audience_config.remove": "移除受众配置", "audience_config.read": "读取受众配置",
   }],
   ["API 与版本", {
-    "asset.create": "登记 API", "asset.read": "读取 API", "asset.search": "搜索 API",
+    "asset.create": "登记 API", "asset.update": "修改 API 信息", "asset.lifecycle": "更改 API 状态", "asset.delete": "删除 API",
+    "asset.read": "读取 API", "asset.search": "搜索 API",
     "revision.create": "导入草稿", "revision.read": "读取草稿", "revision.check": "运行检查", "review.read": "读取历史评审",
     "release.prepare": "生成版本", "release.read": "读取版本出处", "release.download": "下载版本制品",
   }],
   ["发布", {
     "publication.target.create": "登记发布目标", "publication.target.read": "读取发布目标",
     "publication.activate": "发布", "publication.withdraw": "撤下发布", "publication.restore": "恢复发布",
-    "publication.resubmit": "重试网关路由", "publication.redeliver": "重新下发网关路由",
+    "publication.resubmit": "重新提交到网关", "publication.redeliver": "重新下发网关路由",
     "publication.gateway_target.create": "登记网关目标", "publication.gateway_target.configure": "更新网关路由表",
     "publication.gateway_target.resume": "恢复网关目标",
+    "publication.ingress_target.create": "登记网关入口", "publication.ingress_target.configure": "更新网关入口摘录",
+    "publication.ingress_target.resume": "恢复网关入口", "publication.ingress_backend.bind": "接上网关应用",
+    "publication.ingress_backend.unbind": "解绑网关应用",
     "publication.read": "读取发布", "publication.history": "读取发布历史", "publication.download": "下载已发布制品",
   }],
   ["使用方、接入和公告", {

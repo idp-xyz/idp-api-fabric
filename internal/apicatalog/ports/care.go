@@ -26,8 +26,10 @@ const (
 
 // Destination is a target that serves a release of an asset now.
 type Destination struct {
-	TargetID    string
-	Gateway     bool
+	TargetID string
+	Gateway  bool
+	// Ingress is a target of the gateway whose routes can be withdrawn.
+	Ingress     bool
 	Environment string
 	PortalKey   string
 	ReleaseID   string

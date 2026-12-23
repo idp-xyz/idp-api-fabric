@@ -3,7 +3,8 @@
 // what became of a publication whose panel is closed.
 import { permittedOn, retired } from "./asset-model.js";
 import {
-  behind, blockedBy, blockWords, canTake, itemDestinations, destinationName, draftOf, placementOf, publishable, releaseName, sandboxRelease, versionOf,
+  behind, blockedBy, blockWords, canTake, canTakeDown, itemDestinations, destinationName, draftOf, isGateway, isIngress, placementOf, publishable,
+  releaseName, sandboxRelease, servedRelease, slotState, servesAsset, versionOf,
 } from "./board-model.js";
 import { detailPanels } from "./board-panels.js";
 import { importer } from "./import-drop.js";
@@ -106,14 +107,17 @@ export function boardActions(context) {
         items.push({ label: "把 " + versionOf(row.item, releaseID, placement) + " 发到" + destinationName(entry.dest, row.destinations),
           icon: "publish", run: () => plans.openPlan(productID, assetID, { assetID, releaseID }, entry.dest) });
       }
-      if (dest.kind === "GATEWAY_ROUTE" && !blockedBy(row.item, dest, releaseID)) {
+      // The panel of an ingress offers it only where the set in place took.
+      if (isGateway(dest) && servedRelease(placement) && !blockedBy(row.item, dest, releaseID) &&
+        (!isIngress(dest) || slotState(placement).state === "live")) {
         items.push({ label: "重新下发", icon: "refresh", run: () => panels.openSlot(productID, assetID, dest, { redeliver: true }) });
       }
-      if (dest.kind === "PORTAL" && placement.visibility === "ACTIVE") {
+      if ((dest.kind === "PORTAL" || isIngress(dest) && canTakeDown(placement)) && placement.visibility === "ACTIVE") {
         items.push({ label: "撤下", icon: "stop", run: () => panels.openSlot(productID, assetID, dest, { mode: "撤下" }) });
       }
     }
-    if (dest.kind === "PORTAL" && placement?.visibility === "WITHDRAWN" && !placement.blocked && !dest.disabled && row.permissions.publisher) {
+    if ((dest.kind === "PORTAL" || isIngress(dest)) && placement?.visibility === "WITHDRAWN" && !placement.blocked && !dest.disabled &&
+      row.permissions.publisher) {
       items.push({ label: "恢复", icon: "history", run: () => panels.openSlot(productID, assetID, dest, { mode: "恢复" }) });
     }
     items.push({ label: "查看这里", icon: "open", run: () => panels.openSlot(productID, assetID, dest) }, contractItem(productID, assetID));
@@ -164,7 +168,7 @@ export function boardActions(context) {
   document.body.append(picker);
 
   const destOf = (row, element) => row.destinations.find(dest => dest.kind === element.dataset.kind &&
-    dest.target_id === element.dataset.target && (dest.kind === "PORTAL" || dest.api_asset_id === element.dataset.asset));
+    dest.target_id === element.dataset.target && (dest.kind === "PORTAL" || servesAsset(dest, element.dataset.asset)));
 
   const dragKind = {
     source(element) {
@@ -202,7 +206,7 @@ export function boardActions(context) {
         () => plans.openPlan(run.productID, run.assetID, { assetID: run.assetID, releaseID: undo.releaseID }, undo.dest));
       return;
     }
-    if (["failed", "stale", "replaced"].includes(run.state)) context.board.refresh(run.productID);
+    if (["failed", "stale", "replaced", "undecided"].includes(run.state)) context.board.refresh(run.productID);
     if (!watching) context.toast(run.name + "：" + run.title, run.state === "unknown" ? "查看结果" : "查看", see);
   });
 

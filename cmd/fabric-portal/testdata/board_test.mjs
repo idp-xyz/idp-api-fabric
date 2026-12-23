@@ -291,7 +291,7 @@ test("a refused import says what is wrong, where and what to do", () => {
   assert.equal(describeSourceFault({ code: "yaml_alias", file: "openapi.yaml", line: 12, pointer: "/paths" }),
     "没法导入：openapi.yaml 第 12 行，用了 YAML 别名（*名称）。把被引用的内容直接写在这里，或改用 $ref。");
   assert.equal(describeSourceFault({ code: "reference_cycle", file: "a.yaml", pointer: "/components/schemas/A" }),
-    "没法导入：a.yaml 位置 /components/schemas/A，引用互相指向，形成了循环。断开其中一处引用。");
+    "没法导入：a.yaml 位置 /components/schemas/A，引用绕成了没有尽头的循环。让这一圈经过某个字段、数组元素或映射值（树形结构就是这样），或者断开其中一处引用。");
   assert.match(describeSourceFault({ code: "something_new", file: "a.yaml", line: 3 }), /^没法导入：a\.yaml 第 3 行，有一处不符合导入要求。/);
   assert.match(describeSourceFault({ code: "constructor" }), /^没法导入：有一处不符合导入要求。/);
 });
@@ -454,7 +454,7 @@ test("the page of a row follows the order of the table, with what has no time la
 test("each page of the settings is offered to the roles that can use it, and old addresses still lead there", () => {
   const of = extra => ({ product: true, ...extra });
   assert.deepEqual(settingsPage("management", of({ owner: true, readsContracts: true })),
-    { offered: ["product", "workspaces", "audiences", "history"], id: "product" });
+    { offered: ["product", "workspaces", "audiences", "ingress", "history"], id: "product" });
   assert.deepEqual(settingsPage("audit", of({ auditor: true })), { offered: ["audit"], id: "audit" });
   assert.deepEqual(settingsPage("audit", of({ securityReviewer: true })), { offered: ["security"], id: "security" });
   assert.deepEqual(settingsPage(undefined, of({ administrator: true })), { offered: ["product", "register"], id: "product" });

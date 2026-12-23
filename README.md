@@ -103,6 +103,8 @@ PR #10 和 #11 的实现详见 [F03 §5.6](docs/F03_Domain_and_Data_Model.md#56-
 
 管理 API 0.48.0 按 [ADR-0014](decisions/ADR-0014.md)：内部读者在门户里读和试调已发布的文档；动态写明谁导入、谁做的检查；`GET /v1/products/{product_id}/contract-search` 按接口和字段搜索；API 可以改名、写负责人和联系方式、弃用、下线、恢复，登记错的可以删除；新增使用方、接入关系、公告和更新记录。只增不改：`listAssets`、`getReleaseBoard`、`listProductActivity` 默认不列已下线的资产，要看带 `include_retired=true`。三个数据库迁移（`apicatalog/003`、`contractregistry/008`、`developeraccess/001`），升级先执行 `fabric-migrate -apply -grant-to`，再换进程。接口见 F04 §11.22–11.25，权限见 F05 §6.25–6.28，数据见 F03 §5.19–5.22。
 
+管理 API 0.49.0 按 [ADR-0010](decisions/ADR-0010.md)：自有 HTTP API 可以发布到网关入口。产品负责人用网关给的摘录登记一个入口，把 API 接到其中一个应用；发布一个 Release，就把契约里的全部路由一次换上，换不上时外面用的还是原来的。第一次发布会关掉的手写路由要逐条同意，也可以撤下和恢复。绑定了入口的资产多查三条规则（F04-GOV-033 至 035）。同一版本起，一份契约的源文件最多 1 MiB，OpenAPI 3.1.0 和 3.1.1 也收，树形等递归结构可以导入，`pattern` 按 ECMA-262 判断。迁移是 `contractregistry/009` 和 `publication/005`；先迁移和授权，再一起更换 API、Worker 和门户，全部换完以后再登记入口；前置代理要放行 2 MiB 的请求体。检查工具升了版本，准备新 Release 前要重新检查。见 F04 §11.26、§11.27 和 F03 §5.23。
+
 内部门户按这些接口重新设计（2026-12-22），左侧五个视图：「发布板」列出每个 API 的草稿、版本和在各去向的状态，把草稿或版本拖到去向上就能发布、升级或退回，每个拖放都有菜单和键盘的做法；「关系图」画出团队、API、版本和去向的连线；「契约」按接口和字段比较任意两个版本；「动态」按时间列出发生过的事；「权限」按人和角色授权。原来逐步操作的「准备 Release」「发布」「网关路由」收在契约页的「技术详情」里，功能不变。见[门户运行说明](cmd/fabric-portal/README.md)。
 
 ## 阅读入口
@@ -276,7 +278,7 @@ python scripts/verify_manifest.py
 - [CR-0002](decisions/CR-0002.md)：内部使用从简，裁决四处设计与实现不一致，已决定（项目开发负责人，2026-11-26）。按编号下载看这个 Release 的阻断，管理 API 0.38.0 已实现；审计员看到行动人的原值、平台管理员留在部署配置、暂不建 `AssetSearchIndex` 三项只改文档。设计正文、F05 资产和 MANIFEST 已同步。
 - [ADR-0009](decisions/ADR-0009.md)：Fabric 经 IDP Gateway 的发布意图接口发布外部提供方 API 的出站路由，状态 Accepted。外部提供方 API 是资产的一种来源，网关路由目标是发布目标的第二种，一次激活按路由表展开成若干条发布意图，`approval_ref` 指向 Fabric 的 Release 和它的检查。2026-12-01 已接受：网关由项目开发负责人兼任负责人，答复了 20 个问题，并接收了与网关有关的各条。
 - [CR-0003](decisions/CR-0003.md)：Fabric 接下外部提供方 API 的出站路由发布，放在 V1，MVP 范围不变，已决定（项目开发负责人，2026-11-26）。外部提供方 API 单设一个平台产品；网关路由沿用 CR-0001、不另设确认，网关一侧 2026-12-01 接受。实现不等网关负责人的答复，按网关提交 `2d86c43` 的现有接口来做（决定 5，2026-12-01）；管理 API 0.40.0 起分批实现，F01–F08 正文随实现同步。
-- [ADR-0010](decisions/ADR-0010.md)：Fabric 经入站网关（`api.idp.xyz`）发布 IDP 自有 API 的路由，状态 Proposed。路径模板只在入站放宽、后端定义留在网关、每个入站池一个 `gateway-fabric` 三条已定（2026-12-03）；资产绑定后端 key、路由表从修订生成、入站必须能撤下路由、入站规则集待确认。
+- [ADR-0010](decisions/ADR-0010.md)：Fabric 经入站网关（`api.idp.xyz`）发布 IDP 自有 API 的路由，Accepted（2026-12-23）。一个入站池一个发布目标，一个后端绑一个资产，一次发布送出这个后端的全部路由，撤下送空集。
 - [ADR-0011](decisions/ADR-0011.md)：一次请求完成检查、准备 Release 和发布；网关槽位可以把同一个 Release 重新下发（`REDELIVER`）；重提改看最近一次提交。Accepted（2026-12-22）。
 - [ADR-0012](decisions/ADR-0012.md)：发布看板、把已有的 Release 发布到一到两个去向、产品动态。Accepted（2026-12-22）。
 - [ADR-0013](decisions/ADR-0013.md)：产品动态按时间区间和操作人筛选；产品级访问阻断列表。Accepted（2026-12-22）。

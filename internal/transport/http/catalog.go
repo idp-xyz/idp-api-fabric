@@ -144,8 +144,11 @@ func catalogProblem(err error) (Problem, bool) {
 		destinations := make([]ActiveDestination, 0, len(serving.Destinations))
 		for _, d := range serving.Destinations {
 			kind := PublicationTargetKind("PORTAL")
-			if d.Gateway {
+			switch {
+			case d.Gateway:
 				kind = "GATEWAY_ROUTE"
+			case d.Ingress:
+				kind = "GATEWAY_INGRESS"
 			}
 			destinations = append(destinations, ActiveDestination{
 				TargetID: d.TargetID, Kind: kind, Environment: Environment(d.Environment),

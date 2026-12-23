@@ -36,6 +36,8 @@ const (
 	SubmitTimeout = 60 * time.Second
 	StatusTimeout = 10 * time.Second
 	maxAnswer     = 64 << 10
+	// A refused set of routes lists up to a hundred of them with their paths.
+	maxSetAnswer = 1 << 20
 )
 
 // Endpoint is one gateway-fabric process.
@@ -135,10 +137,12 @@ type answer struct {
 	Reason         string `json:"reason"`
 }
 
-func (c *Client) do(ctx context.Context, key, method, path string, body []byte, timeout time.Duration) (int, answer, error) {
+// exchange is one request and its answer: the status, and the body where it
+// says it is JSON, read up to limit bytes.
+func (c *Client) exchange(ctx context.Context, key, method, path string, body []byte, timeout time.Duration, limit int64) (int, []byte, error) {
 	target, err := c.endpoint(key)
 	if err != nil {
-		return 0, answer{}, err
+		return 0, nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -148,7 +152,7 @@ func (c *Client) do(ctx context.Context, key, method, path string, body []byte, 
 	}
 	request, err := http.NewRequestWithContext(ctx, method, target.base.JoinPath(path).String(), payload)
 	if err != nil {
-		return 0, answer{}, err
+		return 0, nil, err
 	}
 	request.Header.Set("Accept", "application/json")
 	if body != nil {
@@ -156,20 +160,26 @@ func (c *Client) do(ctx context.Context, key, method, path string, body []byte, 
 	}
 	response, err := target.client.Do(request)
 	if err != nil {
-		return 0, answer{}, err
+		return 0, nil, err
 	}
 	defer response.Body.Close()
-	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+	read, err := io.ReadAll(io.LimitReader(response.Body, limit))
 	if err != nil {
-		return 0, answer{}, err
+		return 0, nil, err
 	}
+	if !strings.HasPrefix(response.Header.Get("Content-Type"), "application/json") {
+		read = nil
+	}
+	return response.StatusCode, read, nil
+}
+
+func (c *Client) do(ctx context.Context, key, method, path string, body []byte, timeout time.Duration) (int, answer, error) {
+	status, read, err := c.exchange(ctx, key, method, path, body, timeout, maxAnswer)
 	var given answer
-	if strings.HasPrefix(response.Header.Get("Content-Type"), "application/json") {
-		// An answer that is not the JSON gateway-fabric writes keeps its
-		// status, without a reason.
-		_ = json.Unmarshal(read, &given)
-	}
-	return response.StatusCode, given, nil
+	// An answer that is not the JSON gateway-fabric writes keeps its status,
+	// without a reason.
+	_ = json.Unmarshal(read, &given)
+	return status, given, err
 }
 
 // Submit posts the envelope. An answer is whatever status came back, with the
@@ -195,4 +205,68 @@ func (c *Client) Status(ctx context.Context, key, intentID string) (domain.Statu
 		read.DesiredDigest, read.ObservedDigest = given.DesiredDigest, given.ObservedDigest
 	}
 	return read, nil
+}
+
+// SubmitSet posts the set of routes of a backend of an ingress pool.
+func (c *Client) SubmitSet(ctx context.Context, key, backendKey string, body []byte) (domain.SubmitAnswer, error) {
+	status, read, err := c.exchange(ctx, key, http.MethodPost, "/v1/route-sets/"+url.PathEscape(backendKey), body,
+		SubmitTimeout, maxSetAnswer)
+	if err != nil {
+		return domain.SubmitAnswer{}, err
+	}
+	var given struct {
+		Reason       string                `json:"reason"`
+		State        string                `json:"state"`
+		Problems     []domain.RouteProblem `json:"problems"`
+		ProblemCount int                   `json:"problem_count"`
+	}
+	_ = json.Unmarshal(read, &given)
+	return domain.SubmitAnswer{
+		Status: status, Reason: given.Reason, State: given.State, Problems: given.Problems, ProblemCount: given.ProblemCount,
+	}, nil
+}
+
+// SetStatus reads what the gateway says of a backend. An answer of 200 that
+// does not say the generation and what is served is no read.
+func (c *Client) SetStatus(ctx context.Context, key, backendKey string) (domain.RouteSetStatus, error) {
+	status, read, err := c.exchange(ctx, key, http.MethodGet, "/v1/route-sets/"+url.PathEscape(backendKey)+"/status", nil,
+		StatusTimeout, maxAnswer)
+	if err != nil || status != http.StatusOK {
+		return domain.RouteSetStatus{HTTPStatus: status}, err
+	}
+	var given struct {
+		BackendKey string `json:"backend_key"`
+		Generation *int64 `json:"generation"`
+		Serving    *struct {
+			Source     string `json:"source"`
+			ReleaseRef string `json:"release_ref"`
+			RouteCount int    `json:"route_count"`
+		} `json:"serving"`
+		Latest *struct {
+			IdempotencyKey string `json:"idempotency_key"`
+			ReleaseRef     string `json:"release_ref"`
+			State          string `json:"state"`
+			DesiredDigest  string `json:"desired_digest"`
+			ObservedDigest string `json:"observed_digest"`
+		} `json:"latest"`
+	}
+	if err := json.Unmarshal(read, &given); err != nil {
+		return domain.RouteSetStatus{}, fmt.Errorf("read the status of a backend: %w", err)
+	}
+	if given.BackendKey != backendKey || given.Generation == nil || *given.Generation < 0 || given.Serving == nil ||
+		(given.Serving.Source != domain.ServingHandwritten && given.Serving.Source != domain.ServingFabric &&
+			given.Serving.Source != domain.ServingNone) || given.Serving.RouteCount < 0 {
+		return domain.RouteSetStatus{}, errors.New("read the status of a backend: the answer is not one of the backend")
+	}
+	result := domain.RouteSetStatus{
+		HTTPStatus: status, Generation: *given.Generation,
+		Serving: domain.GatewayServing{Source: given.Serving.Source, ReleaseRef: given.Serving.ReleaseRef, RouteCount: given.Serving.RouteCount},
+	}
+	if latest := given.Latest; latest != nil {
+		result.Latest = &domain.GatewayLatest{
+			IdempotencyKey: latest.IdempotencyKey, ReleaseRef: latest.ReleaseRef, State: latest.State,
+			DesiredDigest: latest.DesiredDigest, ObservedDigest: latest.ObservedDigest,
+		}
+	}
+	return result, nil
 }

@@ -255,7 +255,7 @@ test("many APIs: those with something to see come first, page by page, and a sea
 });
 
 test("a drop on a destination goes to the API's own targets by the rules of the board", () => {
-  const column = { kind: "GATEWAY_ROUTE", environment: "sandbox", name: "沙箱网关" };
+  const column = { kind: "GATEWAY", environment: "sandbox", name: "沙箱网关" };
   const found = takers(item("a"), { assetID: "a", releaseID: "r2" }, column, { publisher: true }, destinations);
   assert.deepEqual(found.map(entry => [entry.dest.target_id, entry.answer.ok]), [["g1", true]]);
   const refused = takers(item("a"), { assetID: "a", releaseID: "r2" }, column, { publisher: false }, destinations);

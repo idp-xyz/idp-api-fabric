@@ -16,6 +16,7 @@ var ErrGatewayKeyTaken = errors.New("another gateway route target sends to the g
 // GatewayStore keeps the gateway route targets, their route tables, what
 // Fabric knows of their pools and the submissions queued for them.
 type GatewayStore interface {
+	IngressStore
 	// PutGatewayTarget adds the target as a publication target with its
 	// configuration, routes and state. A target of the same product, asset
 	// and gateway is returned as it is, with created false; another target
@@ -71,6 +72,23 @@ type GatewayAuthority interface {
 	// GatewayAdmission verifies a release as Admission does, and reads what
 	// a gateway route target hands over of it.
 	GatewayAdmission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string, compare bool) (GatewayRelease, error)
+	// OwnAPI reads an asset of the product for a binding: its provider, empty
+	// for an API of IDP, whether it is an HTTP API, and found false for no
+	// asset of the product.
+	OwnAPI(ctx context.Context, productID, assetID string) (providerID string, http, found bool, err error)
+	// IngressAdmission verifies a release as Admission does, and reads what
+	// the ingress would take of its contract.
+	IngressAdmission(ctx context.Context, request domain.Request, workspaceID, releaseID, previousID string, compare bool) (IngressRelease, error)
+	// Contract reads what the ingress would take of a release, or of a
+	// revision of the asset, for whoever reads it.
+	Contract(ctx context.Context, request domain.Request, workspaceID, releaseID, revisionID string) (domain.Contract, error)
+}
+
+// IngressRelease is what an ingress target hands over of a release.
+type IngressRelease struct {
+	CheckRunID    string
+	Contract      domain.Contract
+	Compatibility string
 }
 
 // ErrLeaseLost says another worker took the lease of a gateway route target
@@ -81,8 +99,13 @@ var ErrLeaseLost = errors.New("the lease of the gateway route target was taken o
 // target, and the first submission of it that has not ended, in the order
 // the operations queued them and then by line, with the route it is of.
 type GatewayWork struct {
-	Target     domain.GatewayTarget
-	Route      domain.GatewayRoute
+	Target domain.GatewayTarget
+	Route  domain.GatewayRoute
+	// Ingress and AssetID are set for a set of routes of an ingress target,
+	// whose Target then holds the publication target, the gateway key and
+	// the state alone.
+	Ingress    *domain.IngressTarget
+	AssetID    string
 	Submission domain.Submission
 	// Body is what the submission was sent as, empty before the first send.
 	Body       []byte
@@ -119,6 +142,13 @@ type GatewayQueue interface {
 	// the known generation by one. An uncertain one pauses the target until
 	// a settled read resumes it.
 	RecordRead(ctx context.Context, targetID, token string, submission domain.Submission, read domain.StatusRead, nextAt time.Time) error
+	// RecordStatus records a read of a backend as the latest of the set it
+	// is of. A settled read ends the submission, takes the generation the
+	// gateway gives and records what it says the backend serves.
+	RecordStatus(ctx context.Context, targetID, token string, submission domain.Submission, status domain.RouteSetStatus, nextAt time.Time) error
+	// RecordReported records the generation the gateway was read to hold
+	// after it refused the one sent.
+	RecordReported(ctx context.Context, targetID, token string, generation int64) error
 	ReleaseLease(ctx context.Context, targetID, token string) error
 }
 
@@ -127,4 +157,8 @@ type GatewayQueue interface {
 type GatewayClient interface {
 	Submit(ctx context.Context, gatewayKey string, body []byte) (domain.SubmitAnswer, error)
 	Status(ctx context.Context, gatewayKey, intentID string) (domain.StatusRead, error)
+	// SubmitSet and SetStatus are those of the set of routes of a backend of
+	// an ingress pool.
+	SubmitSet(ctx context.Context, gatewayKey, backendKey string, body []byte) (domain.SubmitAnswer, error)
+	SetStatus(ctx context.Context, gatewayKey, backendKey string) (domain.RouteSetStatus, error)
 }

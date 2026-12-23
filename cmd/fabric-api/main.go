@@ -347,7 +347,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
-	checkedRevisions := checkRevisions{registry: contractRegistry, scopes: revisionScope}
+	checkedRevisions := checkRevisions{registry: contractRegistry, scopes: revisionScope, bindings: servedAssets}
 	checkRuns := checkdb.NewCheckRuns(database.Framework)
 	checkEvents := checkoutbox.NewEvents(outbox, identifiers)
 	contractChecks, err := checks.NewChecks(checks.Dependencies{
@@ -384,7 +384,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
-	releaseScope := releaseAuthority{revisionScopes: revisionScope, checks: contractChecks, reviews: contractReviews, blocks: releaseBlocks}
+	releaseScope := releaseAuthority{revisionScopes: revisionScope, checks: contractChecks, reviews: contractReviews, blocks: releaseBlocks, bindings: servedAssets}
 	contractReleases, err := registry.NewReleases(registry.ReleaseDependencies{
 		Transactions: transactions, Scopes: releaseScope, Revisions: revisions,
 		Releases: registrydb.NewReleases(database.Framework), Audit: audit.recordRevision,
@@ -393,7 +393,7 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
-	authority := publicationAuthority{releaseAuthority: releaseScope, releases: contractReleases}
+	authority := publicationAuthority{releaseAuthority: releaseScope, releases: contractReleases, contracts: contractRegistry}
 	partnerAccess, partnerVerifier, err := configured.partner.bind(configured.identity.Issuer, authority)
 	if err != nil {
 		return nil, err

@@ -13,7 +13,7 @@ F04 将 **`SourceSnapshot → ContractRevision → CheckRun（准备 Release 时
 
 | 决策主题 | F04 设计提议 | 真实状态 |
 |---|---|---|
-| HTTP 规范 | OpenAPI **3.1.2** 为初期验证目标；最新 **3.2.1** 作为兼容候选，不在工具未验证时宣称可正式发布 | Proposed / Tool PoC `NOT_RUN` |
+| HTTP 规范 | OpenAPI **3.1**（3.1.0、3.1.1、3.1.2，§11.26）为初期验证目标；最新 **3.2.1** 作为兼容候选，不在工具未验证时宣称可正式发布 | Proposed / Tool PoC `NOT_RUN` |
 | 事件规范 | AsyncAPI **3.1.0** 属于 V1，MVP 可仅登记事件资产元数据 | 0.39.0 的基础实现见 §11.11，正式验收证据仍按 F08 记录 |
 | 业务错误 | RFC 9457 `application/problem+json` 作为 Fabric 管理 API 的推荐错误表达 | 设计示例，非运行保证 |
 | 治理优先级 | **全局不可豁免安全要求 > 产品加强规则 > 可豁免质量规则**；必须记录策略版本、工具版本和输入摘要 | Proposed |
@@ -74,7 +74,7 @@ F04 将 **`SourceSnapshot → ContractRevision → CheckRun（准备 Release 时
 
 ### 2.2 引用安全与供应链信任
 
-默认**禁止解析器发起互联网抓取**。相对引用只允许在本次上传/仓库受控工作区内解析，拒绝路径穿越、符号链接逃逸和循环/深度/文件数/总字节数超出上限的闭包；远程引用必须经批准的固定域名、固定内容摘要或已镜像制品处理。上限的具体字节数由 F05/F07 基于威胁模型与容量测试确定，本稿**不捏造**。HTML/Markdown 示例经可信渲染器严格清理；`servers` 与外部链接不作为请求代理的信任依据。
+默认**禁止解析器发起互联网抓取**。相对引用只允许在本次上传/仓库受控工作区内解析，拒绝路径穿越、符号链接逃逸和无法结束的循环/深度/文件数/总字节数超出上限的闭包；远程引用必须经批准的固定域名、固定内容摘要或已镜像制品处理。上限的具体字节数由 F05/F07 基于威胁模型与容量测试确定，本稿**不捏造**。HTML/Markdown 示例经可信渲染器严格清理；`servers` 与外部链接不作为请求代理的信任依据。
 
 ## 3. OpenAPI HTTP 契约设计基线
 
@@ -342,7 +342,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 这些资源登记后不变，所以没有 `ETag` 和 `If-Match`。全部响应带 `Cache-Control: no-store`。
 
-**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 40960 字节，HTTP 请求体不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或循环返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
+**导入。** 文件是 UTF-8 的 YAML 或 JSON，以标准 Base64 提交。一次最多 16 个文件，解码后合计 1048576 字节（1 MiB）。这一个操作的 HTTP 请求体不超过 1572864 字节（§11.26）；除入站网关的几个操作（§11.27）外，其他操作仍不超过 65536 字节。入口规范与资产类型的匹配见 §11.11。引用使用包内的相对 JSON Pointer。远程引用、越出包的路径或无法结束的循环（§11.26）返回 422 `CONTRACT_SOURCE_INVALID`。Base64 不合法返回 400 `REQUEST_INVALID`。产品已暂停时返回 409 `PRODUCT_NOT_ACTIVE`。幂等来自内容，相同来源与闭包的重复提交返回 200 和原修订。
 
 **Git 来源。** `git_origin` 的三个字段的形式都写在契约里：仓库是不含凭证、查询串和片段的 https 网址，主机名小写，至多 300 个字符；提交是 40 或 64 位小写十六进制的完整提交名，缩写、分支名和标签名都不接受；引用是 `refs/` 开头的完整引用名，至多 200 个字符。形式不符的请求在进入用例之前返回 400 `REQUEST_INVALID`，带凭证的网址不会被写入数据库或日志。带来源时，入口和文件路径就是文件在仓库里的路径。Fabric 记录声明，不读取仓库。同一仓库、提交和入口带着另一份闭包再次提交，返回 409 `GIT_ORIGIN_CONFLICT`，不留下任何记录。
 
@@ -371,7 +371,7 @@ V1 按 `Experimental → Stable → Deprecated → Retired` 表达资产生命�
 
 | 规则 | 评估的内容 |
 |---|---|
-| F04-GOV-001 | 入口文件声明的 `openapi` 是 3.1.2 |
+| F04-GOV-001 | 入口文件声明的 `openapi` 是 3.1.0、3.1.1 或 3.1.2 |
 | F04-GOV-002 | `info.title` 和 `info.version` 是非空的文本 |
 | F04-GOV-003 | `paths` 下的每个操作有 `operationId` |
 | F04-GOV-004 | 任何文件的任何一行都没有凭证形式的内容：Bearer 令牌，赋给 `password`、`api_key`、`client_secret` 这类名字的值，私钥头，JWT，AWS、GitHub、GitLab、Slack 的令牌，带密码的 URL。前两种以 `DESIGN_EXAMPLE` 开头或不含数字的不算 |
@@ -395,7 +395,7 @@ F04-GOV-014 到 020、025 到 027 这 10 条管的是 Release、发布、评审�
 | F04-GOV-017 渲染清理 | 内部门户不使用 `innerHTML` 这类写入 HTML 的接口；开发者门户用 `html/template` 转义契约文本 | `cmd/fabric-portal`、`cmd/fabric-developer-portal` |
 | F04-GOV-018 工具与输入的来源 | 每次检查都记录 `tool_manifest` 和 `input_digest`，由检查记录本身满足 | 本节“检查全文” |
 | F04-GOV-019 产品规则不削弱全局规则 | 现在只有全局策略集 `fabric-global-contract-governance`，没有产品级规则，暂不适用 | — |
-| F04-GOV-020 不支持的规范不能发布 | 导入只接受 OpenAPI 3.1.2；F04-GOV-001、009、011 判断不了时为 `UNKNOWN`，三条都不可豁免，准备 Release 返回 409 `RELEASE_BLOCKED`（0.36.0 之前提交评审返回 409 `REVIEW_BLOCKED`） | §11.3、§11.6 |
+| F04-GOV-020 不支持的规范不能发布 | 导入只接受 OpenAPI 3.1.0、3.1.1 和 3.1.2；F04-GOV-001、009、011 判断不了时为 `UNKNOWN`，三条都不可豁免，准备 Release 返回 409 `RELEASE_BLOCKED`（0.36.0 之前提交评审返回 409 `REVIEW_BLOCKED`） | §11.3、§11.6 |
 | F04-GOV-025 评审人独立 | 不再适用（CR-0001）：没有评审人，发布人也不必独立。0.36.0 之前作决定时排除登记人、检查发起人和提交人，准备 Release 和发布时发布人不能参与过这个修订 | §11.5、§11.6 |
 | F04-GOV-026 私有 API 不进公开索引 | 还没有公开门户和搜索；合作方读取绑定一个 `partner` 目标，要登录，暂不适用 | `cmd/fabric-api/PARTNER.md` |
 | F04-GOV-027 外部状态不冒充最新 | 交付状态和边缘传播状态如实报告为 `UNKNOWN` | §11.6 |
@@ -408,7 +408,7 @@ F04-GOV-001、005、009、012 复核的是导入时已经执行过的限制。�
 
 **0.42.0 的策略变化。** 登记表的这些修改改变了内置策略的 `policy_digest`，外部提供方 API 的策略（§11.15）也一样。此前的检查不再是现行的：准备新的 Release 前要在现行策略下重新检查，否则返回 409 `POLICY_STALE`（§11.6）；已有的 Release 照常发布和恢复，槽位和网关路由不受影响。此前的检查照旧可读，记录不变：规则结论的 `outside_check` 都是假，`status` 是按当时的策略算出的。
 
-**修订比较。** 比较器 `fabric-openapi-compatibility` 只比较两个修订的入口文档，并要求两边都是通过官方 Schema 的 3.1.2 文档、闭包都核对通过。它按 §5 的四类给每处差异分类，总分类取最重的一类，从重到轻是 `BREAKING`、`UNKNOWN`、`RISKY`、`COMPATIBLE`。没有列在下表里的差异一律是 `UNKNOWN`。
+**修订比较。** 比较器 `fabric-openapi-compatibility` 只比较两个修订的入口文档，并要求两边都是通过官方 Schema 的 3.1 文档、闭包都核对通过。两边声明的 3.1 补丁版本不同，本身不算差异。它按 §5 的四类给每处差异分类，总分类取最重的一类，从重到轻是 `BREAKING`、`UNKNOWN`、`RISKY`、`COMPATIBLE`。没有列在下表里的差异一律是 `UNKNOWN`。
 
 | 分类 | 差异和它的代码 |
 |---|---|
@@ -731,7 +731,7 @@ Slot、操作记录、审计和 Outbox 在同一事务提交。目标阻断使�
 
 ### 11.11 AsyncAPI 事件契约（0.39.0）
 
-- `HTTP` 资产使用 OpenAPI 3.1.2，`EVENT` 资产使用 AsyncAPI 3.1.0。规范与资产类型不匹配或版本不受支持时返回 422 `UNSUPPORTED_SPEC_VERSION`。两类修订沿用 §11.3 的导入、历史和原文接口。响应以 `specification` 和 `spec_version` 标明规范类型和版本。
+- `HTTP` 资产使用 OpenAPI 3.1.0、3.1.1 或 3.1.2（修订记录文件声明的那一个），`EVENT` 资产使用 AsyncAPI 3.1.0。规范与资产类型不匹配或版本不受支持时返回 422 `UNSUPPORTED_SPEC_VERSION`。两类修订沿用 §11.3 的导入、历史和原文接口。响应以 `specification` 和 `spec_version` 标明规范类型和版本。
 - 事件检查使用本地固定的 AsyncAPI 3.1.0 Schema，并复用引用范围、凭证扫描、内网地址检查和 Release 门禁。以旧修订为基线时，删除频道或操作、改变固定频道地址或操作方向返回 `BREAKING`。比较器无法判定的消息、协议绑定及引用文件变更返回 `UNKNOWN`。检查结论按 §11.6 的检查和豁免规则处理。
 - 事件 Release 制品格式为 `fabric-asyncapi-source/v1`，包含原始文件、路径和摘要。事件制品通过已授权的槽位读出。访问阻断按 §11.6 和 §11.8 检查。实际 Broker 联调仍使用 V1 验收流程。
 - 升级先应用 `contractregistry/007_revision_specification`。历史修订的规范记为 `OPENAPI`，制品字节和摘要沿用原记录。现有的 57 个管理操作继续适用。调用方需要适配新增的 `specification` 字段、扩展后的规范版本及制品格式枚举。部署完成后再导入事件契约。
@@ -834,7 +834,7 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 
 | 接口 | 请求 | 成功应答 |
 |---|---|---|
-| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL` 或 `GATEWAY_ROUTE`、`target_id`、`expected_generation`） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
+| `POST /v1/products/{product_id}/assets/{api_asset_id}/publish`（`publishContract`） | 请求头 `Idempotency-Key`；请求体 `revision_id`、`version`、可选 `reason` 和 `waivers`、`destinations`（一到两项，每项 `kind` 为 `PORTAL`、`GATEWAY_ROUTE` 或 `GATEWAY_INGRESS`、`target_id`、`expected_generation`，`GATEWAY_INGRESS` 另有可选的 `acknowledged_closures`，见 §11.27） | 200：`check_run`（概览）、`release`、`destinations`（各带槽位操作） |
 
 - **事务。** 检查单独提交，不论结论都留下记录。准备 Release 和各去向的 `ACTIVATE` 在同一事务里，全部成功或全部不变。网关路由仍由 Worker 送出。
 - **基线。** 服务端对每个去向取最近提供过的 Release 的修订，与要发布的修订不同时才需要基线。需要的基线多于一个时答 409 `COMPATIBILITY_BASELINE_AMBIGUOUS`，什么都不写。
@@ -868,13 +868,13 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `invalid_file_path` | 路径不是安全字符组成、200 以内的 `.yaml`、`.yml`、`.json` |
 | `invalid_file_count` | 没有文件，或超过 16 个 |
 | `duplicate_file_path` | 两个文件同一路径 |
-| `bundle_too_large` | 合计超过 40 KiB |
+| `bundle_too_large` | 合计超过 1 MiB |
 | `not_utf8` | 文件不是 UTF-8 |
 | `invalid_json` | `.json` 文件不是合法 JSON |
 | `invalid_yaml` | 不是可读的 YAML 或 JSON 文档（含空文件） |
 | `multiple_documents` | 一个文件里有多个文档 |
 | `nesting_too_deep` | 嵌套超过 64 层 |
-| `too_many_nodes` | 全部文件合计超过 8192 个节点 |
+| `too_many_nodes` | 全部文件合计超过 262144 个节点（映射的键也计数） |
 | `yaml_alias` | 用了 YAML 别名 |
 | `unsupported_yaml_tag` | 用了 JSON 类型以外的 YAML 标签 |
 | `non_string_key` | 键不是字符串，例如不加引号的 `200` |
@@ -884,13 +884,13 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | `spec_version_missing` | 入口没有字符串形式的 `openapi` 或 `asyncapi` 版本 |
 | `info_incomplete` | `info.title` 或 `info.version` 缺失或不是非空字符串 |
 | `invalid_reference` | `$ref` 不是非空字符串，或超过 1024 字节 |
-| `too_many_references` | `$ref` 超过 512 个 |
+| `too_many_references` | `$ref` 超过 16384 个 |
 | `external_reference` | `$ref` 指向包外 |
 | `reference_file_missing` | `$ref` 指向的文件没有上传 |
 | `invalid_reference_pointer` | `#` 之后不是 JSON Pointer |
 | `reference_unresolved` | 指针在目标文件里指不到东西 |
-| `reference_cycle` | 引用成环 |
-| `reference_too_deep` | 引用链超过 16 层 |
+| `reference_cycle` | 引用成环，而且绕一圈不经过任何子值，或者经过了不是 Schema 的对象。经过子值的递归 Schema（如树形节点）可以导入（§11.26） |
+| `reference_too_deep` | 引用链超过 16 层；递归结构内部的引用不计层数 |
 
 ### 11.21 动态的时间和操作人筛选、产品级访问阻断列表（ADR-0013，0.47.0）
 
@@ -977,11 +977,68 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 | 负责人不是工作区成员；替代 API 不存在、不可见、已下线或是自己；计划下线日期早于今天（UTC，只在弃用时检查，沿用原日期除外） | 422 `ASSET_RESPONSIBLE_NOT_MEMBER`、`ASSET_REPLACEMENT_INVALID`、`ASSET_SUNSET_PAST` |
 
 - **负责人。** 只在换人时要求是工作区成员；原来的负责人离开后仍可保留。
+- **入站目标。** 不接受人工确认：要先撤下并读到 `REVOKED`（§11.27）。
 - **网关路由目标。** 网关不能撤下路由，Fabric 里槽位一直记着生效。只剩网关去向时，下线请求要带 `gateway_routes_removed: true`，由操作人确认网关那边已经撤掉；`lifecycle_detail` 记下它，人和时间即 `changed_by`、`changed_at`。没有网关去向时忽略、不记录。Fabric 不核实网关的实际状态。
 - **恢复之后。** 确认随下一次生命周期改动清掉，网关路由不会自己回来。用 `REDELIVER` 重新下发全部路由；`RESUBMIT` 只送没有生效过的路由，全部读到过生效时答 409 `RELEASE_ALREADY_ACTIVE`。
 - **接入。** 下线不结束已同意的接入。
 - **重复提交。** 版本随每次改动增加，重发同一请求得到 412；内容没变的 `updateAsset` 不增加版本。
 - **升级。** 先迁移和授权（`003_asset_care.sql`），再更换 API 进程，最后更换门户。旧的 API 进程不认得下线，升级完成前不要下线任何 API。
+
+### 11.26 接收真实应用的契约（管理 API 0.49.0）
+
+项目开发负责人 2026-12-23 决定：源文件上限从 40 KiB 提到 1 MiB，OpenAPI 3.1.0 和 3.1.1 与 3.1.2 一样接收。
+
+| 项 | 之前 | 现在 |
+|---|---|---|
+| 一个修订的源文件（解码后） | 40960 字节 | 1048576 字节；文件仍不超过 16 个 |
+| `importRevision` 的请求体 | 65536 字节 | 1572864 字节；除 §11.27 列出的操作外，其他仍是 65536 |
+| 节点数（导入与检查） | 8192 | 262144 |
+| `$ref` 处数 | 512 | 16384 |
+| Release 制品 | 65536 字节 | 1441792 字节（迁移 `contractregistry/009`） |
+| HTTP 契约版本 | 3.1.2 | 3.1.0、3.1.1、3.1.2 |
+
+- **更大的请求体只给认得出的调用者。** 令牌验证不通过时不读超过 65536 字节的请求体，应答仍按认证结果给出。
+- **正则表达式。** `format: regex`（如 Schema 的 `pattern`、`patternProperties` 的键）按 JSON Schema 的要求以 ECMA-262 判断：环视、反向引用、命名分组、`\uXXXX`、`\/`、`\cX`、`[^]` 和大于 1000 的次数都可以。写坏的表达式（如 `(`、`[a`、`*a`）仍是发现。只在 RE2 里有效、ECMA-262 里无效的写法（如 `(?i)abc`、`(?P<name>…)`）现在是发现。
+- **递归结构。** Schema 可以经过子值回到自己，如树形节点的 `children` 又是节点：`properties`、`patternProperties`、`additionalProperties`、`unevaluatedProperties`、`items`、`prefixItems`、`contains`、`unevaluatedItems`、`propertyNames`，经数组、映射、`anyOf` 里带 `null` 的选项或互相递归都可以。仍然拒绝：`$ref` 指向自己或只靠 `$ref` 串成的环；只经过 `allOf`、`anyOf`、`oneOf`、`not`、`if`、`then`、`else`、`dependentSchemas` 的环；经过路径、参数、回调等非 Schema 对象的环。16 层的引用深度限制不计环内部的引用，结论与从哪里开始读无关。字段表里递归的字段只列一次并注明与外层结构相同，示例在这里收住。比较两个版本时不展开引用，递归结构里的改动和普通结构里的改动报得一样。
+- **参考页的上限。** 一份参考至多列 50000 个字段，示例正文和代码至多 4 MiB；超出部分标明已省略，原文下载是完整的。
+- **已有记录。** 检查工具和比较器升了版本。按 CR-0001 决定 5 的做法，已有 Release 仍可发布、恢复和读取；为修订准备新的 Release 要先用现在的工具重新检查。策略没有变化。
+- **兼容性。** `ContractRevision.spec_version` 增加成员 `3.1.1`，且 HTTP 修订现在可能是 `3.1.0`。按 §5.1，响应枚举增加成员属于 RISKY。
+- **升级。** 先执行迁移 `contractregistry/009`，再更换 API 进程和门户。前置代理要允许 2 MiB 的请求体。
+
+### 11.27 入站网关目标（ADR-0010，0.49.0）
+
+本节记录现状，决定见 [ADR-0010](../decisions/ADR-0010.md)。请求和应答的字段以 `api/openapi.yaml` 为准。新增 11 个操作，路径以 `/v1/products/{product_id}/ingress-targets` 开头：
+
+| 操作 | 路径 | 说明 |
+|---|---|---|
+| `registerIngressTarget`、`listIngressTargets`、`getIngressTarget` | `POST`、`GET`、`GET /{t}` | 产品负责人按网关的摘录登记一个入站池；重复登记同一端点、池和环境答 200 |
+| `configureIngressTarget` | `PUT /{t}/configuration` | 按 `configuration_version` 整体替换摘录和对外基地址 |
+| `resumeIngressTarget` | `POST /{t}/resumption` | 写入核实过的代次，解除暂停 |
+| `bindIngressBackend`、`unbindIngressBackend` | `PUT`、`DELETE /{t}/backends/{k}/binding` | 把一个自有 HTTP API 绑定到后端 |
+| `getIngressSlot` | `GET /{t}/assets/{a}` | 槽位、最近一次提交、网关正在服务什么 |
+| `listIngressOperations`、`changeIngressSlot` | `GET`、`POST /{t}/assets/{a}/operations` | 激活、恢复、重提、重新下发、撤下 |
+| `previewIngressPublication` | `POST /{t}/assets/{a}/preview` | 只读：打开和关闭哪些接口，以及不能发布的原因 |
+
+- **发布条件。** 绑定了的资产在规则集 `fabric-ingress-contract-governance` 下检查：全局基线加下面三条（范围 `INGRESS_API`，编号待 F04 负责人确认）。检查、预览和准入用同一个函数。绑定之前做过的检查不用重做，准入时判断。超出摘录开放范围不是契约规则，准入时拒绝，预览里列出。
+
+| 规则 | 要求 | 豁免 |
+|---|---|---|
+| F04-GOV-033 | 每条路径网关表达得了；契约至少有一条路径，至多 1000 条 | 不可豁免 |
+| F04-GOV-034 | 形状相同的两条路径不共用方法 | 不可豁免 |
+| F04-GOV-035 | 没有操作声明名字以 `x-idp-` 开头的请求头 | 不可豁免 |
+
+| 拒绝 | 错误码 |
+|---|---|
+| 资产没有绑定到这个目标；没有这个后端 | 404 `INGRESS_ASSET_NOT_BOUND`、`INGRESS_BACKEND_NOT_FOUND` |
+| 摘录去掉了绑定着的后端；资产已发布过、还没读到撤下就改绑；资产在这个环境已经绑定 | 409 `INGRESS_BACKEND_BOUND`、`INGRESS_BINDING_IN_USE`、`INGRESS_ASSET_BOUND` |
+| 契约或开放范围不允许 | 409 `INGRESS_ROUTES_REFUSED`，带 `problems`、`problem_count` |
+| 第一次发布会关掉没有确认的手写路由 | 409 `INGRESS_CLOSES_HANDWRITTEN_ROUTES`，带 `problems`、`problem_count` |
+
+- **撤下。** `WITHDRAW` 必须带 `reason`，向网关送空集；访问阻断期间可用，阻断也不取消排队中的撤下。空集没有读到 `REVOKED` 且没有提交在路上时可以再撤一次。下线资产之前必须撤下并读到 `REVOKED`，`gateway_routes_removed` 对这种目标无效。
+- **正在服务什么。** `serving` 带 `read_at` 时是网关最后一次读到的结果；还没读过、也从没有 Fabric 的路由生效过的后端，按摘录给出：手写路由在服务（`HANDWRITTEN`，条数取摘录），摘录没有手写路由时是 `NONE`，没有 `read_at`。`route_count` 按路径数；`operation_count`（提交）和 `in_effect_operation_count`（槽位、看板）按“方法加路径”数，后者由 Fabric 手里的路由和摘录算出，无从知道时不给。 网关对一组路由还没有定论（`UNKNOWN`、`PARTIAL`）时没有 `serving`，也没有 `in_effect_operation_count`：新的一组可能已经生效。
+- **动态和看板。** 网关拒收或没有生效的一组路由记为 `ROUTE_FAILED`，没有 `route_operation_id`。绑定了的资产在看板上从一开始就有这个目标的位置。
+- **请求体上限。** 登记和配置入站目标 1 MiB；`publishContract`、`publishRelease`、`changeIngressSlot` 256 KiB；只对令牌已验证的调用人放宽。
+- **升级。** 先迁移和授权（`publication/005_gateway_ingress_targets`），再更换全部 API 和 Worker 进程；旧进程不认得这种目标，全部换完以后再登记。
 
 ## 12. API Catalog 元数据、文档产物和发布加工
 

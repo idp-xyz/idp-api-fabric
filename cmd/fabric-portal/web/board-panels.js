@@ -2,8 +2,8 @@
 // can be done there, the draft, the versions of an API, and the setting up of
 // a destination it does not have yet.
 import {
-  baselineRevision, blockedBy, blockWords, canTake, destinationName, draftOf, placementOf, publishable, slotState, unreadableVersion,
-  versionOf,
+  baselineRevision, blockedBy, blockWords, canTake, canTakeDown, destinationName, draftOf, external, isGateway, isIngress, itemDestinations, placementOf,
+  publishable, refusedClosures, servedRelease, slotState, unreadableVersion, versionOf,
 } from "./board-model.js";
 import { checkBadge, checkDetail } from "./checks.js";
 import { shortTime } from "./date-model.js";
@@ -11,12 +11,12 @@ import { readsEvidence, readDetails } from "./evidence.js";
 import { poolBaseForm } from "./gateway.js";
 import { pager } from "./pager.js";
 import { person } from "./person.js";
-import { inEffect, routeProgress } from "./publish.js";
+import { inEffect, routeProgress, settlingWords, undecidedNext } from "./publish.js";
 import { consoleLinks } from "./console-link.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import { roleHint } from "./role-hint.js";
 import {
-  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, timeText,
+  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, slotRequest, timeText,
 } from "./workbench.js";
 import { announce, pathCode } from "./ui.js";
 
@@ -139,9 +139,21 @@ export function detailPanels(context, find, { plans, importing }) {
       onClose: () => leave.forEach(stop => stop()),
     });
     const leave = [];
-    const isGateway = dest.kind === "GATEWAY_ROUTE";
-    const slotPath = productPath(productID) + (isGateway ? "/gateway-route-targets/" : "/publication-targets/") + segment(dest.target_id) +
-      "/assets/" + segment(assetID);
+    const gateway = isGateway(dest);
+    const ingress = isIngress(dest);
+    const slotPath = slotRequest(productID, dest, assetID);
+    // What only the panel of an ingress shows is loaded with it.
+    let application;
+    let applicationFailed = false;
+    if (ingress) {
+      import("./ingress-slot.js").then(module => {
+        application = module.ingressSlot({ productID, assetID, dest, signal: handle.signal, redraw: () => draw() });
+        draw();
+      }, () => {
+        applicationFailed = true;
+        draw();
+      });
+    }
     let releases;
     let releaseError = "";
     let names = new Map();
@@ -150,17 +162,22 @@ export function detailPanels(context, find, { plans, importing }) {
 
     const editing = () => handle.body.querySelector("form.warn-form:not([hidden])");
 
-    async function operate(label, data, releaseID, version) {
+    // reasonPlan is where a refusal of the operation that only a plan can
+    // answer is taken up.
+    async function operate(label, data, releaseID, version, reasonPlan) {
       const placement = placementOf(row.item, dest);
       const run = context.runs.operate({
-        productID, assetID, name: row.item.asset.display_name, where: name, path: slotPath, data, label, releaseID, version,
+        productID, assetID, name: row.item.asset.display_name, where: name, path: slotPath, data, label, releaseID,
+        version: version || versionOf({ ...row.item, releases }, releaseID),
         targets: [dest.target_id], versionOf: id => releases?.find(item => item.release_id === id)?.version || versionOf(row.item, id),
-        gateways: isGateway ? [{
-          target_id: dest.target_id, name, names, path: slotPath, routes: placement.routes || [],
-        }] : [],
+        gateways: !gateway ? [] : [{
+          target_id: dest.target_id, name, path: slotPath,
+          ...ingress ? { kind: "ingress", count: placement.ingress?.latest_submission?.operation_count } : { names, routes: placement.routes || [] },
+        }],
       });
+      run.reasonPlan = reasonPlan;
       // A change of the portal is done with its answer; the gateway is followed.
-      if (isGateway) return plans.openRun(run);
+      if (gateway) return plans.openRun(run);
       await run.settled;
       if (run.state !== "done") return plans.openRun(run);
       await context.board.refresh(productID);
@@ -220,7 +237,7 @@ export function detailPanels(context, find, { plans, importing }) {
 
     // The versions this place does not serve.
     function otherVersions(placement) {
-      const served = placement.visibility === "ACTIVE" || isGateway ? placement.active_release_id : "";
+      const served = servedRelease(placement);
       const rest = releases?.filter(release => release.release_id !== served) || [];
       const offers = rest.some(release => takes(release).ok);
       const note = releaseError || (!releases ? "正在读取版本…"
@@ -237,7 +254,8 @@ export function detailPanels(context, find, { plans, importing }) {
     // target needs no withdrawal first (F05 §6.17), and nothing that was
     // cancelled is handed over by itself.
     function afterLifting(placement, block) {
-      if (!isGateway) {
+      if (ingress) return "解除后这里可以照常发布。停止期间没送出的不会自动补发，要由发布人重试或发布新版本。";
+      if (!gateway) {
         return placement.active_release_id && (!block.release_id || block.release_id === placement.active_release_id)
           ? "请先让发布人撤下受影响的内容；解除后由发布人单独恢复。" : "解除后这里可以照常发布。";
       }
@@ -314,6 +332,65 @@ export function detailPanels(context, find, { plans, importing }) {
       return parts;
     }
 
+    // What can be done with the set of routes of an application: it goes in,
+    // or is taken away, as a whole.
+    function ingressActions(placement, parts, acts, version) {
+      const run = context.runs.at(assetID, dest.target_id);
+      if (run?.busy()) {
+        const see = button("看进度", "go wide");
+        see.onclick = () => plans.openRun(run);
+        parts.push(see);
+        return;
+      }
+      // Nothing is sent after a set the gateway has not decided about.
+      if (!row.permissions.publisher || placement.paused || slotState(placement).undecided) return;
+      const releaseID = placement.active_release_id;
+      const latest = placement.ingress?.latest_submission;
+      const failed = slotState(placement).state === "failed";
+      const expected_generation = placement.generation;
+      const withdraw = (label, about) => reasoned({
+        label, submit: "确认撤下", submitClass: "red", className: "red", about,
+        act: reason => operate("撤下", { action: "WITHDRAW", expected_generation, reason }, releaseID, version),
+      });
+      if (placement.visibility === "WITHDRAWN") {
+        // A withdrawal the gateway did not take is sent again.
+        if (latest?.action === "WITHDRAW" && failed) {
+          acts.append(withdraw("再撤一次", "上一次撤下没有成功。成功后这个应用的地址会全部变成 404，直到重新发布。"));
+        } else if (!failed && !placement.blocked && !dest.disabled && slotState(placement).state === "withdrawn") acts.append(restore(placement));
+        return;
+      }
+      if (placement.visibility !== "ACTIVE" || !releaseID) return;
+      const barred = blockedBy(row.item, dest, releaseID);
+      const closing = refusedClosures(placement).length;
+      if (!barred && closing) {
+        const agree = button("去勾选要关掉的路由", "go wide");
+        agree.dataset.f = "agree";
+        agree.onclick = () => plans.openPlan(productID, assetID, { assetID, releaseID }, dest);
+        parts.push(agree);
+      } else if (!barred && failed) {
+        // Where the gateway refused the set, what is wrong comes first: the
+        // same set would be refused again.
+        const refused = latest?.status === "REJECTED";
+        const retry = button("重试", refused ? "" : "go", "refresh");
+        retry.dataset.f = "retry";
+        // Where routes written by hand still serve, the server may ask which of
+        // them may close; that is agreed to in a plan.
+        retry.onclick = () => operate("重试", { action: "RESUBMIT", expected_generation, reason: "重试没有换上的路由" }, releaseID, version,
+          { productID, assetID, held: { assetID, releaseID, closing: true }, aimed: dest, values: {} });
+        if (refused) acts.append(retry);
+        else parts.push(retry);
+      }
+      if (!barred && !failed) {
+        acts.append(reasoned({
+          label: "重新下发", submit: "确认重新下发", about: "契约不变。网关按它现在的设置，把全部路由重新生成一遍。",
+          act: reason => operate("重新下发", { action: "REDELIVER", expected_generation, reason }, releaseID, version),
+        }));
+      }
+      // A block does not stand in the way of taking it down. Where the gateway
+      // refused the first set there is nothing to take.
+      if (canTakeDown(placement)) acts.append(withdraw("撤下", "这个应用的地址会全部变成 404，直到重新发布。"));
+    }
+
     // Restoring takes the release that was withdrawn, which the operations of
     // the slot tell.
     function restore(placement) {
@@ -341,14 +418,14 @@ export function detailPanels(context, find, { plans, importing }) {
         handle.body.replaceChildren(node("p", "当前身份读不到这里的发布状态。", "mut"));
         return;
       }
-      const state = slotState(placement);
+      const state = slotState(placement, { ...row.item, releases });
       const releaseID = placement.active_release_id;
       const told = releaseID ? versionOf({ ...row.item, releases }, releaseID, placement) : "";
       const version = told === unreadableVersion ? "" : told;
       const revisionID = placement.revision_id || releases?.find(item => item.release_id === releaseID)?.revision_id;
       // The names of the operations are in the contract, which not everybody
       // reads who reads the slot.
-      if (isGateway && revisionID && namesOf !== revisionID && readsEvidence(row.permissions.workspace, row.permissions.owner)) {
+      if (dest.kind === "GATEWAY_ROUTE" && revisionID && namesOf !== revisionID && readsEvidence(row.permissions.workspace, row.permissions.owner)) {
         namesOf = revisionID;
         names = operationNames(productID, assetID, revisionID);
         setTimeout(draw, 600);
@@ -356,7 +433,9 @@ export function detailPanels(context, find, { plans, importing }) {
       const focused = handle.body.contains(document.activeElement) ? document.activeElement.dataset.f : "";
       const now = node("div", "", "sec");
       const line = node("p", "", "now-line");
-      if (version) line.append(node("strong", version, "mono"));
+      // What an ingress serves may not be what was last sent there: it is
+      // named beside the address.
+      if (version && !ingress) line.append(node("strong", version, "mono"));
       line.append(node("span", state.text, state.state === "failed" ? "bad" : ""));
       now.append(line);
       if (placement.changed_at) {
@@ -366,14 +445,34 @@ export function detailPanels(context, find, { plans, importing }) {
         now.append(changed);
       }
       const parts = [now];
-      if (placement.paused) {
+      const shown = application?.(row, placement, releases);
+      if (shown) parts.push(shown.about);
+      if (applicationFailed) parts.push(node("p", "地址和接口清单没有加载出来，刷新页面再试。", "notice error"));
+      // Over an undecided result, what is said of it below covers the pause.
+      if (placement.paused && !(ingress && slotState(placement).undecided)) {
         const warn = node("div", "", "warn");
-        warn.append(node("strong", "网关发布已暂停"), node("p", "需要产品负责人向网关负责人核实后恢复。在「看契约」的技术详情里操作。"));
+        // The pause over an undecided result ends by itself.
+        const settling = ingress && placement.paused === "GENERATION_UNCERTAIN";
+        warn.append(node("strong", "网关发布已暂停"), node("p", settling ? settlingWords
+          : ingress ? "需要产品负责人向网关负责人核实代次后恢复。"
+          : "需要产品负责人向网关负责人核实后恢复。在「看契约」的技术详情里操作。"));
+        if (ingress && !settling && row.permissions.owner) {
+          const go = button("去「网关入口」恢复", "small");
+          go.dataset.f = "resume";
+          go.onclick = () => context.navigate("settings/ingress/" + productID);
+          warn.append(go);
+        }
         parts.push(warn);
       }
       if (placement.disabled) {
         const warn = node("div", "", "warn");
         warn.append(node("strong", "受众已停用"), node("p", "这个文档的受众配置已经移除：发不到这里，发布过的内容没人能打开。受众配置在「设置」里。"));
+        parts.push(warn);
+      }
+      if (ingress && slotState(placement).undecided) {
+        const warn = node("div", "", "warn");
+        warn.append(node("strong", "网关还没有定论"),
+          node("p", undecidedNext + (placement.paused ? "定下来之前，这个入口暂停发布。" : "")));
         parts.push(warn);
       }
       // The blocks of one release each, where the slot itself is not blocked.
@@ -388,15 +487,21 @@ export function detailPanels(context, find, { plans, importing }) {
       }
       if (placement.blocked) {
         const warn = node("div", "", "warn");
-        warn.append(node("strong", blockWords(dest.kind).heading), node("p", isGateway
+        warn.append(node("strong", blockWords(dest.kind).heading), node("p", ingress
+          ? "Fabric 不再把新版本提交给网关；正在服务的流量不受影响。" + (canTakeDown(placement) ? "要停流量，由发布人在下面「撤下」。" : "")
+          : gateway
           ? "Fabric 不再把这个 API 的变更提交给网关；网关上正在服务的流量不受影响。要立刻停流量，请在网关控制台撤销或封禁。"
           : !placement.active_release_id && placement.visibility !== "WITHDRAWN"
           ? "这里什么都发不进来，要等安全评审人解除阻断。" : placement.visibility === "WITHDRAWN"
           ? "等安全评审人解除阻断，之后由发布人恢复。" : "这份内容现在没人能打开。发布人先撤下它，安全评审人才能解除。"));
         parts.push(warn);
       }
+      if (shown?.problems) parts.push(shown.problems);
       const acts = node("div", "", "acts");
-      if (isGateway && releaseID) {
+      if (ingress) {
+        ingressActions(placement, parts, acts, version);
+        if (shown?.open) parts.push(shown.open);
+      } else if (gateway && releaseID) {
         parts.push(section("路由", routes(placement)));
         const missing = (placement.routes || []).filter(route => !inEffect(route.latest_submission, releaseID)).length;
         const run = context.runs.at(assetID, dest.target_id);
@@ -420,7 +525,7 @@ export function detailPanels(context, find, { plans, importing }) {
           acts.append(redo);
         }
       }
-      if (!isGateway && row.permissions.publisher) {
+      if (!gateway && row.permissions.publisher) {
         if (placement.visibility === "ACTIVE") {
           acts.append(reasoned({
             label: "撤下", submit: "确认撤下", about: "撤下后这里不再提供这份文档。可以再恢复。",
@@ -436,12 +541,13 @@ export function detailPanels(context, find, { plans, importing }) {
       acts.append(...accessControl(placement));
       acts.append(contractButton(productID, assetID));
       parts.push(acts);
-      if (isGateway) parts.push(consoleLinks(assetID, [dest]));
+      if (gateway) parts.push(consoleLinks(assetID, [dest]));
       const technical = node("details", "", "technical");
       technical.append(node("summary", "技术详情"), facts([
         ["发布目标 ID", node("code", dest.target_id)], ["代次", String(placement.generation)],
         ["版本 ID", releaseID ? node("code", releaseID) : null],
-        ...isGateway ? [["网关池", dest.gateway_pool + " / " + dest.gateway_key], ["汇总", placement.route_summary || null]]
+        ...gateway ? [["网关池", dest.gateway_pool + " / " + dest.gateway_key],
+          ...ingress ? [["应用", placement.ingress?.backend_key]] : [], ["汇总", placement.route_summary || null]]
           : [["门户", dest.portal_key], ["受众", dest.audience]],
       ], "facts compact"));
       technical.open = Boolean(handle.body.querySelector("details.technical")?.open);
@@ -553,7 +659,7 @@ export function detailPanels(context, find, { plans, importing }) {
     if (who) handle.body.append(who);
     if (row.permissions.author && row.permissions.publisher) {
       const held = { assetID, draft: draft.revisionID };
-      const dest = row.destinations.filter(item => publishable(item) && (item.kind === "PORTAL" || item.api_asset_id === assetID))
+      const dest = itemDestinations(row.destinations, row.item).filter(publishable)
         .find(item => canTake(row.item, held, item, row.permissions, row.destinations).ok);
       const publish = button("发布这份草稿", "go wide");
       publish.disabled = !dest;
@@ -624,6 +730,17 @@ export function detailPanels(context, find, { plans, importing }) {
       return;
     }
     const asset = row.item.asset;
+    if (!external(asset)) {
+      const name = column.name.replace("网关", "入口");
+      handle.setTitle("接上" + name);
+      const wait = loading("正在读取网关入口…");
+      wait.setAttribute("role", "status");
+      handle.body.append(wait);
+      import("./ingress-setup.js").then(module => {
+        if (!handle.signal.aborted) module.connectPanel(context, handle, { productID, asset, environment: column.environment, name, wait });
+      }, () => wait.replaceWith(node("p", "这一页没有加载出来，刷新页面再试。", "notice error")));
+      return;
+    }
     const root = productPath(productID);
     const form = poolBaseForm({
       title: "启用" + column.name, signal: handle.signal, environment: column.environment,

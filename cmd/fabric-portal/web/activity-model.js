@@ -2,11 +2,11 @@
 // products become one list, what each entry says, which publication can be
 // gone back from and what the filters ask. Tested by testdata/views_test.mjs.
 import { checkReading } from "./checks.js";
-import { environmentName } from "./board-model.js";
+import { environmentName, isIngress } from "./board-model.js";
 import { readRange, resolveRange, writeRange } from "./date-model.js";
 import { personName } from "./person-model.js";
 import { pooled } from "./pool.js";
-import { routeFailure } from "./publish.js";
+import { routeFailure, setFailure } from "./publish.js";
 
 export const activityKinds = {
   PUBLICATION_CHANGED: "发布和撤下",
@@ -105,7 +105,7 @@ export function activityFeed(sources, fetch) {
 const checks = { PASS: "检查通过", WARN: "检查有警告", FAIL: "检查没通过", UNKNOWN: "检查没有全部得出结论", NOT_RUN: "检查没有执行" };
 
 export const fallbackPlace = destination => environmentName(destination.environment) +
-  (destination.kind === "GATEWAY_ROUTE" ? "网关" : "文档");
+  (destination.kind === "GATEWAY_ROUTE" ? "网关" : isIngress(destination) ? "入口" : "文档");
 
 // activityWords is the sentence of an entry, after the name of its API and
 // beside the column that says where, with what its icon is and whether it is a
@@ -120,6 +120,10 @@ export function activityWords(item) {
     return { icon: failed ? "alert" : "check", text: draft + " " + (checks[item.check_status] || "检查完成"), bad: failed };
   }
   if (item.kind === "RELEASE_PREPARED") return { icon: "release", text: item.version ? "生成了版本 " + version : "生成了一个版本" };
+  // The routes of an ingress go in as one set, so none of them is named.
+  if (item.kind === "ROUTE_FAILED" && !item.route_operation_id && item.destination && isIngress(item.destination)) {
+    return { icon: "alert", bad: true, text: version + " 没有换上入口" + (item.reason ? "：" + setFailure(item.reason) : "") };
+  }
   if (item.kind === "ROUTE_FAILED") {
     return {
       icon: "alert", bad: true,
@@ -133,7 +137,8 @@ export function activityWords(item) {
     // A withdrawal names no release of its own, only the one it took down.
     WITHDRAW: "撤下了 " + (item.version || item.previous_version || "一个版本"),
     RESTORE: "恢复了 " + version,
-    RESUBMIT: "重试 " + version + " 没生效的路由",
+    // The set of an ingress is sent again as a whole.
+    RESUBMIT: item.destination && isIngress(item.destination) ? "重新提交了 " + version : "重试 " + version + " 没生效的路由",
     REDELIVER: "重新下发了 " + version,
   };
   const text = (texts[item.action] || "改动了发布").replace(/ ?一个版本 ?/, "一个版本");

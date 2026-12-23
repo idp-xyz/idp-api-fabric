@@ -36,6 +36,12 @@ func (u *AssetUse) Named(ctx context.Context, productID, assetID string) (bool, 
 	return u.store.AssetNamed(ctx, productID, assetID)
 }
 
+// OnIngress says that a backend of an ingress is bound to the asset, which
+// decides the rules a contract of it is checked under.
+func (u *AssetUse) OnIngress(ctx context.Context, assetID string) (bool, error) {
+	return u.store.OnIngress(ctx, assetID)
+}
+
 // StopDelivery drops what is queued for a gateway of the asset and was never
 // sent, so that the worker does not put back what was taken away, and says
 // whether a route that was sent is still being followed. A worker that begins

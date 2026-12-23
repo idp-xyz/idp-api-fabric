@@ -24,6 +24,11 @@
 // over https only, or over http to a loopback address. The answer is one line:
 // the revision, and whether it was recorded now or before, as the server
 // returns the revision it recorded first for files it already holds.
+//
+// fabric-import prepare makes a contract of the document an application
+// generates of itself, before it is imported; it sends nothing:
+//
+//	fabric-import prepare -in openapi.json -out openapi.json -include /api/v1
 package main
 
 import (
@@ -53,6 +58,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) error {
+	if len(args) > 0 && args[0] == "prepare" {
+		return runPrepare(args[1:], stdout, stderr)
+	}
 	flags := flag.NewFlagSet("fabric-import", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	api := flags.String("api", getenv("IDP_FABRIC_API_URL"), "origin of the Fabric management API (default $IDP_FABRIC_API_URL)")

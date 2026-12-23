@@ -107,7 +107,7 @@ func (c *Checks) Run(ctx context.Context, target ports.Target, baselineID string
 		tools = append(tools, comparator)
 	}
 	toolDigest := domain.ToolDigest(tools)
-	policy := domain.PolicyFor(source.ProviderID)
+	policy := domain.PolicyFor(source.ProviderID, source.OnIngress)
 	policyDigest := policy.Digest()
 
 	const action = "revision.check"

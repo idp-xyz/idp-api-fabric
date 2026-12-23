@@ -19,7 +19,7 @@ import (
 // same number of nodes and the same nesting before it records it. The
 // bounds are here for whatever else may be handed to the evaluator.
 const (
-	maxNodes          = 8192
+	maxNodes          = 262144
 	maxNodeDepth      = 64
 	maxReferenceDepth = 16
 	maxReferenceBytes = 1024

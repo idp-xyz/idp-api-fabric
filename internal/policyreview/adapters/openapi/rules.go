@@ -2,13 +2,14 @@ package openapi
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-// supportedVersion is the one OpenAPI version the rules are written for
-// (F04 §1.2).
-const supportedVersion = "3.1.2"
+// supportedVersions are the OpenAPI versions the rules are written for
+// (F04 §1.2): the patch versions of 3.1, which differ in wording only.
+var supportedVersions = []string{"3.1.0", "3.1.1", "3.1.2"}
 
 // judgment is what a rule comes to on one source.
 type judgment struct {
@@ -94,13 +95,13 @@ func (b *bundle) pathItem(item *node, webhook bool, hops int, listed *surface) {
 	}
 }
 
-// F04-GOV-001: the entrypoint declares the one supported OpenAPI version.
+// F04-GOV-001: the entrypoint declares a supported OpenAPI version.
 func (b *bundle) specVersion() judgment {
 	entry := b.entrypoint()
-	if version, isText := entry.member("openapi").text(); !isText || version != supportedVersion {
+	if version, isText := entry.member("openapi").text(); !isText || !slices.Contains(supportedVersions, version) {
 		return judgment{findings: []found{{
 			under(entry, "openapi"),
-			"the entrypoint does not declare OpenAPI " + supportedVersion + ", the one version that is checked; write openapi: " + supportedVersion,
+			"the entrypoint does not declare OpenAPI " + strings.Join(supportedVersions, ", ") + ", the versions that are checked; write one of them, as openapi: 3.1.2",
 		}}}
 	}
 	return judgment{}

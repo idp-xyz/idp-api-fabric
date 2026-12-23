@@ -32,10 +32,10 @@ func (r report) messages(rule string) []string {
 	return said
 }
 
-// F04-GOV-001: the entrypoint declares OpenAPI 3.1.2 as a text, and no
-// other version passes for it. A version another file declares is not
+// F04-GOV-001: the entrypoint declares OpenAPI 3.1.0, 3.1.1 or 3.1.2 as a
+// text, and no other version passes for one. A version another file declares is not
 // asked for.
-func TestTheEntrypointDeclaresTheOneSupportedVersion(t *testing.T) {
+func TestTheEntrypointDeclaresASupportedVersion(t *testing.T) {
 	const rest = "info: {title: Shipments, version: '1'}\n"
 	cases := map[string]struct {
 		entrypoint string
@@ -44,7 +44,9 @@ func TestTheEntrypointDeclaresTheOneSupportedVersion(t *testing.T) {
 		"3.1.2":                       {"openapi: 3.1.2\n" + rest, nil},
 		"3.1.2 in quotes":             {"openapi: '3.1.2'\n" + rest, nil},
 		"3.1.2 behind other members":  {rest + "openapi: 3.1.2\n", nil},
-		"the patch before":            {"openapi: 3.1.1\n" + rest, []string{"openapi.yaml:1 /openapi"}},
+		"the patches before":          {"openapi: 3.1.1\n" + rest, nil},
+		"3.1.0":                       {"openapi: 3.1.0\n" + rest, nil},
+		"a patch there is not":        {"openapi: 3.1.3\n" + rest, []string{"openapi.yaml:1 /openapi"}},
 		"the next minor":              {"openapi: 3.2.1\n" + rest, []string{"openapi.yaml:1 /openapi"}},
 		"the major before":            {"openapi: 3.0.3\n" + rest, []string{"openapi.yaml:1 /openapi"}},
 		"a number":                    {"openapi: 3.1\n" + rest, []string{"openapi.yaml:1 /openapi"}},
@@ -496,9 +498,9 @@ func TestASourceBeyondTheBoundsOfTheToolIsUndecided(t *testing.T) {
 		"nesting at the bound":     {[]domain.SourceFile{file("openapi.yaml", nested(62))}, true},
 		"nesting beyond the bound": {[]domain.SourceFile{file("openapi.yaml", nested(63))}, false},
 		// The document holds seven values besides the items of the list.
-		"as many values as are read":    {[]domain.SourceFile{file("openapi.yaml", many(8192-7))}, true},
-		"one value more":                {[]domain.SourceFile{file("openapi.yaml", many(8192-6))}, false},
-		"values counted over the files": {[]domain.SourceFile{file("openapi.yaml", many(5000)), file("b.yaml", many(4000))}, false},
+		"as many values as are read":    {[]domain.SourceFile{file("openapi.yaml", many(262144-7))}, true},
+		"one value more":                {[]domain.SourceFile{file("openapi.yaml", many(262144-6))}, false},
+		"values counted over the files": {[]domain.SourceFile{file("openapi.yaml", many(140000)), file("b.yaml", many(130000))}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			said := evaluate(t, c.files...)

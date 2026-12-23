@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
@@ -318,5 +319,48 @@ func TestARefusedOriginIsAProblemThatRepeatsNothing(t *testing.T) {
 				t.Errorf("the answer or the log repeats what was refused: %s / %s", recorder.Body, s.log)
 			}
 		})
+	}
+}
+
+// The import of a revision takes a body that carries 1 MiB of source; an
+// operation that has no bound of its own reads no more than 64 KiB, and a
+// caller whose token does not verify has no larger body read at all.
+func TestAnImportTakesALargerBodyAndOnlyFromAKnownCaller(t *testing.T) {
+	upload := func(size int) string {
+		content := contractSource + "#" + strings.Repeat("x", size-len(contractSource)-1)
+		return `{"entrypoint":"api/openapi.yaml","files":[{"path":"api/openapi.yaml","content_base64":"` +
+			base64.StdEncoding.EncodeToString([]byte(content)) + `"}]}`
+	}
+	fake := &contractRegistry{revision: fromGit(), created: true}
+	s := newRegistryService(t, fake)
+
+	largest := upload(registrydomain.MaxSourceBytes)
+	if answer := s.do(t, call{Method: http.MethodPost, Target: revisions, Token: alice.Subject, Body: largest}); answer.Code != http.StatusCreated {
+		t.Fatalf("an import of the largest source: %d %s", answer.Code, answer.Body)
+	}
+	if len(fake.imported) != 1 || len(fake.imported[0].Files[0].Content) != registrydomain.MaxSourceBytes {
+		t.Fatalf("the use case was not handed the source")
+	}
+
+	over := largest + strings.Repeat(" ", importBodyMaxBytes)
+	answer := s.do(t, call{Method: http.MethodPost, Target: revisions, Token: alice.Subject, Body: over})
+	if answer.Code != http.StatusRequestEntityTooLarge || !strings.Contains(answer.Body.String(), "larger than 1572864 bytes") {
+		t.Errorf("an import over the bound: %d %s", answer.Code, answer.Body)
+	}
+	for name, c := range map[string]struct {
+		token string
+		want  int
+	}{"no token": {"", http.StatusUnauthorized}, "a token nobody accepts": {"mallory", http.StatusUnauthorized},
+		"a token that cannot be judged": {"down", http.StatusServiceUnavailable}} {
+		if answer := s.do(t, call{Method: http.MethodPost, Target: revisions, Token: c.token, Body: largest}); answer.Code != c.want {
+			t.Errorf("%s: %d %s, want %d", name, answer.Code, answer.Body, c.want)
+		}
+	}
+	other := s.do(t, call{Method: http.MethodPost, Target: "/v1/products", Token: admin.Subject, Body: largest})
+	if other.Code != http.StatusRequestEntityTooLarge || !strings.Contains(other.Body.String(), "larger than 65536 bytes") {
+		t.Errorf("the same body to another operation: %d %s", other.Code, other.Body)
+	}
+	if len(fake.imported) != 1 {
+		t.Errorf("a refused import reached the use case")
 	}
 }

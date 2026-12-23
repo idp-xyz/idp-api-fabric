@@ -17,8 +17,8 @@ const severities = { BLOCK: "阻断", WARN: "警告" };
 const ruleTexts = {
   "F04-GOV-001": {
     name: "规范版本受支持",
-    meaning: "只检查 OpenAPI 3.1.2 的 HTTP 契约和 AsyncAPI 3.1.0 的事件契约，入口文件要声明这个版本。",
-    fix: "把入口文件里的版本改成 openapi: 3.1.2（事件契约为 asyncapi: 3.1.0），其余写法按该版本调整后重新导入。",
+    meaning: "只检查 OpenAPI 3.1（3.1.0、3.1.1、3.1.2）的 HTTP 契约和 AsyncAPI 3.1.0 的事件契约，入口文件要声明其中的版本。",
+    fix: "把入口文件里的版本改成 openapi: 3.1.0、3.1.1 或 3.1.2（事件契约为 asyncapi: 3.1.0），其余写法按该版本调整后重新导入。",
   },
   "F04-GOV-002": {
     name: "契约写明 API 的名称和版本",
@@ -72,8 +72,8 @@ const ruleTexts = {
   },
   "F04-GOV-012": {
     name: "引用完整，数量在限额内",
-    meaning: "契约里的 $ref 都能在导入的文件中找到，不成环，数量不超过导入限额。",
-    fix: "检查 $ref 指向的位置是否存在、是否互相循环；引用太多时把契约拆小。",
+    meaning: "契约里的 $ref 都能在导入的文件中找到，没有无法结束的循环，数量不超过导入限额。",
+    fix: "检查 $ref 指向的位置是否存在、有没有不经过任何字段或数组元素就绕回自己的引用；引用太多时把契约拆小。",
   },
   "F04-GOV-013": {
     name: "与基线兼容",
@@ -143,6 +143,22 @@ const ruleTexts = {
     meaning: "password、client_secret、api_key、access_token、authorization 等九个键，在任何文件的任何位置都不能带值；它们作为 Schema 的属性名出现没有关系。",
     fix: "删掉下面各处的值后重新导入。如果是真实凭据，还应作废并更换它。",
   },
+  // The rules of an API of IDP that an ingress publishes (ADR-0010 §6).
+  "F04-GOV-033": {
+    name: "每个路径网关都能开放",
+    meaning: "入口网关按契约里的路径开放接口。契约至少要有一个接口，至多 1000 个路径；每段只用字母、数字和 . _ ~ -，不以点开头；参数要占一整段；每个路径至少有一个网关支持的方法（GET、HEAD、OPTIONS、POST、PUT、PATCH、DELETE）。",
+    fix: "按下面列出的问题改契约后重新导入；路径超过 1000 个时把 API 拆开。",
+  },
+  "F04-GOV-034": {
+    name: "形状相同的路径不共用方法",
+    meaning: "只有参数名不同的两个路径匹配同样的请求，它们不能有同一个方法。",
+    fix: "下面列出的接口和另一个重复，删掉一个或合并两个路径后重新导入。",
+  },
+  "F04-GOV-035": {
+    name: "不声明网关专用的请求头",
+    meaning: "x-idp- 开头的请求头由网关按调用方的令牌填写，调用方传来的值会被替换。",
+    fix: "把下面接口里这样的请求头改名或删掉后重新导入。",
+  },
 };
 
 // ruleText is what the page says of a rule: at least a name.
@@ -159,6 +175,13 @@ const credentialKinds = {
 // The sentences the evaluators write into findings, and the same in Chinese.
 // A sentence that is not among them is shown as it came.
 const findingTexts = [
+  [/^the contract has no operation under paths,/, () => "契约的 paths 下没有任何接口。"],
+  [/^the contract has more than (\d+) paths,/, m => "契约的路径超过 " + m[1] + " 个。"],
+  [/^the ingress cannot publish the path (".*");/, m => "网关开放不了路径 " + m[1] + "。"],
+  [/^(\S+) (".*") matches the same requests as an earlier path with that method;/,
+    m => m[1] + " " + m[2] + " 和前面另一个路径匹配同样的请求。"],
+  [/^(\S+) (".*") declares a request header whose name begins with x-idp-;/,
+    m => m[1] + " " + m[2] + " 声明了 x-idp- 开头的请求头。"],
   [/^the entrypoint does not declare (OpenAPI|AsyncAPI) ([\d.]+),/, m => "入口文件没有声明 " + m[1] + " " + m[2] + "。"],
   [/^the entrypoint has no info object;/, () => "入口文件没有 info。"],
   [/^info\.(title|version) is missing or is not a text;/, m => "info." + m[1] + " 没有填写，或者不是文本。"],
@@ -234,7 +257,8 @@ function findingView(finding, names) {
     }, () => {});
     if (rest[0] === "responses" && rest[1]) place.append(node("span", "的 " + unescaped(rest[1]) + " 响应"));
     found.append(place);
-  } else if (finding.pointer) found.append(node("code", finding.pointer, "digest"));
+  } else if (section === "paths" && path && method === undefined) found.append(node("code", unescaped(path), "finding-place"));
+  else if (finding.pointer) found.append(node("code", finding.pointer, "digest"));
   found.append(node("span", findingText(finding.message)));
   const source = finding.path + (finding.line ? " 第 " + finding.line + " 行" : "");
   if (source) found.append(node("span", source, "finding-source"));

@@ -520,6 +520,7 @@ func (e ContractRevisionSourceKind) Valid() bool {
 // Defines values for ContractRevisionSpecVersion.
 const (
 	ContractRevisionSpecVersionN310 ContractRevisionSpecVersion = "3.1.0"
+	ContractRevisionSpecVersionN311 ContractRevisionSpecVersion = "3.1.1"
 	ContractRevisionSpecVersionN312 ContractRevisionSpecVersion = "3.1.2"
 )
 
@@ -527,6 +528,8 @@ const (
 func (e ContractRevisionSpecVersion) Valid() bool {
 	switch e {
 	case ContractRevisionSpecVersionN310:
+		return true
+	case ContractRevisionSpecVersionN311:
 		return true
 	case ContractRevisionSpecVersionN312:
 		return true
@@ -970,6 +973,147 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for IngressDescriptionFormat.
+const (
+	IngressDescriptionFormatIdpIngressTargetV1 IngressDescriptionFormat = "idp-ingress-target/v1"
+)
+
+// Valid indicates whether the value is a known member of the IngressDescriptionFormat enum.
+func (e IngressDescriptionFormat) Valid() bool {
+	switch e {
+	case IngressDescriptionFormatIdpIngressTargetV1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IngressMethod.
+const (
+	IngressMethodDELETE  IngressMethod = "DELETE"
+	IngressMethodGET     IngressMethod = "GET"
+	IngressMethodHEAD    IngressMethod = "HEAD"
+	IngressMethodOPTIONS IngressMethod = "OPTIONS"
+	IngressMethodPATCH   IngressMethod = "PATCH"
+	IngressMethodPOST    IngressMethod = "POST"
+	IngressMethodPUT     IngressMethod = "PUT"
+)
+
+// Valid indicates whether the value is a known member of the IngressMethod enum.
+func (e IngressMethod) Valid() bool {
+	switch e {
+	case IngressMethodDELETE:
+		return true
+	case IngressMethodGET:
+		return true
+	case IngressMethodHEAD:
+		return true
+	case IngressMethodOPTIONS:
+		return true
+	case IngressMethodPATCH:
+		return true
+	case IngressMethodPOST:
+		return true
+	case IngressMethodPUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IngressServingSource.
+const (
+	IngressServingSourceFABRIC      IngressServingSource = "FABRIC"
+	IngressServingSourceHANDWRITTEN IngressServingSource = "HANDWRITTEN"
+	IngressServingSourceNONE        IngressServingSource = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the IngressServingSource enum.
+func (e IngressServingSource) Valid() bool {
+	switch e {
+	case IngressServingSourceFABRIC:
+		return true
+	case IngressServingSourceHANDWRITTEN:
+		return true
+	case IngressServingSourceNONE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IngressSlotRouteSummary.
+const (
+	IngressSlotRouteSummaryALLACTIVE      IngressSlotRouteSummary = "ALL_ACTIVE"
+	IngressSlotRouteSummaryINPROGRESS     IngressSlotRouteSummary = "IN_PROGRESS"
+	IngressSlotRouteSummaryNEEDSATTENTION IngressSlotRouteSummary = "NEEDS_ATTENTION"
+	IngressSlotRouteSummaryNOTPUBLISHED   IngressSlotRouteSummary = "NOT_PUBLISHED"
+)
+
+// Valid indicates whether the value is a known member of the IngressSlotRouteSummary enum.
+func (e IngressSlotRouteSummary) Valid() bool {
+	switch e {
+	case IngressSlotRouteSummaryALLACTIVE:
+		return true
+	case IngressSlotRouteSummaryINPROGRESS:
+		return true
+	case IngressSlotRouteSummaryNEEDSATTENTION:
+		return true
+	case IngressSlotRouteSummaryNOTPUBLISHED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IngressSlotVisibility.
+const (
+	IngressSlotVisibilityACTIVE    IngressSlotVisibility = "ACTIVE"
+	IngressSlotVisibilityEMPTY     IngressSlotVisibility = "EMPTY"
+	IngressSlotVisibilityWITHDRAWN IngressSlotVisibility = "WITHDRAWN"
+)
+
+// Valid indicates whether the value is a known member of the IngressSlotVisibility enum.
+func (e IngressSlotVisibility) Valid() bool {
+	switch e {
+	case IngressSlotVisibilityACTIVE:
+		return true
+	case IngressSlotVisibilityEMPTY:
+		return true
+	case IngressSlotVisibilityWITHDRAWN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IngressSubmissionStatus.
+const (
+	IngressSubmissionStatusPENDING          IngressSubmissionStatus = "PENDING"
+	IngressSubmissionStatusREJECTED         IngressSubmissionStatus = "REJECTED"
+	IngressSubmissionStatusSTOPPED          IngressSubmissionStatus = "STOPPED"
+	IngressSubmissionStatusSUBMITTED        IngressSubmissionStatus = "SUBMITTED"
+	IngressSubmissionStatusUNSENTSUPERSEDED IngressSubmissionStatus = "UNSENT_SUPERSEDED"
+)
+
+// Valid indicates whether the value is a known member of the IngressSubmissionStatus enum.
+func (e IngressSubmissionStatus) Valid() bool {
+	switch e {
+	case IngressSubmissionStatusPENDING:
+		return true
+	case IngressSubmissionStatusREJECTED:
+		return true
+	case IngressSubmissionStatusSTOPPED:
+		return true
+	case IngressSubmissionStatusSUBMITTED:
+		return true
+	case IngressSubmissionStatusUNSENTSUPERSEDED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OverviewRevisionStatus.
 const (
 	OverviewRevisionStatusAPPROVED  OverviewRevisionStatus = "APPROVED"
@@ -1131,13 +1275,16 @@ func (e PublicationSlotVisibility) Valid() bool {
 
 // Defines values for PublicationTargetKind.
 const (
-	PublicationTargetKindGATEWAYROUTE PublicationTargetKind = "GATEWAY_ROUTE"
-	PublicationTargetKindPORTAL       PublicationTargetKind = "PORTAL"
+	PublicationTargetKindGATEWAYINGRESS PublicationTargetKind = "GATEWAY_INGRESS"
+	PublicationTargetKindGATEWAYROUTE   PublicationTargetKind = "GATEWAY_ROUTE"
+	PublicationTargetKindPORTAL         PublicationTargetKind = "PORTAL"
 )
 
 // Valid indicates whether the value is a known member of the PublicationTargetKind enum.
 func (e PublicationTargetKind) Valid() bool {
 	switch e {
+	case PublicationTargetKindGATEWAYINGRESS:
+		return true
 	case PublicationTargetKindGATEWAYROUTE:
 		return true
 	case PublicationTargetKindPORTAL:
@@ -1584,6 +1731,9 @@ type AccessRequestList struct {
 	Total         int            `json:"total"`
 }
 
+// AcknowledgedClosures Routes written by hand that the first publication of the backend may close, each as "METHOD /path". Paths are compared by shape, and naming one that is not closed is no error.
+type AcknowledgedClosures = []string
+
 // Acknowledgement defines model for Acknowledgement.
 type Acknowledgement struct {
 	AcknowledgedAt time.Time `json:"acknowledged_at"`
@@ -1929,6 +2079,14 @@ type BoardAsset struct {
 	WorkspaceName *string `json:"workspace_name,omitempty"`
 }
 
+// BoardBackend defines model for BoardBackend.
+type BoardBackend struct {
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID     *Identifier       `json:"api_asset_id,omitempty"`
+	BackendKey     IngressBackendKey `json:"backend_key"`
+	PublicHostname string            `json:"public_hostname"`
+}
+
 // BoardBlock What an access block stops on a target: without release_id the whole target or the whole asset on it, with it that release only. Nothing of who made it or why.
 type BoardBlock struct {
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -1938,13 +2096,14 @@ type BoardBlock struct {
 	TargetID Identifier `json:"target_id"`
 }
 
-// BoardDestination audience and portal_key are of a portal target; gateway_pool, gateway_key, api_asset_id and paused of a gateway route target.
+// BoardDestination audience and portal_key are of a portal target; gateway_pool, gateway_key and paused of a gateway route target and of an ingress target; api_asset_id of a gateway route target; backends and public_base_url of an ingress target.
 type BoardDestination struct {
 	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	APIAssetID *Identifier `json:"api_asset_id,omitempty"`
 
 	// Audience Who a product documents its APIs for. public is anybody, signed in or not; partner is the external developers of the organizations the product gives access to; internal is the engineers of IDP. What each of them may read is a rule of the platform, the same for every product, so a product names no audience of its own.
-	Audience *Audience `json:"audience,omitempty"`
+	Audience *Audience       `json:"audience,omitempty"`
+	Backends *[]BoardBackend `json:"backends,omitempty"`
 
 	// Disabled Given, as true, for a portal target whose audience configuration was removed: nothing is published there and nothing there is served
 	Disabled *bool `json:"disabled,omitempty"`
@@ -1957,11 +2116,34 @@ type BoardDestination struct {
 	Paused      *GatewayPause         `json:"paused,omitempty"`
 	PortalKey   *string               `json:"portal_key,omitempty"`
 
+	// PublicBaseURL The https origin, with an optional path and without a trailing slash, that callers use in front of the pool, which the pool does not know. An application answers under /{backend_key} of it. It is shown only and never sent to the gateway.
+	PublicBaseURL *PublicBaseURL `json:"public_base_url,omitempty"`
+
 	// TargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	TargetID Identifier `json:"target_id"`
 }
 
-// BoardPlacement The slot of the asset on a destination. changed_at and changed_by are those of its last operation. route_summary, paused and routes are of a gateway route target only.
+// BoardIngress What a placement on an ingress target says of the backend bound to the asset
+type BoardIngress struct {
+	BackendKey IngressBackendKey `json:"backend_key"`
+
+	// InEffectOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+	InEffectOperationCount *IngressOperationCount `json:"in_effect_operation_count,omitempty"`
+
+	// InEffectReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
+
+	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
+	LatestSubmission *IngressSubmission `json:"latest_submission,omitempty"`
+
+	// RouteCount How many routes, one per path, the latest submission holds
+	RouteCount *int `json:"route_count,omitempty"`
+
+	// Serving What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
+	Serving *IngressServing `json:"serving,omitempty"`
+}
+
+// BoardPlacement The slot of the asset on a destination. changed_at and changed_by are those of its last operation. route_summary and paused are of a gateway route target and of an ingress target, routes of a gateway route target only and ingress of an ingress target only. A gateway route target is listed for its asset, and an ingress target for every asset bound on it, from the start.
 type BoardPlacement struct {
 	// ActiveReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ActiveReleaseID *Identifier `json:"active_release_id,omitempty"`
@@ -1969,10 +2151,13 @@ type BoardPlacement struct {
 	ChangedAt       *time.Time  `json:"changed_at,omitempty"`
 
 	// ChangedBy A user, a service account or a workload: a subject as one issuer names it. The same subject under another issuer is another principal.
-	ChangedBy  *Principal            `json:"changed_by,omitempty"`
-	Generation int64                 `json:"generation"`
-	Kind       PublicationTargetKind `json:"kind"`
-	Paused     *GatewayPause         `json:"paused,omitempty"`
+	ChangedBy  *Principal `json:"changed_by,omitempty"`
+	Generation int64      `json:"generation"`
+
+	// Ingress What a placement on an ingress target says of the backend bound to the asset
+	Ingress *BoardIngress         `json:"ingress,omitempty"`
+	Kind    PublicationTargetKind `json:"kind"`
+	Paused  *GatewayPause         `json:"paused,omitempty"`
 
 	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	RevisionID       *Identifier                 `json:"revision_id,omitempty"`
@@ -2342,7 +2527,7 @@ type ContractDigest = string
 
 // ContractPublication defines model for ContractPublication.
 type ContractPublication struct {
-	// Destinations One portal target, one gateway route target or one of each. The same target twice or two of one kind are refused (422).
+	// Destinations At most one target of each kind, and at most two: a portal target, and the gateway route target of an external provider API or the ingress target an API of IDP is bound on. The same target twice or two of one kind are refused (422).
 	Destinations []PublishDestination `json:"destinations"`
 
 	// Reason Recorded with the operation of every destination
@@ -2470,7 +2655,7 @@ type ContractRevision struct {
 	// SourceSnapshotID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	SourceSnapshotID Identifier `json:"source_snapshot_id"`
 
-	// SpecVersion The version of the specification the entrypoint declares: 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
+	// SpecVersion The version of the specification the entrypoint declares: 3.1.0, 3.1.1 or 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
 	SpecVersion ContractRevisionSpecVersion `json:"spec_version"`
 
 	// Specification The language of the contract: OPENAPI for an HTTP asset, ASYNCAPI for an event asset. A revision recorded before 0.39.0 is OpenAPI.
@@ -2483,7 +2668,7 @@ type ContractRevision struct {
 // ContractRevisionSourceKind GIT for a source submitted with a Git origin, UPLOAD for one without
 type ContractRevisionSourceKind string
 
-// ContractRevisionSpecVersion The version of the specification the entrypoint declares: 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
+// ContractRevisionSpecVersion The version of the specification the entrypoint declares: 3.1.0, 3.1.1 or 3.1.2 for OpenAPI, 3.1.0 for AsyncAPI.
 type ContractRevisionSpecVersion string
 
 // ContractRevisionSpecification The language of the contract: OPENAPI for an HTTP asset, ASYNCAPI for an event asset. A revision recorded before 0.39.0 is OpenAPI.
@@ -2871,6 +3056,322 @@ type HealthStatus string
 // Identifier The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 type Identifier = string
 
+// IngressBackend defines model for IngressBackend.
+type IngressBackend struct {
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID        *Identifier       `json:"api_asset_id,omitempty"`
+	BackendKey        IngressBackendKey `json:"backend_key"`
+	BackendServiceRef string            `json:"backend_service_ref"`
+	HandwrittenRoutes []IngressRoute    `json:"handwritten_routes"`
+
+	// Methods Empty when all methods may be opened
+	Methods        []IngressMethod `json:"methods"`
+	PathPrefixes   []string        `json:"path_prefixes"`
+	PublicHostname string          `json:"public_hostname"`
+
+	// Serving Absent where a set of Fabric took effect on the backend and its status was not read since, and while the gateway has not decided on a set (UNKNOWN or PARTIAL)
+	Serving *IngressServing `json:"serving,omitempty"`
+}
+
+// IngressBackendDescription defines model for IngressBackendDescription.
+type IngressBackendDescription struct {
+	BackendKey        IngressBackendKey `json:"backend_key"`
+	BackendServiceRef string            `json:"backend_service_ref"`
+	HandwrittenRoutes []IngressRoute    `json:"handwritten_routes"`
+
+	// Methods The methods that may be opened; empty when all may
+	Methods        []IngressMethod `json:"methods"`
+	PathPrefixes   []string        `json:"path_prefixes"`
+	PublicHostname string          `json:"public_hostname"`
+}
+
+// IngressBackendKey defines model for IngressBackendKey.
+type IngressBackendKey = string
+
+// IngressBindingChange defines model for IngressBindingChange.
+type IngressBindingChange struct {
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID      Identifier `json:"api_asset_id"`
+	ExpectedVersion int64      `json:"expected_version"`
+}
+
+// IngressDescription The excerpt the gateway makes for registration, as it makes it
+type IngressDescription struct {
+	Backends []IngressBackendDescription `json:"backends"`
+	Format   IngressDescriptionFormat    `json:"format"`
+
+	// GatewayEnvironment The environment of an egress pool, as the gateway names it
+	GatewayEnvironment GatewayEnvironment `json:"gateway_environment"`
+	GatewayPool        IngressPool        `json:"gateway_pool"`
+}
+
+// IngressDescriptionFormat defines model for IngressDescription.Format.
+type IngressDescriptionFormat string
+
+// IngressMethod defines model for IngressMethod.
+type IngressMethod string
+
+// IngressOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+type IngressOperationCount = int
+
+// IngressPool defines model for IngressPool.
+type IngressPool = string
+
+// IngressPreview defines model for IngressPreview.
+type IngressPreview struct {
+	BackendKey IngressBackendKey     `json:"backend_key"`
+	Closed     []IngressPreviewRoute `json:"closed"`
+
+	// FirstPublication Nothing of Fabric took effect on the backend yet, so the routes written by hand serve
+	FirstPublication bool `json:"first_publication"`
+
+	// HandwrittenClosures The routes written by hand the publication would close, each as acknowledged_closures takes it
+	HandwrittenClosures []string `json:"handwritten_closures"`
+
+	// KeptCount The method and path pairs that stay open
+	KeptCount int                   `json:"kept_count"`
+	Opened    []IngressPreviewRoute `json:"opened"`
+
+	// OperationCount The method and path pairs of the set
+	OperationCount int              `json:"operation_count"`
+	ProblemCount   int              `json:"problem_count"`
+	Problems       []IngressProblem `json:"problems"`
+	PublicHostname string           `json:"public_hostname"`
+
+	// RouteCount The paths of the set
+	RouteCount int `json:"route_count"`
+
+	// Serving What is in effect now, with which the routes are compared
+	Serving struct {
+		// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+		ReleaseID *Identifier `json:"release_id,omitempty"`
+
+		// Source HANDWRITTEN, the routes written by hand in the specification of the pool; FABRIC, a set Fabric published; NONE, nothing.
+		Source  IngressServingSource `json:"source"`
+		Version *string              `json:"version,omitempty"`
+	} `json:"serving"`
+}
+
+// IngressPreviewRequest One of the two
+type IngressPreviewRequest struct {
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID *Identifier `json:"release_id,omitempty"`
+
+	// RevisionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	RevisionID *Identifier `json:"revision_id,omitempty"`
+}
+
+// IngressPreviewRoute defines model for IngressPreviewRoute.
+type IngressPreviewRoute struct {
+	Method      IngressMethod `json:"method"`
+	OperationID *string       `json:"operation_id,omitempty"`
+	Path        string        `json:"path"`
+	Summary     *string       `json:"summary,omitempty"`
+}
+
+// IngressProblem One thing that stands against a set of routes. path and method are empty for a problem of the whole set.
+type IngressProblem struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+
+	// Reason Fabric's path_not_expressible, duplicate_route, reserved_header, no_routes (the contract has no path, or no operation the gateway takes), too_many_routes (more than 1000 paths), path_not_opened, method_not_opened and handwritten_route_would_close, or the word the gateway gave
+	Reason string `json:"reason"`
+}
+
+// IngressPublicationChange defines model for IngressPublicationChange.
+type IngressPublicationChange struct {
+	// AcknowledgedClosures Routes written by hand that the first publication of the backend may close, each as "METHOD /path". Paths are compared by shape, and naming one that is not closed is no error.
+	AcknowledgedClosures *AcknowledgedClosures `json:"acknowledged_closures,omitempty"`
+
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
+	Action             PublicationAction `json:"action"`
+	ExpectedGeneration int64             `json:"expected_generation"`
+	Reason             *string           `json:"reason,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID *Identifier `json:"release_id,omitempty"`
+}
+
+// IngressRoute A path as the contract of the application writes it, without the /{backend_key} prefix, and its methods
+type IngressRoute struct {
+	Methods []IngressMethod `json:"methods"`
+	Path    string          `json:"path"`
+}
+
+// IngressServing What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
+type IngressServing struct {
+	// ReadAt When the gateway was read; absent while it was not
+	ReadAt *time.Time `json:"read_at,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID  *Identifier `json:"release_id,omitempty"`
+	RouteCount int         `json:"route_count"`
+
+	// Source HANDWRITTEN, the routes written by hand in the specification of the pool; FABRIC, a set Fabric published; NONE, nothing.
+	Source IngressServingSource `json:"source"`
+}
+
+// IngressServingSource HANDWRITTEN, the routes written by hand in the specification of the pool; FABRIC, a set Fabric published; NONE, nothing.
+type IngressServingSource string
+
+// IngressSlot defines model for IngressSlot.
+type IngressSlot struct {
+	// ActiveReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ActiveReleaseID *Identifier `json:"active_release_id,omitempty"`
+
+	// APIAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	APIAssetID Identifier        `json:"api_asset_id"`
+	BackendKey IngressBackendKey `json:"backend_key"`
+
+	// Blocked As in GatewayRouteSlot
+	Blocked    bool  `json:"blocked"`
+	Generation int64 `json:"generation"`
+
+	// InEffectOperationCount How many operations, a method on a path, are served: those of the set of Fabric in effect, those of the excerpt where the routes written by hand serve, 0 where nothing serves. Absent where Fabric cannot know. It is counted from what Fabric holds, so it does not show what the operator of the gateway narrowed; serving.route_count does.
+	InEffectOperationCount *IngressOperationCount `json:"in_effect_operation_count,omitempty"`
+
+	// InEffectReleaseID The release of the last submission the gateway was read to hold ACTIVE, also where a later one failed; absent after a withdrawal took effect
+	InEffectReleaseID *Identifier `json:"in_effect_release_id,omitempty"`
+
+	// IngressTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	IngressTargetID Identifier `json:"ingress_target_id"`
+
+	// LatestSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
+	LatestSubmission *IngressSubmission `json:"latest_submission,omitempty"`
+	Paused           *GatewayPause      `json:"paused,omitempty"`
+
+	// RouteSummary NOT_PUBLISHED before the first publication and once a withdrawal was read REVOKED; a withdrawal on its way is IN_PROGRESS or NEEDS_ATTENTION.
+	RouteSummary IngressSlotRouteSummary `json:"route_summary"`
+
+	// Serving What the gateway serves of a backend. Without read_at the gateway was not read yet, and this is as the excerpt says: nothing of Fabric ever took effect on the backend, so its routes written by hand serve (HANDWRITTEN, their number), or nothing where the excerpt has none (NONE). With read_at it is what the gateway was last read to serve.
+	Serving *IngressServing `json:"serving,omitempty"`
+
+	// SlotID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	SlotID     *Identifier           `json:"slot_id,omitempty"`
+	Visibility IngressSlotVisibility `json:"visibility"`
+}
+
+// IngressSlotRouteSummary NOT_PUBLISHED before the first publication and once a withdrawal was read REVOKED; a withdrawal on its way is IN_PROGRESS or NEEDS_ATTENTION.
+type IngressSlotRouteSummary string
+
+// IngressSlotVisibility defines model for IngressSlot.Visibility.
+type IngressSlotVisibility string
+
+// IngressSubmission The latest submission of the set of routes of a slot, as GatewaySubmission is of one route. A withdrawal (action WITHDRAW) holds no route and names the release it takes away.
+type IngressSubmission struct {
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
+	Action        PublicationAction `json:"action"`
+	Attempts      int               `json:"attempts"`
+	ConcludedAt   *time.Time        `json:"concluded_at,omitempty"`
+	DesiredDigest *string           `json:"desired_digest,omitempty"`
+
+	// GatewayState The gateway's own word for a route, as it was read. Fabric does not translate it.
+	GatewayState   *GatewayReleaseState `json:"gateway_state,omitempty"`
+	IdempotencyKey string               `json:"idempotency_key"`
+
+	// LastError The gateway's reason for a refusal, or what went wrong with the last attempt
+	LastError      *string `json:"last_error,omitempty"`
+	ObservedDigest *string `json:"observed_digest,omitempty"`
+
+	// OperationCount How many operations, a method on a path, the set holds
+	OperationCount int `json:"operation_count"`
+
+	// OperationID The slot operation that queued it
+	OperationID  Identifier `json:"operation_id"`
+	ProblemCount int        `json:"problem_count"`
+
+	// Problems What the gateway listed when it refused the set, at most 100
+	Problems []IngressProblem `json:"problems"`
+	QueuedAt time.Time        `json:"queued_at"`
+	ReadAt   *time.Time       `json:"read_at,omitempty"`
+
+	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ReleaseID Identifier `json:"release_id"`
+
+	// RouteCount How many routes, one per path, the set holds
+	RouteCount int                     `json:"route_count"`
+	Status     IngressSubmissionStatus `json:"status"`
+
+	// SubmissionID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	SubmissionID Identifier `json:"submission_id"`
+}
+
+// IngressSubmissionStatus defines model for IngressSubmission.Status.
+type IngressSubmissionStatus string
+
+// IngressTarget defines model for IngressTarget.
+type IngressTarget struct {
+	// Backends In the order of the excerpt
+	Backends             []IngressBackend `json:"backends"`
+	ConfigurationVersion int64            `json:"configuration_version"`
+	CreatedAt            time.Time        `json:"created_at"`
+
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment `json:"environment"`
+
+	// GatewayEnvironment The environment of an egress pool, as the gateway names it
+	GatewayEnvironment GatewayEnvironment `json:"gateway_environment"`
+	GatewayKey         string             `json:"gateway_key"`
+	GatewayPool        string             `json:"gateway_pool"`
+
+	// IngressTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	IngressTargetID Identifier `json:"ingress_target_id"`
+
+	// KnownGeneration The generation Fabric knows the pool holds
+	KnownGeneration int64 `json:"known_generation"`
+
+	// Paused Why the target sends nothing, when it does not
+	Paused *GatewayPause `json:"paused,omitempty"`
+
+	// ProductID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+	ProductID Identifier `json:"product_id"`
+
+	// PublicBaseURL The https origin, with an optional path and without a trailing slash, that callers use in front of the pool, which the pool does not know. An application answers under /{backend_key} of it. It is shown only and never sent to the gateway.
+	PublicBaseURL *PublicBaseURL `json:"public_base_url,omitempty"`
+
+	// ReportedGeneration The generation the gateway was read to hold after it refused the one Fabric sent
+	ReportedGeneration *int64 `json:"reported_generation,omitempty"`
+
+	// UpdatedAt When the configuration or what Fabric knows of the pool last changed
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// IngressTargetConfigurationChange defines model for IngressTargetConfigurationChange.
+type IngressTargetConfigurationChange struct {
+	// Description The excerpt the gateway makes for registration, as it makes it
+	Description     IngressDescription `json:"description"`
+	ExpectedVersion int64              `json:"expected_version"`
+
+	// PublicBaseURL The https origin, with an optional path and without a trailing slash, that callers use in front of the pool, which the pool does not know. An application answers under /{backend_key} of it. It is shown only and never sent to the gateway.
+	PublicBaseURL *PublicBaseURL `json:"public_base_url,omitempty"`
+}
+
+// IngressTargetList defines model for IngressTargetList.
+type IngressTargetList struct {
+	Items []IngressTarget `json:"items"`
+
+	// NextPageToken The page_token of the page that follows this one, to be sent back as it is. A page carries it for as long as items follow: the last page of a list has none, also when it is full.
+	NextPageToken *NextPageToken `json:"next_page_token,omitempty"`
+}
+
+// IngressTargetRegistration defines model for IngressTargetRegistration.
+type IngressTargetRegistration struct {
+	// Description The excerpt the gateway makes for registration, as it makes it
+	Description IngressDescription `json:"description"`
+
+	// Environment Where the APIs a product documents run: a sandbox is where a developer tries an API, production is where its business runs.
+	Environment Environment `json:"environment"`
+
+	// GatewayKey The gateway endpoint in the worker's deployment configuration
+	GatewayKey string `json:"gateway_key"`
+
+	// KnownGeneration The generation of the pool, as confirmed with the gateway
+	KnownGeneration int64 `json:"known_generation"`
+
+	// PublicBaseURL The https origin, with an optional path and without a trailing slash, that callers use in front of the pool, which the pool does not know. An application answers under /{backend_key} of it. It is shown only and never sent to the gateway.
+	PublicBaseURL *PublicBaseURL `json:"public_base_url,omitempty"`
+}
+
 // Key The name people and configuration use for an object, unique in its scope: 2 to 63 lower case letters, digits and hyphens, starting with a letter and not ending with a hyphen. It is not the identity of the object.
 type Key = string
 
@@ -2984,6 +3485,12 @@ type Problem struct {
 	ErrorCode  string  `json:"error_code"`
 	Instance   *string `json:"instance,omitempty"`
 
+	// ProblemCount With problems, how many there are
+	ProblemCount *int `json:"problem_count,omitempty"`
+
+	// Problems With INGRESS_CLOSES_HANDWRITTEN_ROUTES and INGRESS_ROUTES_REFUSED, what stands against the set of routes, at most 100 of them
+	Problems *[]IngressProblem `json:"problems,omitempty"`
+
 	// SourceFault With CONTRACT_SOURCE_INVALID, which requirement of an import the bundle breaks and where
 	SourceFault *SourceFault `json:"source_fault,omitempty"`
 	Status      int          `json:"status"`
@@ -3029,7 +3536,7 @@ type ProductAccessBlockList struct {
 
 // ProductActivity defines model for ProductActivity.
 type ProductActivity struct {
-	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
 	Action *PublicationAction `json:"action,omitempty"`
 
 	// ActivityID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
@@ -3069,7 +3576,7 @@ type ProductActivity struct {
 	RevisionID       *Identifier `json:"revision_id,omitempty"`
 	RevisionSequence *int64      `json:"revision_sequence,omitempty"`
 
-	// RouteOperationID The operationId of the route that failed, as GatewayRouteState names it
+	// RouteOperationID The operationId of the route that failed, as GatewayRouteState names it. A ROUTE_FAILED fact of an ingress target has none: its set of routes failed as a whole.
 	RouteOperationID *string `json:"route_operation_id,omitempty"`
 	Version          *string `json:"version,omitempty"`
 
@@ -3151,12 +3658,15 @@ type ProductRoleGrant struct {
 // ProviderID An external provider, named as the egress gateway names it: 2 to 64 lower case letters, digits and hyphens, starting with a letter.
 type ProviderID = string
 
-// PublicationAction RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
+// PublicBaseURL The https origin, with an optional path and without a trailing slash, that callers use in front of the pool, which the pool does not know. An application answers under /{backend_key} of it. It is shown only and never sent to the gateway.
+type PublicBaseURL = string
+
+// PublicationAction RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
 type PublicationAction string
 
 // PublicationChange defines model for PublicationChange.
 type PublicationChange struct {
-	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
 	Action             PublicationAction `json:"action"`
 	ExpectedGeneration int64             `json:"expected_generation"`
 	Reason             *string           `json:"reason,omitempty"`
@@ -3167,7 +3677,7 @@ type PublicationChange struct {
 
 // PublicationOperation defines model for PublicationOperation.
 type PublicationOperation struct {
-	// Action RESUBMIT and REDELIVER are taken by gateway route targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them.
+	// Action RESUBMIT and REDELIVER are taken by gateway route targets and ingress targets only. Both hand over again routes of the release a slot points at: RESUBMIT those that are not in effect, REDELIVER all of them. An ingress target hands over the whole set either way.
 	Action     PublicationAction `json:"action"`
 	Generation int64             `json:"generation"`
 	OccurredAt time.Time         `json:"occurred_at"`
@@ -3269,6 +3779,9 @@ type PublicationTargetRegistration struct {
 
 // PublishDestination defines model for PublishDestination.
 type PublishDestination struct {
+	// AcknowledgedClosures Only of GATEWAY_INGRESS (422 otherwise), as in IngressPublicationChange
+	AcknowledgedClosures *AcknowledgedClosures `json:"acknowledged_closures,omitempty"`
+
 	// ExpectedGeneration The generation read from the slot of the asset on the target
 	ExpectedGeneration int64                 `json:"expected_generation"`
 	Kind               PublicationTargetKind `json:"kind"`
@@ -3380,7 +3893,7 @@ type ReleaseProvenanceWaiver struct {
 
 // ReleasePublication defines model for ReleasePublication.
 type ReleasePublication struct {
-	// Destinations One portal target, one gateway route target or one of each. The same target twice or two of one kind are refused (422).
+	// Destinations At most one target of each kind, and at most two: a portal target, and the gateway route target of an external provider API or the ingress target an API of IDP is bound on. The same target twice or two of one kind are refused (422).
 	Destinations []PublishDestination `json:"destinations"`
 
 	// Reason Recorded with the operation of every destination; required where a destination is returned to an earlier release
@@ -3519,7 +4032,7 @@ type RevisionCompatibility struct {
 
 // SourceFault One requirement of an import that a bundle breaks: the first one found. It carries nothing of a file but the keys a pointer is made of.
 type SourceFault struct {
-	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+	// Code entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 1 MiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 262144 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 16384. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle: references form a cycle that no value ends. A schema may return to itself through a value inside its value (properties, patternProperties, additionalProperties, unevaluatedProperties, items, prefixItems, contains, unevaluatedItems or propertyNames), as a tree does. A $ref to itself or through bare references, a cycle through allOf, anyOf, oneOf, not, if, then, else or dependentSchemas alone, and one through anything that is not a schema are refused. reference_too_deep: more than 16 references in a chain; a reference within such a cycle adds nothing to the count.
 	Code SourceFaultCode `json:"code"`
 
 	// File The path of the file in the uploaded bundle
@@ -3532,7 +4045,7 @@ type SourceFault struct {
 	Pointer *string `json:"pointer,omitempty"`
 }
 
-// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 40 KiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 8192 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 512. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle. reference_too_deep: more than 16 references in a chain.
+// SourceFaultCode entrypoint_missing: the entrypoint is not among the files. invalid_file_path: a path is not a .yaml, .yml or .json path of safe characters within 200. invalid_file_count: no file or more than 16. duplicate_file_path. bundle_too_large: over 1 MiB together. not_utf8. invalid_json: a .json file is not JSON. invalid_yaml: a file is not a YAML or JSON document. multiple_documents: a file holds more than one. nesting_too_deep: more than 64 levels. too_many_nodes: more than 262144 nodes in the files together. yaml_alias. unsupported_yaml_tag: a tag that is no JSON type. non_string_key: a key is not a string, as an unquoted 200. duplicate_key. reference_base_unsupported: $id, $anchor, $dynamicAnchor, $dynamicRef, $recursiveAnchor or $recursiveRef. both_openapi_and_asyncapi. spec_version_missing: no openapi or asyncapi version string. info_incomplete: info.title or info.version is not a non-empty string. invalid_reference: a $ref is not a non-empty string of at most 1024 bytes. too_many_references: more than 16384. external_reference: a $ref leaves the bundle. reference_file_missing: a $ref names a file that was not uploaded. invalid_reference_pointer: the fragment is no JSON Pointer. reference_unresolved: the pointer leads nowhere. reference_cycle: references form a cycle that no value ends. A schema may return to itself through a value inside its value (properties, patternProperties, additionalProperties, unevaluatedProperties, items, prefixItems, contains, unevaluatedItems or propertyNames), as a tree does. A $ref to itself or through bare references, a cycle through allOf, anyOf, oneOf, not, if, then, else or dependentSchemas alone, and one through anything that is not a schema are refused. reference_too_deep: more than 16 references in a chain; a reference within such a cycle adds nothing to the count.
 type SourceFaultCode string
 
 // UnreadAnnouncement defines model for UnreadAnnouncement.
@@ -3601,6 +4114,9 @@ type AfterGeneration = int64
 // AudienceConfigID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 type AudienceConfigID = Identifier
 
+// BackendKey defines model for BackendKey.
+type BackendKey = IngressBackendKey
+
 // CheckAssetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 type CheckAssetID = Identifier
 
@@ -3615,6 +4131,9 @@ type GatewayRouteTargetID = Identifier
 
 // IfMatch A version as an entity tag (RFC 9110): its number, in double quotes. The caller sends it back as it was given.
 type IfMatch = EntityTag
+
+// IngressTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
+type IngressTargetID = Identifier
 
 // MembershipID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 type MembershipID = Identifier
@@ -4003,6 +4522,36 @@ type ChangeGatewayRouteSlotParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// ListIngressTargetsParams defines parameters for ListIngressTargets.
+type ListIngressTargetsParams struct {
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// PageToken Where the page starts: the next_page_token of the page before, as it was given. Without it the list starts at its beginning. The token is opaque. It names a position in one list and grants nothing: what the caller may read is decided again with every page, from what it holds then. One that is not a token of this list is refused (400 PAGE_TOKEN_INVALID).
+	PageToken *PageToken `form:"page_token,omitempty" json:"page_token,omitempty"`
+}
+
+// ListIngressOperationsParams defines parameters for ListIngressOperations.
+type ListIngressOperationsParams struct {
+	// AfterGeneration The last generation from the previous page, or zero for the first page.
+	AfterGeneration *AfterGeneration `form:"after_generation,omitempty" json:"after_generation,omitempty"`
+
+	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// ChangeIngressSlotParams defines parameters for ChangeIngressSlot.
+type ChangeIngressSlotParams struct {
+	// IdempotencyKey A stable retry key scoped to the slot. Reusing it with changed input is a conflict.
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// UnbindIngressBackendParams defines parameters for UnbindIngressBackend.
+type UnbindIngressBackendParams struct {
+	// ExpectedVersion The configuration version of the target as read
+	ExpectedVersion int64 `form:"expected_version" json:"expected_version"`
+}
+
 // ListPublicationTargetsParams defines parameters for ListPublicationTargets.
 type ListPublicationTargetsParams struct {
 	// PageSize How many items the page holds at most. A list is read to its end by asking for the page that follows, never by asking for a larger one.
@@ -4172,6 +4721,24 @@ type ConfigureGatewayRouteTargetJSONRequestBody = GatewayRouteConfigurationChang
 
 // ResumeGatewayRouteTargetJSONRequestBody defines body for ResumeGatewayRouteTarget for application/json ContentType.
 type ResumeGatewayRouteTargetJSONRequestBody = GatewayRouteResumption
+
+// RegisterIngressTargetJSONRequestBody defines body for RegisterIngressTarget for application/json ContentType.
+type RegisterIngressTargetJSONRequestBody = IngressTargetRegistration
+
+// ChangeIngressSlotJSONRequestBody defines body for ChangeIngressSlot for application/json ContentType.
+type ChangeIngressSlotJSONRequestBody = IngressPublicationChange
+
+// PreviewIngressPublicationJSONRequestBody defines body for PreviewIngressPublication for application/json ContentType.
+type PreviewIngressPublicationJSONRequestBody = IngressPreviewRequest
+
+// BindIngressBackendJSONRequestBody defines body for BindIngressBackend for application/json ContentType.
+type BindIngressBackendJSONRequestBody = IngressBindingChange
+
+// ConfigureIngressTargetJSONRequestBody defines body for ConfigureIngressTarget for application/json ContentType.
+type ConfigureIngressTargetJSONRequestBody = IngressTargetConfigurationChange
+
+// ResumeIngressTargetJSONRequestBody defines body for ResumeIngressTarget for application/json ContentType.
+type ResumeIngressTargetJSONRequestBody = GatewayRouteResumption
 
 // RegisterPublicationTargetJSONRequestBody defines body for RegisterPublicationTarget for application/json ContentType.
 type RegisterPublicationTargetJSONRequestBody = PublicationTargetRegistration
@@ -4391,6 +4958,39 @@ type ServerInterface interface {
 	// ResumeGatewayRouteTarget Record the generation of the pool and let the target send again
 	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption)
 	ResumeGatewayRouteTarget(w http.ResponseWriter, r *http.Request, productID ProductID, gatewayRouteTargetID GatewayRouteTargetID)
+	// ListIngressTargets List a product's ingress targets
+	// (GET /v1/products/{product_id}/ingress-targets)
+	ListIngressTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListIngressTargetsParams)
+	// RegisterIngressTarget Register an ingress pool of the gateway as a target for APIs of IDP
+	// (POST /v1/products/{product_id}/ingress-targets)
+	RegisterIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID)
+	// GetIngressTarget Read an ingress target with its backends
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id})
+	GetIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID)
+	// GetIngressSlot Read the slot of an API of IDP on an ingress target
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id})
+	GetIngressSlot(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID)
+	// ListIngressOperations Read a page of the operations of an ingress slot in generation order
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations)
+	ListIngressOperations(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID, params ListIngressOperationsParams)
+	// ChangeIngressSlot Publish, restore, resubmit, redeliver or withdraw the routes of an API of IDP on an ingress target
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations)
+	ChangeIngressSlot(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID, params ChangeIngressSlotParams)
+	// PreviewIngressPublication Say what publishing a revision or a release on an ingress slot would open and close
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/preview)
+	PreviewIngressPublication(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID)
+	// UnbindIngressBackend Take the binding of a backend away
+	// (DELETE /v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding)
+	UnbindIngressBackend(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, backendKey BackendKey, params UnbindIngressBackendParams)
+	// BindIngressBackend Bind a backend of an ingress target to an API of IDP
+	// (PUT /v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding)
+	BindIngressBackend(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, backendKey BackendKey)
+	// ConfigureIngressTarget Replace the excerpt and the public address of an ingress target
+	// (PUT /v1/products/{product_id}/ingress-targets/{ingress_target_id}/configuration)
+	ConfigureIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID)
+	// ResumeIngressTarget Record the generation of the pool and let the target send again
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/resumption)
+	ResumeIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID)
 	// ListPublicationTargets List a product's publication targets
 	// (GET /v1/products/{product_id}/publication-targets)
 	ListPublicationTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListPublicationTargetsParams)
@@ -8076,6 +8676,529 @@ func (siw *ServerInterfaceWrapper) ResumeGatewayRouteTarget(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListIngressTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListIngressTargets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIngressTargetsParams
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIngressTargets(w, r, productID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterIngressTarget operation middleware
+func (siw *ServerInterfaceWrapper) RegisterIngressTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterIngressTarget(w, r, productID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIngressTarget operation middleware
+func (siw *ServerInterfaceWrapper) GetIngressTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIngressTarget(w, r, productID, ingressTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetIngressSlot operation middleware
+func (siw *ServerInterfaceWrapper) GetIngressSlot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetIngressSlot(w, r, productID, ingressTargetID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIngressOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListIngressOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIngressOperationsParams
+
+	// ------------- Optional query parameter "after_generation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after_generation", r.URL.Query(), &params.AfterGeneration, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after_generation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after_generation", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIngressOperations(w, r, productID, ingressTargetID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeIngressSlot operation middleware
+func (siw *ServerInterfaceWrapper) ChangeIngressSlot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeIngressSlotParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeIngressSlot(w, r, productID, ingressTargetID, apiAssetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewIngressPublication operation middleware
+func (siw *ServerInterfaceWrapper) PreviewIngressPublication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "api_asset_id" -------------
+	var apiAssetID CheckAssetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "api_asset_id", r.PathValue("api_asset_id"), &apiAssetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "api_asset_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewIngressPublication(w, r, productID, ingressTargetID, apiAssetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnbindIngressBackend operation middleware
+func (siw *ServerInterfaceWrapper) UnbindIngressBackend(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backend_key" -------------
+	var backendKey BackendKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backend_key", r.PathValue("backend_key"), &backendKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backend_key", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UnbindIngressBackendParams
+
+	// ------------- Required query parameter "expected_version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "expected_version", r.URL.Query(), &params.ExpectedVersion, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "expected_version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "expected_version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnbindIngressBackend(w, r, productID, ingressTargetID, backendKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BindIngressBackend operation middleware
+func (siw *ServerInterfaceWrapper) BindIngressBackend(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backend_key" -------------
+	var backendKey BackendKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backend_key", r.PathValue("backend_key"), &backendKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backend_key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BindIngressBackend(w, r, productID, ingressTargetID, backendKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfigureIngressTarget operation middleware
+func (siw *ServerInterfaceWrapper) ConfigureIngressTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfigureIngressTarget(w, r, productID, ingressTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeIngressTarget operation middleware
+func (siw *ServerInterfaceWrapper) ResumeIngressTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "product_id" -------------
+	var productID ProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "product_id", r.PathValue("product_id"), &productID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "product_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "ingress_target_id" -------------
+	var ingressTargetID IngressTargetID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ingress_target_id", r.PathValue("ingress_target_id"), &ingressTargetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ingress_target_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeIngressTarget(w, r, productID, ingressTargetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPublicationTargets operation middleware
 func (siw *ServerInterfaceWrapper) ListPublicationTargets(w http.ResponseWriter, r *http.Request) {
 
@@ -9535,6 +10658,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}", wrapper.GetGatewayRouteSlot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ListGatewayRouteOperations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/assets/{api_asset_id}/operations", wrapper.ChangeGatewayRouteSlot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets", wrapper.ListIngressTargets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets", wrapper.RegisterIngressTarget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}", wrapper.GetIngressTarget)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/configuration", wrapper.ConfigureIngressTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/resumption", wrapper.ResumeIngressTarget)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding", wrapper.UnbindIngressBackend)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding", wrapper.BindIngressBackend)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}", wrapper.GetIngressSlot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations", wrapper.ListIngressOperations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations", wrapper.ChangeIngressSlot)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/preview", wrapper.PreviewIngressPublication)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/consumers", wrapper.ListConsumers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/consumers", wrapper.RegisterConsumer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/consumers/{consumer_id}", wrapper.GetConsumer)
@@ -17859,6 +18993,1509 @@ func (response ResumeGatewayRouteTargetdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type ListIngressTargetsRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Params    ListIngressTargetsParams
+}
+
+type ListIngressTargetsResponseObject interface {
+	VisitListIngressTargetsResponse(w http.ResponseWriter) error
+}
+
+type ListIngressTargets200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListIngressTargets200JSONResponse struct {
+	Body    IngressTargetList
+	Headers ListIngressTargets200ResponseHeaders
+}
+
+func (response ListIngressTargets200JSONResponse) VisitListIngressTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressTargets400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngressTargets400ApplicationProblemPlusJSONResponse) VisitListIngressTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressTargets401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngressTargets401ApplicationProblemPlusJSONResponse) VisitListIngressTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressTargets404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListIngressTargets404ApplicationProblemPlusJSONResponse) VisitListIngressTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressTargetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListIngressTargetsdefaultApplicationProblemPlusJSONResponse) VisitListIngressTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTargetRequestObject struct {
+	ProductID ProductID `json:"product_id"`
+	Body      *RegisterIngressTargetJSONRequestBody
+}
+
+type RegisterIngressTargetResponseObject interface {
+	VisitRegisterIngressTargetResponse(w http.ResponseWriter) error
+}
+
+type RegisterIngressTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type RegisterIngressTarget200JSONResponse struct {
+	Body    IngressTarget
+	Headers RegisterIngressTarget200ResponseHeaders
+}
+
+func (response RegisterIngressTarget200JSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget201ResponseHeaders struct {
+	CacheControl string
+	Location     string
+}
+
+type RegisterIngressTarget201JSONResponse struct {
+	Body    IngressTarget
+	Headers RegisterIngressTarget201ResponseHeaders
+}
+
+func (response RegisterIngressTarget201JSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Location", fmt.Sprint(response.Headers.Location))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterIngressTarget400ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterIngressTarget401ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterIngressTarget403ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterIngressTarget404ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget409ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterIngressTarget409ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterIngressTarget422ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterIngressTarget503ApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterIngressTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterIngressTargetdefaultApplicationProblemPlusJSONResponse) VisitRegisterIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressTargetRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+}
+
+type GetIngressTargetResponseObject interface {
+	VisitGetIngressTargetResponse(w http.ResponseWriter) error
+}
+
+type GetIngressTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetIngressTarget200JSONResponse struct {
+	Body    IngressTarget
+	Headers GetIngressTarget200ResponseHeaders
+}
+
+func (response GetIngressTarget200JSONResponse) VisitGetIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngressTarget401ApplicationProblemPlusJSONResponse) VisitGetIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressTarget404ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngressTarget404ApplicationProblemPlusJSONResponse) VisitGetIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetIngressTargetdefaultApplicationProblemPlusJSONResponse) VisitGetIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressSlotRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	APIAssetID      CheckAssetID    `json:"api_asset_id"`
+}
+
+type GetIngressSlotResponseObject interface {
+	VisitGetIngressSlotResponse(w http.ResponseWriter) error
+}
+
+type GetIngressSlot200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetIngressSlot200JSONResponse struct {
+	Body    IngressSlot
+	Headers GetIngressSlot200ResponseHeaders
+}
+
+func (response GetIngressSlot200JSONResponse) VisitGetIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressSlot401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngressSlot401ApplicationProblemPlusJSONResponse) VisitGetIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressSlot403ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetIngressSlot403ApplicationProblemPlusJSONResponse) VisitGetIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressSlot404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetIngressSlot404ApplicationProblemPlusJSONResponse) VisitGetIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetIngressSlotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetIngressSlotdefaultApplicationProblemPlusJSONResponse) VisitGetIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperationsRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	APIAssetID      CheckAssetID    `json:"api_asset_id"`
+	Params          ListIngressOperationsParams
+}
+
+type ListIngressOperationsResponseObject interface {
+	VisitListIngressOperationsResponse(w http.ResponseWriter) error
+}
+
+type ListIngressOperations200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ListIngressOperations200JSONResponse struct {
+	Body    PublicationOperationList
+	Headers ListIngressOperations200ResponseHeaders
+}
+
+func (response ListIngressOperations200JSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperations400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngressOperations400ApplicationProblemPlusJSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperations401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListIngressOperations401ApplicationProblemPlusJSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperations403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListIngressOperations403ApplicationProblemPlusJSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperations404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListIngressOperations404ApplicationProblemPlusJSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIngressOperationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListIngressOperationsdefaultApplicationProblemPlusJSONResponse) VisitListIngressOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlotRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	APIAssetID      CheckAssetID    `json:"api_asset_id"`
+	Params          ChangeIngressSlotParams
+	Body            *ChangeIngressSlotJSONRequestBody
+}
+
+type ChangeIngressSlotResponseObject interface {
+	VisitChangeIngressSlotResponse(w http.ResponseWriter) error
+}
+
+type ChangeIngressSlot200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ChangeIngressSlot200JSONResponse struct {
+	Body    PublicationOperation
+	Headers ChangeIngressSlot200ResponseHeaders
+}
+
+func (response ChangeIngressSlot200JSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeIngressSlot400ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeIngressSlot401ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot403ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot403ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot404ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot404ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot409ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot409ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot412ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot412ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot422ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlot503ApplicationProblemPlusJSONResponse Problem
+
+func (response ChangeIngressSlot503ApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeIngressSlotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangeIngressSlotdefaultApplicationProblemPlusJSONResponse) VisitChangeIngressSlotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublicationRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	APIAssetID      CheckAssetID    `json:"api_asset_id"`
+	Body            *PreviewIngressPublicationJSONRequestBody
+}
+
+type PreviewIngressPublicationResponseObject interface {
+	VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error
+}
+
+type PreviewIngressPublication200ResponseHeaders struct {
+	CacheControl string
+}
+
+type PreviewIngressPublication200JSONResponse struct {
+	Body    IngressPreview
+	Headers PreviewIngressPublication200ResponseHeaders
+}
+
+func (response PreviewIngressPublication200JSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewIngressPublication400ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewIngressPublication401ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication403ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewIngressPublication403ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication404ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewIngressPublication404ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication409ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewIngressPublication409ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublication422ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewIngressPublication422ApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewIngressPublicationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PreviewIngressPublicationdefaultApplicationProblemPlusJSONResponse) VisitPreviewIngressPublicationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackendRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	BackendKey      BackendKey      `json:"backend_key"`
+	Params          UnbindIngressBackendParams
+}
+
+type UnbindIngressBackendResponseObject interface {
+	VisitUnbindIngressBackendResponse(w http.ResponseWriter) error
+}
+
+type UnbindIngressBackend200ResponseHeaders struct {
+	CacheControl string
+}
+
+type UnbindIngressBackend200JSONResponse struct {
+	Body    IngressTarget
+	Headers UnbindIngressBackend200ResponseHeaders
+}
+
+func (response UnbindIngressBackend200JSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UnbindIngressBackend400ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UnbindIngressBackend401ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend403ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend403ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend404ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend404ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend409ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend409ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend412ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend412ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend422ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend422ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackend503ApplicationProblemPlusJSONResponse Problem
+
+func (response UnbindIngressBackend503ApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnbindIngressBackenddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UnbindIngressBackenddefaultApplicationProblemPlusJSONResponse) VisitUnbindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackendRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	BackendKey      BackendKey      `json:"backend_key"`
+	Body            *BindIngressBackendJSONRequestBody
+}
+
+type BindIngressBackendResponseObject interface {
+	VisitBindIngressBackendResponse(w http.ResponseWriter) error
+}
+
+type BindIngressBackend200ResponseHeaders struct {
+	CacheControl string
+}
+
+type BindIngressBackend200JSONResponse struct {
+	Body    IngressTarget
+	Headers BindIngressBackend200ResponseHeaders
+}
+
+func (response BindIngressBackend200JSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response BindIngressBackend400ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response BindIngressBackend401ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend403ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend403ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend404ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend404ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend409ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend409ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend412ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend412ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend422ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend422ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackend503ApplicationProblemPlusJSONResponse Problem
+
+func (response BindIngressBackend503ApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BindIngressBackenddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response BindIngressBackenddefaultApplicationProblemPlusJSONResponse) VisitBindIngressBackendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTargetRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	Body            *ConfigureIngressTargetJSONRequestBody
+}
+
+type ConfigureIngressTargetResponseObject interface {
+	VisitConfigureIngressTargetResponse(w http.ResponseWriter) error
+}
+
+type ConfigureIngressTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ConfigureIngressTarget200JSONResponse struct {
+	Body    IngressTarget
+	Headers ConfigureIngressTarget200ResponseHeaders
+}
+
+func (response ConfigureIngressTarget200JSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ConfigureIngressTarget400ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfigureIngressTarget401ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget403ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget404ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget409ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget409ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget412ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget412ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget422ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response ConfigureIngressTarget503ApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfigureIngressTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConfigureIngressTargetdefaultApplicationProblemPlusJSONResponse) VisitConfigureIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTargetRequestObject struct {
+	ProductID       ProductID       `json:"product_id"`
+	IngressTargetID IngressTargetID `json:"ingress_target_id"`
+	Body            *ResumeIngressTargetJSONRequestBody
+}
+
+type ResumeIngressTargetResponseObject interface {
+	VisitResumeIngressTargetResponse(w http.ResponseWriter) error
+}
+
+type ResumeIngressTarget200ResponseHeaders struct {
+	CacheControl string
+}
+
+type ResumeIngressTarget200JSONResponse struct {
+	Body    IngressTarget
+	Headers ResumeIngressTarget200ResponseHeaders
+}
+
+func (response ResumeIngressTarget200JSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResumeIngressTarget400ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ResumeIngressTarget401ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("WWW-Authenticate", fmt.Sprint(response.Headers.WWWAuthenticate))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIngressTarget403ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIngressTarget404ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget422ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIngressTarget422ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTarget503ApplicationProblemPlusJSONResponse Problem
+
+func (response ResumeIngressTarget503ApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResumeIngressTargetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResumeIngressTargetdefaultApplicationProblemPlusJSONResponse) VisitResumeIngressTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPublicationTargetsRequestObject struct {
 	ProductID ProductID `json:"product_id"`
 	Params    ListPublicationTargetsParams
@@ -21269,6 +23906,39 @@ type StrictServerInterface interface {
 	// ResumeGatewayRouteTarget Record the generation of the pool and let the target send again
 	// (POST /v1/products/{product_id}/gateway-route-targets/{gateway_route_target_id}/resumption)
 	ResumeGatewayRouteTarget(ctx context.Context, request ResumeGatewayRouteTargetRequestObject) (ResumeGatewayRouteTargetResponseObject, error)
+	// ListIngressTargets List a product's ingress targets
+	// (GET /v1/products/{product_id}/ingress-targets)
+	ListIngressTargets(ctx context.Context, request ListIngressTargetsRequestObject) (ListIngressTargetsResponseObject, error)
+	// RegisterIngressTarget Register an ingress pool of the gateway as a target for APIs of IDP
+	// (POST /v1/products/{product_id}/ingress-targets)
+	RegisterIngressTarget(ctx context.Context, request RegisterIngressTargetRequestObject) (RegisterIngressTargetResponseObject, error)
+	// GetIngressTarget Read an ingress target with its backends
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id})
+	GetIngressTarget(ctx context.Context, request GetIngressTargetRequestObject) (GetIngressTargetResponseObject, error)
+	// GetIngressSlot Read the slot of an API of IDP on an ingress target
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id})
+	GetIngressSlot(ctx context.Context, request GetIngressSlotRequestObject) (GetIngressSlotResponseObject, error)
+	// ListIngressOperations Read a page of the operations of an ingress slot in generation order
+	// (GET /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations)
+	ListIngressOperations(ctx context.Context, request ListIngressOperationsRequestObject) (ListIngressOperationsResponseObject, error)
+	// ChangeIngressSlot Publish, restore, resubmit, redeliver or withdraw the routes of an API of IDP on an ingress target
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/operations)
+	ChangeIngressSlot(ctx context.Context, request ChangeIngressSlotRequestObject) (ChangeIngressSlotResponseObject, error)
+	// PreviewIngressPublication Say what publishing a revision or a release on an ingress slot would open and close
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/assets/{api_asset_id}/preview)
+	PreviewIngressPublication(ctx context.Context, request PreviewIngressPublicationRequestObject) (PreviewIngressPublicationResponseObject, error)
+	// UnbindIngressBackend Take the binding of a backend away
+	// (DELETE /v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding)
+	UnbindIngressBackend(ctx context.Context, request UnbindIngressBackendRequestObject) (UnbindIngressBackendResponseObject, error)
+	// BindIngressBackend Bind a backend of an ingress target to an API of IDP
+	// (PUT /v1/products/{product_id}/ingress-targets/{ingress_target_id}/backends/{backend_key}/binding)
+	BindIngressBackend(ctx context.Context, request BindIngressBackendRequestObject) (BindIngressBackendResponseObject, error)
+	// ConfigureIngressTarget Replace the excerpt and the public address of an ingress target
+	// (PUT /v1/products/{product_id}/ingress-targets/{ingress_target_id}/configuration)
+	ConfigureIngressTarget(ctx context.Context, request ConfigureIngressTargetRequestObject) (ConfigureIngressTargetResponseObject, error)
+	// ResumeIngressTarget Record the generation of the pool and let the target send again
+	// (POST /v1/products/{product_id}/ingress-targets/{ingress_target_id}/resumption)
+	ResumeIngressTarget(ctx context.Context, request ResumeIngressTargetRequestObject) (ResumeIngressTargetResponseObject, error)
 	// ListPublicationTargets List a product's publication targets
 	// (GET /v1/products/{product_id}/publication-targets)
 	ListPublicationTargets(ctx context.Context, request ListPublicationTargetsRequestObject) (ListPublicationTargetsResponseObject, error)
@@ -23313,6 +25983,353 @@ func (sh *strictHandler) ResumeGatewayRouteTarget(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResumeGatewayRouteTargetResponseObject); ok {
 		if err := validResponse.VisitResumeGatewayRouteTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIngressTargets operation middleware
+func (sh *strictHandler) ListIngressTargets(w http.ResponseWriter, r *http.Request, productID ProductID, params ListIngressTargetsParams) {
+	var request ListIngressTargetsRequestObject
+
+	request.ProductID = productID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListIngressTargets(ctx, request.(ListIngressTargetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIngressTargets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIngressTargetsResponseObject); ok {
+		if err := validResponse.VisitListIngressTargetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterIngressTarget operation middleware
+func (sh *strictHandler) RegisterIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID) {
+	var request RegisterIngressTargetRequestObject
+
+	request.ProductID = productID
+
+	var body RegisterIngressTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterIngressTarget(ctx, request.(RegisterIngressTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterIngressTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterIngressTargetResponseObject); ok {
+		if err := validResponse.VisitRegisterIngressTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIngressTarget operation middleware
+func (sh *strictHandler) GetIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID) {
+	var request GetIngressTargetRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetIngressTarget(ctx, request.(GetIngressTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIngressTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIngressTargetResponseObject); ok {
+		if err := validResponse.VisitGetIngressTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetIngressSlot operation middleware
+func (sh *strictHandler) GetIngressSlot(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID) {
+	var request GetIngressSlotRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.APIAssetID = apiAssetID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetIngressSlot(ctx, request.(GetIngressSlotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetIngressSlot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetIngressSlotResponseObject); ok {
+		if err := validResponse.VisitGetIngressSlotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIngressOperations operation middleware
+func (sh *strictHandler) ListIngressOperations(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID, params ListIngressOperationsParams) {
+	var request ListIngressOperationsRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListIngressOperations(ctx, request.(ListIngressOperationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIngressOperations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIngressOperationsResponseObject); ok {
+		if err := validResponse.VisitListIngressOperationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeIngressSlot operation middleware
+func (sh *strictHandler) ChangeIngressSlot(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID, params ChangeIngressSlotParams) {
+	var request ChangeIngressSlotRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.APIAssetID = apiAssetID
+	request.Params = params
+
+	var body ChangeIngressSlotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeIngressSlot(ctx, request.(ChangeIngressSlotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeIngressSlot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeIngressSlotResponseObject); ok {
+		if err := validResponse.VisitChangeIngressSlotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewIngressPublication operation middleware
+func (sh *strictHandler) PreviewIngressPublication(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, apiAssetID CheckAssetID) {
+	var request PreviewIngressPublicationRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.APIAssetID = apiAssetID
+
+	var body PreviewIngressPublicationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewIngressPublication(ctx, request.(PreviewIngressPublicationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewIngressPublication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewIngressPublicationResponseObject); ok {
+		if err := validResponse.VisitPreviewIngressPublicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnbindIngressBackend operation middleware
+func (sh *strictHandler) UnbindIngressBackend(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, backendKey BackendKey, params UnbindIngressBackendParams) {
+	var request UnbindIngressBackendRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.BackendKey = backendKey
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnbindIngressBackend(ctx, request.(UnbindIngressBackendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnbindIngressBackend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnbindIngressBackendResponseObject); ok {
+		if err := validResponse.VisitUnbindIngressBackendResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BindIngressBackend operation middleware
+func (sh *strictHandler) BindIngressBackend(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID, backendKey BackendKey) {
+	var request BindIngressBackendRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+	request.BackendKey = backendKey
+
+	var body BindIngressBackendJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BindIngressBackend(ctx, request.(BindIngressBackendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BindIngressBackend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BindIngressBackendResponseObject); ok {
+		if err := validResponse.VisitBindIngressBackendResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfigureIngressTarget operation middleware
+func (sh *strictHandler) ConfigureIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID) {
+	var request ConfigureIngressTargetRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+
+	var body ConfigureIngressTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfigureIngressTarget(ctx, request.(ConfigureIngressTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfigureIngressTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfigureIngressTargetResponseObject); ok {
+		if err := validResponse.VisitConfigureIngressTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResumeIngressTarget operation middleware
+func (sh *strictHandler) ResumeIngressTarget(w http.ResponseWriter, r *http.Request, productID ProductID, ingressTargetID IngressTargetID) {
+	var request ResumeIngressTargetRequestObject
+
+	request.ProductID = productID
+	request.IngressTargetID = ingressTargetID
+
+	var body ResumeIngressTargetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResumeIngressTarget(ctx, request.(ResumeIngressTargetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResumeIngressTarget")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResumeIngressTargetResponseObject); ok {
+		if err := validResponse.VisitResumeIngressTargetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

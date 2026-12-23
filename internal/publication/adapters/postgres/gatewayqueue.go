@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -76,37 +78,46 @@ func (s *GatewayStore) Work(ctx context.Context, targetID, token string) (ports.
 	}
 	var work ports.GatewayWork
 	var generation *int64
-	var product string
-	row := tx.QueryRow(ctx, `SELECT `+submissionColumns+`, s.body, s.expected_generation, s.next_attempt_at, t.product_id::text`+submissionFrom+`
+	var product, asset string
+	var kind domain.TargetKind
+	var createdAt time.Time
+	row := tx.QueryRow(ctx, `SELECT `+submissionColumns+`, s.body, s.expected_generation, s.next_attempt_at,
+       t.product_id::text, t.kind, t.environment, t.created_at, slot.api_asset_id::text`+submissionFrom+`
 JOIN publication.target t ON t.target_id = s.target_id
+JOIN publication.slot slot ON slot.slot_id = s.slot_id
 WHERE s.target_id = $1 AND s.concluded_at IS NULL
 ORDER BY s.queued_at, s.line, s.submission_id LIMIT 1`, targetID)
-	var readAt, concludedAt *time.Time
-	q := &work.Submission
-	err = row.Scan(&q.ID, &q.TargetID, &q.SlotID, &q.OperationID, &q.Line, &q.ReleaseID, &q.CheckRunID,
-		&q.IdempotencyKey, &q.QueuedAt, &q.Status, &q.Attempts, &q.LastError, &q.GatewayState,
-		&q.DesiredDigest, &q.ObservedDigest, &readAt, &concludedAt, &work.Body, &generation, &work.NextAt, &product)
+	var environment string
+	work.Submission, err = scanSubmission(row, &work.Body, &generation, &work.NextAt, &product, &kind, &environment, &createdAt, &asset)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ports.GatewayWork{}, false, nil
 	}
 	if err != nil {
 		return ports.GatewayWork{}, false, err
 	}
-	if readAt != nil {
-		q.ReadAt = readAt.UTC()
-	}
 	if generation != nil {
 		work.Generation = *generation
 	}
 	work.NextAt = work.NextAt.UTC()
+	missing := errors.New("the target of a queued submission is missing")
+	if kind == domain.KindGatewayIngress {
+		ingress, found, err := s.IngressTarget(ctx, product, targetID, ports.Unlocked)
+		if err != nil || !found {
+			return ports.GatewayWork{}, false, errors.Join(err, missing)
+		}
+		ingress.State = state
+		work.Ingress, work.AssetID = &ingress, asset
+		work.Target = domain.GatewayTarget{Target: ingress.Target, GatewayKey: ingress.GatewayKey, State: state}
+		return work, true, nil
+	}
 	target, found, err := s.GatewayTarget(ctx, product, targetID, ports.Unlocked)
 	if err != nil || !found {
-		return ports.GatewayWork{}, false, errors.Join(err, errors.New("the target of a queued submission is missing"))
+		return ports.GatewayWork{}, false, errors.Join(err, missing)
 	}
 	target.State = state
 	work.Target = target
 	for _, route := range target.Configuration.Routes {
-		if route.Line == q.Line {
+		if route.Line == work.Submission.Line {
 			work.Route = route
 		}
 	}
@@ -136,6 +147,20 @@ WHERE submission_id = $1 AND status = 'PENDING' AND concluded_at IS NULL`,
 	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET lease_until = $2::timestamptz + $3::interval WHERE target_id = $1`,
 		targetID, at, lease)
 	return err
+}
+
+// refusedProblems are the columns that keep what the gateway listed when it
+// refused a set, null for anything else.
+func refusedProblems(submission domain.Submission, outcome domain.SubmitOutcome, answer domain.SubmitAnswer) (problems, count any, err error) {
+	if submission.Line != 0 || outcome != domain.Refused || len(answer.Problems) == 0 {
+		return nil, nil, nil
+	}
+	listed := slices.Clone(answer.Problems[:min(len(answer.Problems), domain.MaxRouteProblems)])
+	for i := range listed {
+		listed[i] = domain.RouteProblem{Reason: clip(listed[i].Reason), Path: clip(listed[i].Path), Method: clip(listed[i].Method)}
+	}
+	encoded, err := json.Marshal(listed)
+	return encoded, max(answer.ProblemCount, len(listed)), err
 }
 
 // clip keeps what is recorded of an answer short and printable.
@@ -178,8 +203,13 @@ func (s *GatewayStore) RecordSubmit(ctx context.Context, targetID, token string,
 		if result.Outcome == domain.Stop {
 			ended = "STOPPED"
 		}
-		statement = `UPDATE publication.gateway_submission SET status = $2, last_error = $3, concluded_at = $4 WHERE submission_id = $1`
-		arguments = []any{submission.ID, ended, clip(reason), result.At}
+		problems, count, err := refusedProblems(submission, result.Outcome, answer)
+		if err != nil {
+			return err
+		}
+		statement = `UPDATE publication.gateway_submission SET status = $2, last_error = $3, concluded_at = $4,
+    problems = $5, problem_count = $6 WHERE submission_id = $1`
+		arguments = []any{submission.ID, ended, clip(reason), result.At, problems, count}
 	case domain.PauseConflict:
 		// The gateway did not take the key: the body is made again at the
 		// generation confirmed when the target is resumed.
@@ -258,6 +288,98 @@ VALUES (gen_random_uuid(), $1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6
 	}
 	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET known_generation = $2, pause = NULLIF($3, ''), updated_at = $4
 WHERE target_id = $1`, targetID, next.KnownGeneration, string(next.Pause), read.At)
+	return err
+}
+
+// RecordStatus reads a set as RecordRead reads a route, with two
+// differences: a publication is known by the idempotency key it was made
+// with, and the gateway says the generation of its pool and what the backend
+// serves, which are taken instead of counted.
+func (s *GatewayStore) RecordStatus(ctx context.Context, targetID, token string, submission domain.Submission,
+	status domain.RouteSetStatus, nextAt time.Time) error {
+	state, err := s.hold(ctx, targetID, token)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.RequireExecutor(ctx)
+	if err != nil {
+		return err
+	}
+	retry := func(cause string) error {
+		_, err := tx.Exec(ctx, `UPDATE publication.gateway_submission SET next_attempt_at = $2, last_error = $3
+WHERE submission_id = $1`, submission.ID, nextAt, cause)
+		return err
+	}
+	if status.HTTPStatus == 0 {
+		return retry("the status was not read")
+	}
+	latest := domain.GatewayLatest{}
+	if status.Latest != nil {
+		latest = *status.Latest
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO publication.gateway_readback
+    (readback_id, submission_id, read_at, http_status, gateway_state, release_ref, desired_digest, observed_digest)
+VALUES (gen_random_uuid(), $1, $2, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, ''), NULLIF($7, ''))`,
+		submission.ID, status.At, status.HTTPStatus, clip(latest.State), clip(latest.ReleaseRef),
+		clip(latest.DesiredDigest), clip(latest.ObservedDigest)); err != nil {
+		return fmt.Errorf("record a gateway read: %w", err)
+	}
+	switch {
+	case status.HTTPStatus != 200:
+		return retry(fmt.Sprintf("the status read answered HTTP %d", status.HTTPStatus))
+	case status.Latest == nil:
+		return retry("the gateway holds no publication of the backend")
+	}
+	settled := domain.Settled(latest.State)
+	if latest.IdempotencyKey != submission.IdempotencyKey {
+		if _, err := tx.Exec(ctx, `UPDATE publication.gateway_submission SET read_at = $2, concluded_at = $2,
+    last_error = 'a later publication of the backend was read' WHERE submission_id = $1`, submission.ID, status.At); err != nil {
+			return err
+		}
+	} else if _, err := tx.Exec(ctx, `UPDATE publication.gateway_submission SET gateway_state = $2, read_at = $3,
+    next_attempt_at = $4, last_error = NULL, concluded_at = CASE WHEN $5 THEN $3::timestamptz END WHERE submission_id = $1`,
+		submission.ID, latest.State, status.At, nextAt, settled); err != nil {
+		return fmt.Errorf("record a gateway state: %w", err)
+	}
+	next := state
+	switch {
+	case settled:
+		next.KnownGeneration = status.Generation
+		if next.Pause == domain.PauseGenerationUncertain {
+			next.Pause = ""
+		}
+		// Where nothing is served the gateway still names the withdrawal
+		// that took it away, which is no release that serves.
+		release := ""
+		if status.Serving.Source == domain.ServingFabric {
+			release = domain.ReleaseOfRef(status.Serving.ReleaseRef)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE publication.ingress_backend SET serving_source = $3, serving_release_id = NULLIF($4, '')::uuid,
+    serving_route_count = $5, serving_read_at = $6 WHERE target_id = $1 AND backend_key = $2`,
+			targetID, submission.BackendKey, status.Serving.Source, release,
+			status.Serving.RouteCount, status.At); err != nil {
+			return fmt.Errorf("record what a backend serves: %w", err)
+		}
+	case domain.Uncertain(latest.State) && next.Pause == "":
+		next.Pause = domain.PauseGenerationUncertain
+	}
+	if next == state {
+		return nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET known_generation = $2, pause = NULLIF($3, ''), updated_at = $4
+WHERE target_id = $1`, targetID, next.KnownGeneration, string(next.Pause), status.At)
+	return err
+}
+
+func (s *GatewayStore) RecordReported(ctx context.Context, targetID, token string, generation int64) error {
+	if _, err := s.hold(ctx, targetID, token); err != nil {
+		return err
+	}
+	tx, err := s.db.RequireExecutor(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE publication.gateway_state SET reported_generation = $2 WHERE target_id = $1`, targetID, generation)
 	return err
 }
 

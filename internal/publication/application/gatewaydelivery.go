@@ -130,7 +130,7 @@ func (d *GatewayDelivery) send(ctx context.Context, target, token string, work p
 	body := work.Body
 	if len(body) == 0 {
 		work.Generation = work.Target.State.KnownGeneration
-		made, err := domain.Envelope(work.Target, work.Route, work.Submission, work.Generation)
+		made, err := envelope(work)
 		if err != nil {
 			return err
 		}
@@ -142,7 +142,13 @@ func (d *GatewayDelivery) send(ctx context.Context, target, token string, work p
 		return err
 	}
 	attempts := work.Submission.Attempts + 1
-	answer, err := d.deps.Client.Submit(ctx, work.Target.GatewayKey, body)
+	var answer domain.SubmitAnswer
+	var err error
+	if work.Ingress != nil {
+		answer, err = d.deps.Client.SubmitSet(ctx, work.Target.GatewayKey, work.Submission.BackendKey, body)
+	} else {
+		answer, err = d.deps.Client.Submit(ctx, work.Target.GatewayKey, body)
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -172,13 +178,64 @@ func (d *GatewayDelivery) send(ctx context.Context, target, token string, work p
 	case domain.Refused:
 		log.Warn("gateway refused a route")
 	}
+	// The owner of an ingress target that counted the generation wrong is
+	// told what the pool holds, as far as one read says.
+	var reported *int64
+	if work.Ingress != nil && result.Outcome == domain.PauseConflict {
+		if status, err := d.deps.Client.SetStatus(ctx, work.Target.GatewayKey, work.Submission.BackendKey); err != nil || status.HTTPStatus != 200 {
+			d.deps.Log.Warn("gateway generation not read", "target_id", target, "http_status", status.HTTPStatus, "error", err)
+		} else {
+			reported = &status.Generation
+		}
+	}
 	return d.deps.Transactions.WithinTransaction(ctx, func(tx context.Context) error {
-		return d.deps.Queue.RecordSubmit(tx, target, token, work.Submission, result)
+		if err := d.deps.Queue.RecordSubmit(tx, target, token, work.Submission, result); err != nil || reported == nil {
+			return err
+		}
+		return d.deps.Queue.RecordReported(tx, target, token, *reported)
+	})
+}
+
+// envelope is the body of the first send of a submission.
+func envelope(work ports.GatewayWork) ([]byte, error) {
+	if work.Ingress == nil {
+		return domain.Envelope(work.Target, work.Route, work.Submission, work.Generation)
+	}
+	backend, found := work.Ingress.Backend(work.Submission.BackendKey)
+	if !found {
+		return nil, domain.ErrBackendNotFound
+	}
+	return domain.RouteSetEnvelope(*work.Ingress, backend, work.AssetID, work.Submission, work.Generation)
+}
+
+// readSet reads what the gateway says of the backend a set went to and
+// records it.
+func (d *GatewayDelivery) readSet(ctx context.Context, target, token string, work ports.GatewayWork) error {
+	status, err := d.deps.Client.SetStatus(ctx, work.Target.GatewayKey, work.Submission.BackendKey)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		d.deps.Log.Warn("gateway status not read", "target_id", target, "submission_id", work.Submission.ID, "error", err)
+		status = domain.RouteSetStatus{}
+	}
+	status.At = d.now()
+	next := status.At.Add(readDelay(work.Submission.ReadAt, status.At))
+	if latest := status.Latest; latest != nil && latest.IdempotencyKey == work.Submission.IdempotencyKey && domain.Uncertain(latest.State) {
+		next = status.At.Add(gatewayUncertain)
+		d.deps.Log.Error("gateway set of routes left to reconciliation; the target is paused until it settles",
+			"target_id", target, "submission_id", work.Submission.ID, "state", latest.State)
+	}
+	return d.deps.Transactions.WithinTransaction(ctx, func(tx context.Context) error {
+		return d.deps.Queue.RecordStatus(tx, target, token, work.Submission, status, next)
 	})
 }
 
 // read reads the gateway's status of a submitted route and records it.
 func (d *GatewayDelivery) read(ctx context.Context, target, token string, work ports.GatewayWork, now time.Time) error {
+	if work.Ingress != nil {
+		return d.readSet(ctx, target, token, work)
+	}
 	read, err := d.deps.Client.Status(ctx, work.Target.GatewayKey, work.Route.IntentID)
 	if err != nil {
 		if ctx.Err() != nil {

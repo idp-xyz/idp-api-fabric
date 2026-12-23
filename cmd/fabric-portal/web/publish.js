@@ -1,3 +1,5 @@
+import { problemWords } from "./ingress-model.js";
+
 // What publishing decides without a page (ADR-0011): the version, the request
 // and its retry key, where each route stands and what a refusal means. The
 // request is sent and followed by publish-run.js, and shown by plan-panel.js.
@@ -33,11 +35,18 @@ export function versionCheck(version, releases, revisionID, suggested) {
 }
 
 
+// destinationBodies writes the destinations of a publication. An ingress also
+// takes the routes written by hand that may be closed.
+export const destinationBodies = destinations => destinations.map(item => ({
+  kind: item.kind, target_id: item.targetID, expected_generation: item.generation,
+  ...item.closures?.length ? { acknowledged_closures: item.closures } : {},
+}));
+
 export function publishBody({ revisionID, version, reason, waivers = [], destinations }) {
   const body = {
     revision_id: revisionID,
     version: version.trim(),
-    destinations: destinations.map(item => ({ kind: item.kind, target_id: item.targetID, expected_generation: item.generation })),
+    destinations: destinationBodies(destinations),
   };
   if (reason.trim()) body.reason = reason.trim();
   if (waivers.length) body.waivers = waivers;
@@ -106,9 +115,57 @@ export function routeProgress(route, operations, releaseID, stopped = false) {
   return { state: "running", label: "进行中" };
 }
 
+// undecided says that the gateway has not decided what became of a set: it
+// may be serving already. It reconciles by itself and Fabric keeps reading.
+export const undecided = latest => latest?.status === "SUBMITTED" && ["UNKNOWN", "PARTIAL"].includes(latest.gateway_state);
+export const undecidedNext = "网关会自己核对，Fabric 接着读；一直这样就找网关负责人。";
+// The pause over such a result (GENERATION_UNCERTAIN) ends by itself.
+export const settlingWords = "网关在核对一次结果，定下来后自动恢复；一直这样就找网关负责人。";
+
+// setProgress is routeProgress of the set of routes of an ingress, which is
+// taken or refused as a whole. A withdrawal is done once the gateway was read
+// to have revoked the empty set.
+export function setProgress(latest, operations, releaseID, stopped = false) {
+  const failed = (reason, said = "") => ({ state: "failed", label: "没有换上", reason, said });
+  if (!latest) return failed("没有交给网关。");
+  if (!operations.has(latest.operation_id)) return { state: "replaced", label: "已有更新的操作" };
+  const withdrawal = latest.action === "WITHDRAW";
+  if (latest.status === "PENDING") {
+    if (stopped) return failed("网关发布已暂停，还没有交给网关。");
+    return { state: "waiting", label: latest.attempts > 0 ? "正在重试" : "排队中" };
+  }
+  if (latest.status === "REJECTED") {
+    const count = latest.problem_count || 0;
+    const { wrong, todo } = problemWords(latest.last_error);
+    return failed(count > 1 ? "网关没有收下，列出了 " + count + " 个问题。" : "网关没有收下：" + wrong + "。" + todo + "。", latest.last_error);
+  }
+  if (latest.status === "STOPPED") return failed("网关的答复表明提交的内容有误，需要工程师查看。", latest.last_error);
+  if (latest.status === "UNSENT_SUPERSEDED") return failed("交给网关之前就被取消了（可能是安全管理员停止了提交）。");
+  const state = latest.gateway_state;
+  if (undecided(latest)) return { state: "undecided", label: "没有定论", reason: undecidedNext, said: state };
+  if (withdrawal ? state === "REVOKED" : inEffect(latest, releaseID)) return { state: "done", label: "完成" };
+  if (withdrawal && ["ACTIVE", "WITHDRAW_REQUESTED", "REVOKING"].includes(state)) return { state: "running", label: "进行中" };
+  if (setEnds[state]) return failed(setEnds[state], state);
+  if (state === "ACTIVE") return failed("网关上生效的内容和应有的不一致。请联系网关负责人。", state);
+  return { state: "running", label: "进行中" };
+}
+
+const setEnds = {
+  FAILED: "网关收下了，但让它生效时失败了。",
+  REJECTED: "网关收下后又拒绝了。",
+  CANCELED: "网关取消了这次更新。",
+  UNKNOWN: "网关还不确定结果，正在核对。过一会儿再刷新看看。",
+  PARTIAL: "网关只做完了一部分，正在核对。过一会儿再刷新看看。",
+  SUPERSEDED: "被后来的更新替换了。",
+  REVOKED: "这组路由在网关上被撤销了。请联系网关负责人。",
+};
+
 // routeFailure says in plain words the reason the API gives for a route that
 // failed: the gateway's refusal or the state it ended in.
 export const routeFailure = code => refusalReasons[code] || gatewayEnds[code] || "网关返回：" + code;
+
+// setFailure is routeFailure of the set of an ingress.
+export const setFailure = code => setEnds[code] || problemWords(code).wrong + "。";
 
 export const stillMoving = item => item.state === "waiting" || item.state === "running";
 
@@ -130,6 +187,10 @@ export function refusalWords(code, { version = "" } = {}) {
     PUBLICATION_BLOCKED: ["阻断拦住了这次发布", "需要安全评审人解除阻断后才能发布。"],
     ROUTE_NOT_IN_RELEASE: ["这份契约缺少网关要用的接口", "网关登记的某个接口在这份契约里找不到。把它补回契约重新导入，或请产品负责人核对网关登记的路由。"],
     RELEASE_ALREADY_ACTIVE: ["这些地方已经是这个版本了", "没有要提交的内容。要让网关按现在的设置重新生成路由，请点开网关那一格，选「重新下发」。"],
+    INGRESS_CLOSES_HANDWRITTEN_ROUTES: ["会关掉网关上手写的路由", "这次发布会关掉下面的路由。请返回修改，逐条同意后再发布；或者把它们补进契约。"],
+    INGRESS_ROUTES_REFUSED: ["这份契约发不到入口", "按下面列出的问题处理后再发布。"],
+    INGRESS_ASSET_NOT_BOUND: ["这个 API 没有接在这个网关入口上", "请产品负责人在发布板上接上它，然后再发布。"],
+    INGRESS_NOT_AVAILABLE: ["服务端还不支持发布到入口", "请平台维护人员升级服务端。"],
     PRODUCT_NOT_ACTIVE: ["产品已暂停", "暂停期间不能发布。请联系产品负责人。"],
     FORBIDDEN: ["你没有发布所需的权限", "发布新契约需要同时是这个工作区的作者和发布人；重新下发需要发布人。请找产品负责人授权。"],
     WAIVER_FORBIDDEN: ["有规则不能豁免", "请修改契约后重新导入。"],

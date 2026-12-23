@@ -20,6 +20,20 @@ type Placement struct {
 	Paused    domain.PauseReason
 	Summary   domain.RouteSummary
 	Routes    []domain.RouteView
+	// Ingress is of a placement on an ingress target.
+	Ingress *IngressPlacement
+}
+
+// IngressPlacement is what an ingress target keeps of the backend an asset is
+// bound to.
+type IngressPlacement struct {
+	BackendKey        string
+	Latest            *domain.Submission
+	Action            domain.Action
+	InEffectReleaseID string
+	Serving           *domain.IngressServing
+	// InEffectOperations is nil where it cannot be known.
+	InEffectOperations *int
 }
 
 // Board is what each destination of a product serves of some assets.
@@ -27,8 +41,11 @@ type Placement struct {
 // route targets of the assets the caller reads the slots of. Placements has
 // an entry for each asset asked about whose slots the caller reads.
 type Board struct {
-	Targets    []domain.Target
-	Gateways   []domain.GatewayTarget
+	Targets  []domain.Target
+	Gateways []domain.GatewayTarget
+	// Ingresses are every ingress target of the product, their backends
+	// naming only the assets the caller reads the slots of.
+	Ingresses  []domain.IngressTarget
 	Placements map[string][]Placement
 	// Blocks are what access blocks stop of each asset that has Placements,
 	// whether it has a slot there or not.
@@ -81,23 +98,40 @@ func (s *Publication) Board(ctx context.Context, request domain.Request, assets 
 					board.Gateways = append(board.Gateways, gateway)
 				}
 			}
+			if board.Ingresses, err = s.deps.Gateway.IngressTargets(tx, request.ProductID, nil, math.MaxInt32); err != nil {
+				return err
+			}
+			for _, ingress := range board.Ingresses {
+				for i := range ingress.Backends {
+					if !reads[ingress.Backends[i].AssetID] {
+						ingress.Backends[i].AssetID, ingress.Backends[i].Serving = "", nil
+					}
+				}
+			}
 		}
 		scopes, err := s.deps.Store.BlockedScopes(tx, request.ProductID, asked)
 		if err != nil {
 			return err
 		}
-		// A block of a whole gateway route target covers any asset, and the
-		// target is a destination of one: to the others it is not named.
+		// A block of a whole target of the gateway covers any asset, and the
+		// target is a destination of those bound to it: to the others it is
+		// not named.
 		routedTo := make(map[string]string, len(board.Gateways))
 		for _, gateway := range board.Gateways {
 			routedTo[gateway.ID] = gateway.AssetID
+		}
+		bound := map[[2]string]bool{}
+		for _, ingress := range board.Ingresses {
+			for _, backend := range ingress.Backends {
+				bound[[2]string{ingress.ID, backend.AssetID}] = true
+			}
 		}
 		portals := make(map[string]bool, len(board.Targets))
 		for _, target := range board.Targets {
 			portals[target.ID] = true
 		}
 		for _, scope := range scopes {
-			if portals[scope.TargetID] || routedTo[scope.TargetID] == scope.AssetID {
+			if portals[scope.TargetID] || routedTo[scope.TargetID] == scope.AssetID || bound[[2]string{scope.TargetID, scope.AssetID}] {
 				board.Blocks[scope.AssetID] = append(board.Blocks[scope.AssetID], scope)
 			}
 		}
@@ -114,6 +148,9 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 	for _, gateway := range board.Gateways {
 		targets = append(targets, gateway.ID)
 	}
+	for _, ingress := range board.Ingresses {
+		targets = append(targets, ingress.ID)
+	}
 	changed, err := s.deps.Store.ChangedSlots(ctx, targets, assets)
 	if err != nil {
 		return err
@@ -128,6 +165,7 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 		asset     string
 		placement Placement
 		gateway   *domain.GatewayTarget
+		ingress   *domain.IngressTarget
 	}
 	var places []place
 	routed := map[string]domain.GatewayTarget{}
@@ -159,6 +197,26 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 	for i := range board.Gateways {
 		add(domain.KindGatewayRoute, board.Gateways[i].ID, board.Gateways[i].AssetID, &board.Gateways[i])
 	}
+	// An ingress target is listed for every asset bound to it, from the start.
+	var ingressSlots []string
+	for i := range board.Ingresses {
+		ingress := &board.Ingresses[i]
+		for _, backend := range ingress.Backends {
+			if _, read := board.Placements[backend.AssetID]; !read {
+				continue
+			}
+			slot, found := slots[[2]string{ingress.ID, backend.AssetID}]
+			if !found {
+				slot.Slot = domain.Slot{ProductID: request.ProductID, TargetID: ingress.ID, AssetID: backend.AssetID}
+			} else {
+				ingressSlots = append(ingressSlots, slot.Slot.ID)
+			}
+			places = append(places, place{asset: backend.AssetID, ingress: ingress, placement: Placement{
+				Kind: domain.KindGatewayIngress, SlotView: domain.SlotView{Slot: slot.Slot}, ChangedAt: slot.ChangedAt,
+				ChangedBy: slot.ChangedBy, Ingress: &IngressPlacement{BackendKey: backend.Key, Serving: backend.Served()},
+			}})
+		}
+	}
 
 	refs := make([]ports.SlotRef, 0, len(places))
 	for _, p := range places {
@@ -174,8 +232,23 @@ func (s *Publication) place(ctx context.Context, request domain.Request, assets 
 			return err
 		}
 	}
+	var queued map[string]ports.IngressSlot
+	if len(ingressSlots) > 0 {
+		if queued, err = s.deps.Gateway.IngressSlots(ctx, ingressSlots); err != nil {
+			return err
+		}
+	}
 	for i, p := range places {
 		p.placement.Blocked = blocked[i]
+		if p.ingress != nil {
+			on := queued[p.placement.ID]
+			of := p.placement.Ingress
+			of.Latest, of.Action, of.InEffectReleaseID = on.Latest, on.Action, on.InEffectReleaseID
+			backend, _ := p.ingress.BoundTo(p.asset)
+			of.InEffectOperations = backend.InEffectOperations(on.InEffect)
+			p.placement.Paused = p.ingress.State.Pause
+			p.placement.Summary = domain.SummarizeIngress(p.placement.Slot, p.placement.Paused, of.Latest, of.InEffectReleaseID)
+		}
 		if p.gateway != nil {
 			p.placement.Routes = views[p.placement.ID]
 			if p.placement.ID == "" {

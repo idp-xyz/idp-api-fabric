@@ -25,6 +25,8 @@ type releaseAuthority struct {
 	checks  *checks.Checks
 	reviews *checks.Reviews
 	blocks  *publication.ReleaseBlocks
+	// bindings say whether a backend of an ingress is bound to an asset.
+	bindings *publication.AssetUse
 }
 
 func (s releaseAuthority) Asset(ctx context.Context, query registryports.ScopeQuery) (registryports.AssetScope, error) {
@@ -73,6 +75,7 @@ func (s releaseAuthority) Check(ctx context.Context, revision registrydomain.Rev
 func (s releaseAuthority) check(ctx context.Context, revision registrydomain.Revision, checkRunID string,
 	waivers []checkdomain.ReleaseWaiver, preparing bool, baseline *checkdomain.ComparisonBaseline, anyBaseline bool) (checks.VerifiedCheck, error) {
 	var provider string
+	var onIngress bool
 	if preparing {
 		// A release is gated on the policy of today of its asset, which
 		// the provider of the asset decides.
@@ -81,10 +84,13 @@ func (s releaseAuthority) check(ctx context.Context, revision registrydomain.Rev
 			return checks.VerifiedCheck{}, err
 		}
 		provider = string(asset.ProviderID)
+		if onIngress, err = s.bindings.OnIngress(ctx, revision.Asset.AssetID); err != nil {
+			return checks.VerifiedCheck{}, err
+		}
 	}
 	return s.checks.VerifyReleaseCheck(ctx, checks.ReleaseCheck{
 		Revision: checkRevision(revision), CheckRunID: checkRunID, InputDigest: revision.RefClosureDigest,
-		Waivers: waivers, Preparing: preparing, Baseline: baseline, AnyBaseline: anyBaseline, ProviderID: provider,
+		Waivers: waivers, Preparing: preparing, Baseline: baseline, AnyBaseline: anyBaseline, ProviderID: provider, OnIngress: onIngress,
 	})
 }
 
@@ -105,7 +111,8 @@ func evidenceOf(verified checks.VerifiedCheck) registrydomain.CheckEvidence {
 
 type publicationAuthority struct {
 	releaseAuthority
-	releases *registry.Releases
+	releases  *registry.Releases
+	contracts *registry.Registry
 }
 
 func (s publicationAuthority) ProductKnown(ctx context.Context, request publicationdomain.Request) error {

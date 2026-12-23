@@ -134,6 +134,8 @@ export function saveForm({ fields, submit: label, signal, save, codes = {}, chec
       failure.textContent = refused.message;
       failure.hidden = false;
       failure.scrollIntoView({ block: "nearest" });
+      // The button lost the focus when it was disabled.
+      submit.focus({ preventScroll: true });
     }
   };
   return { form, inputs, submit, failure };

@@ -173,6 +173,10 @@ function createScope(context) {
       return forProduct("audiences", options => import("./management-targets.js").then(({ audiencesPage }) => audiencesPage(options)));
     },
 
+    ingress() {
+      return forProduct("ingress", options => import("./ingress-settings.js").then(({ ingressPage }) => ingressPage(options)));
+    },
+
     registration(onCreated) {
       registration ||= lazyPage(() => import("./management.js").then(({ registrationPage }) =>
         registrationPage({ context, signal: context.signal, onCreated })));

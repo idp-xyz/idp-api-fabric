@@ -2,9 +2,9 @@ import { contactControl, responsibleField } from "./asset-fields.js";
 import { formField } from "./management-fields.js";
 import { api, button, field, icon, node, productPath } from "./workbench.js";
 
-// What importRevision takes: at most 16 files and 40960 decoded bytes.
+// What importRevision takes: at most 16 files and 1 MiB decoded.
 const maxFiles = 16;
-const maxBytes = 40960;
+const maxBytes = 1048576;
 const sourcePath = /^[a-zA-Z0-9._-]+(\/[a-zA-Z0-9._-]+)*$/;
 const contractFile = /\.(ya?ml|json)$/i;
 const keyPattern = "[a-z][a-z0-9\\-]{0,61}[a-z0-9]";
@@ -119,7 +119,7 @@ export function assetForm({ product, workspace, signal, onRegistered, self, owne
 // taken, and none under a hidden folder. The source is recorded as an upload:
 // a Git origin is declared by whoever imports from the repository, such as
 // CI, through the API.
-const contract = kind => kind === "EVENT" ? { spec: "AsyncAPI 3.1.0", key: "asyncapi" } : { spec: "OpenAPI 3.1.2", key: "openapi" };
+const contract = kind => kind === "EVENT" ? { spec: "AsyncAPI 3.1.0", key: "asyncapi" } : { spec: "OpenAPI 3.1", key: "openapi" };
 
 // The files picked or dropped, as {path, file}: a file by its name, the files
 // of a folder by their paths inside it.
@@ -154,7 +154,7 @@ export async function readSources(given) {
 export function sourceFaults(files) {
   const faults = [];
   if (files.length > maxFiles) faults.push("文件超过 " + maxFiles + " 个。");
-  if (files.reduce((sum, item) => sum + item.bytes.length, 0) > maxBytes) faults.push("文件合计超过 " + maxBytes / 1024 + " KB。");
+  if (files.reduce((sum, item) => sum + item.bytes.length, 0) > maxBytes) faults.push("文件合计超过 " + maxBytes / 1048576 + " MB。");
   for (const item of files) {
     if (!sourcePath.test(item.path) || item.path.length > 200) faults.push(item.path + "：路径只能用字母、数字、点、下划线和连字符。");
     if (item.text === null) faults.push(item.path + "：不是 UTF-8 文本。");
