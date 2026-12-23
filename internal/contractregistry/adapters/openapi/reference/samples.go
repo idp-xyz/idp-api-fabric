@@ -126,23 +126,44 @@ func jsonBody(content openapi3.Content) (string, string) {
 				}
 			}
 		}
-		if value == nil && media.Schema != nil && media.Schema.Value != nil {
-			budget := schemaFields
-			value = sampleValue(media.Schema.Value, 0, map[*openapi3.Schema]bool{}, &budget)
+		text := ""
+		if value != nil {
+			text = indentedJSON(value)
+		} else {
+			text = schemaSample(media.Schema, false)
 		}
-		if value == nil {
+		if text == "" {
 			return "", ""
 		}
-		var out bytes.Buffer
-		encoder := json.NewEncoder(&out)
-		encoder.SetEscapeHTML(false)
-		encoder.SetIndent("", "  ")
-		if err := encoder.Encode(value); err != nil {
-			return "", ""
-		}
-		return name, strings.TrimSuffix(out.String(), "\n")
+		return name, text
 	}
 	return "", ""
+}
+
+// schemaSample is the JSON text of a value built from a schema, or "" when
+// there is nothing to build it from.
+func schemaSample(ref *openapi3.SchemaRef, response bool) string {
+	if ref == nil || ref.Value == nil {
+		return ""
+	}
+	budget := schemaFields
+	value := sampleValue(ref.Value, response, 0, map[*openapi3.Schema]bool{}, &budget)
+	if value == nil {
+		return ""
+	}
+	return indentedJSON(value)
+}
+
+// indentedJSON is "" for a value JSON cannot hold.
+func indentedJSON(value any) string {
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(value); err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(out.String(), "\n")
 }
 
 func isJSON(mediaType string) bool {

@@ -1,5 +1,6 @@
 import { api, assetPath, badge, button, facts, field, fill, loading, node, revisionPath, segment, timestamp } from "./workbench.js";
 import { checkBadge } from "./checks.js";
+import { codeView } from "./code-view.js";
 
 async function readInto(contents, read, render, signal) {
   const pending = loading("正在读取…");
@@ -76,16 +77,15 @@ export function sourceFiles(source, id = "revision-source-file") {
   const controls = node("div", "", "control-row");
   controls.append(field("源文件", file, id), download);
   const digest = node("code", "", "digest muted");
-  const preview = node("pre", "", "source-preview");
-  preview.tabIndex = 0;
-  preview.setAttribute("aria-label", "契约原文");
-  content.append(controls, digest, preview);
+  const preview = codeView({ title: "契约原文", key: "source" });
+  content.append(controls, digest, preview.box);
 
   function selectFile() {
     const selected = source.files.find(item => item.path === file.value);
     if (!selected) return;
     const bytes = Uint8Array.from(atob(selected.content_base64), character => character.charCodeAt(0));
-    preview.textContent = new TextDecoder("utf-8").decode(bytes);
+    const language = /\.json$/i.test(selected.path) ? "json" : /\.ya?ml$/i.test(selected.path) ? "yaml" : "";
+    preview.show(new TextDecoder("utf-8").decode(bytes), language, { name: "契约原文 " + selected.path });
     digest.textContent = selected.digest;
     download.onclick = () => saveFile(new Blob([bytes], { type: "application/octet-stream" }), selected.path.split("/").at(-1));
   }

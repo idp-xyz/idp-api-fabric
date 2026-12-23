@@ -116,11 +116,6 @@ h4.card-title { font-size: 15px; }
 .record-contents { min-width: 0; margin-top: 10px; }
 .record-contents:empty, .evidence-grid > div:empty { display: none; }
 .source-files { gap: 8px; }
-.source-preview {
-  max-height: 28rem; overflow: auto; margin: 0; padding: 12px;
-  border: 1px solid var(--border); border-radius: 8px;
-  background: var(--subtle); font: 12.5px/1.55 var(--mono); tab-size: 2;
-}
 /* Request history: the debug requests sent from the documentation. */
 .request-history { min-width: 0; }
 .request-history .dt { margin-top: 8px; }
@@ -158,11 +153,60 @@ h4.card-title { font-size: 15px; }
 
 /* A schema as a tree whose objects fold. */
 .schema { min-width: 0; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 9px; }
-.reference-example { display: grid; gap: 4px; min-width: 0; }
-.reference-example-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
-.reference-code {
-  max-height: 24rem; overflow: auto; margin: 0; padding: 11px 13px; border: 1px solid var(--border);
-  border-radius: 8px; background: var(--subtle); font: 12px/1.6 var(--mono); tab-size: 2;
+/* A box of code: dark whatever the scheme, so that the colours of app.css
+   made with light-dark() take their dark value inside it. */
+.code-box {
+  color-scheme: dark; min-width: 0; overflow: hidden; border: 1px solid var(--code-line); border-radius: 10px;
+  background: var(--code-bg); color: var(--code-text); overflow-wrap: normal; container: code / inline-size;
+}
+.code-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 10px;
+  min-height: 44px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--code-line);
+}
+.code-head:has(> .copy[hidden]) { padding-right: 14px; }
+.code-title { margin: 0 auto 0 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.code-controls { display: flex; align-items: center; justify-content: flex-end; min-width: 0; max-width: 100%; }
+.code-controls:empty { display: none; }
+/* A choice of example takes what the title and the copy button leave it. */
+.code-controls:has(> :is(select, .code-only)) { flex: 1 1 8rem; }
+.code-box button { border-color: transparent; background: transparent; color: var(--code-mut); }
+.code-box button:hover:not(:disabled) { border-color: transparent; color: var(--code-text); }
+.code-box .copy { min-height: 32px; }
+.code-tabs { display: flex; flex-wrap: wrap; }
+.code-tabs button { min-height: 43px; padding: 2px 9px 0; border-width: 0 0 2px; border-radius: 0; font-size: 13px; }
+.code-box .code-tabs button:is(:hover, [aria-pressed="true"]) { color: var(--code-text); }
+.code-box .code-tabs button[aria-pressed="true"] { border-bottom-color: var(--code-key); }
+/* Where the tabs do not fit beside the title, they take a row of their own. */
+@container code (max-width: 27rem) {
+  .code-controls:has(> .code-tabs) { order: 1; flex-basis: 100%; justify-content: flex-start; margin-left: -8px; }
+}
+@container code (max-width: 19rem) {
+  .code-controls:has(> :is(select, .code-only)) { order: 1; flex: 1 1 100%; padding-bottom: 8px; }
+}
+.code-sub { padding: 8px 10px 0; }
+.code-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.code-chips button { min-height: 28px; max-width: 100%; padding: 2px 10px; font-size: 12.5px; overflow-wrap: anywhere; }
+.code-box .code-chips button[aria-pressed="true"] { border-color: var(--code-line); background: var(--code-line); color: var(--code-text); }
+.code-box .code-select {
+  width: auto; min-width: 0; min-height: 32px; padding: 3px 6px; border-color: var(--code-line);
+  background: var(--code-bg); color: var(--code-text); font-size: 13px; text-overflow: ellipsis;
+}
+.code-only { min-width: 0; overflow: hidden; color: var(--code-mut); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.code-note { margin: 0; padding: 10px 14px 2px; color: var(--code-mut); font-size: 12.5px; }
+.code-note:empty { display: none; }
+.code-note:has(+ pre[hidden]) { padding-block: 18px; }
+.code-box pre { max-height: 24rem; overflow: auto; margin: 0; padding: 12px 14px; font: 12px/1.65 var(--mono); tab-size: 2; }
+.code-box pre code { font: inherit; }
+.code-box :focus-visible { outline-offset: -3px; }
+.tok-key, .tok-flag { color: var(--code-key); }
+.tok-string { color: var(--code-string); }
+.tok-number, .tok-name { color: var(--code-number); }
+.tok-word { color: var(--code-word); }
+.tok-note { color: var(--code-note); }
+/* Forced colours paint every border, the transparent ones too. */
+@media (forced-colors: active) {
+  .code-box .code-tabs button:not([aria-pressed="true"]) { border-bottom-color: Canvas; }
+  .code-box .code-chips button[aria-pressed="true"] { border-color: Highlight; }
 }
 
 /* Debug console: a request built from the contract, and what a listed
