@@ -80,6 +80,7 @@ func newSlotListService(t *testing.T, fake *slotLists) *service {
 		Logger: slog.New(slog.NewTextHandler(s.log, nil)), Build: testBuild, Verifier: tokens{}, Governance: s.governance,
 		Catalog: unusedCatalog{}, Registry: unusedRegistry{}, PolicyReview: unusedPolicyReview{},
 		Releases: unusedReleases{}, Publication: fake, Publishing: unusedPublishing{}, Workbench: unusedWorkbench{}, Audit: unusedAudit{},
+		DeveloperAccess: unusedDeveloperAccess{},
 	})
 	if err != nil {
 		t.Fatalf("build the handler: %v", err)

@@ -772,6 +772,21 @@ F06 的 IN-01（首页的待审核、检查失败、可发布、撤销风险）�
 
 **和网关的状态分开。** 条目状态只用 Fabric 的五个词，网关的词原样记在 `gateway_state` 和回读记录里，两套词不混用。
 
+### 5.19 使用方、接入关系与公告（ADR-0014）
+
+`developeraccess` schema，记录谁在用哪个 API、接口要改要停怎么通知到人。Fabric 只记录关系，不发放任何凭证，Gatekeeper 的开通仍由人另行办理。
+
+| 表 | 内容 | 不变量 |
+|---|---|---|
+| `consumer_application` | 与产品无关的使用方：名称、负责人、登记人、联系方式、说明、可选的 Gatekeeper 客户端号 | 客户端号只是引用；像密钥的输入不入库 |
+| `access_grant` | 使用方 × API × 环境（`sandbox`、`production`）：`REQUESTED`、`APPROVED`、`REJECTED`、`WITHDRAWN`、`ENDED` | 同一组合至多一条未了结（部分唯一索引）；状态只能向前（触发器） |
+| `announcement` | API 级公告：类别、标题、正文、生效日期 | 发布后只能撤回一次，不能修改（触发器） |
+| `acknowledgement` | 某个使用方确认过某条公告：时间和确认人 | 每对至多一条，只增不改 |
+
+公告按中国时间（UTC+8）判断是否仍然有效：废弃和下线公告到撤回为止；变更公告到生效日期与发布日期中较晚者之后 30 天；维护公告到生效日期当天，没有生效日期的为 30 天。
+
+更新记录不建表，每次从发布历史和不可变的契约内容推导。
+
 ## 6. 数据权威、制品摘要与可追溯发布链
 
 <figure class="architecture-figure"><div class="fig-label">FIGURE 05 · 单一事实权威与来源追踪 / Import → Release → Portal</div><div class="fig-grid cols-5"><div class="fig-box"><b>SourceSnapshot</b><small>Git Commit/Upload · 原文 digest</small></div><div class="fig-box"><b>Revision</b><small>Immutable content · ref closure</small></div><div class="fig-box"><b>Check + Waivers</b><small>Policy digest · tools · 准备时的豁免</small></div><div class="fig-box"><b>Release</b><small>READY · immutable artifact manifest</small></div><div class="fig-box fig-primary"><b>PublicationSlot</b><small>CAS pointer · target audience/env</small></div></div><div class="fig-arrow">↓ 主库目标版本权威 → Outbox/Worker → PortalProjection；读时再次按当前策略判定</div><div class="fig-grid cols-3"><div class="fig-box tone-green"><b>Git / Upload</b><small>来源事实</small></div><div class="fig-box tone-green"><b>Registry / Object Store</b><small>正式内容/摘要事实</small></div><div class="fig-box tone-green"><b>Publication DB</b><small>当前生效和阻断事实</small></div></div><figcaption>不允许把门户索引、CDN 或 `latest` 当成权威；完整 digest 链可核验来源、引用闭包、构建工具及最终制品。</figcaption></figure>

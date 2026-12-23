@@ -753,6 +753,9 @@ func problemOf(err error) (Problem, bool) {
 	if found, ok := publicationProblem(err); ok {
 		return found, true
 	}
+	if found, ok := accessProblem(err); ok {
+		return found, true
+	}
 	if found, ok := auditProblem(err); ok {
 		return found, true
 	}

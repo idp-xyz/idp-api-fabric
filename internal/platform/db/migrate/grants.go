@@ -101,6 +101,17 @@ func ApplicationPrivileges() []TablePrivileges {
 		{"publication", "gateway_state", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_submission", []string{"SELECT", "INSERT", "UPDATE"}},
 		{"publication", "gateway_readback", []string{"SELECT", "INSERT"}},
+		// Developer Access (ADR-0014 §5). A consumer application is registered,
+		// read and changed. The privilege to change is also what locks one
+		// while access is asked for it. No statement removes one.
+		{"developeraccess", "consumer_application", []string{"SELECT", "INSERT", "UPDATE"}},
+		// An access grant is asked for, read, decided and ended, and an
+		// announcement is published, read and withdrawn; a trigger of each
+		// table refuses every other change. No statement removes either.
+		{"developeraccess", "access_grant", []string{"SELECT", "INSERT", "UPDATE"}},
+		{"developeraccess", "announcement", []string{"SELECT", "INSERT", "UPDATE"}},
+		// An acknowledgement is recorded and read back.
+		{"developeraccess", "acknowledgement", []string{"SELECT", "INSERT"}},
 	}
 }
 

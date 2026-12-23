@@ -50,6 +50,9 @@ import (
 	registryoutbox "go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/outbox"
 	registrydb "go.idp.xyz/idp-api-fabric/internal/contractregistry/adapters/postgres"
 	registry "go.idp.xyz/idp-api-fabric/internal/contractregistry/application"
+	accessoutbox "go.idp.xyz/idp-api-fabric/internal/developeraccess/adapters/outbox"
+	accessdb "go.idp.xyz/idp-api-fabric/internal/developeraccess/adapters/postgres"
+	access "go.idp.xyz/idp-api-fabric/internal/developeraccess/application"
 	"go.idp.xyz/idp-api-fabric/internal/platform/buildinfo"
 	"go.idp.xyz/idp-api-fabric/internal/platform/db"
 	"go.idp.xyz/idp-api-fabric/internal/platform/identity"
@@ -394,10 +397,27 @@ func compose(database *db.Database, verifier httptransport.TokenVerifier, config
 	if err != nil {
 		return nil, err
 	}
+	documents, err := publication.NewDocuments(publicationStore)
+	if err != nil {
+		return nil, err
+	}
+	developerAccess, err := access.New(access.Dependencies{
+		Transactions: transactions, Scopes: accessScopes{governance: productGovernance},
+		Assets: accessAssets{catalog: apiCatalog}, Issuers: trustedIssuer(configured.identity.Issuer),
+		Consumers: accessdb.NewConsumers(database.Framework), Grants: accessdb.NewGrants(database.Framework),
+		Announcements: accessdb.NewAnnouncements(database.Framework),
+		Releases:      &accessReleases{documents: documents, releases: contractReleases, checks: contractChecks},
+		Audit:         audit.recordAccess, Events: accessoutbox.NewEvents(outbox, identifiers),
+		Clock: clock, Identifiers: identifiers,
+	})
+	if err != nil {
+		return nil, err
+	}
 	management, err := httptransport.NewHandler(httptransport.Config{
 		Logger: logger, Build: buildinfo.Current(), Verifier: verifier, Governance: productGovernance, Catalog: apiCatalog, Registry: contractRegistry,
 		PolicyReview: policyReview{Checks: contractChecks, Reviews: contractReviews, ReviewQueue: reviewQueue},
 		Releases:     contractReleases, Publication: publications, Audit: auditReading,
+		DeveloperAccess: developerAccess,
 		Workbench: workbench{
 			catalog: apiCatalog, governance: productGovernance, registry: registrydb.NewFacts(database.Framework),
 			checks: checkRuns, publications: publications,
