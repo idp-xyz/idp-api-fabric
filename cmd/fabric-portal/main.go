@@ -107,6 +107,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"people.js", "person-model.js", "person.js", "plan-panel.js", "pool.js", "popover.js", "publication.js", "publish-run.js", "publish.js", "reads.js",
 		"reference-debug.js", "releases.js", "role-hint.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
+		"ingress-changes.js", "ingress-model.js", "ingress-settings.js", "ingress-setup.js", "ingress-slot.js",
 		"api-history.js", "api-users.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
@@ -128,6 +129,9 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	const blocks = target + "/access-blocks"
 	const gateway = product + "/gateway-route-targets/{target}"
 	const route = gateway + "/assets/{asset}"
+	const ingress = product + "/ingress-targets/{target}"
+	const application = ingress + "/assets/{asset}"
+	const binding = ingress + "/backends/{backend}/binding"
 	for _, path := range []string{
 		"/api/healthz",
 		"/api/version",
@@ -174,6 +178,10 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		gateway,
 		route,
 		route + "/operations",
+		product + "/ingress-targets",
+		ingress,
+		application,
+		application + "/operations",
 	} {
 		mux.Handle("GET "+path, proxy)
 	}
@@ -234,6 +242,13 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	mux.Handle("PUT "+gateway+"/configuration", proxy)
 	mux.Handle("POST "+gateway+"/resumption", proxy)
 	mux.Handle("POST "+route+"/operations", proxy)
+	mux.Handle("POST "+product+"/ingress-targets", proxy)
+	mux.Handle("PUT "+ingress+"/configuration", proxy)
+	mux.Handle("POST "+ingress+"/resumption", proxy)
+	mux.Handle("PUT "+binding, proxy)
+	mux.Handle("DELETE "+binding, proxy)
+	mux.Handle("POST "+application+"/preview", proxy)
+	mux.Handle("POST "+application+"/operations", proxy)
 
 	protected := http.NewCrossOriginProtection().Handler(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

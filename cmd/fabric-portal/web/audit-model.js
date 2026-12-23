@@ -27,6 +27,9 @@ export const actionGroups = [
     "publication.resubmit": "重试网关路由", "publication.redeliver": "重新下发网关路由",
     "publication.gateway_target.create": "登记网关目标", "publication.gateway_target.configure": "更新网关路由表",
     "publication.gateway_target.resume": "恢复网关目标",
+    "publication.ingress_target.create": "登记网关入口", "publication.ingress_target.configure": "更新网关入口摘录",
+    "publication.ingress_target.resume": "恢复网关入口", "publication.ingress_backend.bind": "接上网关应用",
+    "publication.ingress_backend.unbind": "解绑网关应用",
     "publication.read": "读取发布", "publication.history": "读取发布历史", "publication.download": "下载已发布制品",
   }],
   ["使用方、接入和公告", {

@@ -1,6 +1,6 @@
 // The way from an API to the gateway's operations console, where the operator
 // says where that is (ADR-0014 §6). Nothing shows where nothing is configured.
-import { environmentName } from "./board-model.js";
+import { environmentName, isGateway, servesAsset } from "./board-model.js";
 import { node } from "./workbench.js";
 
 let read;
@@ -18,7 +18,7 @@ export function linksFor(links, assetID, destinations) {
   if (own) return [{ url: own.url, environment: "" }];
   const found = new Map();
   for (const dest of destinations) {
-    if (dest.kind !== "GATEWAY_ROUTE" || dest.api_asset_id !== assetID) continue;
+    if (!isGateway(dest) || !servesAsset(dest, assetID)) continue;
     const link = links.find(one => one.gateway_pool === dest.gateway_pool);
     if (link && !found.has(link.url)) found.set(link.url, { url: link.url, environment: dest.environment });
   }

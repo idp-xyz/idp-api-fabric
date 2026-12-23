@@ -1,5 +1,5 @@
 // The settings: what a product is, its workspaces, its audiences and
-// publication targets, registering a product, the access control of the
+// publication targets, the ingress targets, registering a product, the access control of the
 // publication targets, the audit records and the history of the debug requests
 // sent from the contract view. Each page is offered to the roles that can use
 // it. #settings/<page>/<product>, then what the page keeps of its filters as
@@ -15,6 +15,7 @@ const pages = [
   { id: "product", label: "产品", page: scope => scope.productPage(), offered: of => of.product && (of.administrator || of.owner) },
   { id: "workspaces", label: "工作区", page: scope => scope.workspacesPage(), offered: of => of.owner },
   { id: "audiences", label: "受众和发布目标", page: scope => scope.audiences(), offered: of => of.owner },
+  { id: "ingress", label: "网关入口", page: scope => scope.ingress(), offered: of => of.owner },
   { id: "register", label: "登记产品", offered: of => of.administrator },
   { id: "security", label: "发布访问控制", page: scope => scope.blocks(), offered: of => of.securityAdmin || of.securityReviewer },
   { id: "audit", label: "审计记录", page: scope => scope.audit(), offered: of => of.auditor },

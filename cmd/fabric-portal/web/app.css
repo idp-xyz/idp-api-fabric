@@ -302,6 +302,40 @@ body.dragging [data-drop]:not(.can) { opacity: .35; }
 .paged .pager { justify-content: space-between; padding: 0; }
 .paged .pager :is(select, .pager-number, .pager-gap) { display: none; }
 .paged .pager-compact { display: inline; }
+/* Publishing to an ingress of the gateway (ingress-*.js). */
+.for-callers:empty { display: none; }
+.change-summary { display: grid; gap: 2px; margin: 0; }
+.fold summary { min-height: 32px; cursor: pointer; font-weight: 600; }
+.interfaces .reference-method { flex: none; min-width: 58px; text-align: center; }
+.interfaces code, .closure code { overflow-wrap: anywhere; }
+.closures > p { margin: 0; }
+.closure { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.problems > div { display: grid; gap: 4px; }
+.problems p { margin: 0; }
+.problem-what { font-weight: 600; }
+.foot-why { flex: 1 1 100%; }
+.address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.address code { overflow-wrap: anywhere; }
+.address-facts > div:first-child { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; flex-basis: 100%; grid-column: 1 / -1; }
+.ingress-changes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.connect { gap: 14px; }
+.choices { gap: 8px; }
+.choice { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--act); }
+.choice input { flex: none; margin-top: 3px; }
+.choice > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.choice strong { font-size: 14px; }
+.excerpt textarea { width: 100%; resize: vertical; font-size: 12px; }
+.excerpt > button { justify-self: start; align-self: flex-start; }
+.excerpt-read { display: grid; gap: 6px; }
+.excerpt-read:empty { display: none; }
+.excerpt-read p { margin: 0; }
+.applications, .excerpt-changes { margin: 0; padding: 0; list-style: none; }
+.applications li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.ingress-about { max-width: 62em; margin: 0; }
+.ingress-targets { display: grid; gap: 18px; min-width: 0; }
+.ingress-where { margin: 0 0 10px; overflow-wrap: anywhere; }
+.ingress-card > .warn { justify-items: start; }
 .tag { flex: none; min-width: 44px; font-size: 13px; font-weight: 700; color: var(--mut); }
 .tag.add { color: var(--act); }
 .tag.break { color: var(--bad); }

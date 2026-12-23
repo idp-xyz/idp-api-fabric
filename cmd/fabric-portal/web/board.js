@@ -6,8 +6,9 @@ import { readsProduct } from "./access.js";
 import { endedWords, permittedOn, retired } from "./asset-model.js";
 import { boardActions } from "./board-actions.js";
 import {
-  batchKinds, behind, blockedBy, canTake, changedAt, columns, destinationName, destinationsOf, draftCheckWords, draftOf, external,
-  filters, inRange, itemDestinations, matches, needsAttention, pageOf, placementOf, presentTo, publishable, sandboxRelease, slotState, sortable,
+  batchKinds, behind, blockedBy, canTake, changedAt, columns, connectable, destinationName, destinationsOf, draftCheckWords, draftOf,
+  external, filters, inRange, isGateway, isIngress, itemDestinations, matches, needsAttention, pageOf, placementOf, presentTo, publishable,
+  sandboxRelease, servedRelease, slotState, sortable,
   unreadableVersion, versionOf,
 } from "./board-model.js";
 import { agoText, resolveRange, readRange, writeRange } from "./date-model.js";
@@ -73,8 +74,8 @@ function setup(context) {
         items.push({ title: "把 " + asset.display_name + " 升到生产", hint: "操作", icon: "right", keywords: asset.asset_key + " shengchan",
           run: () => actions.openPlan(...at, { releaseID: sandbox.active_release_id }, production) });
       }
-      for (const dest of itemDestinations(destinations, item).filter(entry => entry.kind === "GATEWAY_ROUTE")) {
-        const served = placementOf(item, dest)?.active_release_id;
+      for (const dest of itemDestinations(destinations, item).filter(isGateway)) {
+        const served = servedRelease(placementOf(item, dest));
         if (!served || blockedBy(item, dest, served)) continue;
         items.push({ title: "重新下发 " + asset.display_name + " " + destinationName(dest, destinations), hint: "操作", icon: "refresh",
           keywords: asset.asset_key, extra: true, run: () => actions.openSlot(...at, dest, { redeliver: true }) });
@@ -236,11 +237,12 @@ function create(context) {
     const { item, ps } = row;
     const placement = placementOf(item, dest);
     const run = context.runs.at(item.asset.api_asset_id, dest.target_id);
-    let state = slotState(placement);
+    let state = slotState(placement, item);
     if (run?.busy()) {
       const bars = run.steps.filter(entry => entry.kind === "route" && entry.title).map(entry => entry.state === "done" ? "done" :
         entry.state === "failed" ? "failed" : "waiting");
-      state = { ...state, state: "busy", text: "正在发布 " + run.version, bars: dest.kind === "GATEWAY_ROUTE" ? bars : [] };
+      const doing = !isIngress(dest) ? "正在发布 " + run.version : run.data.action === "WITHDRAW" ? "正在撤下" : "正在换上 " + run.version;
+      state = { ...state, state: "busy", text: doing, bars: dest.kind === "GATEWAY_ROUTE" ? bars : [] };
     } else if (run?.state === "unknown") state = { ...state, state: "failed", text: "发布结果未确认" };
     else if (run?.state === "refused") state = { ...state, text: "上一次没有发出去", note: true };
     const box = node("div", "", "slot " + (state.state === "empty" ? "vacant" : state.state));
@@ -306,16 +308,18 @@ function create(context) {
       box.append(node("small", text));
       return box;
     };
-    if (column.kind === "GATEWAY_ROUTE" && !external(asset)) return quiet("不经网关");
     if (column.kind === "PORTAL" && column.audience !== "internal" && external(asset)) return quiet("不适用");
     const found = presentTo(item, destinationsOf(destinations, asset, column));
+    // An own API takes calls through an ingress, once it is connected to one.
+    const own = column.kind === "GATEWAY" && !external(asset);
     if (!found.length) {
-      if (!permissions.owner) return quiet("未配置");
+      if (own && !connectable(asset)) return quiet("不适用");
+      if (!permissions.owner) return quiet(own ? "未接入口" : "未配置");
       const box = node("div", "", "slot none");
-      const set = button("未配置，点此启用", "setup");
+      const set = button(own ? "未接入口，点此接上" : "未配置，点此启用", "setup");
       set.dataset.g = "";
       set.dataset.f = "setup-" + asset.api_asset_id + "-" + column.key;
-      set.setAttribute("aria-label", asset.display_name + " " + column.name + "未配置，点此启用");
+      set.setAttribute("aria-label", asset.display_name + (own ? " 在" + column.name + "这一列未接入口，点此接上" : " " + column.name + "未配置，点此启用"));
       set.onclick = () => actions.openSetup(ps.product.product_id, asset.api_asset_id, column);
       box.append(set);
       return box;

@@ -5,7 +5,30 @@
 // read every second for half a minute and then every five, and not at all
 // while the page is not looked at.
 import { blockWords, unreadableVersion } from "./board-model.js";
-import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, stillMoving } from "./publish.js";
+import { closuresOf } from "./ingress-model.js";
+import { inEffect, outcomeUnknown, refusalWords, retryKey, routeProgress, setProgress, stillMoving } from "./publish.js";
+
+// The one step of an ingress: its routes are put in place together.
+function setStep(gateway, latest, run, progress, served) {
+  const withdrawal = run.data.action === "WITHDRAW";
+  const count = latest?.route_count ?? gateway.count;
+  const title = withdrawal ? "撤下" + gateway.name + "：这个应用开放的路由全部关掉"
+    : "更新" + gateway.name + "：" + (count ? count + " 条路由" : "全部路由") + "一次换完";
+  return {
+    kind: "route", title, state: progress?.state || "waiting", label: progress?.label || "等待",
+    reason: progress?.state === "failed" ? progress.reason + served : "", said: progress?.said || "",
+  };
+}
+
+// stillServed says what callers get after a set that did not take.
+function stillServed(slot, run) {
+  const before = slot.in_effect_release_id;
+  if (before) {
+    const version = run.versionOf(before);
+    return "外面用的还是" + (version === unreadableVersion ? "原来的版本" : " " + version) + "，没有变化。";
+  }
+  return slot.serving?.source === "HANDWRITTEN" ? "外面用的还是网关上手写的路由，没有变化。" : "外面和之前一样，没有变化。";
+}
 
 const stopsAtCheck = ["RELEASE_BLOCKED", "WAIVER_REQUIRED", "RELEASE_CHECK_INCOMPLETE"];
 
@@ -54,6 +77,7 @@ export function createRunner({
   }
 
   function routeSteps(run, gateway, routes, progress) {
+    if (gateway.kind === "ingress") return step(run, gateway.target_id + "/set", setStep(gateway, undefined, run));
     routes.forEach((route, index) => {
       const item = progress?.[index];
       const named = gateway.names?.get(route.method + " " + route.operation_id);
@@ -73,7 +97,7 @@ export function createRunner({
   // The names of the routes may be read after the steps were drawn, and where
   // the answer is lost nothing else would draw them again.
   function nameSteps(run) {
-    for (const gateway of run.gateways) {
+    for (const gateway of run.gateways.filter(one => one.kind !== "ingress")) {
       gateway.names?.ready?.then(() => {
         for (const route of gateway.routes) {
           const found = run.steps.find(item => item.id === gateway.target_id + "/" + route.line);
@@ -164,7 +188,7 @@ export function createRunner({
         return run.state;
       }
       run.releaseID = result.release.release_id;
-      run.operations = new Set(result.destinations.filter(item => item.kind === "GATEWAY_ROUTE").map(item => item.operation.operation_id));
+      run.operations = new Set(result.destinations.filter(item => item.kind !== "PORTAL").map(item => item.operation.operation_id));
       watch(run);
       return run.state;
     };
@@ -195,7 +219,8 @@ export function createRunner({
 
   async function refused(run, error) {
     const words = await refusal(run, error.code, run.data.version || run.version);
-    run.refusal = { ...words, code: error.code, stopped: stopsAtCheck.includes(error.code), checkRunID: error.checkRunID, message: error.message };
+    run.refusal = { ...words, code: error.code, stopped: stopsAtCheck.includes(error.code), checkRunID: error.checkRunID, message: error.message,
+      problems: error.problems || [], problemCount: error.problemCount || 0 };
     nothingDone(run);
     set(run, "refused", words.title, words.text + "网关和文档门户都没有任何变化。");
   }
@@ -229,7 +254,8 @@ export function createRunner({
           step(run, "request", { title: "提交" + run.label, state: "failed", label: "没有提交" });
           run.steps = run.steps.filter(item => item.kind !== "route");
           const words = await refusal(run, error.code);
-          run.refusal = { ...words, code: error.code, message: error.message };
+          run.refusal = { ...words, code: error.code, message: error.message, problems: error.problems || [],
+            problemCount: error.problemCount || 0 };
           set(run, "refused", words.known ? words.title : "服务器没有接受", words.known ? words.text : error.message);
         }
         return run.state;
@@ -240,7 +266,7 @@ export function createRunner({
         return run.state;
       }
       // Routes a resubmission leaves alone keep the operation that sent them.
-      const kept = run.data.action === "RESUBMIT" ? run.gateways.flatMap(gateway => gateway.routes)
+      const kept = run.data.action === "RESUBMIT" ? run.gateways.flatMap(gateway => gateway.routes || [])
         .filter(route => inEffect(route.latest_submission, run.releaseID)).map(route => route.latest_submission.operation_id) : [];
       run.operations = new Set([answer.operation_id, ...kept]);
       watch(run);
@@ -249,6 +275,10 @@ export function createRunner({
     run.again();
     return run;
   }
+
+  const movingTitle = run => run.data.action === "WITHDRAW" ? "正在撤下"
+    : (run.label === "重新下发" ? "正在重新下发版本 " : run.gateways.some(one => one.kind === "ingress") ? "正在换上版本 "
+      : "正在发布版本 ") + run.version;
 
   // watch reads the gateway slots until no route is moving.
   function watch(run) {
@@ -284,12 +314,52 @@ export function createRunner({
       due = now() + (now() - since < 30000 ? 1000 : 5000);
       if (!read(run, slots, watched)) next();
     };
-    set(run, "watching", "正在发布版本 " + run.version, "已经提交，网关会继续处理。");
+    set(run, "watching", movingTitle(run), "已经提交，网关会继续处理。");
     tick();
+  }
+
+  // readSet is read for the one set of an ingress.
+  function readSet(run, slot, watched) {
+    const [gateway] = run.gateways;
+    const withdrawal = run.data.action === "WITHDRAW";
+    const latest = slot.latest_submission;
+    const progress = setProgress(latest, run.operations, run.releaseID, Boolean(slot.paused));
+    step(run, gateway.target_id + "/set", setStep(gateway, progress.state === "replaced" ? undefined : latest, run, progress, ""));
+    gateway.slot = slot;
+    run.problems = [];
+    run.problemCount = 0;
+    if (progress.state === "replaced" || !withdrawal && slot.active_release_id !== run.releaseID) {
+      set(run, "replaced", "之后又有人改了网关上的内容", "这里不再跟踪这一次，以发布板上现在的情况为准。");
+      return true;
+    }
+    if (stillMoving(progress)) {
+      set(run, "watching", movingTitle(run), "已经提交，可以关掉这里，网关会继续处理。通常不到半分钟。" + (run.portal ? "文档门户已经更新。" : ""));
+      return false;
+    }
+    const took = watched ? "用时约 " + Math.max(1, Math.round((now() - run.started) / 1000)) + " 秒。" : "";
+    if (progress.state === "done") {
+      if (withdrawal) set(run, "done", "已撤下", "这个应用的地址现在全部是 404，直到重新发布。" + took);
+      else {
+        set(run, "done", run.label === "重新下发" ? "网关已重新生成版本 " + run.version : "版本 " + run.version + " 已生效",
+          latest.route_count + " 条路由一次换完。" + took);
+      }
+      return true;
+    }
+    run.problems = latest?.problems || [];
+    run.problemCount = latest?.problem_count || 0;
+    run.halted = Boolean(slot.paused) || slot.blocked && !withdrawal;
+    run.closures = closuresOf(run.problems);
+    // The same set would be refused again for routes nobody agreed to.
+    run.retryable = run.halted || run.closures.length ? 0 : 1;
+    const halt = slot.paused ? "网关发布已暂停，需要产品负责人核对并恢复。" : run.halted ? blockWords("GATEWAY_INGRESS").refusal + "。" : "";
+    set(run, "failed", withdrawal ? "没有撤下" : "网关没有换上版本 " + run.version,
+      stillServed(slot, run) + (run.portal ? "文档门户已经更新到版本 " + run.version + "。" : "") + halt);
+    return true;
   }
 
   // read says whether nothing is left to wait for.
   function read(run, slots, watched) {
+    if (run.gateways[0].kind === "ingress") return readSet(run, slots[0], watched);
     let done = 0;
     let failed = 0;
     let moving = 0;
@@ -334,14 +404,25 @@ export function createRunner({
     return true;
   }
 
+  // retryData is the operation that tries a gateway again, or nothing where
+  // all of it took.
+  function retryData(run, gateway) {
+    const expected_generation = gateway.slot.generation;
+    if (gateway.kind === "ingress") {
+      return run.data.action === "WITHDRAW" ? { action: "WITHDRAW", expected_generation, reason: run.data.reason }
+        : { action: "RESUBMIT", expected_generation, reason: "重试没有换上的路由" };
+    }
+    const count = gateway.slot.routes.filter(route => !inEffect(route.latest_submission, run.releaseID)).length;
+    return count ? { action: "RESUBMIT", expected_generation, reason: "重试 " + count + " 条没有生效的路由" } : null;
+  }
+
   // retry hands the routes not in effect to the gateway again (RESUBMIT).
   async function retry(run) {
     run.settled = new Promise(resolve => { run.settle = resolve; });
-    set(run, "sending", "正在重试没生效的路由");
+    set(run, "sending", run.gateways[0].kind === "ingress" ? "正在重试" : "正在重试没生效的路由");
     for (const gateway of run.gateways) {
-      const count = gateway.slot.routes.filter(route => !inEffect(route.latest_submission, run.releaseID)).length;
-      if (!count) continue;
-      const data = { action: "RESUBMIT", expected_generation: gateway.slot.generation, reason: "重试 " + count + " 条没有生效的路由" };
+      const data = retryData(run, gateway);
+      if (!data) continue;
       try {
         const operation = await send(gateway.path + "/operations", data);
         run.operations.add(operation.operation_id);

@@ -223,9 +223,17 @@ export function describeSourceFault({ code, file, line, pointer }) {
 export function describeError(status, code, trace) {
   const messages = {
     FORBIDDEN: "当前身份没有所需权限。",
-    ASSET_ORIGIN_MISMATCH: "资产的来源与目标不符：外部提供方 API 只发布到内部门户和为它登记的网关路由目标。",
-    GATEWAY_KEY_TAKEN: "已有网关路由目标使用这个网关端点。",
-    GATEWAY_TARGET_PAUSED: "网关路由目标已暂停，产品负责人核实代次并恢复后才能操作。",
+    ASSET_ORIGIN_MISMATCH: "资产的来源与目标不符：外部提供方 API 只发布到内部门户和它的网关路由目标；接入口的只能是 IDP 自有的 HTTP API。",
+    GATEWAY_KEY_TAKEN: "这个网关端点已经被另一个发布目标使用。",
+    GATEWAY_TARGET_PAUSED: "网关发布已暂停，产品负责人核实代次并恢复后才能操作。",
+    INGRESS_ASSET_BOUND: "这个 API 在这个环境已经接在一个网关入口上了。",
+    INGRESS_BACKEND_BOUND: "新的摘录里少了正接着 API 的应用。请先解绑，或向网关负责人要包含它的摘录。",
+    INGRESS_BACKEND_NOT_FOUND: "这个网关入口的摘录里没有这个应用。",
+    INGRESS_BINDING_IN_USE: "这个 API 在这个入口上发布过，要先撤下、并等网关确认撤下以后才能改。",
+    INGRESS_ASSET_NOT_BOUND: "这个 API 没有接在这个网关入口上。",
+    INGRESS_CLOSES_HANDWRITTEN_ROUTES: "这次发布会关掉网关上手写的路由，要逐条同意。",
+    INGRESS_ROUTES_REFUSED: "这份契约里有网关入口不接受的内容。",
+    INGRESS_NOT_AVAILABLE: "服务端还不支持发布到网关入口。",
     GATEWAY_WITHDRAW_UNAVAILABLE: "网关不能撤回路由，网关路由目标只能恢复、重试或重新下发。",
     GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
     ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个版本的操作。",
@@ -352,6 +360,8 @@ export async function api(path, {
     error.trace = body?.trace_id;
     error.checkRunID = body?.check_run_id;
     error.activeDestinations = body?.active_destinations;
+    error.problems = body?.problems;
+    error.problemCount = body?.problem_count;
     throw error;
   }
   if (!body) throw new Error("Fabric API 返回了无法读取的结果。");
@@ -362,6 +372,10 @@ export const segment = value => encodeURIComponent(value);
 export const productPath = id => "/v1/products/" + segment(id);
 export const workspacePath = (product, workspace) => productPath(product) + "/workspaces/" + segment(workspace);
 export const assetPath = (product, asset) => productPath(product) + "/assets/" + segment(asset);
+// slotRequest is the address of the slot of an asset on a destination.
+export const slotRequest = (product, dest, asset) => productPath(product) +
+  { GATEWAY_ROUTE: "/gateway-route-targets/", GATEWAY_INGRESS: "/ingress-targets/", PORTAL: "/publication-targets/" }[dest.kind] +
+  segment(dest.target_id) + "/assets/" + segment(asset);
 export const revisionPath = (product, asset, revision) => assetPath(product, asset) + "/revisions/" + segment(revision);
 export const timestamp = fullTime;
 

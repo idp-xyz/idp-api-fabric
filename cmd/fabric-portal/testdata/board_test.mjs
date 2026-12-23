@@ -454,7 +454,7 @@ test("the page of a row follows the order of the table, with what has no time la
 test("each page of the settings is offered to the roles that can use it, and old addresses still lead there", () => {
   const of = extra => ({ product: true, ...extra });
   assert.deepEqual(settingsPage("management", of({ owner: true, readsContracts: true })),
-    { offered: ["product", "workspaces", "audiences", "history"], id: "product" });
+    { offered: ["product", "workspaces", "audiences", "ingress", "history"], id: "product" });
   assert.deepEqual(settingsPage("audit", of({ auditor: true })), { offered: ["audit"], id: "audit" });
   assert.deepEqual(settingsPage("audit", of({ securityReviewer: true })), { offered: ["security"], id: "security" });
   assert.deepEqual(settingsPage(undefined, of({ administrator: true })), { offered: ["product", "register"], id: "product" });

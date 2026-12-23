@@ -25,7 +25,7 @@ import { debugConsole } from "./reference-debug.js";
 import { historyOf } from "./request-history.js";
 import { roleHint } from "./role-hint.js";
 import { onUsage } from "./usage.js";
-import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, statuses, timeText, workspacePath } from "./workbench.js";
+import { api, assetPath, badge, button, icon, list, loading, node, productPath, revisionPath, segment, slotRequest, statuses, timeText, workspacePath } from "./workbench.js";
 
 const settle = promise => promise.then(value => ({ value }), error => ({ error }));
 const classifications = { COMPATIBLE: "兼容", RISKY: "有风险", UNKNOWN: "无法判断", BREAKING: "不兼容" };
@@ -290,10 +290,10 @@ function create(context) {
     const target = page;
     return cached(page.gone, version.releaseID, async signal => {
       const places = assetDestinations(destinations, item.asset).map(dest => ({ dest, placement: placementOf(item, dest) }))
-        .filter(place => place.placement?.generation > 0 && place.placement.active_release_id !== version.releaseID);
+        .filter(place => place.placement?.generation > 0 && place.placement.active_release_id !== version.releaseID &&
+          place.placement.ingress?.in_effect_release_id !== version.releaseID);
       const gone = await Promise.all(places.map(async ({ dest, placement }) => {
-        const path = productPath(target.productID) + (dest.kind === "GATEWAY_ROUTE" ? "/gateway-route-targets/" : "/publication-targets/") +
-          segment(dest.target_id) + "/assets/" + segment(target.assetID) + "/operations";
+        const path = slotRequest(target.productID, dest, target.assetID) + "/operations";
         try {
           for (let end = placement.generation; end > Math.max(0, placement.generation - recalled);) {
             const after = Math.max(0, end - 100);
