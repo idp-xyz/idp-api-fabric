@@ -179,13 +179,13 @@ export function auditPanel({ product, signal }) {
         if (from) from.title = record.actor.issuer;
         return stacked(who, from);
       } },
-      { id: "action", header: "操作", card: "lead", cell: record => stacked(
-        Object.hasOwn(actionWords, record.action) && node("span", actionWords[record.action]),
-        node("small", record.action, "mono")) },
+      { id: "action", header: "操作", card: "lead", className: "dt-nowrap", cell: record =>
+        Object.hasOwn(actionWords, record.action) ? actionWords[record.action] : node("code", record.action) },
       // Success is the ordinary case and stays quiet.
       { id: "outcome", header: "结果", className: "dt-nowrap", card: "head", cell: record => record.outcome === "SUCCEEDED"
         ? node("span", outcomeWords.SUCCEEDED, "mut")
         : badge(record.outcome, outcomeWords[record.outcome] || record.outcome) },
+      { id: "code", header: "操作代码", hideable: true, className: "dt-nowrap", cell: record => node("code", record.action, "mut") },
       { id: "rule", header: "规则", hideable: true, hidden: true, className: "dt-nowrap",
         cell: record => node("code", record.rule_id) },
       { id: "resource", header: "资源", cell: record => stacked(

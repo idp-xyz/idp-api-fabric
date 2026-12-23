@@ -1,6 +1,7 @@
 // What the activity view decides without a page: how the pages of several
 // products become one list, what each entry says, which publication can be
 // gone back from and what the filters ask. Tested by testdata/views_test.mjs.
+import { checkReading } from "./checks.js";
 import { environmentName } from "./board-model.js";
 import { readRange, resolveRange, writeRange } from "./date-model.js";
 import { personName } from "./person-model.js";
@@ -138,6 +139,31 @@ export function activityWords(item) {
   const text = (texts[item.action] || "改动了发布").replace(/ ?一个版本 ?/, "一个版本");
   return { icon: item.action === "WITHDRAW" ? "stop" : "publish", text: text + why };
 }
+
+// activityParts is the same sentence taken apart, for a table wide enough to
+// give each piece a column: what was done, to which version or draft, and what
+// else the entry says. summary is the counts of its check, where they are known.
+export function activityParts(item, summary) {
+  const version = item.version || item.previous_version || "";
+  const draft = item.revision_sequence ? "草稿 " + item.revision_sequence : "";
+  const why = item.reason ? "原因：" + item.reason : "";
+  if (item.kind === "REVISION_IMPORTED") return { did: "导入", ref: draft, note: "" };
+  if (item.kind === "CHECK_COMPLETED") {
+    const counts = item.check_status === "UNKNOWN" && summary ? checkReading({ status: item.check_status, summary }).label : "";
+    return { did: checks[item.check_status] || "检查完成", ref: draft, note: counts || checkNotes[item.check_status] || "" };
+  }
+  if (item.kind === "RELEASE_PREPARED") return { did: "生成版本", ref: version, note: "" };
+  if (item.kind === "ROUTE_FAILED") {
+    const route = item.route_operation_id ? "路由 " + item.route_operation_id : "";
+    return { did: "路由没生效", ref: version, note: [route, item.reason && routeFailure(item.reason)].filter(Boolean).join("：") };
+  }
+  const replaced = item.action === "ACTIVATE" && item.previous_version && item.previous_version !== item.version
+    ? "替换 " + item.previous_version : "";
+  return { did: actionNames[item.action] || "改动发布", ref: version, note: [replaced, why].filter(Boolean).join("，") };
+}
+
+const actionNames = { ACTIVATE: "发布", WITHDRAW: "撤下", RESTORE: "恢复", RESUBMIT: "重试路由", REDELIVER: "重新下发" };
+const checkNotes = { FAIL: "有规则没通过", WARN: "通过，但有要留意的项", UNKNOWN: "有规则没有执行" };
 
 // canGoBack says whether an entry is the one to go back from: the newest of
 // its destination in the list, one that replaced another version, and still in

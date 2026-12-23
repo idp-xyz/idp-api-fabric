@@ -5,7 +5,7 @@ import { whoDoes } from "../web/role-hint.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  activityFeed, activityWords, canGoBack, filterCount, peopleOf, readFilters, requestParams, writeFilters,
+  activityFeed, activityParts, activityWords, canGoBack, filterCount, peopleOf, readFilters, requestParams, writeFilters,
 } from "../web/activity-model.js";
 import * as blocks from "../web/access-block-model.js";
 import { pickerLabels } from "../web/filters.js";
@@ -154,6 +154,17 @@ test("the server is asked for a half-open range and the performer", () => {
   assert.equal(params.get("occurred_before"), new Date(2026, 11, 2).toISOString());
   assert.deepEqual([params.get("performed_by_subject"), params.get("performed_by_issuer")], ["bo", "i"]);
   assert.equal(requestParams(readFilters({ range: "all" }), "").toString(), "");
+});
+
+test("a wide table gives each piece of an entry its own column", () => {
+  const change = { kind: "PUBLICATION_CHANGED", action: "ACTIVATE", version: "1.4.0", previous_version: "1.3.0", reason: "新接口" };
+  assert.deepEqual(activityParts(change), { did: "发布", ref: "1.4.0", note: "替换 1.3.0，原因：新接口" });
+  assert.deepEqual(activityParts({ kind: "PUBLICATION_CHANGED", action: "WITHDRAW", previous_version: "1.3.0" }),
+    { did: "撤下", ref: "1.3.0", note: "" });
+  assert.deepEqual(activityParts({ kind: "REVISION_IMPORTED", revision_sequence: 3 }), { did: "导入", ref: "草稿 3", note: "" });
+  const check = { kind: "CHECK_COMPLETED", revision_sequence: 3, check_status: "UNKNOWN" };
+  assert.equal(activityParts(check).note, "有规则没有执行");
+  assert.equal(activityParts(check, { unknown: 2 }).note, "2 条没有结论");
 });
 
 test("entries read plain sentences", () => {

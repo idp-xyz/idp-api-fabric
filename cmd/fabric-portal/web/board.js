@@ -738,7 +738,9 @@ function create(context) {
 export const board = {
   id: "board", label: "发布板", icon: "board", key: "1", place: "main",
   available: context => context.products().length > 0,
-  badge: context => rows(context).filter(row => needsAttention(row.item, row.destinations)).length,
+  // A number to act on is for those who can act: who authors or publishes.
+  badge: context => rows(context).filter(row => (row.permissions.author || row.permissions.publisher) &&
+    needsAttention(row.item, row.destinations)).length,
   setup,
   create,
 };

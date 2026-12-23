@@ -87,7 +87,6 @@ function create(context) {
       else link.removeAttribute("aria-current");
     });
     const at = pages.find(page => page.id === id);
-    element.dataset.page = id || "";
     const alone = offered.length < 2;
     nav.hidden = alone;
     frame.classList.toggle("alone", alone);
