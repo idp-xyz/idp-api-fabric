@@ -33,6 +33,14 @@ export function placeNodes(words) {
   return [...method ? [methodTag(method), " "] : [], pathNode(path), rest];
 }
 
+// described is a text of the contract, with what it sets in backticks as code.
+// Nothing else of Markdown is read.
+export function described(text, className = "") {
+  const box = node("p", "", className);
+  text.split(/`([^`\n]+)`/).forEach((part, i) => part && box.append(i % 2 ? node("code", part, "said") : part));
+  return box;
+}
+
 // A limit as small labels: one for each value of an enumeration, after its name.
 function limitTags(limit, type) {
   const { label, values, after } = limitParts(limit);
@@ -126,7 +134,7 @@ function tree(rows, caption, sought) {
     required.dataset.label = "必填";
     const about = node("td");
     about.dataset.label = "说明";
-    if (row.description) about.append(node("p", row.description));
+    if (row.description) about.append(described(row.description));
     if (row.limits.length) {
       const limits = node("p", "", "field-limits");
       limits.append(...row.limits.flatMap(limit => limitTags(limit, row.type)));
@@ -164,7 +172,7 @@ function sectionView(section, focus) {
   if (section.required !== undefined) title.append(node("span", section.required ? "必填" : "选填", "mut"));
   if (section.change === "added" || section.change === "removed") title.append(mark(section.change));
   box.append(title);
-  if (section.description) box.append(node("p", section.description, "mut"));
+  if (section.description) box.append(described(section.description, "mut"));
   for (const note of section.notes || []) box.append(node("p", note, "field-was"));
   if (section.rows.length) {
     box.append(tree(section.rows, section.title + " " + (section.media || "") + " 的字段", focus?.section === section.id ? focus.key : undefined));
@@ -346,7 +354,7 @@ function about(contract) {
   const details = node("details", "", "technical about");
   details.append(node("summary", "契约说明"), node("h3", contract.title),
     node("p", "OpenAPI " + contract.openapi + "，契约版本 " + contract.version, "mut"));
-  if (contract.description) details.append(node("p", contract.description));
+  if (contract.description) details.append(described(contract.description));
   if (contract.servers?.length) {
     details.append(node("p", "契约声明的服务地址", "mut"));
     for (const server of contract.servers) {
@@ -376,7 +384,7 @@ export function fieldsView({ entry, difference, contract, gateway, against, focu
   } else if (entry.tag && against) {
     box.append(node("p", "对比 " + against + "：这个接口" + operationWords[entry.tag] + "。", "mut"));
   }
-  if (operation.description) box.append(node("p", operation.description));
+  if (operation.description) box.append(described(operation.description));
   for (const note of difference.notes) box.append(node("p", note, "field-was"));
 
   const fields = [];
