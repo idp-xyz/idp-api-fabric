@@ -81,7 +81,7 @@ export function usersTab(context, asset) {
       rows = items;
       words.textContent = may.may_decide ? "这里列出全部使用方。" : "这里只列出你自己的使用方。";
       ask.hidden = !may.may_request;
-      record.hidden = !may.may_decide;
+      record.hidden = !may.may_decide || !may.may_request;
       draw();
     } catch (error) {
       if (!signal.aborted) table.error(error.message, load);

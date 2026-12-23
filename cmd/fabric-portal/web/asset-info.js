@@ -5,11 +5,12 @@
 import { permissions } from "./access.js";
 import { contactControl, responsibleField } from "./asset-fields.js";
 import {
-  changeBody, descriptionBody, goneReplacement, lifecycleWords, movesFrom, removable, replacements, retired, today,
+  announcementDraft, changeBody, descriptionBody, endedWords, goneReplacement, lifecycleWords, movesFrom, removable, replacements, retired, today,
 } from "./asset-model.js";
 import { assetDestinations, destinationName, placementOf, versionOf } from "./board-model.js";
 import { formField, keyInvalid, keyPattern, selectControl, textControl } from "./management-fields.js";
 import { person } from "./person.js";
+import { announce } from "./usage.js";
 import { api, assetPath, badge, button, facts, loading, methodTag, node, productPath, timeText } from "./workbench.js";
 
 const gatewayStays = "网关路由 Fabric 撤不了，要先让网关管理员撤掉；文档都撤下以后，在下线时确认。";
@@ -27,9 +28,8 @@ export function contactLine(asset) {
   return line;
 }
 
-// Everything that follows a lifecycle change that the server accepted goes
-// through here: what else should be offered then, such as an announcement of
-// a deprecation or a retirement, is added here.
+// What is said of a lifecycle change that the server accepted. Telling the
+// users of the API is offered in the panel, see tellUsers.
 function lifecycleChanged(context, asset) {
   const words = { DEPRECATED: "已弃用 ", RETIRED: "已下线 " }[asset.lifecycle];
   context.toast(words ? words + asset.display_name : asset.display_name + " 现在是" + lifecycleWords[asset.lifecycle]);
@@ -41,6 +41,7 @@ export function openAssetInfo(context, productID, assetID) {
   const self = context.identity.principal;
   let asset;
   let routesGone = false; // just restored, and its gateway routes did not come back
+  let untold = false; // just deprecated or retired, and nobody was told yet
 
   const item = () => context.board.asset(productID, assetID);
   // Every API of the product on the board, the retired ones with them.
@@ -99,6 +100,7 @@ export function openAssetInfo(context, productID, assetID) {
     }
     if (routesGone || detail.gateway_routes_removed && edits()) handle.body.append(node("p", routesStayAway, "notice"));
     if (!edits()) return;
+    if (untold && endedWords(asset)) handle.body.append(tellUsers());
 
     const edit = act("编辑信息", "small", "asset-edit", editing);
     const steps = node("div", "", "asset-steps");
@@ -114,6 +116,15 @@ export function openAssetInfo(context, productID, assetID) {
         act("删除登记", "small danger", "asset-remove", remove));
     }
     if (focused) focus(focused);
+  }
+
+  function tellUsers() {
+    const box = node("div", "", "notice asset-tell");
+    const successor = asset.lifecycle_detail?.replacement_api_asset_id;
+    const live = successor && context.board.asset(productID, successor)?.asset;
+    box.append(node("p", "使用方还不知道。发一条公告，内容已经写好，可以再改；接入了的使用方会收到并要确认。"),
+      act("发公告", "small go", "asset-tell", () => announce({ ...asset, product_id: productID }, announcementDraft(asset, live && !retired(live) ? live.display_name : ""))));
+    return box;
   }
 
   function by(who, at) {
@@ -223,6 +234,7 @@ export function openAssetInfo(context, productID, assetID) {
   async function sendChange(to, said) {
     const before = asset;
     const next = await write(changeBody(to, said), "POST", "/lifecycle");
+    untold = next.version !== before.version && Boolean(endedWords(next));
     routesGone = Boolean(before.lifecycle_detail?.gateway_routes_removed) && !retired(next);
     if (next.version === before.version) context.toast("没有改动");
     else if (next.lifecycle === before.lifecycle) context.toast("已更新弃用说明");

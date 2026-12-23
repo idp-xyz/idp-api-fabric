@@ -20,12 +20,6 @@ export function lastWord(grant) {
 
 export const changedAt = grant => grant.ended_at || grant.decided_at || grant.requested_at;
 
-// whoToAsk names the people of an API to turn to. The asset does not yet say
-// who is responsible for it, so nothing is shown.
-export function whoToAsk() {
-  return "";
-}
-
 export const gatekeeperSentence = "Fabric 里同意了，还要请 Gatekeeper 管理员给这个客户端开通，之后才能调用。";
 
 // provisioningText is what is sent to the Gatekeeper administrator.

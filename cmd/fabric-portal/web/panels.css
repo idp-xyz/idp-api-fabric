@@ -576,6 +576,8 @@ h4.card-title { font-size: 15px; }
 .asset-routes { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .asset-routes li { display: flex; align-items: baseline; gap: 8px; }
 .asset-routes code { min-width: 0; overflow-wrap: anywhere; }
+.asset-tell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.asset-tell p { flex: 1 1 16rem; margin: 0; }
 .asset-check { display: flex; align-items: center; gap: 8px; min-height: 34px; }
 .asset-check input { flex: none; width: auto; margin: 0; }
 .responsible-account { display: grid; gap: 14px; }

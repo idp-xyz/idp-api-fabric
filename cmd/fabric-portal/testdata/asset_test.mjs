@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  changeBody, descriptionBody, endedWords, endNotice, goneReplacement, movesFrom, permittedOn, removable, replacements, responsibleChoices, today,
+  announcementDraft, changeBody, descriptionBody, endedWords, endNotice, goneReplacement, movesFrom, permittedOn, removable, replacements, responsibleChoices, today,
 } from "../web/asset-model.js";
-import { filters } from "../web/board-model.js";
+import { filters, placementOf, servedRelease, slotState } from "../web/board-model.js";
 
 const who = subject => ({ issuer: "https://idp.test", subject });
 
@@ -70,4 +70,26 @@ test("who is responsible is chosen from the members, or named where they cannot 
 
 test("the board lists retired APIs under their own filter", () => {
   assert.equal(filters.find(filter => filter.id === "retired").retired, true);
+});
+
+test("the announcement of an end says why, when and what instead", () => {
+  const asset = { display_name: "订单 API", lifecycle: "DEPRECATED", lifecycle_detail: { reason: "并入新接口", sunset_date: "2027-03-31" } };
+  assert.deepEqual(announcementDraft(asset, "交易 API"), {
+    kind: "DEPRECATION", title: "订单 API 计划 2027-03-31 下线", effectiveOn: "2027-03-31",
+    body: "这个 API 已弃用，请不要再新接入；已经接入的请安排迁移。\n原因：并入新接口\n请改用：交易 API",
+  });
+  // The day it was planned for is not when a retirement took effect.
+  assert.deepEqual(announcementDraft({ ...asset, lifecycle: "RETIRED" }), {
+    kind: "RETIREMENT", title: "订单 API 已下线", body: "这个 API 已下线，不再提供服务。\n原因：并入新接口",
+  });
+});
+
+test("a gateway whose routes were confirmed gone serves nothing", () => {
+  const dest = { kind: "GATEWAY_ROUTE", target_id: "g" };
+  const placements = [{ kind: "GATEWAY_ROUTE", target_id: "g", generation: 3, visibility: "ACTIVE", active_release_id: "r", route_summary: "ALL_ACTIVE" }];
+  const item = (lifecycle, removed) => ({ placements, asset: { lifecycle, lifecycle_detail: { gateway_routes_removed: removed } } });
+  const gone = placementOf(item("RETIRED", true), dest);
+  assert.equal(servedRelease(gone), "");
+  assert.equal(slotState(gone).text, "已确认撤掉");
+  assert.equal(servedRelease(placementOf(item("STABLE", undefined), dest)), "r");
 });

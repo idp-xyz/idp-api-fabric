@@ -323,3 +323,6 @@ table.fields { align-self: stretch; width: 100%; table-layout: fixed; border-col
 
 /* What a description of the contract sets in backticks. */
 code.said { padding: 1px 5px; border-radius: 4px; background: var(--soft); font-size: .92em; overflow-wrap: anywhere; }
+
+/* Who publishes does not matter to the history and the users of an API. */
+.of-api .role-hint { display: none; }

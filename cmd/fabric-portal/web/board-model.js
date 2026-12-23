@@ -90,6 +90,12 @@ export function targetName(target) {
 // access block of the whole asset there, and a removed audience.
 export function placementOf(item, dest) {
   if (!item.placements) return null;
+  // Fabric still has the release of a gateway whose routes were confirmed gone
+  // when the API was retired; nothing is served there.
+  if (dest.kind === "GATEWAY_ROUTE" && item.asset.lifecycle === "RETIRED" && item.asset.lifecycle_detail?.gateway_routes_removed) {
+    const { active_release_id: _, ...rest } = slotOf(item, dest) || { target_id: dest.target_id, generation: 0 };
+    return { ...rest, kind: dest.kind, visibility: "WITHDRAWN", blocked: false, confirmed: true };
+  }
   const placement = slotOf(item, dest) ||
     { kind: dest.kind, target_id: dest.target_id, generation: 0, visibility: "EMPTY", blocked: false };
   const whole = item.blocks?.some(block => block.target_id === dest.target_id && !block.release_id);
@@ -165,6 +171,7 @@ export function slotState(placement) {
   if (placement.blocked && !holds(placement)) {
     return { state: "failed", text: blockWords(placement.kind).empty, bars: [], blocked: true };
   }
+  if (placement.confirmed) return { state: "withdrawn", text: "已确认撤掉", bars: [] };
   if (placement.visibility === "WITHDRAWN") {
     return { state: "withdrawn", text: placement.blocked ? "已撤下，并且" + blockWords(placement.kind).state : "已撤下", bars: [], blocked: placement.blocked };
   }

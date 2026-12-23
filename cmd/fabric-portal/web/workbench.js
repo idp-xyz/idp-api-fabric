@@ -230,7 +230,7 @@ export function describeError(status, code, trace) {
     GATEWAY_ROUTE_REMOVAL_UNAVAILABLE: "网关不能撤回路由，路由表不能删行。",
     ROUTE_NOT_IN_RELEASE: "路由表里有一条路由不是这个版本的操作。",
     ASSET_IN_EFFECT: "还有地方在用它，全部撤下以后才能下线。",
-    ASSET_RETIRED: "这个 API 已下线，不再接受导入、检查和发布。要用先恢复它。",
+    ASSET_RETIRED: "这个 API 已下线，不再接受导入、检查、发布和接入。要用先恢复它。",
     ASSET_HAS_REVISIONS: "这个 API 导入过契约，不能删除登记；可以下线。",
     ASSET_REFERENCED: "接入关系、公告、网关路由目标、访问阻断或别的 API 的“替代 API”指着它，不能删除登记。",
     ASSET_DELIVERY_PENDING: "网关还有路由正在下发，等下发结束再下线。",

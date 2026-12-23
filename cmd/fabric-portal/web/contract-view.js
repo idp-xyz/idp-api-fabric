@@ -878,6 +878,7 @@ function create(context) {
     page.work.classList.toggle("only-list", !readable());
     const ofAPI = wholeTabs.includes(tab);
     page.work.classList.toggle("whole", ofAPI);
+    element.classList.toggle("of-api", ofAPI);
     page.panes.ops.element.hidden = Boolean(state.none) || ofAPI;
     page.panes.line.element.hidden = ofAPI;
     page.parts.foot.hidden = ofAPI;

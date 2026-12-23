@@ -1,5 +1,6 @@
 // The forms about consumers, access and announcements, and how one of each is
 // shown. Loaded when first asked for.
+import { contactLine } from "./asset-info.js";
 import { environmentName } from "./board-model.js";
 import { personName } from "./person-model.js";
 import { person } from "./person.js";
@@ -7,7 +8,7 @@ import { badge, button, copyButton, facts, field, list, node, assetPath, segment
 import { usageChanged } from "./usage.js";
 import {
   announcementText, gatekeeperSentence, grantActionWords, grantStatusWords, kindWords, lastWord, needsNote, provisioningText,
-  publishesIn, whoToAsk,
+  publishesIn,
 } from "./usage-model.js";
 
 export const grantPath = grant => assetPath(grant.product_id, grant.api_asset_id) + "/access-grants/" + segment(grant.grant_id);
@@ -258,13 +259,21 @@ export async function requestPanel(context, { asset, existing = false, consumerI
   const purpose = textarea({ max: 500, required: true });
   const note = textarea({ max: 500, rows: 2 });
   const consumerKey = keyed();
+  // Whom to ask about the API that was chosen.
+  const who = node("div");
+  const ask = () => {
+    const target = asset || choice.value();
+    who.replaceChildren(...[target && contactLine(target)].filter(Boolean));
+  };
+  if (choice) choice.select.onchange = ask;
+  ask();
   formPanel(context, {
     title: existing ? "登记已经在用的" : "申请接入", subtitle: asset?.display_name || "", key: "request",
     submit: existing ? "登记" : "提交申请",
     fields: [
       choice?.element, field("使用方", select, "usage-request-consumer"), box, environment.element,
       field("用途", purpose, "usage-request-purpose"), existing && field("说明（可以不填）", note, "usage-request-note"),
-      node("p", existing ? "登记后直接记为已同意。" : "提交后由这个 API 的维护者或产品负责人处理。", "hint"),
+      node("p", existing ? "登记后直接记为已同意。" : "提交后由这个 API 的维护者或产品负责人处理。", "hint"), who,
     ],
     async run(handle) {
       const target = asset || choice.value();
@@ -334,8 +343,7 @@ export function provisionPanel(context, grant) {
   }
   const text = node("pre", provisioningText(grant), "paste");
   text.tabIndex = 0;
-  const who = whoToAsk(grant);
-  handle.body.append(...who ? [node("p", "联系谁：" + who)] : [], text, copyButton("复制文字", () => text.textContent, text));
+  handle.body.append(text, copyButton("复制文字", () => text.textContent, text));
 }
 
 // --- announcements -----------------------------------------------------------

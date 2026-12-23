@@ -69,6 +69,24 @@ export function endNotice(asset) {
 // of advising it. Nothing while it serves, or when it is not known.
 export const goneReplacement = other => other && retired(other) ? ["替代它的 ", " 也已下线。"] : null;
 
+// announcementDraft is what the users of an API are told of its deprecation or
+// retirement, to be gone over before it is sent.
+export function announcementDraft(asset, successor = "") {
+  const detail = asset.lifecycle_detail || {};
+  const gone = retired(asset);
+  const day = detail.sunset_date;
+  return {
+    kind: gone ? "RETIREMENT" : "DEPRECATION",
+    title: asset.display_name + (gone ? " 已下线" : day ? " 计划 " + day + " 下线" : " 已弃用"),
+    body: [
+      gone ? "这个 API 已下线，不再提供服务。" : "这个 API 已弃用，请不要再新接入；已经接入的请安排迁移。",
+      detail.reason && "原因：" + detail.reason,
+      successor && "请改用：" + successor,
+    ].filter(Boolean).join("\n"),
+    ...!gone && day && { effectiveOn: day },
+  };
+}
+
 const same = (a, b) => Boolean(a && b) && a.issuer === b.issuer && a.subject === b.subject;
 
 // Who can be chosen as responsible: nobody, the caller, whoever is named now

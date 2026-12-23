@@ -80,6 +80,7 @@ button .icon { width: 16px; height: 16px; }
 .go:hover:not(:disabled), .primary:hover:not(:disabled) { border-color: var(--ink); }
 .red { color: var(--bad); }
 button.go.red, .warn-form button.red, .primary.danger { background: var(--bad); border-color: var(--bad); color: light-dark(#fff, #2b0705); }
+:is(.go, .primary):is(:disabled, [aria-disabled="true"]) { border-color: var(--line); background: var(--soft); color: var(--mut); }
 .ghost { border-color: transparent; background: transparent; color: var(--mut); }
 .small { min-height: 30px; padding: 3px 10px; font-size: 13px; }
 .wide { width: 100%; min-height: 44px; }
