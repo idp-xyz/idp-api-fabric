@@ -13,8 +13,8 @@ import { person } from "./person.js";
 import { announce } from "./usage.js";
 import { api, assetPath, badge, button, facts, loading, methodTag, node, productPath, timeText } from "./workbench.js";
 
-const gatewayStays = "网关路由 Fabric 撤不了，要先让网关管理员撤掉；文档都撤下以后，在下线时确认。";
-const gatewayWarning = "Fabric 撤不了网关路由，请先让网关管理员撤掉；没有撤掉就确认，调用方仍然能调到它";
+const gatewayStays = "网关路由 Fabric 撤不了，要先让网关负责人撤掉；文档都撤下以后，在下线时确认。";
+const gatewayWarning = "Fabric 撤不了网关路由，请先让网关负责人撤掉；没有撤掉就确认，调用方仍然能调到它";
 const routesStayAway = "恢复不会带回网关路由：恢复后请发布人在发布板点开网关那一格，选「重新下发」。";
 
 // Who to ask about an API: whoever answers for it and how to reach them, or
@@ -301,7 +301,7 @@ export function openAssetInfo(context, productID, assetID) {
       const words = node("span");
       words.append(node("b", name), " " + version);
       row.append(words);
-      if (gateway) row.append(node("span", "需要网关管理员撤掉", "mut"));
+      if (gateway) row.append(node("span", "需要网关负责人撤掉", "mut"));
       else if (placement?.visibility === "WITHDRAWN") {
         // Asked for, and the gateway has not been read to have done it.
         const see = act("看进度", "small", "asset-withdraw-" + dest.target_id, () => context.actions.openSlot(productID, assetID, dest));
