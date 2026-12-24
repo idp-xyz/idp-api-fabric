@@ -4,7 +4,8 @@
 // It reads a database that fabric-migrate has already migrated and never
 // executes DDL. Set IDP_FABRIC_OUTBOX_URL to relay Fabric integration events
 // to a trusted internal HTTP receiver, and IDP_FABRIC_GATEWAYS to hand the
-// routes of gateway route targets to the egress gateway (gateway.go).
+// routes of gateway route targets to the egress gateway and to read its ingress
+// pools (gateway.go).
 //
 // IDP_FABRIC_POSTGRES_DSN is the connection string of the application role:
 // the one fabric-migrate grants to, not the one it migrates as. The process
@@ -57,7 +58,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	}
 	defer database.Close()
 
-	gateways, err := gatewayDelivery(database, logger)
+	gateways, pools, err := gatewayWork(database, logger)
 	if err != nil {
 		return err
 	}
@@ -71,6 +72,7 @@ func run(ctx context.Context, logger *slog.Logger) error {
 	if gateways != nil {
 		logger.Info("fabric-worker started gateway delivery", "build", buildinfo.Current())
 		running.Go(func() { gateways.Run(ctx) })
+		running.Go(func() { pools.Run(ctx) })
 	}
 	if receiver != "" {
 		publisher, err := newHTTPPublisher(receiver, os.Getenv("IDP_FABRIC_OUTBOX_TOKEN"))

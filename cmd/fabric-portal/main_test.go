@@ -325,7 +325,8 @@ func TestPortalServesTheWorkbenchAndRefusesAnHTMLAPIResponse(t *testing.T) {
 	}
 	paths := []string{"/"}
 	for _, file := range files {
-		if file.Name() != "index.html" {
+		// The articles of web/help are TestPortalHelp's.
+		if file.Name() != "index.html" && !file.IsDir() {
 			paths = append(paths, "/"+file.Name())
 		}
 	}

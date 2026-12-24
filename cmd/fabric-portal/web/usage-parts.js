@@ -273,7 +273,7 @@ export async function requestPanel(context, { asset, existing = false, consumerI
     fields: [
       choice?.element, field("使用方", select, "usage-request-consumer"), box, environment.element,
       field("用途", purpose, "usage-request-purpose"), existing && field("说明（可以不填）", note, "usage-request-note"),
-      node("p", existing ? "登记后直接记为已同意。" : "提交后由这个 API 的维护者或产品负责人处理。", "hint"), who,
+      node("p", existing ? "登记后直接记为已同意。" : "提交后由这个 API 的维护人或产品负责人处理。", "hint"), who,
     ],
     async run(handle) {
       const target = asset || choice.value();

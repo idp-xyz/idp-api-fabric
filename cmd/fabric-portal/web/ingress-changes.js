@@ -6,7 +6,8 @@ import { pagedList } from "./board-panels.js";
 import { closureOf, previewBase, previewSummary, previewVerdict, problemWords, splitClosure } from "./ingress-model.js";
 import { section } from "./reads.js";
 import { pathCode } from "./ui.js";
-import { api, button, loading, methodTag, node, slotRequest } from "./workbench.js";
+import { term } from "./popover.js";
+import { api, button, howTo, loading, methodTag, node, slotRequest } from "./workbench.js";
 
 // interfaceRow is one method and path, with what the contract calls it.
 export function interfaceRow(item) {
@@ -46,7 +47,7 @@ export function problemList(problems, count = problems.length) {
   for (const [reason, found] of reasons) {
     const { wrong, todo } = problemWords(reason);
     const group = node("div");
-    group.append(node("p", wrong, "problem-what"), node("p", todo + "。", "mut"));
+    group.append(node("p", wrong, "problem-what"), node("p", todo + "。", "mut"), howTo("gateway"));
     const placed = found.filter(item => item.path);
     if (placed.length) group.append(interfaceList(placed, wrong));
     box.append(group);
@@ -60,7 +61,7 @@ export function problemList(problems, count = problems.length) {
 function closureList(closures, ticked, changed) {
   const box = node("fieldset", "", "sec closures");
   box.append(node("legend", "会关掉网关上手写的 " + closures.length + " 条路由"),
-    node("p", "它们现在有人能调用，这份契约里没有。逐条同意后才能发布；要保留就把它们补进契约。", "mut"));
+    node("p", "它们现在有人能调用，这份契约里没有。逐条同意后才能发布；要保留就把它们补进契约。", "mut"), term("手写路由", "手写路由是什么"));
   const check = (words, checked, change) => {
     const label = node("label", "", "check-row");
     const input = node("input");

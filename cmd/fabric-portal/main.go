@@ -108,9 +108,13 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"reference-debug.js", "releases.js", "role-hint.js", "request-history.js", "route-model.js", "scope.js", "settings-view.js", "store.js",
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
 		"ingress-changes.js", "ingress-model.js", "ingress-settings.js", "ingress-setup.js", "ingress-slot.js",
-		"api-history.js", "api-users.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
+		"publish-app.js", "publish-app-model.js", "publish-app.css",
+		"api-history.js", "api-users.js", "help.css", "help-markdown.js", "help-model.js", "help-start.js", "help-view.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
+	}
+	if err := serveHelp(mux); err != nil {
+		return nil, err
 	}
 	proxy := fabricProxy(upstream, portalJSON, nil)
 	artifactProxy := fabricProxy(upstream, portalArtifact, nil)
@@ -207,6 +211,7 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 	if len(targets) > 0 {
 		mux.Handle("POST "+revision+"/debug-requests", newDebugger(upstream, targets, debugTimeout))
 	}
+	mux.Handle("POST /portal/prepare-contract", newPreparer())
 	mux.Handle("GET "+release+"/artifact", artifactProxy)
 	mux.Handle("GET "+slot+"/artifact", artifactProxy)
 	// Published documentation, for those who read no revision (ADR-0014 §1).

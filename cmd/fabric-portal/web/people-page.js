@@ -645,7 +645,7 @@ export function peoplePage(context, element) {
     }
     if (items.childElementCount) box.append(items);
     else box.append(node("p", caller ? "你在这个产品里没有角色。" : "没有读到你的角色，请刷新。", "mut"));
-    if (!data.viewer.owner) box.append(node("p", "别人的权限由产品所有者查看和修改。", "mut"));
+    if (!data.viewer.owner) box.append(node("p", "别人的权限由产品负责人查看和修改。", "mut"));
     return box;
   }
 

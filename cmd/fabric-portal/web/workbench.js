@@ -220,6 +220,68 @@ export function describeSourceFault({ code, file, line, pointer }) {
   return "没法导入：" + (where ? where + "，" : "") + wrong + "。" + todo + "。";
 }
 
+// Where each refusal is explained: a help article and a section of it. It is
+// the only such table; the codes with no place say all there is in their own
+// sentence. testdata/help_test.mjs holds every code to one or the other.
+export const helpFor = {};
+const explain = (ref, codes) => codes.split(" ").forEach(code => { helpFor[code] = ref; });
+explain("publish-failed/check", "RELEASE_BLOCKED WAIVER_REQUIRED WAIVER_FORBIDDEN RELEASE_CHECK_INCOMPLETE POLICY_STALE " +
+  "CHECK_RUN_NOT_FOUND rule");
+explain("publish-failed/import", "CONTRACT_SOURCE_INVALID REQUEST_TOO_LARGE UNSUPPORTED_SPEC_VERSION API_ASSET_KIND_UNSUPPORTED");
+explain("publish-failed/version", "RELEASE_VERSION_CONFLICT PUBLISH_REASON_REQUIRED COMPATIBILITY_BASELINE_MISMATCH " +
+  "COMPATIBILITY_BASELINE_AMBIGUOUS PRECONDITION_FAILED PRECONDITION_REQUIRED IDEMPOTENCY_CONFLICT RELEASE_ALREADY_ACTIVE");
+explain("publish-failed/refused", "INGRESS_CLOSES_HANDWRITTEN_ROUTES INGRESS_ROUTES_REFUSED ROUTE_NOT_IN_RELEASE " +
+  "INGRESS_BACKEND_NOT_FOUND gateway");
+explain("publish-failed/paused", "GATEWAY_TARGET_PAUSED paused");
+explain("publish-failed/undecided", "undecided");
+explain("publish-failed/queued", "queued");
+explain("publish-new", "start");
+explain("page-settings/ingress", "INGRESS_ASSET_BOUND INGRESS_BACKEND_BOUND INGRESS_BINDING_IN_USE INGRESS_ASSET_NOT_BOUND " +
+  "INGRESS_NOT_AVAILABLE");
+explain("page-settings/audiences", "AUDIENCE_CONFIG_NOT_FOUND PUBLICATION_TARGET_NOT_FOUND PUBLICATION_TARGET_UNAVAILABLE");
+explain("access/mine", "FORBIDDEN PRODUCT_NOT_ACTIVE ASSET_RESPONSIBLE_NOT_MEMBER");
+explain("emergency/clear", "ACCESS_BLOCK_EXISTS ACCESS_BLOCK_CLEARED WITHDRAW_BEFORE_CLEARING PUBLICATION_BLOCKED " +
+  "RELEASE_ACCESS_BLOCKED");
+explain("retire/offline", "ASSET_IN_EFFECT ASSET_RETIRED ASSET_DELIVERY_PENDING ASSET_LIFECYCLE_TRANSITION");
+explain("retire/delete", "ASSET_HAS_REVISIONS ASSET_REFERENCED");
+explain("retire/deprecate", "ASSET_REPLACEMENT_INVALID ASSET_SUNSET_PAST");
+explain("publish-carrier", "ASSET_ORIGIN_MISMATCH GATEWAY_WITHDRAW_UNAVAILABLE GATEWAY_ROUTE_REMOVAL_UNAVAILABLE");
+explain("debug/errors", "DEBUG_TARGET_UNKNOWN DEBUG_OPERATION_UNKNOWN DEBUG_REQUEST_INVALID DEBUG_TARGET_UNREACHABLE " +
+  "DEBUG_TARGET_TIMEOUT DEBUG_BUSY");
+explain("consumers/steps", "ACCESS_GRANT_EXISTS ACCESS_GRANT_STATE ACKNOWLEDGEMENT_NOT_EXPECTED");
+explain("start/trouble", "INTERNAL_ERROR IDENTITY_PROVIDER_UNAVAILABLE CREDENTIALS_MISSING TOKEN_INVALID FABRIC_UNAVAILABLE");
+
+export const noHelp = new Set(("GATEWAY_KEY_TAKEN API_ASSET_KEY_TAKEN PRODUCT_KEY_TAKEN WORKSPACE_KEY_TAKEN AUDIENCE_CONFIG_EXISTS " +
+  "PRODUCT_NOT_FOUND WORKSPACE_NOT_FOUND API_ASSET_NOT_FOUND RELEASE_NOT_FOUND PUBLISHED_ARTIFACT_NOT_FOUND ACCESS_BLOCK_NOT_FOUND " +
+  "NO_ACTIVE_RELEASE CONSUMER_NOT_FOUND ACCESS_GRANT_NOT_FOUND ANNOUNCEMENT_NOT_FOUND ANNOUNCEMENT_WITHDRAWN " +
+  "CONSUMER_SECRET_REJECTED REASON_REQUIRED OWNER_ISSUER_NOT_TRUSTED ROUTE_NOT_FOUND METHOD_NOT_ALLOWED REQUEST_INVALID " +
+  "REQUEST_UNPROCESSABLE UNSUPPORTED_MEDIA_TYPE PAGE_TOKEN_INVALID RELEASE_NOT_IN_SLOT_HISTORY " +
+  "CONTRACT_REFERENCE_UNAVAILABLE").split(" "));
+
+// howTo links a refusal or a state to where it is explained, or is null. The
+// shell opens it beside the page, so that what is being filled in stays.
+export function howTo(code, words = "怎么处理") {
+  const ref = helpFor[code];
+  if (!ref) return null;
+  const link = node("a", words, "how-to");
+  link.href = "#help/" + ref;
+  link.dataset.help = ref;
+  return link;
+}
+
+let indexed;
+// helpIndex reads the list of articles once, when it is first asked for.
+export function helpIndex() {
+  indexed ||= fetch("/help/index.json").then(response => {
+    if (!response.ok) throw new Error("帮助没有读到，请稍后再试。");
+    return response.json();
+  }).catch(error => {
+    indexed = undefined;
+    throw error;
+  });
+  return indexed;
+}
+
 export function describeError(status, code, trace) {
   const messages = {
     FORBIDDEN: "当前身份没有所需权限。",

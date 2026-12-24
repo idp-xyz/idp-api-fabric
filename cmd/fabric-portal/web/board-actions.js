@@ -194,7 +194,7 @@ export function boardActions(context) {
   context.runs.subscribe(run => {
     if (run.busy() || run.ended || told.get(run) === run.state) return;
     told.set(run, run.state);
-    const watching = context.panel.key === plans.runKey(run);
+    const watching = context.panel.key === plans.runKey(run) || Boolean(run.shown?.());
     const see = () => plans.openRun(run);
     context.announce(run.name + "：" + run.title);
     if (run.batch) return;

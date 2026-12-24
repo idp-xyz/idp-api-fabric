@@ -1,7 +1,7 @@
 // A panel that opens under the button that asks for it, in the top layer
 // (the popover attribute): a press outside and Escape close it, and the
 // button has the focus again. On a narrow screen it stands on the bottom edge.
-import { node } from "./workbench.js";
+import { helpIndex, node } from "./workbench.js";
 
 const narrow = matchMedia("(max-width: 40rem)");
 
@@ -83,4 +83,30 @@ export function popover(anchor, { label, className = "", opening } = {}) {
       anchor.focus({ preventScroll: true });
     },
   };
+}
+
+// term is a word of the page that says in one sentence what it means, with the
+// way to the list of words. word is a heading of web/help/glossary.md.
+export function term(word, label = word) {
+  const box = node("span", "", "term-box");
+  const trigger = node("button", label, "term");
+  trigger.type = "button";
+  const say = node("p");
+  const pop = popover(trigger, {
+    label: "名词解释：" + word, className: "term-pop",
+    opening() {
+      say.textContent = "正在读取…";
+      helpIndex().then(index => {
+        const entry = index.articles.find(item => item.id === "glossary")?.sections.find(item => item.title === word);
+        say.textContent = entry?.first || "名词表里还没有这个词。";
+        pop.place();
+      }, error => { say.textContent = error.message; });
+    },
+  });
+  const more = node("a", "名词表");
+  more.href = "#help/glossary/" + encodeURIComponent(word);
+  more.dataset.help = "glossary/" + word;
+  pop.element.append(node("strong", word), say, more);
+  box.append(trigger, pop.element);
+  return box;
 }

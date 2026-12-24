@@ -270,6 +270,44 @@ func showIngressTarget(target domain.IngressTarget) IngressTarget {
 		}
 		shown.Backends = append(shown.Backends, backend)
 	}
+	shown.GatewayReading = showGatewayReading(target)
+	return shown
+}
+
+func showGatewayReading(target domain.IngressTarget) *IngressGatewayReading {
+	reading := target.Reading
+	if reading == nil {
+		return nil
+	}
+	shown := &IngressGatewayReading{ReadAt: optionalTime(reading.ReadAt)}
+	if excerpt := reading.Excerpt; excerpt != nil {
+		generation, differs := reading.Generation, target.Differs(*excerpt)
+		shown.Generation, shown.Differs = &generation, &differs
+		shown.Description = showExcerpt(*excerpt)
+	}
+	if reason := reading.Failing(); reason != "" {
+		shown.Failure = &IngressReadingFailure{Reason: IngressReadingFailureReason(reason), FailedAt: reading.FailedAt}
+	}
+	return shown
+}
+
+func showExcerpt(excerpt domain.IngressExcerpt) *IngressDescription {
+	shown := &IngressDescription{
+		Format: IngressDescriptionFormat(domain.IngressExcerptFormat), GatewayPool: excerpt.Pool,
+		GatewayEnvironment: GatewayEnvironment(excerpt.GatewayEnvironment),
+		Backends:           make([]IngressBackendDescription, 0, len(excerpt.Backends)),
+	}
+	for _, b := range excerpt.Backends {
+		backend := IngressBackendDescription{
+			BackendKey: b.Key, PublicHostname: b.PublicHostname, BackendServiceRef: b.ServiceRef,
+			PathPrefixes: append([]string{}, b.PathPrefixes...), Methods: showMethods(b.Methods),
+			HandwrittenRoutes: make([]IngressRoute, 0, len(b.Handwritten)),
+		}
+		for _, route := range b.Handwritten {
+			backend.HandwrittenRoutes = append(backend.HandwrittenRoutes, IngressRoute{Path: route.Path, Methods: showMethods(route.Methods)})
+		}
+		shown.Backends = append(shown.Backends, backend)
+	}
 	return shown
 }
 

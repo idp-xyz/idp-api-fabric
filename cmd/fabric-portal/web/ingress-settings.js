@@ -4,7 +4,8 @@ import { connectable, countWords, servesAsset } from "./board-model.js";
 import { addressOf, handwrittenCount, ingressName, pauseWords, scopeWords } from "./ingress-model.js";
 import { bindPanel, registerPanel, replacePanel, resumePanel, unbind } from "./ingress-setup.js";
 import { dataTable } from "./table.js";
-import { button, card, list, node, productPath } from "./workbench.js";
+import { term } from "./popover.js";
+import { button, card, howTo, list, node, productPath } from "./workbench.js";
 
 export function ingressPage({ context, product, signal }) {
   const element = node("div", "", "set-page");
@@ -15,6 +16,7 @@ export function ingressPage({ context, product, signal }) {
   refresh.title = "重新读取";
   refresh.dataset.f = "ingress-refresh";
   const about = node("p", "网关入口是几个应用共用一个域名的网关池。自有 API 接上其中一个应用，发布版本时它的接口就一次换到网关上。", "mut ingress-about");
+  about.append(" ", term("摘录", "摘录是什么"));
   const boxes = node("div", "", "ingress-targets");
   element.append(about, boxes);
   const tables = new Map(); // target id → its table, kept across reads
@@ -35,7 +37,7 @@ export function ingressPage({ context, product, signal }) {
       const resume = button("恢复发布", "small");
       resume.dataset.f = "resume-" + target.ingress_target_id;
       resume.onclick = () => resumePanel(context, { target, done: load });
-      warn.append(node("strong", "发布已暂停"), node("p", pauseWords(target.paused)), resume);
+      warn.append(node("strong", "发布已暂停"), node("p", pauseWords(target.paused)), howTo("paused"), resume);
       box.append(warn);
     }
     let table = tables.get(target.ingress_target_id);

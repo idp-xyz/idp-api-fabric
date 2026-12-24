@@ -38,6 +38,9 @@ type IngressTarget struct {
 	// Backends are in the order of the excerpt.
 	Backends []IngressBackend
 	State    GatewayState
+	// Reading is nil until the gateway was asked for its excerpt. It is shown
+	// only: nothing is decided by it.
+	Reading *IngressReading
 }
 
 // IngressBackend is one application behind the pool and the API of IDP bound

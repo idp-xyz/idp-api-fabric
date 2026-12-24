@@ -1040,6 +1040,19 @@ Fabric 是网关 `contracts/fabric/route-publication-intent.openapi.yaml`（`inf
 - **请求体上限。** 登记和配置入站目标 1 MiB；`publishContract`、`publishRelease`、`changeIngressSlot` 256 KiB；只对令牌已验证的调用人放宽。
 - **升级。** 先迁移和授权（`publication/005_gateway_ingress_targets`），再更换全部 API 和 Worker 进程；旧进程不认得这种目标，全部换完以后再登记。
 
+### 11.28 入口网关的摘录（ADR-0015，0.50.0）
+
+决定见 [ADR-0015](../decisions/ADR-0015.md) 决策 1。没有新操作：`IngressTarget` 增加可选的 `gateway_reading`，读得到入口目标的人就读得到它。
+
+| 字段 | 说明 |
+|---|---|
+| `read_at`、`generation` | 最近一次读到的时间和池的代次 |
+| `description` | 那次读到的摘录，与登记的 `description` 同一个模式 |
+| `differs` | 读到的和登记的是否不同，服务端比较，次序不同不算 |
+| `failure` | `reason`（`UNSUPPORTED`、`UNREACHABLE`、`INVALID`）和 `failed_at`；比 `read_at` 新才给 |
+
+一次都没读成时只有 `failure`；从没试过时没有 `gateway_reading`。读到的内容不改登记和绑定，也不触发发布；登记仍由产品负责人用 `configureIngressTarget` 更换。
+
 ## 12. API Catalog 元数据、文档产物和发布加工
 
 - `contracts/examples/catalog/cargopai-api-asset.catalog.json` 仅为**设计样本**：由 API Asset 稳定 ID、产品、Owner、受众、标签、源修订关联等构成；它不是 Gateway 路由配置，也不能授予消费者调用权。

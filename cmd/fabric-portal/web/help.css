@@ -1,0 +1,65 @@
+/* The help view and the drawer beside a page. */
+.help-view { container: help / inline-size; }
+.help-view .top input[type="search"] { width: min(30rem, 100%); flex: 0 1 30rem; }
+.help-content > h2 { margin: 22px 0 10px; }
+.help-content > h2:first-child { margin-top: 0; }
+.help-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.help-cards a { display: grid; align-content: start; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid transparent; border-radius: 10px; background: var(--pane); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.help-cards a:hover { border-color: var(--act); }
+.help-cards span { color: var(--mut); font-size: 13px; }
+.help-layout { display: grid; grid-template-columns: 17rem minmax(0, 52rem); gap: 20px; align-items: start; }
+.help-toc { position: sticky; top: 0; max-height: calc(100vh - 120px); overflow: auto; padding: 12px 14px; border-radius: 10px; background: var(--pane); }
+.help-toc summary { display: none; }
+.help-toc h2 { margin: 14px 0 4px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.help-toc ul { margin: 0; padding: 0; list-style: none; }
+.help-toc a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.help-toc a:hover { background: var(--soft); }
+.help-toc a[aria-current] { background: var(--acts); color: var(--act); font-weight: 600; }
+.help-article { min-width: 0; overflow-wrap: anywhere; line-height: 1.75; }
+article.help-article { padding: 22px 28px 28px; border-radius: 12px; background: var(--pane); font-size: 15px; }
+.help-article > :is(p, ul, ol) { max-width: 46em; }
+.help-article > h2 { margin-bottom: 4px; font-size: 22px; }
+/* The title only takes the focus to be read out; it is not a control. */
+.help-article > h2:focus-visible { outline: none; }
+.help-article > h3 { margin: 24px 0 6px; font-size: 16px; }
+.help-article > h4 { margin: 16px 0 4px; font-size: 14px; }
+.help-article :is(h2, h3, h4):focus { outline: none; }
+.help-article :is(h2, h3, h4):focus-visible { outline: 2px solid var(--act); outline-offset: 4px; }
+.help-article ul, .help-article ol { margin: 6px 0; padding-left: 1.4rem; }
+.help-article li { margin: 3px 0; }
+.help-article a { color: var(--act); }
+.help-article code { padding: 1px 5px; border-radius: 4px; background: var(--soft); }
+.help-article .term { font-size: inherit; min-height: 24px; }
+.help-summary { color: var(--mut); }
+.help-note { padding: 10px 14px; border-left: 3px solid var(--act); border-radius: 6px; background: var(--acts); }
+/* Words that stand on the page itself. */
+.ui-words { padding: 0 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); font-size: .92em; font-weight: 600; white-space: nowrap; }
+
+.helpside {
+  position: fixed; inset: 0 0 0 auto; width: min(30rem, 100%); height: auto; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; border-left: 1px solid var(--line); background: var(--pane); color: var(--ink); box-shadow: -18px 0 50px var(--shade);
+}
+.helpside:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.helpside > header { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px 22px; border-bottom: 1px solid var(--line); }
+.helpside > header h2 { flex: 1; min-width: 0; }
+.helpside > header h2:focus { outline: none; }
+.helpside > header h2:focus-visible { outline: 3px solid var(--act); }
+.helpside > header .ib[hidden] { display: none; }
+.helpside-body { overflow: auto; overscroll-behavior: contain; padding: 12px 22px 22px; }
+.helpside-full { padding: 12px 22px; border-top: 1px solid var(--line); color: var(--act); font-weight: 600; }
+/* Where there is room, the page stands beside the drawer rather than under it. */
+/* The views lay themselves out by the width of the window, so the page is only
+   narrowed where much of it is left. */
+@media (min-width: 120rem) {
+  #app:has(~ .helpside:popover-open) { padding-right: 30rem; }
+  .helpside { box-shadow: none; }
+}
+@media (max-width: 40rem) {
+  .helpside { bottom: 60px; width: 100%; border: 0; }
+}
+@container help (max-width: 56rem) {
+  .help-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .help-toc { position: static; max-height: none; }
+  .help-toc summary { display: list-item; min-height: 32px; font-weight: 600; cursor: pointer; }
+  article.help-article { padding: 16px; }
+}
