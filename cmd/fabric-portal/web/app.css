@@ -416,6 +416,21 @@ mark { background: var(--warns); color: inherit; border-radius: 2px; }
   #palette li.found .found-from { flex-direction: row; gap: 10px; align-items: baseline; }
 }
 #help[open] { padding: 24px; }
+/* The ways into the help: the button of a page, a word that explains itself,
+   and the link beside a refusal. The help itself is styled by help.css. */
+.page-help { min-height: 30px; padding: 3px 10px; font-size: 13px; font-weight: 500; }
+.top h1:has(+ .page-help) { margin-right: 0; }
+.top .page-help { margin-right: auto; }
+.how-to { margin-left: 6px; color: var(--act); font-weight: 600; white-space: nowrap; }
+.term-box { display: inline-block; }
+.term { min-height: 24px; min-width: 24px; padding: 0 2px; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none; color: var(--act); font-size: 13px; font-weight: 500; }
+.term-pop:popover-open { display: grid; gap: 6px; width: min(20rem, calc(100vw - 24px)); color: var(--ink); font-size: 13px; font-weight: 400; text-align: left; white-space: normal; }
+.start-here { margin-bottom: 14px; padding: 16px 20px; border-radius: 12px; background: var(--pane); }
+.start-here h2 { margin-bottom: 8px; }
+.start-here ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 16px; margin: 0; padding-left: 1.2rem; }
+.start-here li p { margin: 2px 0 8px; max-width: 46ch; }
+.start-here > p { margin-top: 10px; }
+.start-here .how-to { margin-left: 0; }
 #help dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 16px; margin: 16px 0 20px; }
 #help dt kbd { display: inline-block; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--soft); }
 #help dd { margin: 0; }
@@ -465,9 +480,14 @@ mark { background: var(--warns); color: inherit; border-radius: 2px; }
   .top select { max-width: 9rem; }
   .top .ib { order: -1; margin-left: auto; }
   .top h1 { order: -2; }
+  .top .page-help { order: -2; }
+  .page-help span { display: none; }
+  .page-help { width: 44px; padding: 0; }
+  .page-help.ghost { border-color: var(--line); }
   .top select { order: 0; }
   input, select, textarea { font-size: 16px; }
   button, .seg button { min-height: 44px; }
+  .term { min-height: 32px; }
   .ib { width: 44px; height: 44px; }
   .seg { flex-wrap: wrap; }
   .slot-state, .more-versions, .chip, .row-link { min-height: 32px; }

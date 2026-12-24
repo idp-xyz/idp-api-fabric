@@ -51,11 +51,40 @@ import { boardStore } from "./store.js";
 import { idText } from "./table.js";
 import { announce, toast } from "./ui.js";
 import { usageView } from "./usage.js";
-import { api, button, confirmChange, facts, icon, list, node, productPath } from "./workbench.js";
+import { api, button, confirmChange, facts, helpFor, helpIndex, howTo, icon, list, node, productPath } from "./workbench.js";
+
+// Help is read when it is first asked for: none of it is part of the first screen.
+const helpView = {
+  id: "help", label: "帮助", icon: "help", key: "", place: "foot",
+  available: () => true,
+  create(context) {
+    const element = node("div");
+    let page;
+    let asked;
+    const read = () => import("./help-view.js").then(module => {
+      page = module.helpPage(context);
+      element.replaceChildren(page.element);
+      if (asked) page.start(asked);
+    }, () => element.replaceChildren(node("p", "帮助没有加载出来，刷新页面再试。", "notice error")));
+    let reading;
+    return {
+      element,
+      start(params) {
+        asked = params;
+        if (page) page.start(params);
+        else reading ||= read();
+      },
+      stop() {
+        asked = undefined;
+      },
+      keydown: event => page?.keydown(event),
+    };
+  },
+};
 
 // The views in the order of the rail. A view that is not yet built is simply
 // not in the list.
-const views = [board, mapView, contractView, activityView, peopleView, usageView, settingsView];
+const views = [board, mapView, contractView, activityView, peopleView, usageView, settingsView, helpView];
 
 const el = id => document.getElementById(id);
 const main = el("main");
@@ -176,14 +205,12 @@ function renderRail() {
     }
     return control;
   };
-  const shortcuts = entry("快捷键", "help", "?", openHelp, "aux");
-  shortcuts.dataset.f = "rail-help";
   const who = entry(personName(identity.principal), "person", "", openIdentity, "aux who");
   who.setAttribute("aria-label", "当前身份（" + personName(identity.principal) + "）和服务信息");
   who.dataset.f = "rail-who";
   const shown = offered();
   rail.replaceChildren(logo, find, ...shown.filter(view => view.place !== "foot").map(place), node("span", "", "spring"),
-    ...shown.filter(view => view.place === "foot").map(place), shortcuts, who);
+    ...shown.filter(view => view.place === "foot").map(place), who);
   if (focused) rail.querySelector("[data-f=\"" + focused + "\"]")?.focus({ preventScroll: true });
 }
 
@@ -206,7 +233,7 @@ const keys = [
   ["X", "选中这一行，用来批量发布"], ["/", "筛选"], ["右键或菜单键", "这一格能做的事"], ["Esc", "取消或关闭"],
 ];
 
-function openHelp() {
+function openKeys() {
   const dialog = el("help");
   if (dialog.open) return;
   const title = node("h2", "快捷键");
@@ -223,6 +250,41 @@ function openHelp() {
   dialog.replaceChildren(title, items, done);
   dialog.showModal();
 }
+
+const showHelp = what => import("./help-view.js").then(module => module.showHelp(context, what),
+  () => toast("帮助没有加载出来，刷新页面再试。"));
+
+// Beside the title of every view but the help itself. A view that draws its
+// head anew gets the button back.
+const pageHelp = button("这一页怎么用", "ghost small page-help", "help");
+pageHelp.dataset.f = "page-help";
+pageHelp.setAttribute("aria-label", "这一页怎么用");
+pageHelp.onclick = () => showHelp({ view: current.id, from: pageHelp, section: current.id === "settings" ? parse(location.hash)[1] : "" });
+new MutationObserver(() => {
+  const title = current?.id !== "help" && main.querySelector("h1:not(.visually-hidden)");
+  if (title && title.nextElementSibling !== pageHelp) title.after(pageHelp);
+}).observe(main, { childList: true, subtree: true });
+
+// An error of the API ends in its code, wherever it is shown; the way to what
+// to do about it is put after the sentence.
+const coded = /。 ?([A-Z][A-Z_]+)(?: · 请求 \S+)?\s*$/;
+new MutationObserver(changes => {
+  for (const added of changes.flatMap(change => [...change.addedNodes])) {
+    const texts = document.createTreeWalker(added, NodeFilter.SHOW_TEXT);
+    for (let text = added.nodeType === Node.TEXT_NODE ? added : texts.nextNode(); text; text = texts.nextNode()) {
+      const code = coded.exec(text.data)?.[1];
+      if (code && Object.hasOwn(helpFor, code) && !text.nextSibling?.classList?.contains("how-to") &&
+        !text.parentElement?.closest(".help-article, .how-to")) text.after(howTo(code));
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true });
+
+addEventListener("click", event => {
+  const link = event.target.closest?.("a[data-help]");
+  if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  showHelp({ ref: link.dataset.help, from: link });
+});
 
 function show() {
   const [id, ...params] = parse(location.hash);
@@ -277,7 +339,7 @@ addEventListener("keydown", event => {
     navigate(view.id);
   } else if (event.key === "?") {
     event.preventDefault();
-    openHelp();
+    openKeys();
   }
 });
 
@@ -289,6 +351,19 @@ context.palette.remote({
 context.palette.register(() => offered().map(view => ({
   title: view.label, hint: "视图", icon: view.icon, keywords: view.id, run: () => navigate(view.id),
 })));
+
+// The articles are found by the palette once it has been opened.
+let articles;
+context.palette.register(() => {
+  if (!articles) {
+    articles = [];
+    helpIndex().then(index => { articles = index.articles; }, () => { articles = undefined; });
+  }
+  return articles.map(article => ({
+    title: article.title, hint: "帮助", icon: "help", keywords: "帮助 " + article.keywords + " " + article.summary, extra: true,
+    run: () => showHelp({ ref: article.id, from: document.activeElement }),
+  }));
+});
 
 async function start() {
   const answer = await api("/v1/caller", { signal: session.signal });

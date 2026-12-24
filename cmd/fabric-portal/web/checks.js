@@ -1,4 +1,4 @@
-import { badge, button, facts, methodTag, node, statuses, timestamp } from "./workbench.js";
+import { badge, button, facts, howTo, methodTag, node, statuses, timestamp } from "./workbench.js";
 
 const categories = {
   SECURITY_MANDATORY: "安全", INTEGRITY_MANDATORY: "完整性", CONTRACT_COMPATIBILITY: "兼容性", QUALITY: "质量",
@@ -296,6 +296,7 @@ export function ruleEntry(rule, findings, { names, traits = [], limit = Infinity
     explain("为什么没有结论：", text.unknown ||
       "契约里有检查读不明白的地方，通常是文件格式或引用有问题。先处理其他没有通过的规则，重新导入后再检查。");
   } else if (text.fix) explain("怎么处理：", text.fix);
+  if (rule.status !== "WARN") entry.append(howTo("rule", "发布被挡住时看这里"));
   if (rule.status === "WARN") explain("", "这是警告，不妨碍生成版本。");
   for (const finding of findings.slice(0, limit)) entry.append(findingView(finding, names));
   if (findings.length <= limit) return entry;
