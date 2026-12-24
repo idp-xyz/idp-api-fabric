@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -281,14 +283,31 @@ func TestPortalListsTheDebugTargetsOfTheProductInItsReference(t *testing.T) {
 	}
 }
 
+// refusingURL is an address that refuses connections until the test ends. Its
+// port stays bound without a listener, so nothing else can be given it.
+func refusingURL(t *testing.T) string {
+	t.Helper()
+	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = syscall.Close(fd) })
+	if err := syscall.Bind(fd, &syscall.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	bound, err := syscall.Getsockname(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d", bound.(*syscall.SockaddrInet4).Port)
+}
+
 func TestPortalReportsADebugTargetThatDoesNotAnswer(t *testing.T) {
 	var received atomic.Int32
 	fabric, service := debugFabric(t), debugService(t, &received)
-	closed := httptest.NewServer(http.NotFoundHandler())
-	closed.Close()
 	targets, err := parseDebugTargets(`[
 		{"id":"slow","product":"p","url":"` + service.URL + `/base"},
-		{"id":"closed","product":"p","url":"` + closed.URL + `"}]`)
+		{"id":"closed","product":"p","url":"` + refusingURL(t) + `"}]`)
 	if err != nil {
 		t.Fatal(err)
 	}
