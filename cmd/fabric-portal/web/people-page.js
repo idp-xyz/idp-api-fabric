@@ -7,7 +7,7 @@
 import { readsProduct } from "./access.js";
 import { dateText } from "./date-model.js";
 import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
-import { panelForm, principalFields } from "./management-fields.js";
+import { panelForm, personFields } from "./management-fields.js";
 import {
   columnsOf, failureWords, filterPeople, headcount, matches, poolOf, principalKey, productRoles, productRules,
   reviewerRole, roleName, rowsOf, samePrincipal, workspaceRoles,
@@ -173,8 +173,8 @@ export function peoplePage(context, element) {
 
   // A panel that names somebody the product may not know yet, and gives one
   // or several roles.
-  function addPanel({ title, subtitle, submit, roles, scope, held, send }) {
-    const principal = principalFields(context.identity.principal.issuer, "member");
+  function addPanel({ title, subtitle, submit, roles, scope, known, except, held, send }) {
+    const principal = personFields({ self: context.identity.principal, prefix: "member", known, except });
     const boxes = node("fieldset", "", "set-roles");
     boxes.append(node("legend", "角色"));
     const choices = roles.map(role => {
@@ -195,8 +195,8 @@ export function peoplePage(context, element) {
     boxes.append(fault);
     boxes.onchange = () => { fault.textContent = ""; };
     const form = panelForm(context, {
-      title, subtitle, submit, key: "people:add", signal: context.signal, fields: [...principal.fields, boxes],
-      codes: { MEMBER_ISSUER_NOT_TRUSTED: principal.issuer, OWNER_ISSUER_NOT_TRUSTED: principal.issuer },
+      title, subtitle, submit, key: "people:add", signal: context.signal, fields: [principal.element, boxes],
+      codes: { get MEMBER_ISSUER_NOT_TRUSTED() { return principal.at; }, get OWNER_ISSUER_NOT_TRUSTED() { return principal.at; } },
       check() {
         const none = !choices.some(box => box.checked);
         fault.textContent = none ? "至少选一个角色" : "";
@@ -228,7 +228,7 @@ export function peoplePage(context, element) {
     const workspace = chosen.workspace;
     addPanel({
       title: "添加成员", subtitle: "加入「" + workspaceName(workspace) + "」", submit: "添加", roles: workspaceRoles,
-      scope: workspaceName(workspace),
+      scope: workspaceName(workspace), known: everyone(), except: (data.memberships.get(workspace) || []).map(item => item.member),
       held: (who, role) => (data.memberships.get(workspace) || [])
         .some(item => item.role === role && samePrincipal(item.member, who)),
       send: (member, role) => api(membershipsPath(workspace), { data: { member, role } }),
@@ -240,6 +240,7 @@ export function peoplePage(context, element) {
     addPanel({
       title: viewer.owner ? "授予产品角色" : "指定所有者或任命审计员", subtitle: productName(), submit: "授予",
       roles: productRoles.filter(role => productRules(role.id, viewer).grant), scope: productName(),
+      known: everyone(), except: data.roles.map(item => item.principal),
       held: (who, role) => data.roles.some(item => item.role === role && samePrincipal(item.principal, who)),
       send: (principal, role) => api(rolesPath(), { data: { principal, role } }),
     });

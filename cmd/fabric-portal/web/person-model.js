@@ -40,5 +40,16 @@ export function findPerson(words, known, self = signedIn) {
   return found.size === 1 ? [...found.values()][0] : undefined;
 }
 
+// choosable are the people a form offers to name: the caller first, then who is
+// known, each once and without those it is not about.
+export function choosable({ self = signedIn, known = [], except = [] } = {}) {
+  const left = new Set(except.map(key));
+  const people = new Map([self, ...known].filter(who => who && !left.has(key(who))).map(who => [key(who), who]));
+  return [...people.values()];
+}
+
+// isMe says whether a principal is the caller.
+export const isMe = (principal, self = signedIn) => Boolean(principal && self) && key(principal) === key(self);
+
 // namesMe says whether what was typed to search for somebody means the caller.
 export const namesMe = (principal, words, self = signedIn) => words === me && Boolean(self) && key(principal) === key(self);

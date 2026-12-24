@@ -67,7 +67,7 @@ export function assetForm({ product, workspace, signal, onRegistered, self, owne
     kind.disabled = external();
   };
   origin.onchange = showOrigin;
-  const responsible = responsibleField({ self, owner, product, workspace, prefix: "asset-new-responsible", signal });
+  const responsible = responsibleField({ self, owner, product, workspace, preset: self, prefix: "asset-new-responsible", signal });
   const contact = contactControl();
   const submit = node("button", "", "primary");
   submit.type = "submit";

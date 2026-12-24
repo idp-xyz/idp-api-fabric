@@ -1,5 +1,6 @@
 // The forms of the settings and of the permissions: labels on top, help under
 // the control, what is wrong said where it is wrong.
+import { choosable, isMe, personName } from "./person-model.js";
 import { button, field, node } from "./workbench.js";
 
 export const keyPattern = "[a-z][a-z0-9\\-]{0,61}[a-z0-9]";
@@ -47,17 +48,56 @@ export function formField(label, control, id, { note = "", invalid = "" } = {}) 
   return box;
 }
 
-export function principalFields(issuer, prefix, label = "主体") {
+export function principalFields(issuer, prefix) {
   const issuerField = textControl(255, { value: issuer });
   const subject = textControl(255);
   return {
     fields: [
-      formField("签发方", issuerField, prefix + "-issuer", { note: "对方登录用的身份服务地址。" }),
-      formField(label, subject, prefix + "-subject", { note: "对方在那个身份服务里的账号标识。" }),
+      formField("账号", subject, prefix + "-subject", { note: "对方登录后，在左下角「我」里能复制。" }),
+      formField("签发方", issuerField, prefix + "-issuer", { note: "对方登录用的身份服务地址，和你一样时不用改。" }),
     ],
     issuer: issuerField,
     subject,
     value: () => ({ issuer: issuerField.value.trim(), subject: subject.value.trim() }),
+  };
+}
+
+const typed = "typed";
+
+// personFields names one person: the caller, who is offered first and chosen
+// unless preset says otherwise, somebody known, or an account typed in. at is
+// the control to say on what is wrong with who was named.
+export function personFields({ self, prefix, label = "谁", note = "", known = [], except = [], preset = null }) {
+  const people = choosable({ self, known: [preset, ...known], except });
+  const account = principalFields(self.issuer, prefix);
+  const other = node("div", "", "person-account");
+  other.append(...account.fields);
+  const select = node("select");
+  select.required = true;
+  const chosen = people.find(who => preset ? isMe(who, preset) : isMe(who, self));
+  if (!chosen) select.add(new Option("请选择", ""));
+  people.forEach((who, index) => select.add(new Option(
+    isMe(who, self) ? "我自己（当前登录）" : personName(who, self, people), String(index), who === chosen, who === chosen)));
+  select.add(new Option("别人，填写账号…", typed));
+  if (!people.length) select.value = typed;
+  const box = formField(label, select, prefix + "-who", { note });
+  box.hidden = !people.length;
+  function toggle() {
+    other.hidden = select.value !== typed;
+    account.subject.required = account.issuer.required = !other.hidden;
+  }
+  select.addEventListener("change", () => {
+    toggle();
+    if (!other.hidden) account.subject.focus();
+  });
+  toggle();
+  const element = node("div", "", "person-fields");
+  element.append(box, other);
+  return {
+    element,
+    first: people.length ? select : account.subject,
+    get at() { return other.hidden ? select : account.issuer; },
+    value: () => select.value === typed ? account.value() : people[Number(select.value || NaN)] || null,
   };
 }
 
@@ -160,6 +200,7 @@ export function panelForm(context, { title, subtitle = "", key, intro = [], save
   const cancel = button("取消");
   cancel.onclick = () => handle.close();
   handle.foot.append(made.submit, cancel);
-  [...made.form.querySelectorAll("input:not([type=checkbox]), select")].find(control => !control.value)?.focus();
+  [...made.form.querySelectorAll("input:not([type=checkbox]), select")]
+    .find(control => !control.value && !control.closest("[hidden]"))?.focus();
   return { ...made, handle };
 }
