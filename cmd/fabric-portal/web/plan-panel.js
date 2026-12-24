@@ -46,6 +46,8 @@ function nowWords(item, placement) {
 }
 
 export function planPanels(context, find) {
+  // A plan and a run are shown in the panel, or in what a view gives for it.
+  const openIn = (host, options) => (host || context.openPanel)(options);
   const runKey = run => "run:" + run.assetID + ":" + run.targets.join(",");
   const running = assetID => dest => Boolean(context.runs.at(assetID, dest.target_id)?.busy());
   let batch;
@@ -104,11 +106,11 @@ export function planPanels(context, find) {
 
   // --- the plan --------------------------------------------------------------
 
-  async function openPlan(productID, assetID, held, aimed, { note = "", values = {} } = {}) {
+  async function openPlan(productID, assetID, held, aimed, { note = "", values = {}, host } = {}) {
     let row = find(productID, assetID);
     if (!row) return;
     const name = destinationName(aimed, row.destinations);
-    const handle = context.openPanel({ title: "发布到" + name, subtitle: row.item.asset.display_name, key: "plan:" + assetID });
+    const handle = openIn(host, { title: "发布到" + name, subtitle: row.item.asset.display_name, key: "plan:" + assetID });
     const { signal } = handle;
     const wait = loading("正在读取现在的发布情况…");
     wait.setAttribute("role", "status");
@@ -132,7 +134,7 @@ export function planPanels(context, find) {
     } catch (error) {
       if (signal.aborted) return;
       const again = button("再读一次", "", "refresh");
-      again.onclick = () => openPlan(productID, assetID, held, aimed, { note, values });
+      again.onclick = () => openPlan(productID, assetID, held, aimed, { note, values, host });
       handle.body.replaceChildren(node("p", "没有读到发布需要的内容。" + error.message, "notice error"), again);
       return;
     }
@@ -386,7 +388,7 @@ export function planPanels(context, find) {
         closures: changes?.closures() || [], count: changes?.operationCount(), refused: values.refused };
       const run = again() ? sendAgain(row, held, to[0], { ...chosen, revisionID }) : send(row, held, to, { ...chosen, releases, revisionID });
       run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
-      openRun(run);
+      openRun(run, { host });
     };
     handle.body.replaceChildren(form);
     refresh();
@@ -430,14 +432,18 @@ export function planPanels(context, find) {
     return titles[run.state] || (withdrawal ? "正在撤下" : "正在发布");
   }
 
-  function openRun(run, { back } = {}) {
-    const handle = context.openPanel({
+  function openRun(run, { back, host } = {}) {
+    const handle = openIn(host, {
       title: titleOf(run), subtitle: run.name + (run.where ? "，" + run.where : ""), key: runKey(run),
       onClose: () => {
         leave();
         if (["refused", "stale"].includes(run.state)) run.stop();
       },
     });
+    if (host) {
+      run.shown = () => !handle.signal.aborted;
+      handle.running(run);
+    }
     const banner = node("div", "", "banner");
     banner.setAttribute("role", "status");
     const headline = node("strong");
@@ -497,7 +503,7 @@ export function planPanels(context, find) {
         const vain = ingress && run.refusedSet;
         const retry = () => add(ingress ? "重试" : "重试这 " + run.retryable + " 条", vain ? "wide" : "go wide",
           () => context.runs.retry(run), "retry");
-        if (run.closures?.length) add("去勾选要关掉的路由", "go wide", () => agree(run, run.closures), "agree");
+        if (run.closures?.length) add("去勾选要关掉的路由", "go wide", () => agree(run, run.closures, host), "agree");
         if (run.retryable && !vain) retry();
         if (run.halted) add("刷新状态", "wide", () => context.runs.watch(run), "reread");
         add("完成", vain && run.retryable ? "go wide" : "", () => handle.close(), "done");
@@ -512,6 +518,7 @@ export function planPanels(context, find) {
           add(closing ? "去勾选要关掉的路由" : "返回修改", "go wide", () => {
             run.stop();
             openPlan(plan.productID, plan.assetID, plan.held, plan.aimed, {
+              host,
               note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。" : "",
               values: asked ? { ...plan.values, required: true }
                 : closing ? { ...plan.values, refused: closuresOf(run.refusal.problems) } : plan.values,
@@ -575,7 +582,7 @@ export function planPanels(context, find) {
         return;
       }
       if (handle.signal.aborted) return;
-      const waiver = waiverForm(run, check);
+      const waiver = waiverForm(run, check, host);
       wait.replaceWith(waiver);
       // The waiver's own button is then the thing to do.
       if (waiver.querySelector("input, textarea")) handle.foot.querySelector('[data-f="run-back"]')?.classList.remove("go");
@@ -587,19 +594,19 @@ export function planPanels(context, find) {
   }
 
   // agree goes back to the plan of the release an ingress refused.
-  function agree(run, refused) {
+  function agree(run, refused, host) {
     const row = find(run.productID, run.assetID);
     const dest = row?.destinations.find(item => isIngress(item) && item.target_id === run.gateways[0].target_id);
     if (!dest) return;
     run.stop();
     const sent = run.data.destinations?.find(item => item.kind === "GATEWAY_INGRESS") || run.data;
     openPlan(run.productID, run.assetID, { assetID: run.assetID, releaseID: run.releaseID }, dest,
-      { values: { refused, closures: sent.acknowledged_closures } });
+      { values: { refused, closures: sent.acknowledged_closures }, host });
   }
 
   // waiverForm lists what stopped a publication; where every such rule can be
   // waived, it takes a reason for each and publishes again.
-  function waiverForm(run, check) {
+  function waiverForm(run, check, host) {
     const plan = run.plan;
     const { waivable, unwaivable } = blockers(check);
     const names = operationNames(plan.productID, plan.assetID, plan.revisionID);
@@ -657,7 +664,7 @@ export function planPanels(context, find) {
       run.stop();
       const next = send(row, plan.held, plan.to, { ...values, releases: plan.releases, revisionID: plan.revisionID });
       next.plan = { ...plan, values };
-      openRun(next);
+      openRun(next, { host });
     };
     return form;
   }

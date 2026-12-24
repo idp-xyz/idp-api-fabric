@@ -52,6 +52,15 @@ function setup(context) {
     context.board.refresh(productID).then(() => actions.publishFrom(productID, assetID));
   };
   context.board.subscribe(() => context.renderRail());
+  // Who owns a product with an ingress, or writes contracts in one, may publish
+  // an application (publish-app.js). files were dropped on the board.
+  context.canPublishApp = () => context.board.state().some(ps => ps.destinations.some(isIngress) &&
+    (context.roles(ps.product.product_id).owner ||
+      context.caller(ps.product.product_id)?.workspaces.some(one => one.roles.includes("internal_author"))));
+  context.publishApp = files => {
+    context.publishFiles = files;
+    context.navigate("publish-app");
+  };
   context.palette.register(() => {
     const items = [];
     for (const { ps, item, destinations, permissions } of rows(context)) {
@@ -81,6 +90,9 @@ function setup(context) {
           keywords: asset.asset_key, extra: true, run: () => actions.openSlot(...at, dest, { redeliver: true }) });
       }
     }
+    if (context.canPublishApp()) {
+      items.push({ title: "发布应用", hint: "操作", icon: "publish", keywords: "publish fabu yingyong", run: () => context.publishApp() });
+    }
     if (rows(context).some(row => row.permissions.author || row.permissions.maintainer)) {
       items.push({ title: "导入契约", hint: "操作", icon: "import", keywords: "openapi import", run: () => actions.pickFiles() });
     }
@@ -107,6 +119,9 @@ function create(context) {
   search.setAttribute("aria-label", "按名称、键或领域筛选 API");
   search.autocomplete = "off";
   search.dataset.f = "board-search";
+  const publisher = button("发布应用", "go", "publish");
+  publisher.dataset.f = "board-publish-app";
+  publisher.onclick = () => context.publishApp();
   const importer = button("导入契约", "go", "import");
   importer.dataset.f = "board-import";
   importer.onclick = () => actions.pickFiles();
@@ -114,7 +129,7 @@ function create(context) {
   again.setAttribute("aria-label", "刷新发布板");
   again.title = "刷新";
   again.onclick = () => context.board.refresh();
-  top.append(heading, productSelect, search, importer);
+  top.append(heading, productSelect, search, importer, publisher);
   const segments = node("div", "", "seg");
   segments.setAttribute("role", "group");
   segments.setAttribute("aria-label", "快速筛选");
@@ -519,6 +534,9 @@ function create(context) {
     const holds = (...roles) => context.products().some(item =>
       context.caller(item.product_id)?.workspaces.some(one => one.roles.some(role => roles.includes(role))));
     importer.hidden = !holds("internal_author", "workspace_maintainer");
+    publisher.hidden = !context.canPublishApp();
+    importer.classList.toggle("go", publisher.hidden);
+    fresh.textContent = publisher.hidden ? "放在这里，登记成一个新的 API" : "放在这里，发布成应用或登记成新的 API";
     hint.hidden = localStorage.getItem("fabric-board-hint") === "off" || !holds("internal_publisher");
 
     // The filter of retired APIs is there once there is one.
@@ -659,7 +677,7 @@ function create(context) {
     droppedFiles(event.dataTransfer).then(dropped => {
       if (!dropped.files.length) return;
       if (row) actions.importTo(row.dataset.product, row.dataset.asset, dropped);
-      else if (zone) actions.registerNew(dropped);
+      else if (zone && !context.canPublishApp()) actions.registerNew(dropped);
       else actions.chooseImport(dropped);
     }, error => context.toast("没有读到拖进来的文件：" + error.message));
   }

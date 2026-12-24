@@ -25,14 +25,14 @@ export function linksFor(links, assetID, destinations) {
   return [...found.values()];
 }
 
-export function consoleLinks(assetID, destinations) {
+export function consoleLinks(assetID, destinations, label = "看调用情况") {
   const box = node("p", "", "console-links");
   box.hidden = true;
   configured().then(links => {
     const found = linksFor(links, assetID, destinations);
     if (!found.length) return;
     box.append(...found.map(({ url, environment }) => {
-      const link = node("a", "看调用情况" + (found.length > 1 && environment ? "（" + environmentName(environment) + "）" : "") + " ↗");
+      const link = node("a", label + (found.length > 1 && environment ? "（" + environmentName(environment) + "）" : "") + " ↗");
       link.href = url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";

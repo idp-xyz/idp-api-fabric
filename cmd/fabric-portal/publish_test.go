@@ -40,7 +40,7 @@ func TestPortalPageLogic(t *testing.T) {
 	}
 	out, err := exec.CommandContext(t.Context(), node, "--test", "testdata/publish_test.mjs", "testdata/board_test.mjs",
 		"testdata/contract_test.mjs", "testdata/asset_test.mjs",
-		"testdata/ingress_test.mjs").CombinedOutput()
+		"testdata/ingress_test.mjs", "testdata/publish_app_test.mjs").CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

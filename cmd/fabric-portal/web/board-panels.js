@@ -28,7 +28,7 @@ let lists = 0;
 // pagedList is a list of a panel: beyond a page's worth it has a search box
 // and pages. words(item) is what the box looks in. draw(items) shows them; the
 // page and what was typed stay.
-export function pagedList({ label, noun = "个", placeholder, words, render }) {
+export function pagedList({ label, noun = "个", placeholder, words, render, size = inPanel }) {
   const id = "paged-" + ++lists;
   const element = node("div", "", "paged");
   const search = node("input");
@@ -53,14 +53,14 @@ export function pagedList({ label, noun = "个", placeholder, words, render }) {
 
   function draw(next) {
     all = next;
-    const many = all.length > inPanel;
+    const many = all.length > size;
     search.hidden = !many;
     const text = many ? search.value.trim().toLowerCase() : "";
     const found = all.filter(item => words(item).toLowerCase().includes(text));
-    index = Math.min(index, Math.max(0, Math.ceil(found.length / inPanel) - 1));
-    items.replaceChildren(...found.slice(index * inPanel, (index + 1) * inPanel).map(render));
+    index = Math.min(index, Math.max(0, Math.ceil(found.length / size) - 1));
+    items.replaceChildren(...found.slice(index * size, (index + 1) * size).map(render));
     if (!found.length) items.append(node("li", "没有符合的。", "mut"));
-    bar.draw({ index, size: inPanel, sizes: [inPanel], noun, total: found.length });
+    bar.draw({ index, size, sizes: [size], noun, total: found.length });
     bar.element.hidden ||= !many;
   }
 

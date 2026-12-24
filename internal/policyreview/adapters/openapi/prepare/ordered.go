@@ -1,4 +1,4 @@
-package main
+package prepare
 
 import (
 	"bytes"
@@ -12,53 +12,53 @@ import (
 	yaml "github.com/oasdiff/yaml3"
 )
 
-// value is a JSON value that keeps the order its members were written in, so
+// Value is a JSON value that keeps the order its members were written in, so
 // that a prepared contract reads like the one it was made of. Of the fields,
 // the one of its kind is set: members for an object, items for an array, and
 // scalar, the value as JSON writes it, for anything else.
-type value struct {
+type Value struct {
 	members *members
-	items   *[]*value
+	items   *[]*Value
 	scalar  string
 }
 
 type members struct {
 	keys  []string
-	under map[string]*value
+	under map[string]*Value
 }
 
-func newObject() *value { return &value{members: &members{under: map[string]*value{}}} }
+func newObject() *Value { return &Value{members: &members{under: map[string]*Value{}}} }
 
-func (v *value) get(key string) *value {
+func (v *Value) Get(key string) *Value {
 	if v == nil || v.members == nil {
 		return nil
 	}
 	return v.members.under[key]
 }
 
-// keys is the keys of an object in their order, and none of anything else.
-func (v *value) keys() []string {
+// Keys is the keys of an object in their order, and none of anything else.
+func (v *Value) Keys() []string {
 	if v == nil || v.members == nil {
 		return nil
 	}
 	return slices.Clone(v.members.keys)
 }
 
-func (v *value) elements() []*value {
+func (v *Value) Elements() []*Value {
 	if v == nil || v.items == nil {
 		return nil
 	}
 	return *v.items
 }
 
-func (v *value) set(key string, member *value) {
+func (v *Value) set(key string, member *Value) {
 	if _, held := v.members.under[key]; !held {
 		v.members.keys = append(v.members.keys, key)
 	}
 	v.members.under[key] = member
 }
 
-func (v *value) remove(key string) {
+func (v *Value) remove(key string) {
 	if v == nil || v.members == nil || v.members.under[key] == nil {
 		return
 	}
@@ -67,7 +67,7 @@ func (v *value) remove(key string) {
 }
 
 // text is the string a value is, or "".
-func (v *value) text() string {
+func (v *Value) text() string {
 	var text string
 	if v == nil || !strings.HasPrefix(v.scalar, `"`) || json.Unmarshal([]byte(v.scalar), &text) != nil {
 		return ""
@@ -83,19 +83,19 @@ func quoted(text string) string {
 	return strings.TrimSuffix(out.String(), "\n")
 }
 
-func stringValue(text string) *value { return &value{scalar: quoted(text)} }
+func stringValue(text string) *Value { return &Value{scalar: quoted(text)} }
 
 // maxDepth bounds the reading of a document, well above what Fabric takes.
 const maxDepth = 200
 
-func readJSON(content []byte) (*value, error) {
+func ReadJSON(content []byte) (*Value, error) {
 	if !json.Valid(content) {
 		return nil, errors.New("the file is not one JSON document")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	decoder.UseNumber()
-	var read func(depth int) (*value, error)
-	read = func(depth int) (*value, error) {
+	var read func(depth int) (*Value, error)
+	read = func(depth int) (*Value, error) {
 		if depth > maxDepth {
 			return nil, errors.New("the document is nested too deep")
 		}
@@ -107,17 +107,17 @@ func readJSON(content []byte) (*value, error) {
 		case string:
 			return stringValue(token), nil
 		case json.Number:
-			return &value{scalar: token.String()}, nil
+			return &Value{scalar: token.String()}, nil
 		case bool:
-			return &value{scalar: fmt.Sprint(token)}, nil
+			return &Value{scalar: fmt.Sprint(token)}, nil
 		case nil:
-			return &value{scalar: "null"}, nil
+			return &Value{scalar: "null"}, nil
 		}
-		var made *value
+		var made *Value
 		if token == json.Delim('{') {
 			made = newObject()
 		} else {
-			made = &value{items: new([]*value)}
+			made = &Value{items: new([]*Value)}
 		}
 		for decoder.More() {
 			var key string
@@ -127,7 +127,7 @@ func readJSON(content []byte) (*value, error) {
 					return nil, err
 				}
 				key, _ = name.(string)
-				if made.get(key) != nil {
+				if made.Get(key) != nil {
 					return nil, fmt.Errorf("the key %q is written twice", key)
 				}
 			}
@@ -147,7 +147,7 @@ func readJSON(content []byte) (*value, error) {
 	return read(0)
 }
 
-func readYAML(content []byte) (*value, error) {
+func ReadYAML(content []byte) (*Value, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(content))
 	var document yaml.Node
 	if err := decoder.Decode(&document); err != nil || len(document.Content) != 1 {
@@ -156,8 +156,8 @@ func readYAML(content []byte) (*value, error) {
 	if err := decoder.Decode(&yaml.Node{}); err != io.EOF {
 		return nil, errors.New("the file holds more than one document")
 	}
-	var convert func(*yaml.Node, int) (*value, error)
-	convert = func(node *yaml.Node, depth int) (*value, error) {
+	var convert func(*yaml.Node, int) (*Value, error)
+	convert = func(node *yaml.Node, depth int) (*Value, error) {
 		if depth > maxDepth {
 			return nil, errors.New("the document is nested too deep")
 		}
@@ -166,7 +166,7 @@ func readYAML(content []byte) (*value, error) {
 			made := newObject()
 			for i := 0; i+1 < len(node.Content); i += 2 {
 				key := node.Content[i]
-				if key.Kind != yaml.ScalarNode || made.get(key.Value) != nil {
+				if key.Kind != yaml.ScalarNode || made.Get(key.Value) != nil {
 					return nil, fmt.Errorf("line %d: a key is not a text or is written twice", key.Line)
 				}
 				member, err := convert(node.Content[i+1], depth+1)
@@ -177,7 +177,7 @@ func readYAML(content []byte) (*value, error) {
 			}
 			return made, nil
 		case yaml.SequenceNode:
-			made := &value{items: new([]*value)}
+			made := &Value{items: new([]*Value)}
 			for _, child := range node.Content {
 				item, err := convert(child, depth+1)
 				if err != nil {
@@ -198,19 +198,19 @@ func readYAML(content []byte) (*value, error) {
 			if err != nil {
 				return nil, fmt.Errorf("line %d: a value JSON cannot hold", node.Line)
 			}
-			return &value{scalar: string(encoded)}, nil
+			return &Value{scalar: string(encoded)}, nil
 		}
 		return nil, fmt.Errorf("line %d: a YAML alias; write the value out", node.Line)
 	}
 	return convert(document.Content[0], 0)
 }
 
-// write is the document with one space of indent, so that the line a finding
+// Write is the document with one space of indent, so that the line a finding
 // names holds one member.
-func (v *value) write() []byte {
+func (v *Value) Write() []byte {
 	var out bytes.Buffer
-	var write func(*value, int)
-	write = func(v *value, depth int) {
+	var write func(*Value, int)
+	write = func(v *Value, depth int) {
 		open, shut, count := "", "", 0
 		switch {
 		case v.members != nil:

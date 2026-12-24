@@ -241,12 +241,12 @@ func (c Contract) Routes() []IngressRoute {
 	return routes
 }
 
-// covers says that a path is under one of the prefixes, segment by segment. A
+// Covers says that a path is under one of the prefixes, segment by segment. A
 // prefix has no template, so a template of the path is under none of its
 // segments.
-func (b IngressBackend) covers(path string) bool {
+func Covers(prefixes []string, path string) bool {
 	path = strings.TrimSuffix(path, "/")
-	return slices.ContainsFunc(b.PathPrefixes, func(prefix string) bool {
+	return slices.ContainsFunc(prefixes, func(prefix string) bool {
 		return prefix == "/" || path == prefix || strings.HasPrefix(path, prefix+"/")
 	})
 }
@@ -255,7 +255,7 @@ func (b IngressBackend) covers(path string) bool {
 func (b IngressBackend) OutOfScope(routes []IngressRoute) []RouteProblem {
 	var problems []RouteProblem
 	for _, route := range routes {
-		if !b.covers(route.Path) {
+		if !Covers(b.PathPrefixes, route.Path) {
 			problems = append(problems, RouteProblem{Reason: ReasonPathNotOpened, Path: route.Path})
 		}
 		for _, method := range route.Methods {

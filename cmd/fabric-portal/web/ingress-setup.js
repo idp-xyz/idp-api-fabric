@@ -150,6 +150,18 @@ export async function connectPanel(context, handle, { productID, asset, environm
   }
   if (handle.signal.aborted) return;
   const free = freeBackends(targets, environment);
+  // The other way: from the contract of the application to its publication.
+  // chosen says which application, and null when one still has to be picked.
+  const publishing = (chosen = () => undefined) => {
+    const control = button("发布应用", "wide", "publish");
+    control.dataset.f = "ingress-publish-app";
+    control.onclick = () => {
+      const of = chosen();
+      if (of === null) return;
+      context.navigate("publish-app" + (of ? "/" + of.target.ingress_target_id + "/" + of.backend.backend_key + "/" + asset.api_asset_id : ""));
+    };
+    return control;
+  };
   const connected = node("p", "", "mut");
   const register = label => {
     const control = button(label, free.length ? "small" : "go wide", "plus");
@@ -171,7 +183,8 @@ export async function connectPanel(context, handle, { productID, asset, environm
     const settings = button("去「网关入口」设置", "", "settings");
     settings.dataset.f = "ingress-settings";
     settings.onclick = () => context.navigate("settings/ingress/" + productID);
-    handle.body.replaceChildren(connected, ...registered ? [settings, register("登记另一个入口")] : [register("贴入网关给的摘录")]);
+    handle.body.replaceChildren(connected,
+      ...registered ? [publishing(), settings, register("登记另一个入口")] : [register("贴入网关给的摘录")]);
     return;
   }
 
@@ -205,16 +218,18 @@ export async function connectPanel(context, handle, { productID, asset, environm
   submit.type = "submit";
   submit.setAttribute("form", form.id);
   submit.dataset.f = "ingress-connect";
+  const pick = () => {
+    const chosen = radios.find(radio => radio.checked);
+    failure.textContent = chosen ? "" : "请选一个应用。";
+    failure.hidden = Boolean(chosen);
+    if (!chosen) radios[0].focus();
+    return chosen ? free[Number(chosen.value)] : null;
+  };
   form.onsubmit = async event => {
     event.preventDefault();
-    const chosen = radios.find(radio => radio.checked);
-    if (!chosen) {
-      failure.textContent = "请选一个应用。";
-      failure.hidden = false;
-      return radios[0].focus();
-    }
-    const { target, backend } = free[Number(chosen.value)];
-    failure.hidden = true;
+    const of = pick();
+    if (!of) return;
+    const { target, backend } = of;
     submit.disabled = true;
     try {
       await api(bindingPath(target, backend.backend_key), { method: "PUT",
@@ -239,7 +254,8 @@ export async function connectPanel(context, handle, { productID, asset, environm
     context.toast(words);
     context.announce(words);
   };
-  handle.body.replaceChildren(form, register("登记另一个入口"));
+  handle.body.replaceChildren(form, node("p", "有契约文件的话，可以从导入一直做到发布：", "mut"),
+    publishing(pick), register("登记另一个入口"));
   handle.foot.replaceChildren(submit);
   (radios.find(radio => radio.checked) || radios[0]).focus();
 }

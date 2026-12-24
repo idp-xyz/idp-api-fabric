@@ -1,0 +1,11 @@
+[
+  {"prefixes": ["/"], "path": "/orders", "covered": true},
+  {"prefixes": ["/api"], "path": "/api", "covered": true},
+  {"prefixes": ["/api"], "path": "/api/", "covered": true},
+  {"prefixes": ["/api"], "path": "/api/items/{id}", "covered": true},
+  {"prefixes": ["/api/v1"], "path": "/api/v10/items", "covered": false},
+  {"prefixes": ["/api/v1"], "path": "/health", "covered": false},
+  {"prefixes": ["/api/v1", "/health"], "path": "/health", "covered": true},
+  {"prefixes": ["/api/v1"], "path": "/{tenant}/api/v1", "covered": false},
+  {"prefixes": ["/api/v1"], "path": "/api/{version}", "covered": false}
+]

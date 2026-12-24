@@ -177,7 +177,8 @@ export function importer(context, find, { onChange }) {
   // chooseImport asks which API files dropped beside the rows are for.
   function chooseImport(dropped, rows) {
     const own = rows.filter(row => row.permissions.author);
-    if (!own.length && !maintained().length) return context.toast("导入契约需要作者角色");
+    const publishing = Boolean(dropped) && context.canPublishApp();
+    if (!own.length && !maintained().length && !publishing) return context.toast("导入契约需要作者角色");
     const handle = context.openPanel({ title: "这是哪个 API 的契约？", subtitle: dropped ? "「" + dropped.name + "」" : "", key: "choose" });
     const listing = node("ul", "", "choose");
     for (const row of own) {
@@ -190,9 +191,17 @@ export function importer(context, find, { onChange }) {
       item.append(control);
       listing.append(item);
     }
+    if (publishing) {
+      const publish = button("发布成应用", "go wide", "publish");
+      publish.onclick = () => {
+        handle.close({ focus: false });
+        context.publishApp(dropped);
+      };
+      handle.body.append(publish, node("p", "或者只导入到已经登记的 API：", "mut"));
+    }
     handle.body.append(listing);
     if (maintained().length) {
-      const fresh = button("登记成新的 API", "go wide", "plus");
+      const fresh = button("登记成新的 API", publishing ? "wide" : "go wide", "plus");
       fresh.onclick = () => registerNew(dropped);
       handle.foot.append(fresh);
     }

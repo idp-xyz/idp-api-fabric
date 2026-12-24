@@ -55,7 +55,35 @@ import { api, button, confirmChange, facts, icon, list, node, productPath } from
 
 // The views in the order of the rail. A view that is not yet built is simply
 // not in the list.
-const views = [board, mapView, contractView, activityView, peopleView, usageView, settingsView];
+// Publishing an application is reached from the board and the search, not from
+// the rail, and is read when it is first opened.
+const publishAppView = {
+  id: "publish-app", label: "发布应用", icon: "publish", place: "none", available: () => true,
+  create(context) {
+    const element = node("div", "", "view");
+    let view;
+    let params;
+    let shown = false;
+    return {
+      element,
+      start(next) {
+        params = next;
+        shown = true;
+        if (view) return view.start(params);
+        import("./publish-app.js").then(module => {
+          view ||= module.publishApp(context, element);
+          if (shown) view.start(params);
+        }, () => toast("这一页没有加载出来，刷新页面再试。"));
+      },
+      stop() {
+        shown = false;
+        view?.stop();
+      },
+    };
+  },
+};
+
+const views = [board, mapView, contractView, activityView, peopleView, usageView, settingsView, publishAppView];
 
 const el = id => document.getElementById(id);
 const main = el("main");
@@ -182,7 +210,7 @@ function renderRail() {
   who.setAttribute("aria-label", "当前身份（" + personName(identity.principal) + "）和服务信息");
   who.dataset.f = "rail-who";
   const shown = offered();
-  rail.replaceChildren(logo, find, ...shown.filter(view => view.place !== "foot").map(place), node("span", "", "spring"),
+  rail.replaceChildren(logo, find, ...shown.filter(view => !["foot", "none"].includes(view.place)).map(place), node("span", "", "spring"),
     ...shown.filter(view => view.place === "foot").map(place), shortcuts, who);
   if (focused) rail.querySelector("[data-f=\"" + focused + "\"]")?.focus({ preventScroll: true });
 }
@@ -286,7 +314,7 @@ context.palette.remote({
   find: async (text, signal) => (await import("./contract-search.js")).searchContracts(context, text, signal),
 });
 
-context.palette.register(() => offered().map(view => ({
+context.palette.register(() => offered().filter(view => view.place !== "none").map(view => ({
   title: view.label, hint: "视图", icon: view.icon, keywords: view.id, run: () => navigate(view.id),
 })));
 
