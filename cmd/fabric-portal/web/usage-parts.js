@@ -2,6 +2,7 @@
 // shown. Loaded when first asked for.
 import { contactLine } from "./asset-info.js";
 import { environmentName } from "./board-model.js";
+import { personFields } from "./management-fields.js";
 import { personName } from "./person-model.js";
 import { person } from "./person.js";
 import { badge, button, copyButton, facts, field, list, node, assetPath, segment, timeText } from "./workbench.js";
@@ -143,24 +144,26 @@ function radios(legend, name, options, chosen) {
   return { element: set, value: () => boxes.find(box => box.checked)?.value || "", boxes };
 }
 
-function consumerFields(consumer = {}, issuer) {
+function consumerFields(consumer = {}, self) {
   const name = input({ value: consumer.name, max: 120, required: true });
   const client = input({ value: consumer.client_id, max: 128 });
   const contact = input({ value: consumer.contact, max: 200 });
   const description = textarea({ value: consumer.description, max: 1000 });
-  const owner = input({ value: consumer.owner?.subject || "", max: 255 });
+  const owner = personFields({
+    self, prefix: "usage-consumer-owner", label: "负责人", preset: consumer.owner, note: "负责人和登记人都能修改、确认公告。",
+  });
   const elements = [
     field("名称", name, "usage-consumer-name"),
     noted(field("Gatekeeper 客户端号（可以以后补）", client, "usage-consumer-client"), "只填编号。密钥、令牌不要写在这里。"),
     noted(field("联系方式", contact, "usage-consumer-contact"), "接口要改要停时找谁、怎么找，例如企业微信群名。"),
     field("说明", description, "usage-consumer-description"),
-    noted(field("负责人账号", owner, "usage-consumer-owner"), "不填就是你自己。负责人和登记人都能修改、确认公告。"),
+    owner.element,
   ];
   return {
     elements,
     body: () => ({
       name: name.value.trim(), client_id: client.value.trim(), contact: contact.value.trim(), description: description.value.trim(),
-      ...owner.value.trim() && { owner: { issuer: consumer.owner?.issuer || issuer, subject: owner.value.trim() } },
+      owner: owner.value(),
     }),
   };
 }
@@ -176,7 +179,7 @@ function keyed() {
 }
 
 export function consumerPanel(context, { consumer } = {}) {
-  const fields = consumerFields(consumer, context.identity.principal.issuer);
+  const fields = consumerFields(consumer, context.identity.principal);
   const key = keyed();
   formPanel(context, {
     title: consumer ? "修改使用方" : "登记使用方", subtitle: consumer?.name || "使用方是调用接口的一个应用或服务。", key: "consumer",
@@ -246,7 +249,7 @@ export async function requestPanel(context, { asset, existing = false, consumerI
   for (const item of known) select.add(new Option(item.name + (item.client_id ? "（" + item.client_id + "）" : ""), item.consumer_id));
   select.add(new Option("登记新的使用方…", ""));
   if (consumerID) select.value = consumerID;
-  const fresh = consumerFields({}, context.identity.principal.issuer);
+  const fresh = consumerFields({}, context.identity.principal);
   const box = node("fieldset", "", "sec");
   box.append(node("legend", "新的使用方"), ...fresh.elements);
   const toggle = () => {

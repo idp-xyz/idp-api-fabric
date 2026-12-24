@@ -11,7 +11,7 @@ import * as blocks from "../web/access-block-model.js";
 import { pickerLabels } from "../web/filters.js";
 import { mapGraph, mapLimit, related, takers } from "../web/map-model.js";
 import { columnsOf, filterPeople, headcount, matches, poolOf, productRules, rowsOf } from "../web/people-model.js";
-import { findPerson, personName } from "../web/person-model.js";
+import { choosable, findPerson, isMe, personName } from "../web/person-model.js";
 
 // A small generator, so that a failing run can be had again.
 function random(seed) {
@@ -415,4 +415,16 @@ test("the console is linked for the API itself, else for the pools of its gatewa
   assert.deepEqual(linksFor(links, "a", destinations).map(link => link.url), ["https://s", "https://p"]);
   assert.deepEqual(linksFor(links, "c", destinations), [{ url: "https://c", environment: "" }]);
   assert.deepEqual(linksFor(links, "d", destinations), []);
+});
+
+test("a form that names somebody offers the caller first and nobody twice", () => {
+  const one = subject => ({ issuer: "https://idp.test", subject });
+  const [me, mia, bo] = [one("me"), one("mia"), one("bo")];
+  assert.deepEqual(choosable({ self: me }), [me]);
+  assert.deepEqual(choosable({ self: me, known: [mia, null, me, one("mia"), bo] }), [me, mia, bo]);
+  assert.deepEqual(choosable({ self: me, known: [mia, bo], except: [me, one("bo")] }), [mia]);
+  assert.deepEqual(choosable({ self: me, except: [me] }), [], "whoever is added to the caller is typed in");
+  assert.ok(isMe(one("me"), me));
+  assert.ok(!isMe({ ...me, issuer: "https://other.test" }, me));
+  assert.ok(!isMe(null, me));
 });

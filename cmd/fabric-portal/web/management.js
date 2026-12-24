@@ -4,8 +4,9 @@
 import { dateText } from "./date-model.js";
 import { filterBar, onText, replaceRoute } from "./filters.js";
 import {
-  formField, httpsInvalid, httpsPattern, keyInvalid, keyNote, keyPattern, panelForm, principalFields, saveForm, textControl,
+  formField, httpsInvalid, httpsPattern, keyInvalid, keyNote, keyPattern, panelForm, personFields, saveForm, textControl,
 } from "./management-fields.js";
+import { isMe } from "./person-model.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
 import { api, button, facts, list, node, productPath, segment, timestamp, timeText } from "./workbench.js";
@@ -377,13 +378,17 @@ export function registrationPage({ context, signal, onCreated }) {
     for (const owner of owners) owner.remove.hidden = owners.length === 1;
   }
 
+  // An owner is the caller until another is chosen; beside the caller it is
+  // somebody else.
   function addOwner() {
-    const principal = principalFields(caller.issuer, "product-owner-" + ++sequence, "所有者主体");
+    const principal = personFields({
+      self: caller, prefix: "product-owner-" + ++sequence, label: "所有者", except: owners.some(owner => isMe(owner.principal.value())) ? [caller] : [],
+    });
     const remove = button("", "ib", "close");
     remove.setAttribute("aria-label", "移除此所有者");
     remove.title = "移除此所有者";
     const line = node("div", "", "set-owner");
-    line.append(...principal.fields, remove);
+    line.append(principal.element, remove);
     const entry = { principal, remove, line };
     owners.push(entry);
     remove.onclick = () => {
@@ -396,7 +401,7 @@ export function registrationPage({ context, signal, onCreated }) {
     sync();
     return entry;
   }
-  add.onclick = () => addOwner().principal.subject.focus();
+  add.onclick = () => addOwner().principal.first.focus();
 
   const made = saveForm({
     submit: "登记产品", signal,
