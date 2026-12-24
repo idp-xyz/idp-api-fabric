@@ -35,7 +35,10 @@ import (
 const (
 	SubmitTimeout = 60 * time.Second
 	StatusTimeout = 10 * time.Second
-	maxAnswer     = 64 << 10
+	// The excerpt is read from a file the gateway has at hand.
+	ExcerptTimeout = 5 * time.Second
+	maxExcerpt     = 1 << 20
+	maxAnswer      = 64 << 10
 	// A refused set of routes lists up to a hundred of them with their paths.
 	maxSetAnswer = 1 << 20
 )
@@ -269,4 +272,49 @@ func (c *Client) SetStatus(ctx context.Context, key, backendKey string) (domain.
 		}
 	}
 	return result, nil
+}
+
+// ReadIngressTarget reads the excerpt the gateway makes of its ingress pool and
+// the generation of the pool. The excerpt is held to what a target of the key
+// is registered by. An error that is neither ErrExcerptUnsupported nor
+// ErrExcerptInvalid says the gateway was not reached.
+func (c *Client) ReadIngressTarget(ctx context.Context, key string) (domain.IngressReading, error) {
+	status, read, err := c.exchange(ctx, key, http.MethodGet, "/v1/ingress-target", nil, ExcerptTimeout, maxExcerpt+1)
+	switch {
+	case err != nil:
+		return domain.IngressReading{}, err
+	case status == http.StatusNotFound:
+		return domain.IngressReading{}, domain.ErrExcerptUnsupported
+	case status >= http.StatusInternalServerError:
+		return domain.IngressReading{}, fmt.Errorf("read the excerpt of the pool: the gateway answered %d", status)
+	case status != http.StatusOK || len(read) > maxExcerpt:
+		return domain.IngressReading{}, domain.ErrExcerptInvalid
+	}
+	var given struct {
+		Generation *int64 `json:"generation"`
+		Target     *struct {
+			Format string `json:"format"`
+			domain.IngressExcerpt
+		} `json:"target"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(read))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&given); err != nil {
+		return domain.IngressReading{}, domain.ErrExcerptInvalid
+	}
+	if _, err := decoder.Token(); err != io.EOF || given.Generation == nil || *given.Generation < 0 ||
+		given.Target == nil || given.Target.Format != domain.IngressExcerptFormat {
+		return domain.IngressReading{}, domain.ErrExcerptInvalid
+	}
+	excerpt := given.Target.IngressExcerpt
+	// The lists of a backend are always written, empty or not.
+	for _, b := range excerpt.Backends {
+		if b.Methods == nil || b.Handwritten == nil {
+			return domain.IngressReading{}, domain.ErrExcerptInvalid
+		}
+	}
+	if err := domain.ValidateIngressTarget(excerpt.Target(key)); err != nil {
+		return domain.IngressReading{}, domain.ErrExcerptInvalid
+	}
+	return domain.IngressReading{Excerpt: &excerpt, Generation: *given.Generation}, nil
 }

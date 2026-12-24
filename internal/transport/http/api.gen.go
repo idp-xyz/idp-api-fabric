@@ -1021,6 +1021,27 @@ func (e IngressMethod) Valid() bool {
 	}
 }
 
+// Defines values for IngressReadingFailureReason.
+const (
+	IngressReadingFailureReasonINVALID     IngressReadingFailureReason = "INVALID"
+	IngressReadingFailureReasonUNREACHABLE IngressReadingFailureReason = "UNREACHABLE"
+	IngressReadingFailureReasonUNSUPPORTED IngressReadingFailureReason = "UNSUPPORTED"
+)
+
+// Valid indicates whether the value is a known member of the IngressReadingFailureReason enum.
+func (e IngressReadingFailureReason) Valid() bool {
+	switch e {
+	case IngressReadingFailureReasonINVALID:
+		return true
+	case IngressReadingFailureReasonUNREACHABLE:
+		return true
+	case IngressReadingFailureReasonUNSUPPORTED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IngressServingSource.
 const (
 	IngressServingSourceFABRIC      IngressServingSource = "FABRIC"
@@ -3108,6 +3129,24 @@ type IngressDescription struct {
 // IngressDescriptionFormat defines model for IngressDescription.Format.
 type IngressDescriptionFormat string
 
+// IngressGatewayReading What Fabric read of the pool from the gateway, which the worker asks every 30 seconds. It is shown only: the registration changes by configureIngressTarget alone. Absent while the gateway was never asked. read_at, generation, description and differs come together and are absent while no read succeeded.
+type IngressGatewayReading struct {
+	// Description The excerpt the gateway made at that read
+	Description *IngressDescription `json:"description,omitempty"`
+
+	// Differs Whether the excerpt read says something else than the one registered. The order of its lists says nothing.
+	Differs *bool `json:"differs,omitempty"`
+
+	// Failure The latest failed read, given while it is newer than read_at
+	Failure *IngressReadingFailure `json:"failure,omitempty"`
+
+	// Generation The generation of the pool at that read
+	Generation *int64 `json:"generation,omitempty"`
+
+	// ReadAt When the gateway was last read successfully
+	ReadAt *time.Time `json:"read_at,omitempty"`
+}
+
 // IngressMethod defines model for IngressMethod.
 type IngressMethod string
 
@@ -3191,6 +3230,17 @@ type IngressPublicationChange struct {
 	// ReleaseID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	ReleaseID *Identifier `json:"release_id,omitempty"`
 }
+
+// IngressReadingFailure defines model for IngressReadingFailure.
+type IngressReadingFailure struct {
+	FailedAt time.Time `json:"failed_at"`
+
+	// Reason UNSUPPORTED, the gateway does not give the excerpt (404); UNREACHABLE, it was not reached or failed; INVALID, its answer is no excerpt.
+	Reason IngressReadingFailureReason `json:"reason"`
+}
+
+// IngressReadingFailureReason UNSUPPORTED, the gateway does not give the excerpt (404); UNREACHABLE, it was not reached or failed; INVALID, its answer is no excerpt.
+type IngressReadingFailureReason string
 
 // IngressRoute A path as the contract of the application writes it, without the /{backend_key} prefix, and its methods
 type IngressRoute struct {
@@ -3313,6 +3363,9 @@ type IngressTarget struct {
 	GatewayEnvironment GatewayEnvironment `json:"gateway_environment"`
 	GatewayKey         string             `json:"gateway_key"`
 	GatewayPool        string             `json:"gateway_pool"`
+
+	// GatewayReading What Fabric read of the pool from the gateway, which the worker asks every 30 seconds. It is shown only: the registration changes by configureIngressTarget alone. Absent while the gateway was never asked. read_at, generation, description and differs come together and are absent while no read succeeded.
+	GatewayReading *IngressGatewayReading `json:"gateway_reading,omitempty"`
 
 	// IngressTargetID The stable identity of an object: a UUID in its canonical form. It is never reused and says nothing about the object.
 	IngressTargetID Identifier `json:"ingress_target_id"`

@@ -17,16 +17,30 @@ import (
 
 const ingressFields = `t.target_id, t.product_id, t.environment, t.block_generation, t.created_at,
        g.gateway_key, g.gateway_pool, g.gateway_environment, g.configuration_version, coalesce(g.public_base_url, ''),
-       st.known_generation, st.reported_generation, coalesce(st.pause, ''), greatest(st.updated_at, g.configured_at)
+       st.known_generation, st.reported_generation, coalesce(st.pause, ''), greatest(st.updated_at, g.configured_at),
+       r.description, coalesce(r.generation, 0), r.read_at, coalesce(r.failure, ''), r.failed_at
 FROM publication.target t
 JOIN publication.gateway_target g ON g.target_id = t.target_id AND g.kind = 'GATEWAY_INGRESS'
-JOIN publication.gateway_state st ON st.target_id = t.target_id`
+JOIN publication.gateway_state st ON st.target_id = t.target_id
+LEFT JOIN publication.ingress_reading r ON r.target_id = t.target_id`
 
 func scanIngressTarget(row pgx.Row) (domain.IngressTarget, error) {
 	var t domain.IngressTarget
+	var reading readingRow
 	err := row.Scan(&t.ID, &t.ProductID, &t.Environment, &t.BlockGeneration, &t.CreatedAt,
 		&t.GatewayKey, &t.Pool, &t.GatewayEnvironment, &t.ConfigurationVersion, &t.PublicBaseURL,
-		&t.State.KnownGeneration, &t.State.ReportedGeneration, &t.State.Pause, &t.State.UpdatedAt)
+		&t.State.KnownGeneration, &t.State.ReportedGeneration, &t.State.Pause, &t.State.UpdatedAt,
+		&reading.description, &reading.generation, &reading.readAt, &reading.failure, &reading.failedAt)
+	if err != nil {
+		return t, err
+	}
+	if reading.readAt != nil || reading.failedAt != nil {
+		recorded, err := reading.reading()
+		if err != nil {
+			return t, err
+		}
+		t.Reading = &recorded
+	}
 	t.Kind = domain.KindGatewayIngress
 	t.CreatedAt, t.State.UpdatedAt = t.CreatedAt.UTC(), t.State.UpdatedAt.UTC()
 	return t, err

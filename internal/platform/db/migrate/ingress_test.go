@@ -24,10 +24,10 @@ func TestTheUpgradeForIngressLeavesTheRowsOfEgressAsTheyWere(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := slices.DeleteFunc(slices.Clone(plan), func(step migrate.Step) bool {
-		return step.ID == "publication/005_gateway_ingress_targets"
+		return step.ID == "publication/005_gateway_ingress_targets" || step.ID == "publication/006_ingress_reading"
 	})
-	if len(before) != len(plan)-1 {
-		t.Fatal("the plan is missing the migration")
+	if len(before) != len(plan)-2 {
+		t.Fatal("the plan is missing a migration")
 	}
 	if err := migrate.Apply(t.Context(), conn, quiet, before); err != nil {
 		t.Fatal(err)

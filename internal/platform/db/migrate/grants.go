@@ -108,6 +108,9 @@ func ApplicationPrivileges() []TablePrivileges {
 		// A backend that nothing is bound to leaves with the excerpt
 		// (ADR-0010); a trigger keeps a bound one.
 		{"publication", "ingress_backend", []string{"SELECT", "INSERT", "UPDATE", "DELETE"}},
+		// What the gateway was last read to say of an ingress pool is written
+		// over by the worker (ADR-0015). No statement removes a row.
+		{"publication", "ingress_reading", []string{"SELECT", "INSERT", "UPDATE"}},
 		// Developer Access (ADR-0014 §5). A consumer application is registered,
 		// read and changed. The privilege to change is also what locks one
 		// while access is asked for it. No statement removes one.

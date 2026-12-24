@@ -12,6 +12,8 @@ Worker 将 Fabric 各模块的集成事件以 `application/json` POST 到同一�
 
 设置 `IDP_FABRIC_GATEWAYS` 后，Worker 把网关路由目标排队的路由交给出站网关的 `gateway-fabric`，并读回状态（ADR-0009 第 6、7 条）；入站网关目标排队的整组路由交给入站网关的 `gateway-fabric`（ADR-0010）。与 Outbox 投递可以同时开，也可以只开一个，两个都不设时待命。
 
+对每个入站网关目标，Worker 另外每 30 秒读一次 `GET /v1/ingress-target`（ADR-0015 决策 1），与投递分开跑，暂停的目标照读，最多等 5 秒、正文至多 1 MiB。记下最近一次读到的摘录和代次、最近一次失败的原因（`UNSUPPORTED`、`UNREACHABLE`、`INVALID`），只在状态变化时写一条日志。读到的内容不改登记和绑定，也不触发发布。
+
 | 变量 | 内容 |
 |---|---|
 | `IDP_FABRIC_GATEWAYS` | JSON 对象，键是网关路由目标或入站网关目标登记的 `gateway_key`（两种目标合起来唯一），值是 `{"url": "https://…", "server_name": "…", "ca_file": "/…/ca.pem"}`：端点地址、端点证书上的名字、签发它的 CA。只信这个 CA，不信系统根证书 |

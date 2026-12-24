@@ -26,6 +26,7 @@ const (
 	maxBackends       = 64
 	maxPathPrefixes   = 64
 	maxHandwritten    = 1000
+	maxPathPrefix     = 512
 	maxClosures       = 1000
 	maxRoutePath      = 2048
 	maxServiceHost    = 253
@@ -89,11 +90,11 @@ func ValidateIngressTarget(t IngressTarget) error {
 func (b IngressBackend) valid() bool {
 	if !backendKey.MatchString(b.Key) || len(b.PublicHostname) > maxServiceHost || !publicHost.MatchString(b.PublicHostname) ||
 		!backendService.MatchString(b.ServiceRef) || len(b.PathPrefixes) == 0 || len(b.PathPrefixes) > maxPathPrefixes ||
-		len(b.Handwritten) > maxHandwritten {
+		len(b.Handwritten) > maxHandwritten || repeats(b.PathPrefixes) || repeats(b.Methods) {
 		return false
 	}
 	for _, prefix := range b.PathPrefixes {
-		if !pathPrefix.MatchString(prefix) {
+		if len(prefix) > maxPathPrefix || !pathPrefix.MatchString(prefix) {
 			return false
 		}
 	}
@@ -103,7 +104,7 @@ func (b IngressBackend) valid() bool {
 		}
 	}
 	for _, route := range b.Handwritten {
-		if !strings.HasPrefix(route.Path, "/") || len(route.Path) > maxRoutePath || len(route.Methods) == 0 {
+		if !strings.HasPrefix(route.Path, "/") || len(route.Path) > maxRoutePath || len(route.Methods) == 0 || repeats(route.Methods) {
 			return false
 		}
 		for _, method := range route.Methods {
@@ -113,6 +114,11 @@ func (b IngressBackend) valid() bool {
 		}
 	}
 	return true
+}
+
+func repeats(values []string) bool {
+	sorted := slices.Sorted(slices.Values(values))
+	return len(slices.Compact(sorted)) != len(values)
 }
 
 // Reconfigure returns the target with the excerpt and the public address of
