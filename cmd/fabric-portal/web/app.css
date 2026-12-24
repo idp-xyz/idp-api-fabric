@@ -59,6 +59,8 @@ code, kbd, .mono { font-family: var(--mono); font-size: 13px; }
 kbd { font-family: var(--ui); font-weight: 500; }
 :focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
 .visually-hidden, .data caption { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* At the end of the body it would make the window a pixel longer than the page. */
+#say { top: 0; }
 .skip { position: fixed; top: -4rem; left: 12px; z-index: 100; padding: 8px 15px; border-radius: 8px; background: var(--pane); color: var(--ink); }
 .skip:focus { top: 8px; }
 .mut, .muted { color: var(--mut); }

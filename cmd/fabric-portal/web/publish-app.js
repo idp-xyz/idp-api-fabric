@@ -223,7 +223,7 @@ export function publishApp(context, element) {
     drawOperations();
   }, "seg");
   const operations = pagedList({
-    label: "接口", placeholder: "按路径、方法或名称找", size: 20,
+    label: "接口", placeholder: "按路径、方法或名称找", size: matchMedia("(max-width: 62rem)").matches ? 8 : 20,
     words: item => item.method + " " + item.path + " " + item.summary, render: operationRow,
   });
   operations.element.classList.add("interfaces", "pa-operations");
@@ -735,7 +735,7 @@ export function publishApp(context, element) {
       ["应用", (item?.asset.display_name || made.key) + "（" + made.key + "）"],
       ...published ? [] : [["对外地址", address(made)]],
       ["契约文件", made.fileName],
-      ...made.published === undefined ? [] : [["会发布的接口", made.published + " 个"]],
+      ...made.published === undefined ? [] : [[published ? "发布的接口" : "会发布的接口", made.published + " 个"]],
     ], "facts compact"), unchanged, change);
   }
 
