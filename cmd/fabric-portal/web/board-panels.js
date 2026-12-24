@@ -204,7 +204,7 @@ export function detailPanels(context, find, { plans, importing }) {
             ? "现在还在用" + (old === unreadableVersion ? "原来" : "版本 " + old + " ") + "的内容。" : ""), "bad"));
         }
         // One that was sent and not yet answered is no longer in the queue.
-        const word = progress.state === "waiting" && latest.attempts > 0 ? "已送出" : routeWords[progress.state] || progress.state;
+        const word = progress.state === "waiting" && latest.attempts > 0 ? (latest.last_error ? "正在重试" : "已送出") : routeWords[progress.state] || progress.state;
         item.append(methodTag(route.method), text, node("span", word, progress.state === "failed" ? "bad" : "mut"));
         list.append(item);
       }

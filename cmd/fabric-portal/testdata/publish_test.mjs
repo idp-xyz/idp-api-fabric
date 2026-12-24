@@ -55,6 +55,10 @@ test("a route is followed through the operations of this publish only", () => {
   assert.equal(progress({ ...taken, operation_id: "o2" }).state, "replaced");
   assert.equal(progress({ ...taken, status: "PENDING", gateway_state: undefined, attempts: 0 }).state, "waiting");
   assert.equal(progress({ ...taken, status: "PENDING", attempts: 0 }, {}, true).state, "failed");
+  const waiting = extra => progress({ ...taken, status: "PENDING", gateway_state: undefined, ...extra }).label;
+  assert.equal(waiting({ attempts: 0 }), "排队中");
+  assert.equal(waiting({ attempts: 1 }), "正在交给网关", "the first send is no retry");
+  assert.equal(waiting({ attempts: 1, last_error: "no answer" }), "正在重试");
   assert.equal(progress({ ...taken, gateway_state: "STAGED" }).state, "running");
   assert.equal(progress({ ...taken, observed_digest: "e" }).state, "failed");
   const refused = progress({ ...taken, status: "REJECTED", gateway_state: undefined, last_error: "publish_in_progress" });
