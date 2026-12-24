@@ -5,7 +5,7 @@ import {
   batchKinds, batchPlan, destinationName, inSandbox, isGateway, isIngress, isOlder, maxDestinations, placementOf,
   nothingServed, planDestinations, reasonRequired, restores, servedByHand, servedRelease, suggestFor, versionOf,
 } from "./board-model.js";
-import { blockers, ruleEntry, ruleText } from "./checks.js";
+import { blockers, ruleEntry, ruleText, waivableNow } from "./checks.js";
 import { pooled } from "./pool.js";
 import { closuresOf, previewVerdict } from "./ingress-model.js";
 import { destinationBodies, publishBody, versionCheck, undecided } from "./publish.js";
@@ -195,10 +195,22 @@ export function planPanels(context, find) {
     form.append(forCallers);
 
     // What the latest check of the draft found.
+    let waivers = null;
     if (check) {
       const { waivable, unwaivable } = blockers(check);
       const open = [...unwaivable, ...waivable];
-      if (open.length) {
+      const asked = values.recheck ? [] : waivableNow(check, from === revisionID ? "" : from);
+      if (asked.length) {
+        // The reasons are given here, so that the publication is not refused
+        // first only to ask for them.
+        waivers = waiverFields(asked, ruleEntries(check, productID, assetID, revisionID), values.waivers);
+        const rules = node("ul", "", "rules");
+        rules.append(...waivers.items);
+        const box = node("section", "", "sec blockers");
+        box.append(node("h3", "检查没有通过的规则"),
+          node("p", "写明为什么可以放行，就能发布；或者改契约后重新导入。理由会随这个版本一起记录下来。", "mut"), rules);
+        form.append(box);
+      } else if (open.length) {
         const warn = node("div", "", "warn");
         warn.append(node("strong", "上次检查没有通过的规则"));
         const names = node("ul");
@@ -377,6 +389,8 @@ export function planPanels(context, find) {
           return;
         }
       }
+      const waived = waivers?.take();
+      if (waivers && !waived) return;
       if (needsReason() && !reason.value.trim()) {
         reasonError.textContent = "请写一句原因。";
         reason.setAttribute("aria-invalid", "true");
@@ -384,7 +398,7 @@ export function planPanels(context, find) {
         return;
       }
       const changes = ingressOf(to) && sections.get(ingressOf(to).target_id);
-      const chosen = { version, reason: reason.value, targets: to.map(dest => dest.target_id), required: values.required,
+      const chosen = { version, reason: reason.value, waivers: waived || undefined, targets: to.map(dest => dest.target_id), required: values.required,
         closures: changes?.closures() || [], count: changes?.operationCount(), refused: values.refused };
       const run = again() ? sendAgain(row, held, to[0], { ...chosen, revisionID }) : send(row, held, to, { ...chosen, releases, revisionID });
       run.plan = { productID, assetID, held, aimed, to, values: chosen, releases, revisionID };
@@ -515,13 +529,18 @@ export function planPanels(context, find) {
         const plan = run.plan || (asked || run.refusal?.code === "INGRESS_CLOSES_HANDWRITTEN_ROUTES") && run.reasonPlan;
         if (plan) {
           const closing = run.refusal?.code === "INGRESS_CLOSES_HANDWRITTEN_ROUTES";
+          // A reason for a rule that passes by now is refused: the next
+          // publication is checked first and asks for what is still open.
+          const recheck = run.refusal?.code === "REQUEST_UNPROCESSABLE" && Boolean(plan.values.waivers?.length);
           add(closing ? "去勾选要关掉的路由" : "返回修改", "go wide", () => {
             run.stop();
             openPlan(plan.productID, plan.assetID, plan.held, plan.aimed, {
               host,
-              note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。" : "",
+              note: run.state === "stale" ? "在你之前有人改过发布内容。已经重新读取，你填的内容还在。请核对现状后再点一次。"
+                : recheck ? "检查结果可能已经变了。再点一次会先重新检查，还需要写理由时会再问。" : "",
               values: asked ? { ...plan.values, required: true }
-                : closing ? { ...plan.values, refused: closuresOf(run.refusal.problems) } : plan.values,
+                : closing ? { ...plan.values, refused: closuresOf(run.refusal.problems) }
+                  : recheck ? { ...plan.values, waivers: undefined, recheck } : plan.values,
             });
           }, "back");
         }
@@ -608,51 +627,38 @@ export function planPanels(context, find) {
       { values: { refused, closures: sent.acknowledged_closures }, host });
   }
 
-  // waiverForm lists what stopped a publication; where every such rule can be
-  // waived, it takes a reason for each and publishes again.
-  function waiverForm(run, check, host) {
-    const plan = run.plan;
-    const { waivable, unwaivable } = blockers(check);
-    const names = operationNames(plan.productID, plan.assetID, plan.revisionID);
-    const known = Promise.resolve({ get: key => names.get(key)?.summary });
-    const form = node("form", "", "blockers");
-    form.noValidate = true;
-    const rules = node("ul", "", "rules");
+  // ruleEntries gives the entry of a rule with what the check found.
+  function ruleEntries(check, productID, assetID, revisionID) {
+    const names = operationNames(productID, assetID, revisionID);
+    const known = Promise.resolve(names.ready).then(() => ({ get: key => names.get(key)?.summary }));
+    return rule => ruleEntry(rule, check.findings.filter(item => item.rule_id === rule.rule_id), { names: known, limit: 5 });
+  }
+
+  // waiverFields shows each rule with a field for why it may stand. take gives
+  // the waivers, or nothing where a reason is missing, which it then asks for.
+  function waiverFields(rules, entry, given = []) {
     const reasons = [];
-    const entry = rule => ruleEntry(rule, check.findings.filter(item => item.rule_id === rule.rule_id), { names: known, limit: 5 });
-    for (const rule of unwaivable) {
+    const items = rules.map(rule => {
       const item = entry(rule);
-      item.append(node("p", "这一条不能豁免，只能改契约。", "rule-description"));
-      rules.append(item);
-    }
-    for (const rule of waivable) {
-      const item = entry(rule);
-      if (!unwaivable.length) {
-        const input = node("input");
-        input.maxLength = 1000;
-        input.autocomplete = "off";
-        input.value = plan.values.waivers?.find(waiver => waiver.rule_id === rule.rule_id)?.reason || "";
-        const error = node("small", "", "field-note field-error");
-        error.id = "waiver-" + rule.rule_id + "-error";
-        input.setAttribute("aria-describedby", error.id);
-        input.oninput = () => {
-          input.removeAttribute("aria-invalid");
-          error.textContent = "";
-        };
-        const box = field("放行「" + ruleText(rule).name + "」的理由", input, "waiver-" + rule.rule_id);
-        box.append(error);
-        item.append(box);
-        reasons.push({ rule, input, error });
-      }
-      rules.append(item);
-    }
-    form.append(rules);
-    if (!reasons.length) return form;
-    const go = node("button", "带着理由发布", "go");
-    go.type = "submit";
-    form.append(node("p", "理由会随这个版本一起记录下来。", "mut"), go);
-    form.onsubmit = event => {
-      event.preventDefault();
+      const input = node("input");
+      input.maxLength = 1000;
+      input.autocomplete = "off";
+      input.value = given.find(waiver => waiver.rule_id === rule.rule_id)?.reason || "";
+      input.setAttribute("aria-required", "true");
+      const error = node("small", "", "field-note field-error");
+      error.id = "waiver-" + rule.rule_id + "-error";
+      input.setAttribute("aria-describedby", error.id);
+      input.oninput = () => {
+        input.removeAttribute("aria-invalid");
+        error.textContent = "";
+      };
+      const box = field("放行「" + ruleText(rule).name + "」的理由", input, "waiver-" + rule.rule_id);
+      box.append(error);
+      item.append(box);
+      reasons.push({ rule, input, error });
+      return item;
+    });
+    function take() {
       let first;
       for (const item of reasons) {
         if (item.input.value.trim()) continue;
@@ -660,8 +666,37 @@ export function planPanels(context, find) {
         item.input.setAttribute("aria-invalid", "true");
         first ||= item.input;
       }
-      if (first) return first.focus();
-      const waivers = reasons.map(({ rule, input }) => ({ rule_id: rule.rule_id, reason: input.value.trim() }));
+      if (!first) return reasons.map(({ rule, input }) => ({ rule_id: rule.rule_id, reason: input.value.trim() }));
+      first.focus();
+    }
+    return { items, take };
+  }
+
+  // waiverForm lists what stopped a publication; where every such rule can be
+  // waived, it takes a reason for each and publishes again.
+  function waiverForm(run, check, host) {
+    const plan = run.plan;
+    const { waivable, unwaivable } = blockers(check);
+    const form = node("form", "", "blockers");
+    form.noValidate = true;
+    const rules = node("ul", "", "rules");
+    const entry = ruleEntries(check, plan.productID, plan.assetID, plan.revisionID);
+    const fields = unwaivable.length ? null : waiverFields(waivable, entry, plan.values.waivers);
+    for (const rule of unwaivable) {
+      const item = entry(rule);
+      item.append(node("p", "这一条不能豁免，只能改契约。", "rule-description"));
+      rules.append(item);
+    }
+    rules.append(...fields ? fields.items : waivable.map(entry));
+    form.append(rules);
+    if (!fields?.items.length) return form;
+    const go = node("button", "带着理由发布", "go");
+    go.type = "submit";
+    form.append(node("p", "理由会随这个版本一起记录下来。", "mut"), go);
+    form.onsubmit = event => {
+      event.preventDefault();
+      const waivers = fields.take();
+      if (!waivers) return;
       const row = find(plan.productID, plan.assetID);
       if (!row) return;
       const values = { ...plan.values, waivers };

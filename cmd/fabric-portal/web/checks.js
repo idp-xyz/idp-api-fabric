@@ -397,6 +397,16 @@ export function blockers(check) {
   return { waivable: open.filter(rule => rule.waivable), unwaivable: open.filter(rule => !rule.waivable) };
 }
 
+// waivableNow are the rules whose reasons can be asked for before a contract is
+// published: those the latest check found, where it compared with the revision
+// the publication compares with and no rule stops it for good. Every other
+// time only the check of the publication itself says what is open.
+export function waivableNow(check, baseline = "") {
+  const { waivable, unwaivable } = blockers(check);
+  const compared = check.check_run.compatibility?.baseline.revision_id || "";
+  return unwaivable.length || compared !== (baseline || "") ? [] : waivable;
+}
+
 // checkDetail shows one recorded check: what it ran on and with, then each
 // rule's result and findings, grouped by the kind of rule. names resolves to
 // the names of the operations of the revision that was checked.

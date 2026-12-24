@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   outcomeUnknown, publishBody, refusalWords, retryKey, routeProgress, suggestVersion, versionCheck,
 } from "../web/publish.js";
+import { waivableNow } from "../web/checks.js";
 
 const release = (id, version, revision, day) => ({ release_id: id, version, revision_id: revision, prepared_at: "2026-12-" + day + "T00:00:00Z" });
 const gateway = (releaseID, blocked = false) => ({ kind: "GATEWAY_ROUTE", releaseID, blocked, targetID: "g", generation: 3 });
@@ -74,4 +75,19 @@ test("a refusal is said in words, and an unknown one says so", () => {
   assert.match(refusalWords("AUDIENCE_CONFIG_NOT_FOUND").title, /停用/);
   assert.match(refusalWords("RELEASE_VERSION_CONFLICT", { version: "1.0.0" }).title, /1\.0\.0/);
   assert.equal(refusalWords("SOMETHING_NEW").known, false);
+});
+
+test("the reasons for rules are asked for before publishing where the check compared the same", () => {
+  const rule = (rule_id, status, waivable = true) => ({ rule_id, status, waivable });
+  const check = (outcomes, revision_id) => ({ outcomes, check_run: revision_id ? { compatibility: { baseline: { revision_id } } } : {} });
+  const open = [rule("a", "PASS"), rule("b", "FAIL"), rule("c", "UNKNOWN")];
+  const asked = (...given) => waivableNow(...given).map(item => item.rule_id);
+  assert.deepEqual(asked(check(open, "r1"), "r1"), ["b", "c"]);
+  assert.deepEqual(asked(check(open)), ["b", "c"], "nothing is served there yet");
+  assert.deepEqual(asked(check(open), ""), ["b", "c"]);
+  assert.deepEqual(asked(check(open, "r1"), "r2"), [], "another version is served since");
+  assert.deepEqual(asked(check(open), "r2"), [], "the check compared with nothing");
+  assert.deepEqual(asked(check(open, "r1")), [], "what it compared with is not served any more");
+  assert.deepEqual(asked(check([...open, rule("d", "FAIL", false)], "r1"), "r1"), [], "a rule that nothing waives stops it");
+  assert.deepEqual(asked(check([rule("a", "PASS")], "r1"), "r1"), []);
 });
