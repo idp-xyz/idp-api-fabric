@@ -88,6 +88,10 @@ const gatewayEnds = {
   REVOKED: "这一条在网关上被撤销了。请联系网关负责人。",
 };
 
+// waitingLabel is what a submission without an answer is doing. An attempt is
+// counted before it goes out, so only one that left an error is a retry.
+const waitingLabel = latest => latest.last_error ? "正在重试" : latest.attempts > 0 ? "正在交给网关" : "排队中";
+
 // routeProgress is where one route stands after the operations named: done,
 // waiting, running, failed, or replaced by somebody's later change. A failed
 // route says why in plain words, and the gateway's own word beside it.
@@ -98,7 +102,7 @@ export function routeProgress(route, operations, releaseID, stopped = false) {
   if (!operations.has(latest.operation_id)) return { state: "replaced", label: "已有更新的操作" };
   if (latest.status === "PENDING") {
     if (stopped) return failed("网关发布已暂停，这一条还没有交给网关。");
-    return { state: "waiting", label: latest.attempts > 0 ? "正在重试" : "排队中" };
+    return { state: "waiting", label: waitingLabel(latest) };
   }
   if (latest.status === "REJECTED") {
     return failed(refusalReasons[latest.last_error] || "网关没有收下这一条。", latest.last_error);
@@ -132,7 +136,7 @@ export function setProgress(latest, operations, releaseID, stopped = false) {
   const withdrawal = latest.action === "WITHDRAW";
   if (latest.status === "PENDING") {
     if (stopped) return failed("网关发布已暂停，还没有交给网关。");
-    return { state: "waiting", label: latest.attempts > 0 ? "正在重试" : "排队中" };
+    return { state: "waiting", label: waitingLabel(latest) };
   }
   if (latest.status === "REJECTED") {
     const count = latest.problem_count || 0;

@@ -107,6 +107,9 @@ test("a set is followed to the end of what the gateway did with it", () => {
   const state = latest => setProgress(latest, ids, "r2").state;
   assert.equal(state(submission("r2")), "done");
   assert.equal(state(submission("r2", { status: "PENDING" })), "waiting");
+  const waiting = extra => setProgress(submission("r2", { status: "PENDING", ...extra }), ids, "r2").label;
+  assert.equal(waiting({ attempts: 1, last_error: undefined }), "正在交给网关", "the first send is no retry");
+  assert.equal(waiting({ attempts: 2, last_error: "no answer" }), "正在重试");
   assert.equal(state(submission("r2", { gateway_state: "PUBLISHING" })), "running");
   assert.equal(state(submission("r2", { gateway_state: "FAILED" })), "failed");
   assert.equal(state(submission("r2", { operation_id: "later" })), "replaced");
