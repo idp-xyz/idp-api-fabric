@@ -20,10 +20,11 @@ import (
 
 // Preparing a contract computes only: nothing of the document is kept, logged
 // or sent anywhere. A generated document is larger than the revision made of
-// it, so it may hold more than a revision takes.
+// it, so it may hold more than a revision takes. The call has to pass the site
+// in front of the portal, which takes 2 MiB (deployments/compose).
 const (
-	maxPrepareDocument = 4 << 20
-	maxPrepareCall     = 9 << 20 // the document as a JSON string, and the choices
+	maxPrepareDocument = 1536 << 10
+	maxPrepareCall     = 2 << 20 // the document as a JSON string, and the choices
 	maxPrepared        = 1 << 20 // what importing a revision takes
 	maxPreparing       = 4
 )
@@ -80,7 +81,7 @@ func newPreparer() http.Handler {
 		var tooLarge *http.MaxBytesError
 		switch {
 		case errors.As(err, &tooLarge) || err == nil && len(call.Content) > maxPrepareDocument:
-			prepareRefused(w, http.StatusRequestEntityTooLarge, "PREPARE_TOO_LARGE", "文件超过 4 MB。")
+			prepareRefused(w, http.StatusRequestEntityTooLarge, "PREPARE_TOO_LARGE", "文件超过 1.5 MB。")
 			return
 		case err != nil || decoder.More():
 			prepareRefused(w, http.StatusBadRequest, "PREPARE_REQUEST_INVALID", "")

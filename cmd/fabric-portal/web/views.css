@@ -187,9 +187,10 @@ body.dragging .people-table.dt.cards .dt-table thead th.people-role[data-drop] {
 .own-roles small { flex-basis: 100%; font-size: 13px; }
 
 @media (max-width: 40rem) {
-  /* The five views fit the bar: the keys of a keyboard are left out. */
-  #rail button[data-f="rail-help"], #app.open #rail button[data-f="rail-help"] { display: none; }
-  #rail button, #app.open #rail button { flex-basis: 40px; }
+  /* Search, six views, settings, help and who fit the bar. */
+  #rail, #app.open #rail { gap: 1px; }
+  #rail button, #app.open #rail button { flex: 1 1 36px; }
+  #rail button.who, #app.open #rail button.who { flex: 0 1 36px; }
   .map-more { min-height: 44px; }
   .role-box { width: 40px; height: 40px; }
   .role-box input { width: 24px; height: 24px; }

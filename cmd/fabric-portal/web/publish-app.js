@@ -21,7 +21,8 @@ import { pathCode } from "./ui.js";
 import { api, button, copyButton, facts, icon, list, loading, methodTag, node, switcher } from "./workbench.js";
 
 const searched = 6; // applications that need no search box
-const maxDocument = 4 << 20;
+const maxDocument = 1536 << 10; // what the portal's server takes
+const chosenBefore = "fabric-publish-app:"; // what was taken out or put back last time, by application
 
 function styles() {
   if (document.querySelector("link[href=\"/publish-app.css\"]")) return;
@@ -29,6 +30,27 @@ function styles() {
   link.rel = "stylesheet";
   link.href = "/publish-app.css";
   document.head.append(link);
+}
+
+// The choices of the last import of an application are taken up again, so that
+// an interface left closed on purpose is not opened by the next file. of is
+// the application they are for.
+const nothingChosen = { of: "", leave_out: [], keep: [] };
+function recall(of) {
+  try {
+    const { leave_out, keep } = JSON.parse(localStorage.getItem(chosenBefore + of));
+    if (Array.isArray(leave_out) && Array.isArray(keep)) return { of, leave_out, keep, recalled: true };
+  } catch {
+    // Nothing kept, or nothing that can be read.
+  }
+  return { ...nothingChosen, of };
+}
+function keepChoices({ of, leave_out, keep }) {
+  try {
+    localStorage.setItem(chosenBefore + of, JSON.stringify({ leave_out, keep }));
+  } catch {
+    // The choices are then made again.
+  }
 }
 
 const base64 = text => {
@@ -47,7 +69,7 @@ async function prepareContract(body, signal) {
   const answer = await response.json().catch(() => null);
   if (response.ok && answer) return answer;
   throw new Error(answer?.detail || (answer?.error_code === "PREPARE_BUSY" ? "正在整理的文件太多，过一会儿再放一次。"
-    : "这份文件没有整理成（" + response.status + "），请刷新页面再试。"));
+    : response.status === 413 ? "文件太大，超过 1.5 MB。" : "这份文件没有整理成（" + response.status + "），请刷新页面再试。"));
 }
 
 export function publishApp(context, element) {
@@ -57,7 +79,7 @@ export function publishApp(context, element) {
   const state = {
     targets: [], failed: [], entries: [], loaded: false,
     entryID: "", assetID: "", picked: false, guessed: "",
-    file: null, choices: { leave_out: [], keep: [] }, prepared: null, fault: "", preparing: false, show: "all",
+    file: null, choices: nothingChosen, prepared: null, fault: "", preparing: false, show: "all",
     name: "", named: false,
     step: 1, running: false, progress: [], made: null, run: null,
   };
@@ -356,8 +378,7 @@ export function publishApp(context, element) {
     radio.disabled = Boolean(entry.barred) || state.running;
     radio.dataset.f = "pa-app-" + entry.id;
     radio.onchange = () => {
-      Object.assign(state, { entryID: entry.id, assetID: "", picked: true, guessed: "", progress: [],
-        choices: { leave_out: [], keep: [] } });
+      Object.assign(state, { entryID: entry.id, assetID: "", picked: true, guessed: "", progress: [] });
       remember();
       drawApps();
       prepare();
@@ -386,7 +407,7 @@ export function publishApp(context, element) {
       if (!contracts.length) fault = "只能放 YAML 或 JSON 文件。";
       else if (contracts.length === 1) {
         const [only] = contracts;
-        if (only.file.size > maxDocument) fault = "文件超过 4 MB。";
+        if (only.file.size > maxDocument) fault = "文件超过 1.5 MB。";
         else {
           const text = new TextDecoder("utf-8", { fatal: true }).decode(await only.file.arrayBuffer());
           file = { name: only.path, content: text };
@@ -401,7 +422,7 @@ export function publishApp(context, element) {
       fault = error instanceof TypeError ? "文件不是 UTF-8 文本。" : "读取文件失败：" + error.message;
     }
     if (state.step === 2) back();
-    Object.assign(state, { file: file || null, fault, prepared: null, progress: [], choices: { leave_out: [], keep: [] } });
+    Object.assign(state, { file: file || null, fault, prepared: null, progress: [], choices: nothingChosen });
     said.textContent = "";
     if (!state.named) state.name = "";
     await prepare();
@@ -423,7 +444,7 @@ export function publishApp(context, element) {
     const ask = entry => prepareContract({
       path: /\.ya?ml$/i.test(file.name) ? "contract.yaml" : "contract.json", content: file.content,
       path_prefixes: entry ? scopeOf(entry).path_prefixes : ["/"], methods: entry ? scopeOf(entry).methods : [],
-      ...state.choices,
+      leave_out: entry ? state.choices.leave_out : [], keep: entry ? state.choices.keep : [],
     }, preparer.signal);
     try {
       if (!state.picked && state.loaded && state.guessed !== file.name + file.content.length) {
@@ -439,7 +460,9 @@ export function publishApp(context, element) {
           drawApps();
         }
       }
-      const prepared = await ask(chosen());
+      const entry = chosen();
+      if (entry && state.choices.of !== entry.id) state.choices = recall(entry.id);
+      const prepared = await ask(entry);
       if (ticket !== sequence) return;
       Object.assign(state, { prepared, fault: "" });
       if (!state.named) state.name = nameFrom(prepared.title, chosen()?.key || "");
@@ -460,7 +483,7 @@ export function publishApp(context, element) {
     box.dataset.f = "pa-op-" + operationKey(item);
     box.setAttribute("aria-label", "发布 " + operationKey(item));
     box.onchange = () => {
-      state.choices = choose(state.choices, item, box.checked);
+      state.choices = { of: state.choices.of, ...choose(state.choices, item, box.checked) };
       state.progress = [];
       prepare();
     };
@@ -502,6 +525,8 @@ export function publishApp(context, element) {
     if (file?.why && entry && !state.picked) parts.push(node("p", "按文件认出应用是 " + entry.key + "：" + file.why + "。不对就在左边改。", "notice ok"));
     if (file && !file.parts && !entry && prepared) parts.push(node("p", "选一个应用，就能看到哪些接口会发布。", "notice"));
     if (entry && prepared) {
+      const before = state.choices.recalled ? prepared.operations.filter(item => item.why === "CHOSEN").length : 0;
+      if (before) parts.push(node("p", "上次你选了不发布的 " + before + " 个接口，这次也没有选上。要发布就在下面勾上。", "notice"));
       const wrong = mismatch(entry, prepared.operations);
       if (wrong) parts.push(node("p", wrong, "warn"));
       if (prepared.warnings.length) {
@@ -605,6 +630,7 @@ export function publishApp(context, element) {
       submit.focus({ preventScroll: true });
       return progress.querySelector("[data-state=failed]")?.scrollIntoView({ block: "nearest" });
     }
+    if (!file.parts) keepChoices(state.choices);
     await context.reload().catch(error => context.toast(error.message));
     state.made = { ...made, productID: entry.productID, targetID: entry.target.ingress_target_id, key: entry.key,
       address: entry.address, fileName: file.name, published: file.parts ? undefined : prepared.operations.filter(item => item.published).length };
@@ -666,7 +692,7 @@ export function publishApp(context, element) {
 
   function reset() {
     Object.assign(state, { step: 1, made: null, run: null, file: null, prepared: null, fault: "", progress: [],
-      entryID: "", assetID: "", picked: false, guessed: "", name: "", named: false, choices: { leave_out: [], keep: [] } });
+      entryID: "", assetID: "", picked: false, guessed: "", name: "", named: false, choices: nothingChosen });
   }
 
   function address(made) {

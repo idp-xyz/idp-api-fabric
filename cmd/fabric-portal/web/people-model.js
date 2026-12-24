@@ -5,7 +5,7 @@
 import { namesMe } from "./person-model.js";
 
 export const workspaceRoles = [
-  { id: "workspace_maintainer", name: "工作区维护者", about: "登记和维护这里的 API" },
+  { id: "workspace_maintainer", name: "工作区维护人", about: "登记和维护这里的 API" },
   { id: "internal_author", name: "契约作者", about: "导入契约，运行检查" },
   { id: "internal_publisher", name: "发布人", about: "生成版本，发到各个去向" },
   { id: "internal_reader", name: "内部读者", about: "看目录和版本，读和试调已发布的文档" },
@@ -14,7 +14,7 @@ export const workspaceRoles = [
 export const reviewerRole = { id: "internal_reviewer", name: "历史评审人", about: "以前评审用，现在只能看，不再授予" };
 
 export const productRoles = [
-  { id: "product_owner", name: "产品所有者", about: "管工作区、成员和产品角色" },
+  { id: "product_owner", name: "产品负责人", about: "管工作区、成员和产品角色" },
   { id: "security_admin", name: "安全管理员", about: "出事时停止访问" },
   { id: "security_reviewer", name: "安全评审人", about: "解除停止" },
   { id: "internal_auditor", name: "产品审计员", about: "只看审计记录，由平台管理员任命" },
@@ -95,7 +95,7 @@ const failures = {
   ROLE_ASSIGNMENT_NOT_FOUND: "这项授权已经被撤销了。",
   MEMBER_ISSUER_NOT_TRUSTED: "这个签发方不受本系统信任。",
   OWNER_ISSUER_NOT_TRUSTED: "这个签发方不受本系统信任。",
-  AUDITOR_NOT_INDEPENDENT: "审计员必须独立：产品所有者和平台管理员不能当审计员，审计员也不能当所有者。",
+  AUDITOR_NOT_INDEPENDENT: "审计员必须独立：产品负责人和平台管理员不能当审计员，审计员也不能当负责人。",
   OUTCOME_UNCERTAIN: "不确定有没有做成，下面已重新读取，请核对。",
 };
 

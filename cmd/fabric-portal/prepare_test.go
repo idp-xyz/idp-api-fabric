@@ -114,7 +114,7 @@ func TestPrepareContractRefuses(t *testing.T) {
 		"broken JSON": {"a.json", "{\n \"openapi\": \"3.1.0\",\n oops\n}", 422, "第 3 行"},
 		"broken YAML": {"a.yaml", "openapi: 3.1.0\ninfo: [\n", 422, "行附近"},
 		"not OpenAPI": {"a.json", `{"a": 1}`, 422, "没有 paths"},
-		"too large":   {"a.json", strings.Repeat(" ", maxPrepareDocument+1), 413, "4 MB"},
+		"too large":   {"a.json", strings.Repeat(" ", maxPrepareDocument+1), 413, "1.5 MB"},
 	} {
 		answer := prepareRequest(t, handler, map[string]any{"path": c.path, "content": c.content, "path_prefixes": []string{"/"}}, nil)
 		if answer.Code != c.status || !strings.Contains(answer.Body.String(), c.says) {

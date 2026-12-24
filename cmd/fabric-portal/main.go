@@ -109,9 +109,12 @@ func newPortal(origin string, targets ...debugTarget) (http.Handler, error) {
 		"table-model.js", "table.js", "tanstack-table.js", "ui.js", "views.css", "workbench.js",
 		"ingress-changes.js", "ingress-model.js", "ingress-settings.js", "ingress-setup.js", "ingress-slot.js",
 		"publish-app.js", "publish-app-model.js", "publish-app.css",
-		"api-history.js", "api-users.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
+		"api-history.js", "api-users.js", "help.css", "help-markdown.js", "help-model.js", "help-start.js", "help-view.js", "usage-model.js", "usage-page.js", "usage-parts.js", "usage.css", "usage.js",
 	} {
 		mux.HandleFunc("GET /"+name, staticFile(name))
+	}
+	if err := serveHelp(mux); err != nil {
+		return nil, err
 	}
 	proxy := fabricProxy(upstream, portalJSON, nil)
 	artifactProxy := fabricProxy(upstream, portalArtifact, nil)

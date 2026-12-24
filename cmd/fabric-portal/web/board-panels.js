@@ -16,9 +16,17 @@ import { consoleLinks } from "./console-link.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
 import { roleHint } from "./role-hint.js";
 import {
-  api, button, facts, field, list, loading, methodTag, node, productPath, revisionPath, segment, slotRequest, timeText,
+  api, button, facts, field, howTo, list, loading, methodTag, node, productPath, revisionPath, segment, slotRequest, timeText,
 } from "./workbench.js";
+import { term } from "./popover.js";
 import { announce, pathCode } from "./ui.js";
+
+// generationFact is the generation of a slot, with what the word means.
+function generationFact(value) {
+  const box = node("span", String(value) + " ");
+  box.append(term("代次", "是什么"));
+  return box;
+}
 
 const routeWords = { done: "生效", waiting: "排队中", running: "进行中", failed: "没生效", replaced: "生效" };
 
@@ -437,6 +445,7 @@ export function detailPanels(context, find, { plans, importing }) {
       // named beside the address.
       if (version && !ingress) line.append(node("strong", version, "mono"));
       line.append(node("span", state.text, state.state === "failed" ? "bad" : ""));
+      if (state.state === "failed" && gateway) line.append(" ", howTo("gateway"));
       now.append(line);
       if (placement.changed_at) {
         const changed = node("p", "", "mut");
@@ -453,7 +462,7 @@ export function detailPanels(context, find, { plans, importing }) {
         const warn = node("div", "", "warn");
         // The pause over an undecided result ends by itself.
         const settling = ingress && placement.paused === "GENERATION_UNCERTAIN";
-        warn.append(node("strong", "网关发布已暂停"), node("p", settling ? settlingWords
+        warn.append(node("strong", "网关发布已暂停"), howTo("paused"), node("p", settling ? settlingWords
           : ingress ? "需要产品负责人向网关负责人核实代次后恢复。"
           : "需要产品负责人向网关负责人核实后恢复。在「看契约」的技术详情里操作。"));
         if (ingress && !settling && row.permissions.owner) {
@@ -471,7 +480,7 @@ export function detailPanels(context, find, { plans, importing }) {
       }
       if (ingress && slotState(placement).undecided) {
         const warn = node("div", "", "warn");
-        warn.append(node("strong", "网关还没有定论"),
+        warn.append(node("strong", "网关还没有定论"), howTo("undecided"),
           node("p", undecidedNext + (placement.paused ? "定下来之前，这个入口暂停发布。" : "")));
         parts.push(warn);
       }
@@ -544,7 +553,7 @@ export function detailPanels(context, find, { plans, importing }) {
       if (gateway) parts.push(consoleLinks(assetID, [dest]));
       const technical = node("details", "", "technical");
       technical.append(node("summary", "技术详情"), facts([
-        ["发布目标 ID", node("code", dest.target_id)], ["代次", String(placement.generation)],
+        ["发布目标 ID", node("code", dest.target_id)], ["代次", generationFact(placement.generation)],
         ["版本 ID", releaseID ? node("code", releaseID) : null],
         ...gateway ? [["网关池", dest.gateway_pool + " / " + dest.gateway_key],
           ...ingress ? [["应用", placement.ingress?.backend_key]] : [], ["汇总", placement.route_summary || null]]
@@ -603,7 +612,7 @@ export function detailPanels(context, find, { plans, importing }) {
       }, () => {});
       handle.body.append(imported);
     }
-    handle.body.append(checkSection);
+    handle.body.append(checkSection, term("草稿", "什么是草稿"));
 
     if (evidence) {
       checks.append(loading("正在读取检查结果…"));
@@ -711,7 +720,7 @@ export function detailPanels(context, find, { plans, importing }) {
       const versions = pagedList({ label: "版本", placeholder: "找版本号", words: release => release.version, render: version });
       versions.draw(releases);
       cover.addEventListener("change", () => versions.draw(releases), { signal: handle.signal });
-      handle.body.replaceChildren(versions.element, contractButton(productID, assetID));
+      handle.body.replaceChildren(versions.element, term("版本", "什么是版本"), contractButton(productID, assetID));
     } catch (error) {
       if (!handle.signal.aborted) handle.body.replaceChildren(node("p", error.message, "notice error"));
     }

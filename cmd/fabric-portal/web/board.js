@@ -160,8 +160,9 @@ function create(context) {
   tools.append(segments, filterRow.element);
   const notices = node("div", "", "board-notices");
   const content = node("div", "", "board-content");
+  const startHere = node("div");
   const fresh = node("div", "放在这里，登记成一个新的 API", "new-zone");
-  element.append(top, tools, hint, notices, content, fresh);
+  element.append(top, tools, hint, notices, startHere, content, fresh);
   const bar = document.getElementById("bar");
   let unsubscribe = [];
   let frame = 0;
@@ -620,6 +621,11 @@ function create(context) {
       }
       show(content, none);
     }
+    // While nothing is in effect anywhere, the first steps stand above.
+    if (!loading && readable && all.every(row => row.item.placements?.every(placement => !placement.active_release_id)) &&
+      !states.some(ps => ps.status !== "ready")) {
+      import("./help-start.js").then(module => module.drawStart(startHere, context, { ingress: states.some(ps => ps.destinations.some(isIngress)) }));
+    } else startHere.replaceChildren();
     drawBar();
     if (focused && document.activeElement === document.body) {
       element.querySelector("[data-f=\"" + CSS.escape(focused) + "\"]")?.focus({ preventScroll: true });

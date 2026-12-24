@@ -10,7 +10,7 @@ import { pooled } from "./pool.js";
 import { closuresOf, previewVerdict } from "./ingress-model.js";
 import { destinationBodies, publishBody, versionCheck, undecided } from "./publish.js";
 import { changesSection, compareRevisions, operationNames, readReleases, section } from "./reads.js";
-import { api, assetPath, button, field, icon, list, loading, methodTag, node, revisionPath, segment, slotRequest } from "./workbench.js";
+import { api, assetPath, button, field, howTo, icon, list, loading, methodTag, node, revisionPath, segment, slotRequest } from "./workbench.js";
 import { pathCode } from "./ui.js";
 
 // What the label of the reason says, by why one is required.
@@ -552,6 +552,8 @@ export function planPanels(context, find) {
         else {
           after.replaceChildren();
           if (run.state === "failed" && run.problems?.length) showProblems(run.problems, run.problemCount);
+          const how = { failed: "gateway", undecided: "undecided", unknown: "queued" }[run.state];
+          if (how) after.append(howTo(how));
         }
       }
     }
@@ -568,6 +570,8 @@ export function planPanels(context, find) {
       const detail = node("details", "", "technical");
       detail.append(node("summary", "技术详情"), node("p", run.refusal.message || ""));
       after.replaceChildren(detail);
+      const how = howTo(run.refusal.code);
+      if (how) after.append(how);
       if (run.refusal.problems?.length) showProblems(run.refusal.problems, run.refusal.problemCount);
       const plan = run.plan;
       if (!run.refusal.stopped || !run.refusal.checkRunID || !plan) return;

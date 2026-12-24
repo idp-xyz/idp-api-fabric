@@ -20,7 +20,7 @@ func TestPortalServesEveryFileOfTheWorkbench(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if file.Name() == "index.html" {
+		if file.Name() == "index.html" || file.IsDir() {
 			continue
 		}
 		got := httptest.NewRecorder()

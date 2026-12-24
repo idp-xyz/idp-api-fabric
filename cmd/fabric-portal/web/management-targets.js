@@ -5,6 +5,7 @@ import { filterBar, filterField, onText, replaceRoute } from "./filters.js";
 import { formField, httpsInvalid, httpsPattern, panelForm, selectControl, textControl } from "./management-fields.js";
 import { readTableQuery, writeTableQuery } from "./table-model.js";
 import { dataTable, idText } from "./table.js";
+import { term } from "./popover.js";
 import { api, badge, button, confirmChange, facts, list, node, productPath, segment, timestamp } from "./workbench.js";
 
 const audiences = { internal: "内部", partner: "伙伴", public: "公开" };
@@ -123,7 +124,7 @@ export function audiencesPage({ context, product, productName, signal }) {
   const fault = node("p", "", "notice error");
   fault.setAttribute("role", "alert");
   fault.hidden = true;
-  const bar = filterBar({ label: "筛选受众和发布目标", search, filters: [env.field, state.field], tools: [refresh], clear });
+  const bar = filterBar({ label: "筛选受众和发布目标", search, filters: [env.field, state.field], tools: [refresh, term("受众", "受众是什么")], clear });
   element.append(fault, bar.element, table.element);
 
   function say(words = "") {
