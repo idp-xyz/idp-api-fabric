@@ -179,7 +179,7 @@ func TestRunUpgradesTheReviewBuildForPublication(t *testing.T) {
 	// And redelivering the routes of a release (0.44.0, ADR-0011).
 	redelivery := []string{"publication/004_redeliver"}
 	// And the targets of an ingress pool (ADR-0010).
-	ingress := []string{"publication/005_gateway_ingress_targets"}
+	ingress := []string{"publication/005_gateway_ingress_targets", "publication/006_ingress_reading"}
 	// The bound of the artifacts of releases was raised with the source
 	// (0.49.0), on the table publication brought.
 	largerArtifact := []string{"contractregistry/009_larger_release_artifact"}

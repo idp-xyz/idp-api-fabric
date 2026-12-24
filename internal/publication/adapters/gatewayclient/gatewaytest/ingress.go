@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -84,6 +85,8 @@ type Ingress struct {
 	// answers are given to the next requests of the method instead of what
 	// the endpoint would do.
 	answers map[string][]Answer
+	// excerpt, where set, is how every read of the excerpt is answered.
+	excerpt *Answer
 	// Taken are the publications taken, in order, and Posts every body that
 	// was posted.
 	Taken []Envelope
@@ -113,6 +116,38 @@ func (g *Ingress) Next(method string, answers ...Answer) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.answers[method] = append(g.answers[method], answers...)
+}
+
+// AnswerExcerpt answers every read of the excerpt so from now on, or, with
+// nil, with the excerpt of the pool again.
+func (g *Ingress) AnswerExcerpt(answer *Answer) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.excerpt = answer
+}
+
+// Excerpt is the body of an answer of GET /v1/ingress-target as the pool is.
+func (g *Ingress) Excerpt() map[string]any {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.excerptBody()
+}
+
+func (g *Ingress) excerptBody() map[string]any {
+	backends := []any{}
+	for _, key := range slices.Sorted(maps.Keys(g.backends)) {
+		b := g.backends[key]
+		backends = append(backends, map[string]any{
+			"backend_key": key, "public_hostname": b.Hostname, "backend_service_ref": b.ServiceRef,
+			"path_prefixes": append([]string{}, b.Prefixes...), "methods": append([]string{}, b.Methods...),
+			"handwritten_routes": append([]Route{}, b.Handwritten...),
+		})
+	}
+	environment, _, _ := strings.Cut(strings.TrimPrefix(g.Pool, "ingress-"), "-")
+	return map[string]any{"generation": g.generation, "target": map[string]any{
+		"format": "idp-ingress-target/v1", "gateway_pool": g.Pool,
+		"gateway_environment": strings.ToUpper(environment), "backends": backends,
+	}}
 }
 
 // Leave makes the next publication of the backend end in the state.
@@ -169,6 +204,17 @@ func (g *Ingress) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if peer := r.TLS.PeerCertificates; len(peer) == 0 || len(peer[0].URIs) != 1 || peer[0].URIs[0].String() != Identity {
 		answer(http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
+		return
+	}
+	if r.URL.Path == "/v1/ingress-target" && r.Method == http.MethodGet {
+		switch {
+		case g.excerpt == nil:
+			answer(http.StatusOK, g.excerptBody())
+		case g.excerpt.Drop:
+			panic(http.ErrAbortHandler)
+		default:
+			answer(g.excerpt.Status, g.excerpt.Body)
+		}
 		return
 	}
 	key, found := strings.CutPrefix(r.URL.Path, "/v1/route-sets/")

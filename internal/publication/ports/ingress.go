@@ -54,3 +54,23 @@ type IngressStore interface {
 	// queued.
 	SubmissionOf(ctx context.Context, operationID string) (domain.Submission, bool, error)
 }
+
+// IngressEndpoint is an ingress target and the gateway endpoint it sends to.
+type IngressEndpoint struct{ TargetID, GatewayKey string }
+
+// IngressReadings keeps what was last read of the pools from their gateways.
+// The targets of IngressStore carry it.
+type IngressReadings interface {
+	// IngressEndpoints are those of every ingress target, paused or not.
+	IngressEndpoints(ctx context.Context) ([]IngressEndpoint, error)
+	// RecordIngressReading writes either a successful read, with its excerpt,
+	// generation and time, or a failure, with its reason and time, and returns
+	// what was recorded before. A read or a failure older than the one
+	// recorded changes nothing.
+	RecordIngressReading(ctx context.Context, targetID string, reading domain.IngressReading) (domain.IngressReading, error)
+}
+
+// IngressTargetReader asks a gateway for the excerpt of its ingress pool.
+type IngressTargetReader interface {
+	ReadIngressTarget(ctx context.Context, gatewayKey string) (domain.IngressReading, error)
+}

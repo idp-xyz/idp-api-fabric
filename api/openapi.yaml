@@ -1,7 +1,7 @@
 openapi: 3.1.2
 info:
   title: IDP API Fabric management API
-  version: 0.49.0
+  version: 0.50.0
   description: >-
     The HTTP contract of the Fabric control plane. The DTOs and the handler
     interface in internal/transport/http are generated from this document, and
@@ -7133,6 +7133,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/IngressBackend'
+        gateway_reading:
+          $ref: '#/components/schemas/IngressGatewayReading'
+    IngressGatewayReading:
+      description: >-
+        What Fabric read of the pool from the gateway, which the worker asks
+        every 30 seconds. It is shown only: the registration changes by
+        configureIngressTarget alone. Absent while the gateway was never
+        asked. read_at, generation, description and differs come together and
+        are absent while no read succeeded.
+      type: object
+      additionalProperties: false
+      properties:
+        read_at:
+          description: When the gateway was last read successfully
+          type: string
+          format: date-time
+        generation:
+          description: The generation of the pool at that read
+          type: integer
+          format: int64
+          minimum: 0
+        description:
+          description: The excerpt the gateway made at that read
+          $ref: '#/components/schemas/IngressDescription'
+        differs:
+          description: >-
+            Whether the excerpt read says something else than the one
+            registered. The order of its lists says nothing.
+          type: boolean
+        failure:
+          description: The latest failed read, given while it is newer than read_at
+          $ref: '#/components/schemas/IngressReadingFailure'
+    IngressReadingFailure:
+      type: object
+      additionalProperties: false
+      required: [reason, failed_at]
+      properties:
+        reason:
+          description: >-
+            UNSUPPORTED, the gateway does not give the excerpt (404); UNREACHABLE,
+            it was not reached or failed; INVALID, its answer is no excerpt.
+          type: string
+          enum: [UNSUPPORTED, UNREACHABLE, INVALID]
+        failed_at:
+          type: string
+          format: date-time
     IngressTargetList:
       type: object
       additionalProperties: false
